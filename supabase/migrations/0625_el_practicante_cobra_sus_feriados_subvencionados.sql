@@ -106,7 +106,8 @@
 --     (`./scripts/donde-vive.sh fn_feriado_devengado_nucleo`). md5 de partida
 --     en el repositorio (= la de llegada que declaró la 0505):
 --     82178e2323a2182d7faacb21066a69bc (10 344 caracteres).
---     md5 de partida en PRODUCCIÓN: [se pide en el SQL Editor antes de pegar].
+--     md5 de partida en PRODUCCIÓN, medido en el SQL Editor el 2026-11-28:
+--     82178e2323a2182d7faacb21066a69bc (10 344) — idéntico al repositorio.
 --     md5 de llegada (base local reconstruida con las 625 migraciones):
 --     2d4d7de46bd1174b24eadbc73e8a2e5d (14 024 caracteres).
 --   · Verificado antes de entregarla: la prueba 510 sin esta migración falla
