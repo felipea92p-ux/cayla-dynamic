@@ -6,7 +6,7 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-11-28 — «Anular» en Educación deja de pagar el mes en curso · migración **0627 SIN PEGAR** · prueba 512 · rama `claude/estudio-noviembre-invalidado-5be849`, sin subir
+## 2026-11-28 — «Anular» en Educación deja de pagar el mes en curso · migración **0627 PEGADA Y VERIFICADA (2026-11-28, 23:43 Lima)** · prueba 512 · PR [#764](https://github.com/felipea92p-ux/cayla-dynamic/pull/764), sin fusionar · **fusionarlo lo publica**
 
 **Qué pasó.** El apoyo Tecsup de noviembre de Diego Narro (practicante, OTRU) dejó de ser válido y no había forma de quitarlo: la planilla
 paga el mes entero con un solo día vigente, y «Anular» solo ponía `hasta = hoy` (si el fin ya era anterior, lo alargaba). Medido ese día:
@@ -22,8 +22,7 @@ encabezado de la 0627.
 desechable: igual que sin la migración (la 122 falla solo si se aplica a mano sin anotarla, como hace la CLI). Pantalla vista en un panel
 local propio con datos inventados: anular, la lista y el historial. md5 de partida de las 9 funciones = producción = main.
 
-**Falta.** Felipe la ve; subir la rama y abrir el PR; **pegar la 0627 ANTES de fusionar** (pedir de nuevo el md5 de las 9 funciones en
-ese momento); la novedad no va, porque es una regla de pago.
+**Pegada.** Las 13 funciones con el md5 de llegada del encabezado, sin `\r`; registro 627, columnas, candado e índice parcial en su sitio (medido por el MCP). **Falta:** fusionar el #764 (pedido de Felipe) y avisar a DO que «Anular» y «Cerrar» ahora hacen cosas distintas. La novedad no va: es una regla de pago.
 
 ---
 
