@@ -481,7 +481,8 @@ with repo(numero, nombre, nunca) as (values
     (623, 'el_organigrama_vive_en_el_sistema', false),
     (624, 'el_organigrama_marca_una_especialidad_en_comun', false),
     (625, 'el_practicante_cobra_sus_feriados_subvencionados', false),
-    (626, 'el_feriado_del_practicante_se_paga_desde_el_periodo_abierto', false)
+    (626, 'el_feriado_del_practicante_se_paga_desde_el_periodo_abierto', false),
+    (627, 'una_asignacion_de_educacion_anulada_no_se_paga', false)
 ),
 diff as (
   -- `falta` NO incluye las que nunca se van a aplicar: esas se explican aparte
@@ -539,44 +540,46 @@ huerfanas as (
 plata(etiqueta, funcion, estado, orden) as (
   select 'PLANILLA', 'fn_planilla_calcular_nucleo', coalesce((
            select string_agg(case md5(p.prosrc)
-             when '7556c6de573137549c33692d6412e9f3' then '✓   al día (0577)'
-             when '87343eb4edd67a9f6fd3ff423f956a22' then '✓   al día (0577, pegada sin comentarios)'
-             when 'e90e3b5f4ca58e25de8eec0fd75b5934' then '✓   al día (0577, pegada desde Windows)'
-             when 'fd4a16b11dd78e21d985ce3c1ebb96e8' then '✓   al día (0577, desde Windows y sin comentarios)'
-             when '98845271658e0ea652fe53cc27e8bbea' then '✗   0577 con los acentos rotos — vuelve a pegarla'
-             when '7f9a8a8ef951567eca1dbfd7c8d33f76' then '❌  se quedó en la 0576 — la vigente es la 0577'
-             when '5f45bdb17a521dd06a851636803c6057' then '❌  se quedó en la 0576 — la vigente es la 0577'
-             when '40748ba949e32789c06c48c8eac9fca8' then '❌  se quedó en la 0575 — la vigente es la 0577'
-             when '14cdc80e1fbe702ab5eb31500f50d29c' then '❌  se quedó en la 0575 — la vigente es la 0577'
-             when '8480448f341d0d6d424c4b31816878b2' then '❌  se quedó en la 0573 — la vigente es la 0577'
-             when '8403aeb1f157d7ad1c92eefd8151da9c' then '❌  se quedó en la 0573 — la vigente es la 0577'
-             when 'aad8a0f00628539f27a4d789a4c1ac04' then '❌  se quedó en la 0555 — la vigente es la 0577'
-             when '2f73c7e931f7e0e42235d1104bc05dbe' then '❌  se quedó en la 0555 — la vigente es la 0577'
-             when '4e25d9fd99e5e6a4e8f82952207c0652' then '❌  se quedó en la 0537 — la vigente es la 0577'
-             when '195886a1d1967107791d8f9aff72e8ae' then '❌  se quedó en la 0537 — la vigente es la 0577'
-             when '11425cadd0e0d2289283ac17d9cafec8' then '❌  se quedó en la 0524 — la vigente es la 0577'
-             when '62c6e4f550ccbb005bb850a0092395ce' then '❌  se quedó en la 0524 — la vigente es la 0577'
-             when 'f1781d68a87190ee75937eafc3f6facc' then '❌  se quedó en la 0504 — la vigente es la 0577'
-             when 'ca3e922e46d5cc7adbab6ac81e595aaf' then '❌  se quedó en la 0504 — la vigente es la 0577'
-             when '27dda4084d0efbad293c36d66a39adf7' then '❌  se quedó en la 0495 — la vigente es la 0577'
-             when '27b82dcac5bef3f003553963abb6f1dd' then '❌  se quedó en la 0495 — la vigente es la 0577'
-             when 'dd3eaed7707d997cb21963dc3549abc9' then '❌  se quedó en la 0491 — la vigente es la 0577'
-             when '706301b8092d191a533ac54d143d2058' then '❌  se quedó en la 0484 — la vigente es la 0577'
-             when 'bc267bf46a383186f5505973d78a58f6' then '❌  se quedó en la 0484 — la vigente es la 0577'
-             when '4f5a98023616903a3765d68d4a566d9f' then '❌  se quedó en la 0463 — la vigente es la 0577'
-             when 'cef78dd6dbd44dc2a57ade5a0dd24a0c' then '❌  se quedó en la 0463 — la vigente es la 0577'
-             when 'afeaf7a77ca9ded8e67549b7413bc4ec' then '❌  se quedó en la 0418 — la vigente es la 0577'
-             when 'dc97129b0c2bf83f418748dafbbde80e' then '❌  se quedó en la 0418 — la vigente es la 0577'
-             when 'fd51c1ff32561d7806b5515447e8c0fb' then '❌  se quedó en la 0417 — la vigente es la 0577'
-             when '202aae000ff52da8ea09c1847e9f9149' then '❌  se quedó en la 0417 — la vigente es la 0577'
-             when 'ebb017c5cd1b0a856796edf4c1596ea9' then '❌  se quedó en la 0416 — la vigente es la 0577'
-             when '1bfc928a8d75d79bdf4fd322bfa3dfe8' then '❌  se quedó en la 0416 — la vigente es la 0577'
-             when 'aad24b5a1958563c425789e29f39fb29' then '❌  se quedó en la 0397 — la vigente es la 0577'
-             when '368773a7f7ace1887d888219e0ef81f7' then '❌  se quedó en la 0397 — la vigente es la 0577'
-             when '59229a838dd72c5285f6c4ff0be360b3' then '❌  se quedó en la 0349 — la vigente es la 0577'
-             when '4f0c3467fdd5f9c511a1ecdc74a7335a' then '❌  se quedó en la 0349 — la vigente es la 0577'
-             when '8fc2d28343d2ed6a18fe57246442e347' then '❌  se quedó en la 0339 — la vigente es la 0577'
-             when 'f6f0684cbb70c4ccee7790a3a87e2be7' then '❌  se quedó en la 0339 — la vigente es la 0577'
+             when 'db8403030e17ee2ded36e9579008e542' then '✓   al día (0627)'
+             when '5bd5989f8b762443f81a545820f5211c' then '✓   al día (0627, pegada sin comentarios)'
+             when 'e975ff17e1ba734061adb036cf5264ef' then '✓   al día (0627, pegada desde Windows)'
+             when '58501a803a3e02be75b701c8b3e88a8c' then '✓   al día (0627, desde Windows y sin comentarios)'
+             when '493f2e3679f55b0ee562c017757aa739' then '✗   0627 con los acentos rotos — vuelve a pegarla'
+             when '7556c6de573137549c33692d6412e9f3' then '❌  se quedó en la 0577 — la vigente es la 0627'
+             when '87343eb4edd67a9f6fd3ff423f956a22' then '❌  se quedó en la 0577 — la vigente es la 0627'
+             when '7f9a8a8ef951567eca1dbfd7c8d33f76' then '❌  se quedó en la 0576 — la vigente es la 0627'
+             when '5f45bdb17a521dd06a851636803c6057' then '❌  se quedó en la 0576 — la vigente es la 0627'
+             when '40748ba949e32789c06c48c8eac9fca8' then '❌  se quedó en la 0575 — la vigente es la 0627'
+             when '14cdc80e1fbe702ab5eb31500f50d29c' then '❌  se quedó en la 0575 — la vigente es la 0627'
+             when '8480448f341d0d6d424c4b31816878b2' then '❌  se quedó en la 0573 — la vigente es la 0627'
+             when '8403aeb1f157d7ad1c92eefd8151da9c' then '❌  se quedó en la 0573 — la vigente es la 0627'
+             when 'aad8a0f00628539f27a4d789a4c1ac04' then '❌  se quedó en la 0555 — la vigente es la 0627'
+             when '2f73c7e931f7e0e42235d1104bc05dbe' then '❌  se quedó en la 0555 — la vigente es la 0627'
+             when '4e25d9fd99e5e6a4e8f82952207c0652' then '❌  se quedó en la 0537 — la vigente es la 0627'
+             when '195886a1d1967107791d8f9aff72e8ae' then '❌  se quedó en la 0537 — la vigente es la 0627'
+             when '11425cadd0e0d2289283ac17d9cafec8' then '❌  se quedó en la 0524 — la vigente es la 0627'
+             when '62c6e4f550ccbb005bb850a0092395ce' then '❌  se quedó en la 0524 — la vigente es la 0627'
+             when 'f1781d68a87190ee75937eafc3f6facc' then '❌  se quedó en la 0504 — la vigente es la 0627'
+             when 'ca3e922e46d5cc7adbab6ac81e595aaf' then '❌  se quedó en la 0504 — la vigente es la 0627'
+             when '27dda4084d0efbad293c36d66a39adf7' then '❌  se quedó en la 0495 — la vigente es la 0627'
+             when '27b82dcac5bef3f003553963abb6f1dd' then '❌  se quedó en la 0495 — la vigente es la 0627'
+             when 'dd3eaed7707d997cb21963dc3549abc9' then '❌  se quedó en la 0491 — la vigente es la 0627'
+             when '706301b8092d191a533ac54d143d2058' then '❌  se quedó en la 0484 — la vigente es la 0627'
+             when 'bc267bf46a383186f5505973d78a58f6' then '❌  se quedó en la 0484 — la vigente es la 0627'
+             when '4f5a98023616903a3765d68d4a566d9f' then '❌  se quedó en la 0463 — la vigente es la 0627'
+             when 'cef78dd6dbd44dc2a57ade5a0dd24a0c' then '❌  se quedó en la 0463 — la vigente es la 0627'
+             when 'afeaf7a77ca9ded8e67549b7413bc4ec' then '❌  se quedó en la 0418 — la vigente es la 0627'
+             when 'dc97129b0c2bf83f418748dafbbde80e' then '❌  se quedó en la 0418 — la vigente es la 0627'
+             when 'fd51c1ff32561d7806b5515447e8c0fb' then '❌  se quedó en la 0417 — la vigente es la 0627'
+             when '202aae000ff52da8ea09c1847e9f9149' then '❌  se quedó en la 0417 — la vigente es la 0627'
+             when 'ebb017c5cd1b0a856796edf4c1596ea9' then '❌  se quedó en la 0416 — la vigente es la 0627'
+             when '1bfc928a8d75d79bdf4fd322bfa3dfe8' then '❌  se quedó en la 0416 — la vigente es la 0627'
+             when 'aad24b5a1958563c425789e29f39fb29' then '❌  se quedó en la 0397 — la vigente es la 0627'
+             when '368773a7f7ace1887d888219e0ef81f7' then '❌  se quedó en la 0397 — la vigente es la 0627'
+             when '59229a838dd72c5285f6c4ff0be360b3' then '❌  se quedó en la 0349 — la vigente es la 0627'
+             when '4f0c3467fdd5f9c511a1ecdc74a7335a' then '❌  se quedó en la 0349 — la vigente es la 0627'
+             when '8fc2d28343d2ed6a18fe57246442e347' then '❌  se quedó en la 0339 — la vigente es la 0627'
+             when 'f6f0684cbb70c4ccee7790a3a87e2be7' then '❌  se quedó en la 0339 — la vigente es la 0627'
              else '⚠   md5 sin catalogar: ' || left(md5(p.prosrc), 8) || ' — mídela con ./scripts/donde-vive.sh fn_planilla_calcular_nucleo'
            end, ' · ')
            from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -1109,6 +1112,21 @@ plata(etiqueta, funcion, estado, orden) as (
            from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and p.proname = 'fn_educacion_monto'
          ), '⚠   la función NO EXISTE'), 1000021
+  union all
+  select 'PLATA', 'fn_educacion_saldo', coalesce((
+           select string_agg(case md5(p.prosrc)
+             when '0395772a43ee8affd75cdf7274246cc0' then '✓   al día (0627)'
+             when 'a0a4bed7240bf4d20776f091f3362880' then '✓   al día (0627, pegada sin comentarios)'
+             when 'dcec675657c1820e03e757eb1d97d88b' then '✓   al día (0627, pegada desde Windows)'
+             when 'b5e5b39e8bd76f2176e8cdccaf88cf1f' then '✓   al día (0627, desde Windows y sin comentarios)'
+             when '97fbaf25a20b44acdce58a8ab95c32a6' then '✗   0627 con los acentos rotos — vuelve a pegarla'
+             when '0b8945acd576f50e25a671d6a6188b2c' then '❌  se quedó en la 0281 — la vigente es la 0627'
+             when 'bb5989532f5f1eb21bd728fab04e0c73' then '❌  se quedó en la 0281 — la vigente es la 0627'
+             else '⚠   md5 sin catalogar: ' || left(md5(p.prosrc), 8) || ' — mídela con ./scripts/donde-vive.sh fn_educacion_saldo'
+           end, ' · ')
+           from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'public' and p.proname = 'fn_educacion_saldo'
+         ), '⚠   la función NO EXISTE'), 1000022
 )
 select * from (
   -- Una fila por migración.

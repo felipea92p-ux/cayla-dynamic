@@ -431,6 +431,9 @@ export type Database = {
       }
       asignaciones_educacion: {
         Row: {
+          anulada_at: string | null
+          anulada_motivo: string | null
+          anulada_por: string | null
           beneficiario: string
           beneficiario_nombre: string | null
           cobertura_pct: number
@@ -450,6 +453,9 @@ export type Database = {
           vigente_hasta: string
         }
         Insert: {
+          anulada_at?: string | null
+          anulada_motivo?: string | null
+          anulada_por?: string | null
           beneficiario?: string
           beneficiario_nombre?: string | null
           cobertura_pct?: number
@@ -469,6 +475,9 @@ export type Database = {
           vigente_hasta: string
         }
         Update: {
+          anulada_at?: string | null
+          anulada_motivo?: string | null
+          anulada_por?: string | null
           beneficiario?: string
           beneficiario_nombre?: string | null
           cobertura_pct?: number
@@ -488,6 +497,20 @@ export type Database = {
           vigente_hasta?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "asignaciones_educacion_anulada_por_fkey"
+            columns: ["anulada_por"]
+            isOneToOne: false
+            referencedRelation: "personas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "asignaciones_educacion_anulada_por_fkey"
+            columns: ["anulada_por"]
+            isOneToOne: false
+            referencedRelation: "terminal_roster"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "asignaciones_educacion_persona_id_fkey"
             columns: ["persona_id"]
@@ -9045,6 +9068,28 @@ export type Database = {
           p_storage_path: string | null
         }
         Returns: string
+      }
+      fn_educacion_anular: {
+        Args: { p_id: string | null; p_motivo: string | null }
+        Returns: string
+      }
+      fn_educacion_anular_efecto: {
+        Args: { p_id: string | null }
+        Returns: {
+          anula: number
+          corta: number
+          corte: string
+          mensaje: string
+          se_puede: boolean
+        }[]
+      }
+      fn_educacion_anular_plan: {
+        Args: { p_familia_id: string | null }
+        Returns: {
+          accion: string
+          asignacion_id: string
+          ultimo_pagado: string
+        }[]
       }
       fn_educacion_apoyo_pagado: {
         Args: { p_desde: string | null }

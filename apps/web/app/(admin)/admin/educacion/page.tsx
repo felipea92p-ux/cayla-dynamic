@@ -32,7 +32,7 @@ import { formularioDeCalendario, mesesQueCuenta, resumenDelPanel, ultimaAprobada
 import { TODA_LA_HISTORIA, rangoDeLosFiltros, textoDelRango, type RangoDeMeses } from "@/lib/admin/educacion-carga";
 import { useConstanciasPorMeses } from "@/lib/admin/use-constancias-por-meses";
 import { fechaHora, soles } from "@/lib/admin/educacion-formato";
-import type { Entrega, EntregaDeFamilia, Pendiente, Situacion } from "@/lib/admin/educacion-tipos";
+import type { EfectoAnulacion, Entrega, EntregaDeFamilia, Pendiente, Situacion } from "@/lib/admin/educacion-tipos";
 import { armarZip, descargarBlob, extensionDeArchivo, nombreEnZip, nombreLegible } from "@/lib/admin/zip-constancias";
 import { BannerAviso } from "@/components/ui/banner-aviso";
 import { Boton } from "@/components/ui/boton";
@@ -1150,6 +1150,9 @@ function PanelEstudio({
   const [cerrando, setCerrando] = useState(false);
   const [hastaCierre, setHastaCierre] = useState(hoyLima());
   const [anulando, setAnulando] = useState(false);
+  const [motivoAnulacion, setMotivoAnulacion] = useState("");
+  // Lo que la base dice que va a pasar con el pago ANTES de confirmar (0627): la misma cuenta que hace al anular.
+  const [efectoAnulacion, setEfectoAnulacion] = useState<EfectoAnulacion | null>(null);
 
   const traer = useCallback(async () => {
     const { data, error } = await supabase.rpc("fn_educacion_entregas", { p_familia_id: s.familia_id });
@@ -1202,23 +1205,28 @@ function PanelEstudio({
     await onCambio(`Cerrada al ${fechaCorta(hastaCierre)}. Deja de pagarse en los periodos posteriores.`);
   }
 
-  // Anular: lo mismo que cerrar (fn_educacion_cerrar, sin SQL nuevo — no hay
-  // dos puertas para la misma cuenta), pero sin pedir fecha ni motivo. Hoy, o
-  // el propio inicio si la asignación todavía no empezaba (una de prueba
-  // registrada a futuro no puede cerrarse "desde hoy": `fn_educacion_cerrar`
-  // exige `p_hasta >= vigente_desde`).
+  // Anular NO es cerrar (0627). Cerrar fija el último día y ese mes se paga entero: un ciclo que termina el
+  // día 5 cobra su mes (0524). Anular quita todo lo que todavía no se pagó, el periodo abierto incluido.
+  // Hasta el 2026-11-28 este botón llamaba a fn_educacion_cerrar con `hasta = hoy`: el mes en curso se pagaba
+  // igual —3 de 3 anuladas medidas en producción cobraron su mes— y si el fin ya era anterior, lo alargaba.
+  function abrirAnulacion() {
+    setMotivoAnulacion(""); setEfectoAnulacion(null); setAnulando(true);
+    void supabase.rpc("fn_educacion_anular_efecto", { p_id: s.asignacion_id }).then(({ data, error }) => {
+      if (error) { setAnulando(false); onError(mensajeDeError(error, "ver qué pasaría al anular")); return; }
+      setEfectoAnulacion((data as EfectoAnulacion[] | null)?.[0] ?? null);
+    });
+  }
+
   async function anularAsignacion() {
     setTrabajando(true);
-    const hoy = hoyLima();
-    const hasta = s.vigente_desde > hoy ? s.vigente_desde : hoy;
-    const { error } = await supabase.rpc("fn_educacion_cerrar", {
-      p_id: s.asignacion_id, p_hasta: hasta, p_motivo: "Anulada",
+    const { data: texto, error } = await supabase.rpc("fn_educacion_anular", {
+      p_id: s.asignacion_id, p_motivo: motivoAnulacion.trim(),
     });
     setTrabajando(false);
     if (error) { onError(mensajeDeError(error)); return; }
     setAnulando(false);
     if (s.aviso_fin_id) await supabase.rpc("fn_educacion_atender_aviso_fin", { p_id: s.aviso_fin_id, p_respuesta: "Anulada" });
-    await onCambio("Asignación anulada.");
+    await onCambio(texto ?? "Asignación anulada.");
   }
 
   return (
@@ -1240,7 +1248,7 @@ function PanelEstudio({
           <p className="mt-1">«{s.aviso_fin_motivo}»</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <Boton tamano="sm" variante="peligro" onClick={() => setCerrando(true)}>Cerrar asignación</Boton>
-            <Boton tamano="sm" variante="peligro" onClick={() => setAnulando(true)}>Anular</Boton>
+            <Boton tamano="sm" variante="peligro" onClick={abrirAnulacion}>Anular</Boton>
             <Boton tamano="sm" cargando={trabajando} onClick={() => void atenderAviso()}>Marcar atendido sin cerrar</Boton>
           </div>
         </BannerAviso>
@@ -1298,7 +1306,7 @@ function PanelEstudio({
           {s.vigencia !== "terminada" && (
             <>
               <Boton tamano="sm" variante="peligro" onClick={() => setCerrando(true)}>Cerrar asignación</Boton>
-              <Boton tamano="sm" variante="peligro" onClick={() => setAnulando(true)}>Anular</Boton>
+              <Boton tamano="sm" variante="peligro" onClick={abrirAnulacion}>Anular</Boton>
             </>
           )}
         </div>
@@ -1349,13 +1357,26 @@ function PanelEstudio({
       </Modal>
 
       <Modal abierto={anulando} onCerrar={() => setAnulando(false)} bloqueado={trabajando} titulo="¿Anular esta asignación?" ancho="sm">
-        <p className="mb-4 text-sm text-taupe">
-          El apoyo de {s.persona} deja de pagarse desde hoy. La asignación no se borra: queda en su historial como
-          anulada, y lo ya pagado antes no se toca.
+        <p className="mb-3 text-sm text-taupe">
+          Anular es para un apoyo que ya no vale: no se paga nada de {s.institucion} que todavía no se haya pagado, este
+          mes incluido. Si el estudio solo termina, usa «Cerrar asignación».
         </p>
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Boton onClick={() => setAnulando(false)} disabled={trabajando}>Cancelar</Boton>
-          <Boton variante="peligro" cargando={trabajando} onClick={() => void anularAsignacion()}>Anular</Boton>
+        {efectoAnulacion === null ? <Cargando /> : (
+          <BannerAviso enLinea variante={efectoAnulacion.se_puede ? "advertencia" : "informativo"} className="mb-3">
+            {efectoAnulacion.mensaje}
+          </BannerAviso>
+        )}
+        {efectoAnulacion?.se_puede && (
+          <Campo etiqueta={`¿Por qué se anula? ${s.persona.split(" ")[0]} lo va a leer en su historial`}
+            value={motivoAnulacion} onChange={(e) => setMotivoAnulacion(e.target.value)}
+            placeholder="ej. El apoyo por este estudio ya no es válido" />
+        )}
+        <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Boton onClick={() => setAnulando(false)} disabled={trabajando}>{efectoAnulacion?.se_puede === false ? "Entendido" : "Cancelar"}</Boton>
+          {efectoAnulacion?.se_puede && (
+            <Boton variante="peligro" cargando={trabajando} onClick={() => void anularAsignacion()}
+              disabled={motivoAnulacion.trim().length < 3}>Anular</Boton>
+          )}
         </div>
       </Modal>
     </div>
