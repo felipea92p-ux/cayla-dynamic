@@ -107,6 +107,12 @@
 --     en el repositorio (= la de llegada que declaró la 0505):
 --     82178e2323a2182d7faacb21066a69bc (10 344 caracteres).
 --     md5 de partida en PRODUCCIÓN: [se pide en el SQL Editor antes de pegar].
+--     md5 de llegada (base local reconstruida con las 625 migraciones):
+--     2d4d7de46bd1174b24eadbc73e8a2e5d (14 024 caracteres).
+--   · Verificado antes de entregarla: la prueba 510 sin esta migración falla
+--     exactamente en sus 8 casos de practicante y pasa los 6 que no deben
+--     cambiar; con ella, 14 de 14. La suite entera, 412 archivos y 6 301
+--     comprobaciones, en verde con la 0625 aplicada.
 --     La guardia de abajo se niega a cualquier cuerpo que no sea el de la 0505.
 --   · Que `fn_parametro_valor_en` y los cuatro parámetros del practicante
 --     existen (0574/0577). Sin ellos la guardia se niega.
