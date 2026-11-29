@@ -1151,7 +1151,7 @@ function PanelEstudio({
   const [hastaCierre, setHastaCierre] = useState(hoyLima());
   const [anulando, setAnulando] = useState(false);
   const [motivoAnulacion, setMotivoAnulacion] = useState("");
-  // Lo que la base dice que va a pasar con el pago ANTES de confirmar (0625): la misma cuenta que hace al anular.
+  // Lo que la base dice que va a pasar con el pago ANTES de confirmar (0627): la misma cuenta que hace al anular.
   const [efectoAnulacion, setEfectoAnulacion] = useState<EfectoAnulacion | null>(null);
 
   const traer = useCallback(async () => {
@@ -1205,7 +1205,7 @@ function PanelEstudio({
     await onCambio(`Cerrada al ${fechaCorta(hastaCierre)}. Deja de pagarse en los periodos posteriores.`);
   }
 
-  // Anular NO es cerrar (0625). Cerrar fija el último día y ese mes se paga entero: un ciclo que termina el
+  // Anular NO es cerrar (0627). Cerrar fija el último día y ese mes se paga entero: un ciclo que termina el
   // día 5 cobra su mes (0524). Anular quita todo lo que todavía no se pagó, el periodo abierto incluido.
   // Hasta el 2026-11-28 este botón llamaba a fn_educacion_cerrar con `hasta = hoy`: el mes en curso se pagaba
   // igual —3 de 3 anuladas medidas en producción cobraron su mes— y si el fin ya era anterior, lo alargaba.

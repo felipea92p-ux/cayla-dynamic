@@ -1,7 +1,7 @@
 -- ============================================================================
--- 510_una_asignacion_anulada_no_se_paga.test.sql
+-- 512_una_asignacion_anulada_no_se_paga.test.sql
 -- ============================================================================
--- La 0625: «Anular» deja de pagar todo lo que todavía no se pagó.
+-- La 0627: «Anular» deja de pagar todo lo que todavía no se pagó.
 --
 -- El caso que la obligó (2026-11-28): Diego, Tecsup del 05/11 al 27/11, S/ 90,
 -- con constancia. Anularlo no podía cortar noviembre: la planilla paga el mes
@@ -23,21 +23,21 @@ begin;
 select plan(41);
 
 insert into sedes (id, codigo, nombre, activa)
-values ('00000000-0000-0000-0000-000000625000', 'ZZ625', 'Sede de laboratorio', true);
+values ('00000000-0000-0000-0000-000000627000', 'ZZ625', 'Sede de laboratorio', true);
 
 set session_replication_role = replica;
 insert into personas (id, nombres, apellidos, sede_base_id, rol, pin_hash, auth_user_id, fecha_ingreso)
-values ('00000000-0000-0000-0000-000000625001', 'AdminAnula', 'Laboratorio',
-        '00000000-0000-0000-0000-000000625000', 'admin', 'test-hash',
-        '00000000-0000-0000-0000-000000625009', '2020-01-01');
+values ('00000000-0000-0000-0000-000000627001', 'AdminAnula', 'Laboratorio',
+        '00000000-0000-0000-0000-000000627000', 'admin', 'test-hash',
+        '00000000-0000-0000-0000-000000627009', '2020-01-01');
 
 create temp table _p as
-  select n, ('00000000-0000-0000-0000-0000006251' || lpad(n::text, 2, '0'))::uuid as id,
-            ('00000000-0000-0000-0000-0000006252' || lpad(n::text, 2, '0'))::uuid as cuenta
+  select n, ('00000000-0000-0000-0000-0000006271' || lpad(n::text, 2, '0'))::uuid as id,
+            ('00000000-0000-0000-0000-0000006272' || lpad(n::text, 2, '0'))::uuid as cuenta
   from generate_series(1, 6) n;
 
 insert into personas (id, nombres, apellidos, sede_base_id, pin_hash, fecha_ingreso, tipo_vinculo, auth_user_id)
-select id, 'Anula' || n, 'Laboratorio', '00000000-0000-0000-0000-000000625000',
+select id, 'Anula' || n, 'Laboratorio', '00000000-0000-0000-0000-000000627000',
        'test-hash', '2020-01-01', 'planilla',
        case when n = 1 then cuenta end   -- solo Diego entra al sistema (historial y guard)
 from _p;
@@ -47,9 +47,9 @@ insert into asignaciones_salario (persona_id, rango, salario_mensual_soles, vige
 select id, 'colibri', 1500.00, '2020-01-01' from _p;
 
 insert into periodos_planilla (id, fecha_ini, fecha_fin, estado, pagado_at) values
-  ('00000000-0000-0000-0000-000000625f01', '2027-08-29', '2027-09-27', 'pagado', '2027-10-01'),
-  ('00000000-0000-0000-0000-000000625f02', '2027-09-28', '2027-10-28', 'abierto', null),
-  ('00000000-0000-0000-0000-000000625f03', '2027-10-29', '2027-11-28', 'abierto', null);
+  ('00000000-0000-0000-0000-000000627f01', '2027-08-29', '2027-09-27', 'pagado', '2027-10-01'),
+  ('00000000-0000-0000-0000-000000627f02', '2027-09-28', '2027-10-28', 'abierto', null),
+  ('00000000-0000-0000-0000-000000627f03', '2027-10-29', '2027-11-28', 'abierto', null);
 
 -- Las filas van directo, con su comprobante, como en la 418: acá se prueba
 -- cómo se anula y cómo LEE la planilla, no cómo escribe la pantalla.
@@ -77,18 +77,18 @@ update asignaciones_educacion set familia_id = id where persona_id in (select id
 
 -- Una constancia ya aprobada del estudio de Senati, revisada en octubre (P2).
 insert into educacion_entregas (id, asignacion_id, fecha_pago, tipo, estado, origen, enviada_por, revisada_at, revisada_por)
-select '00000000-0000-0000-0000-000000625e06', a6, '2027-10-01', 'otro', 'aprobada', 'do',
-       '00000000-0000-0000-0000-000000625001', '2027-10-10 12:00:00-05', '00000000-0000-0000-0000-000000625001'
+select '00000000-0000-0000-0000-000000627e06', a6, '2027-10-01', 'otro', 'aprobada', 'do',
+       '00000000-0000-0000-0000-000000627001', '2027-10-10 12:00:00-05', '00000000-0000-0000-0000-000000627001'
   from _a;
 
 -- Una constancia pendiente del estudio de Diego.
 insert into educacion_entregas (id, asignacion_id, fecha_pago, tipo, estado, origen, enviada_por)
-select '00000000-0000-0000-0000-000000625e01', a1, '2027-10-01', 'otro', 'pendiente', 'colaboradora',
+select '00000000-0000-0000-0000-000000627e01', a1, '2027-10-01', 'otro', 'pendiente', 'colaboradora',
        (select id from _p where n = 1)
   from _a;
 set session_replication_role = origin;
 
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000625009', true);
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000627009', true);
 
 create function pg_temp._edu(n int, ini date, fin date, clave text default 'monto_educacion')
 returns text language sql as $$
@@ -126,7 +126,7 @@ select ok((select anulada_at is not null and anulada_motivo = 'El apoyo ya no es
 
 select results_eq(
   $$ select estado, motivo_categoria, motivo_comentario like 'Se anuló el apoyo de este estudio:%'
-       from educacion_entregas where id = '00000000-0000-0000-0000-000000625e01' $$,
+       from educacion_entregas where id = '00000000-0000-0000-0000-000000627e01' $$,
   $$ values ('rechazada'::text, 'otro'::text, true) $$,
   'DIEGO · su constancia pendiente pasa a rechazada, con el motivo a la vista');
 
@@ -175,7 +175,7 @@ select lives_ok($$ update asignaciones_educacion set comprobante_url = null wher
   'CANDADO · lo que se recalcula por familia (el comprobante espejo) sí pasa: no mueve plata');
 
 -- El rango de Diego sube de techo: la realineación tiene que saltarse la anulada
--- (sin la 0625 intentaba moverle el monto y el candado tumbaba el cambio de rango).
+-- (sin la 0627 intentaba moverle el monto y el candado tumbaba el cambio de rango).
 update topes_educacion_rango set tope_mensual = 180.00 where rango = 'colibri';
 select lives_ok($$ select fn_educacion_realinear((select id from _p where n = 1), '2027-10-01') $$,
   'REALINEAR · un cambio de techo no tropieza con la anulada');
@@ -228,7 +228,7 @@ select throws_like($$ select fn_educacion_anular((select a5 from _a), ' ') $$,
 
 set local role service_role;   -- salta la RLS: así se ve el candado y no la política
 select throws_like($$ update asignaciones_educacion set anulada_at = now(), anulada_motivo = 'a mano'
-                       where persona_id = '00000000-0000-0000-0000-000000625105' $$,
+                       where persona_id = '00000000-0000-0000-0000-000000627105' $$,
   '%desde Educación%', 'PUERTA · nadie la anula con un UPDATE');
 reset role;
 
@@ -238,17 +238,17 @@ select throws_like($$ select fn_educacion_anular((select a5 from _a), 'No me gus
 select ok(exists (select 1 from fn_educacion_historial()
                    where campo = 'educacion_anulacion' and motivo = 'El apoyo ya no es válido'),
   'HISTORIAL · la integrante lee el motivo de su anulación, como lee el de un rechazo');
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000625009', true);
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000627009', true);
 
 
 -- ── 6 · El cese no tropieza con una anulada ────────────────────────────────
-select ok(exists (select 1 from fn_educacion_aprobadas_del_periodo('00000000-0000-0000-0000-000000625f02')
-                   where entrega_id = '00000000-0000-0000-0000-000000625e06'),
+select ok(exists (select 1 from fn_educacion_aprobadas_del_periodo('00000000-0000-0000-0000-000000627f02')
+                   where entrega_id = '00000000-0000-0000-0000-000000627e06'),
   'APROBADAS · antes de anular, su constancia aprobada sale en «Aprobadas del ciclo»');
 select lives_ok($$ select fn_educacion_anular((select a6 from _a), 'Cambió de carrera') $$,
   'CESE · se anula su estudio');
-select ok(not exists (select 1 from fn_educacion_aprobadas_del_periodo('00000000-0000-0000-0000-000000625f02')
-                       where entrega_id = '00000000-0000-0000-0000-000000625e06'),
+select ok(not exists (select 1 from fn_educacion_aprobadas_del_periodo('00000000-0000-0000-0000-000000627f02')
+                       where entrega_id = '00000000-0000-0000-0000-000000627e06'),
   'APROBADAS · y después ya no: no sostiene ningún pago');
 
 -- Senati se anuló con su constancia APROBADA, así que conserva el comprobante

@@ -6,7 +6,7 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-11-28 — «Anular» en Educación deja de pagar el mes en curso · migración **0625 SIN PEGAR** · prueba 510 · rama `claude/estudio-noviembre-invalidado-5be849`, sin subir
+## 2026-11-28 — «Anular» en Educación deja de pagar el mes en curso · migración **0627 SIN PEGAR** · prueba 512 · rama `claude/estudio-noviembre-invalidado-5be849`, sin subir
 
 **Qué pasó.** El apoyo Tecsup de noviembre de Diego Narro (practicante, OTRU) dejó de ser válido y no había forma de quitarlo: la planilla
 paga el mes entero con un solo día vigente, y «Anular» solo ponía `hasta = hoy` (si el fin ya era anterior, lo alargaba). Medido ese día:
@@ -16,13 +16,13 @@ aprobación de su constancia (0525) por el MCP: noviembre en S/ 0, verificado.
 **Qué cambia.** «Anulada» pasa a ser un estado propio (decisión de Felipe). Una anulada no se paga, no ocupa techo, no sale en Educación
 y no se toca más; si el estudio ya tuvo meses pagados, anular lo corta en el último día pagado. La pantalla pide el porqué (la
 integrante lo lee) y dice antes qué va a pasar. «Cerrar» no cambia: sigue pagando el mes de su último día (0524). Detalle y límites en el
-encabezado de la 0625.
+encabezado de la 0627.
 
-**Verificado.** Prueba 510: 41 aserciones, y 12 mutaciones (quitar cada cambio por separado) se ponen en rojo. Suite entera en una base
+**Verificado.** Prueba 512: 41 aserciones, y 12 mutaciones (quitar cada cambio por separado) se ponen en rojo. Suite entera en una base
 desechable: igual que sin la migración (la 122 falla solo si se aplica a mano sin anotarla, como hace la CLI). Pantalla vista en un panel
 local propio con datos inventados: anular, la lista y el historial. md5 de partida de las 9 funciones = producción = main.
 
-**Falta.** Felipe la ve; subir la rama y abrir el PR; **pegar la 0625 ANTES de fusionar** (pedir de nuevo el md5 de las 9 funciones en
+**Falta.** Felipe la ve; subir la rama y abrir el PR; **pegar la 0627 ANTES de fusionar** (pedir de nuevo el md5 de las 9 funciones en
 ese momento); la novedad no va, porque es una regla de pago.
 
 ---

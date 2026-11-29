@@ -45,7 +45,7 @@ describe("decirHecho · el apoyo", () => {
     expect(decirHecho(x, "do").detalle).toContain("Dejó de estudiar");
     expect(decirHecho(x, "ella").detalle).not.toContain("Dejó de estudiar");
   });
-  it("una anulación (0625) se dice como tal y ella SÍ lee el motivo, como en un rechazo", () => {
+  it("una anulación (0627) se dice como tal y ella SÍ lee el motivo, como en un rechazo", () => {
     const x = h({ campo: "educacion_anulacion", valor_nuevo: "anulada", motivo: "El apoyo ya no es válido" });
     expect(decirHecho(x, "do")).toMatchObject({ titulo: "Apoyo anulado", tono: "alerta" });
     expect(decirHecho(x, "ella").titulo).toBe("Se anuló tu apoyo");

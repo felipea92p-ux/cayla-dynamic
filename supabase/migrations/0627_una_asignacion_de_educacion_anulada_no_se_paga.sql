@@ -1,5 +1,5 @@
 -- ============================================================================
--- 0625 — Una asignación de educación anulada no se paga
+-- 0627 — Una asignación de educación anulada no se paga
 -- ============================================================================
 --
 -- QUÉ PROMETE
@@ -92,21 +92,22 @@
 --   fn_educacion_aprobadas_del_periodo  6f74fda761e0825eda2b328552bde4c9 ·   1630 (0525)
 --   Se vuelven a pedir en el mensaje en que se entrega este SQL.
 --
--- MD5 DE LLEGADA (medidos en una base desechable con esta migración aplicada)
---   fn_educacion_aprobadas_del_periodo  c7114fff9c293164df907b2cb76bf6e6 ·   1677
---   fn_educacion_cerrar_al_cesar        d5b9f829fb2bc1525f70a7a22887b8f1 ·    935
---   fn_educacion_historial              eb007308bded725bce1c169a70d946f1 ·   2683
---   fn_educacion_listar                 f21e01c7cf696a0b2759df2443a61f59 ·   2089
---   fn_educacion_realinear              eaf86f490dd22cad956500158d7bbfc3 ·   5482
---   fn_educacion_respeta_el_tope        9c4881066f1b6412fa8fef7c1c1cba0e ·   2706
---   fn_educacion_saldo                  926dc0c15a38c0e15bc92151342e177e ·   1202
---   fn_educacion_situacion              a6cc40cc7ba9f10439182605bf2e8a0b ·   5157
---   fn_planilla_calcular_nucleo         5d76b54cbacd660c7da3b004c1c445f4 · 128381
+-- MD5 DE LLEGADA (medidos en una base desechable con esta migración aplicada,
+-- DESPUÉS de renumerar de la 0625 a la 0627: main tomó la 0625 y otra rama la 0626)
+--   fn_educacion_aprobadas_del_periodo  1e5bfbcb6cd47b3f3fbc6506b76e5a17 ·   1677
+--   fn_educacion_cerrar_al_cesar        819835a7cb2af93942880fd5685613bb ·    935
+--   fn_educacion_historial              c4405e456bb768e41199290ff76716bb ·   2683
+--   fn_educacion_listar                 3a3a8689950c91e1e96ded139931055c ·   2089
+--   fn_educacion_realinear              8b73d02af36aa16f8606c0a111b599b5 ·   5482
+--   fn_educacion_respeta_el_tope        e0c8edd5406cf5cc2c05bf90d3053fb2 ·   2706
+--   fn_educacion_saldo                  0395772a43ee8affd75cdf7274246cc0 ·   1202
+--   fn_educacion_situacion              de2fa66bcb81d81eba0c27622d1e011f ·   5157
+--   fn_planilla_calcular_nucleo         db8403030e17ee2ded36e9579008e542 · 128381
 --   fn_educacion_anulada_no_se_toca     d7535ee45eb0da3152acea05299ce4b5 ·   1571
 --   fn_educacion_anular                 505c8bf602f058982febbc905cf5dd5e ·   3735
 --   fn_educacion_anular_efecto          ccf0d1c5bfd2d886820c402d490bdf7a ·   1267
 --   fn_educacion_anular_plan            d13c76235106cf5ff10fabf5586f7aab ·    886
---   Si se renumera, los «CAMBIO 0625» cambian y con ellos el md5 (no la longitud):
+--   Si se renumera, los «CAMBIO 0627» cambian y con ellos el md5 (no la longitud):
 --   medir de nuevo DESPUÉS de renumerar.
 --
 -- CÓMO SE REVIERTE
@@ -142,7 +143,7 @@ alter table asignaciones_educacion add constraint educacion_anulacion_completa c
   or (anulada_at is not null and length(trim(coalesce(anulada_motivo, ''))) >= 3));
 
 comment on column asignaciones_educacion.anulada_at is
-  'Cuándo se anuló (0625). Una anulada no se paga, no ocupa techo y no se toca más. Solo la escribe fn_educacion_anular.';
+  'Cuándo se anuló (0627). Una anulada no se paga, no ocupa techo y no se toca más. Solo la escribe fn_educacion_anular.';
 
 
 -- ── B · Lo que vuelve, se registra de nuevo ─────────────────────────────────
@@ -381,7 +382,7 @@ grant execute on function fn_educacion_anular(uuid, text) to authenticated;
 
 -- ── E · Los lectores dejan de ver una anulada ────────────────────────────────
 -- Cuerpos copiados de la base, que coincide byte a byte con producción (md5 de
--- partida arriba). Cada cambio va marcado «CAMBIO 0625».
+-- partida arriba). Cada cambio va marcado «CAMBIO 0627».
 
 -- fn_planilla_calcular_nucleo
 CREATE OR REPLACE FUNCTION public.fn_planilla_calcular_nucleo(p_ini date, p_fin date, p_periodo_id uuid DEFAULT NULL::uuid)
@@ -2125,7 +2126,7 @@ begin
         from asignaciones_educacion a2
         where a2.persona_id = pe.id
           and a2.comprobante_url is not null
-          -- CAMBIO 0625: una asignación anulada no es parte de ningún estudio.
+          -- CAMBIO 0627: una asignación anulada no es parte de ningún estudio.
           and a2.anulada_at is null
           and a2.vigente_desde <= p_fin
           and a2.vigente_hasta >= p_ini
@@ -2139,7 +2140,7 @@ begin
       ) dref
       where ae.persona_id = pe.id
         and ae.comprobante_url is not null
-        and ae.anulada_at is null   -- CAMBIO 0625: anulada = no se paga
+        and ae.anulada_at is null   -- CAMBIO 0627: anulada = no se paga
         and ae.vigente_desde <= dref.dia
         and ae.vigente_hasta >= dref.dia
     ) edu on true
@@ -2170,7 +2171,7 @@ begin
       where ae.persona_id = pe.id
         and ae.vigente_desde <= p_fin
         and ae.vigente_hasta >= p_ini
-        -- CAMBIO 0625: una anulada no dibuja la línea. Sin esto la boleta diría
+        -- CAMBIO 0627: una anulada no dibuja la línea. Sin esto la boleta diría
         -- «falta cargar el comprobante» de un apoyo que ya no existe.
         and ae.anulada_at is null
     ) edudiag on true
@@ -2580,7 +2581,7 @@ begin
     from asignaciones_educacion e
    where e.persona_id = p_persona_id
      and (p_excluir is null or e.id <> p_excluir)
-     and e.anulada_at is null   -- CAMBIO 0625: una anulada no ocupa el techo
+     and e.anulada_at is null   -- CAMBIO 0627: una anulada no ocupa el techo
      and e.vigente_desde <= p_hasta
      and e.vigente_hasta >= p_desde;
 
@@ -2643,7 +2644,7 @@ begin
     from asignaciones_educacion a
    where a.persona_id   = new.persona_id
      and a.id          <> new.id
-     and a.anulada_at  is null   -- CAMBIO 0625: una anulada no ocupa el techo
+     and a.anulada_at  is null   -- CAMBIO 0627: una anulada no ocupa el techo
      and a.vigente_desde <= new.vigente_hasta
      and a.vigente_hasta >= new.vigente_desde;
 
@@ -2705,7 +2706,7 @@ begin
       from asignaciones_educacion x
      where x.persona_id = p_persona_id
        and x.vigente_hasta >= v_desde
-       and x.anulada_at is null   -- CAMBIO 0625
+       and x.anulada_at is null   -- CAMBIO 0627
      order by x.created_at, x.id
   loop
     select coalesce(sum((y->>'objetivo')::numeric), 0) into v_usado
@@ -2786,13 +2787,13 @@ begin
       from asignaciones_educacion x
      where x.persona_id = p_persona_id
        and x.vigente_hasta >= v_desde
-       and x.anulada_at is null   -- CAMBIO 0625
+       and x.anulada_at is null   -- CAMBIO 0627
      group by x.vigente_desde
   loop
     select coalesce(sum(x.monto), 0) into v_usado
       from asignaciones_educacion x
      where x.persona_id = p_persona_id
-       and x.anulada_at is null   -- CAMBIO 0625
+       and x.anulada_at is null   -- CAMBIO 0627
        and x.vigente_desde <= r.dia
        and x.vigente_hasta >= r.dia;
 
@@ -2823,7 +2824,7 @@ begin
        set vigente_hasta = new.fecha_cese
      where persona_id = new.id
        and vigente_hasta > new.fecha_cese
-       and anulada_at is null;   -- CAMBIO 0625: una anulada no se cierra, ya no rige
+       and anulada_at is null;   -- CAMBIO 0627: una anulada no se cierra, ya no rige
 
     get diagnostics v_n = row_count;
 
@@ -2858,7 +2859,7 @@ AS $function$
            a.*, min(a.vigente_desde) over (partition by a.familia_id) as desde_familia
       from asignaciones_educacion a
      where (fn_es_admin_o_lider() is true or a.persona_id = fn_persona_actual_id())
-       -- CAMBIO 0625: un estudio anulado entero sale de la lista; si solo se anuló su
+       -- CAMBIO 0627: un estudio anulado entero sale de la lista; si solo se anuló su
        -- última vigencia, se ve la anterior, que es la que de verdad rigió.
        and a.anulada_at is null
      order by a.familia_id, a.vigente_desde desc, a.id desc
@@ -3001,7 +3002,7 @@ AS $function$
   ) sal on true
   where (fn_es_admin_o_lider() is true
      or a.persona_id = fn_persona_actual_id())
-    and a.anulada_at is null   -- CAMBIO 0625
+    and a.anulada_at is null   -- CAMBIO 0627
   order by (a.vigente_hasta < fn_hoy_lima()), p.apellidos, a.vigente_desde desc;
 $function$;
 
@@ -3051,7 +3052,7 @@ begin
   )
   select h.at, h.pid, pe.nombres || ' ' || pe.apellidos, coalesce(s.codigo, '?'),
          h.fuente, h.campo, h.va, h.vn,
-         case when v_do or h.campo in ('educacion_entrega', 'educacion_anulacion') then h.mot end,   -- CAMBIO 0625
+         case when v_do or h.campo in ('educacion_entrega', 'educacion_anulacion') then h.mot end,   -- CAMBIO 0627
          case when v_do then por.nombres || ' ' || por.apellidos end,
          h.eid, h.cd, h.ch
     from hechos h
@@ -3106,14 +3107,14 @@ begin
     left join personas rev on rev.id = e.revisada_por
     cross join lateral fn_educacion_revertir_efecto(e.id) ef
    where e.estado = 'aprobada'
-     and a.anulada_at is null   -- CAMBIO 0625
+     and a.anulada_at is null   -- CAMBIO 0627
      and e.revisada_at >= v_ini and e.revisada_at < v_fin
    order by pe.apellidos, pe.nombres, a.institucion, e.fecha_pago desc, e.id desc;
 end;
 $function$;
 
 insert into migraciones_aplicadas (numero, nombre)
-values (625, 'una_asignacion_de_educacion_anulada_no_se_paga')
+values (627, 'una_asignacion_de_educacion_anulada_no_se_paga')
 on conflict (numero) do update set nombre = excluded.nombre, aplicada_at = now();
 
 notify pgrst, 'reload schema';

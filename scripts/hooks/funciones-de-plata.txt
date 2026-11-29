@@ -32,4 +32,4 @@ fn_liquidacion_pagar              pagar una liquidación
 fn_liquidacion_diferencias        lo que cambió desde que se calculó una liquidación
 fn_liquidaciones_pendientes       las liquidaciones por pagar
 fn_educacion_monto                la asignación por educación
-fn_educacion_saldo                el techo que le queda: decide el monto de una asignación nueva (0625: sin las anuladas)
+fn_educacion_saldo                el techo que le queda: decide el monto de una asignación nueva (0627: sin las anuladas)

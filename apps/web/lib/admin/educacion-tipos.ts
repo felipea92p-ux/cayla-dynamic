@@ -98,7 +98,7 @@ export interface Entrega {
 }
 
 /** Una fila de `fn_educacion_aprobadas_del_periodo` (0525): lo aprobado en un ciclo. */
-/** Lo que pasaría al anular un estudio, antes de confirmar (`fn_educacion_anular_efecto`, 0625). */
+/** Lo que pasaría al anular un estudio, antes de confirmar (`fn_educacion_anular_efecto`, 0627). */
 export interface EfectoAnulacion {
   /** false: el estudio ya terminó dentro de periodos pagados y no queda nada por anular. */
   se_puede: boolean;
