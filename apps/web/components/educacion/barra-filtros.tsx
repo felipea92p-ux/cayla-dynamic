@@ -69,7 +69,7 @@ export function BarraFiltros({
   const [masAbierto, setMasAbierto] = useState(false);
   const enMas = [
     filtros.mes, filtros.estado, filtros.institucion, filtros.quien, filtros.tipo, filtros.revisor, filtros.desde || filtros.hasta,
-    filtros.vigencia !== FILTROS_VACIOS.vigencia, filtros.liquidadas,
+    filtros.vigencia !== FILTROS_VACIOS.vigencia, filtros.cesadas,
   ].filter(Boolean).length;
 
   return (
@@ -160,11 +160,11 @@ export function BarraFiltros({
             {COMO_VIGENCIA.map((o) => <option key={o.valor} value={o.valor}>{o.etiqueta}</option>)}
           </CampoSelect>
           <div className="flex items-end pb-2">
-            {/* Con «Todos» elegido ya salen también quienes se liquidaron: la casilla lo dice en vez de mentir. */}
-            <CampoCasilla etiqueta={filtros.grupo === null || filtros.grupo === "solicitaron" ? "Incluye a quienes ya se liquidaron" : "Incluir personas ya liquidadas"}
-              checked={filtros.grupo === null || filtros.grupo === "solicitaron" || filtros.liquidadas}
-              disabled={filtros.grupo === null || filtros.grupo === "solicitaron"}
-              onChange={(e) => cambiar({ liquidadas: e.target.checked })} />
+            {/* Con «Todos» elegido ya salen también quienes se fueron: la casilla lo dice en vez de mentir. */}
+            <CampoCasilla etiqueta={filtros.grupo === null ? "Incluye a quienes ya no están en CAYLA" : "Incluir a quienes ya no están en CAYLA"}
+              checked={filtros.grupo === null || filtros.cesadas}
+              disabled={filtros.grupo === null}
+              onChange={(e) => cambiar({ cesadas: e.target.checked })} />
           </div>
           {opciones.cargandoConstancias && (
             <p className="text-xs text-taupe sm:col-span-2 lg:col-span-4">

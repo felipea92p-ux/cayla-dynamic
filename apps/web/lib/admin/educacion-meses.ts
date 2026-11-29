@@ -505,7 +505,8 @@ export interface Filtros {
   estado: EstadoConstancia | "";
   institucion: string;
   vigencia: VigenciaFiltro;
-  liquidadas: boolean;
+  /** Mostrar también a quienes ya no están en CAYLA. «Todos» los muestra siempre (`estudiosDeLaPestana`). */
+  cesadas: boolean;
   quien: QuienEstudia;
   tipo: TipoConstancia | "";
   revisor: string;
@@ -519,12 +520,16 @@ export interface Filtros {
 // «Estado del apoyo» arranca en «Todos» (Felipe, 2026-10-17): lo que se ve al entrar es todo, y quien
 // quiere solo los vigentes o solo los terminados lo elige en «Filtros».
 export const FILTROS_VACIOS: Filtros = {
-  buscar: "", sede: "", mes: "", estado: "", institucion: "", vigencia: "todas", liquidadas: false,
+  buscar: "", sede: "", mes: "", estado: "", institucion: "", vigencia: "todas", cesadas: false,
   quien: "", tipo: "", revisor: "", desde: "", hasta: "", tarjeta: null, grupo: "solicitaron",
 };
 
 export interface ContextoDeFiltros {
-  liquidadas: ReadonlySet<string>;
+  /**
+   * Quienes ya no están en CAYLA: tienen fecha de cese. La 0086 ata esa fecha al estado (`fecha_cese` no
+   * nula ⇔ `inactivo`, con un CHECK), así que no hay una persona cesada «todavía activa» ni al revés.
+   */
+  cesadas: ReadonlySet<string>;
   familiasConPendiente: ReadonlySet<string>;
   /** null mientras las constancias todavía se están trayendo: los filtros que dependen de ellas no se aplican. */
   entregasPorFamilia: ReadonlyMap<string, EntregaDeFamilia[]> | null;
@@ -580,10 +585,10 @@ export function pasaFiltros(
   const aplica = (k: keyof Filtros) => !ignorar.includes(k);
   if (ctx.personaPedida) return e.persona_id === ctx.personaPedida;
   // Lo que espera la revisión de DO NUNCA se esconde por un valor que nadie eligió: ni «vigentes y por
-  // empezar» ni «sin personas liquidadas» son filtros puestos por quien mira, son lo que trae la pantalla.
-  // Si una constancia de un estudio terminado o de una persona liquidada queda esperando, tiene que verse.
+  // empezar» ni «sin quienes ya no están» son filtros puestos por quien mira, son lo que trae la pantalla.
+  // Si una constancia de un estudio terminado o de alguien que ya se fue queda esperando, tiene que verse.
   const esperaRevision = e.tramos.some((t) => ctx.familiasConPendiente.has(t.familia_id));
-  if (!f.liquidadas && ctx.liquidadas.has(e.persona_id) && !esperaRevision) return false;
+  if (!f.cesadas && ctx.cesadas.has(e.persona_id) && !esperaRevision) return false;
 
   if (aplica("tarjeta") && f.tarjeta) {
     const t = e.tramos;
@@ -619,6 +624,23 @@ export function pasaFiltros(
 
   if (aplica("grupo") && f.grupo && f.grupo !== "sin_solicitar" && f.grupo !== "solicitaron" && grupoDeEstudio(e) !== f.grupo) return false;
   return true;
+}
+
+/**
+ * Los estudios que dibuja una pestaña, y por lo tanto lo que cuenta su pastilla.
+ *
+ * «Todos» es todos, sin excepción (Felipe, 2026-10-17): también quienes ya no están en CAYLA. Las demás
+ * los dejan fuera salvo que se pida verlos en Filtros — «Solicitaron», la que se abre, incluida desde el
+ * 2026-11-28 («son un fastidio verlos»): quien se fue no tiene nada que atender aquí, y lo único que sí
+ * —una constancia esperando revisión— sale igual (`pasaFiltros`). Antes «Solicitaron» los traía, y su
+ * pastilla decía 21 mientras «Todas las sedes» decía 16 sobre la misma pantalla.
+ *
+ * «Sin solicitar» no dibuja estudios propios: sus filas son personas activas sin ninguno
+ * (`personasSinSolicitar`); aquí devuelve los del alcance, como la pantalla ya hacía.
+ */
+export function estudiosDeLaPestana(estudios: readonly Estudio[], f: Filtros, ctx: ContextoDeFiltros): Estudio[] {
+  if (f.grupo === null) return estudios.filter((e) => pasaFiltros(e, { ...f, cesadas: true }, ctx, ["grupo"]));
+  return estudios.filter((e) => pasaFiltros(e, f, ctx));
 }
 
 // ── CONTEOS Y SEDES ──────────────────────────────────────────────────────────
@@ -710,7 +732,7 @@ const CLAVES_EN_URL = [
 ] as const satisfies readonly (keyof Filtros)[];
 
 /** Todo lo que `filtrosAUrl` puede escribir, para que la pantalla borre lo suyo sin tocar `?persona=` y compañía. */
-export const CLAVES_DE_URL: readonly string[] = [...CLAVES_EN_URL, "liquidadas"];
+export const CLAVES_DE_URL: readonly string[] = [...CLAVES_EN_URL, "cesadas"];
 
 const ESTADOS_VALIDOS = ["pendiente_revision", "rechazada", "sin_calendario", "al_dia", "vencida", "por_vencer", "falta_enviar"];
 const GRUPOS_VALIDOS = ["solicitaron", "al_dia", "por_revisar", "por_completar", "en_falta", "sin_solicitar"];
@@ -722,7 +744,7 @@ export function filtrosAUrl(f: Filtros): string {
     if (v && v !== FILTROS_VACIOS[k]) p.set(k, String(v));
   }
   if (f.grupo === null) p.set("grupo", "todos");
-  if (f.liquidadas) p.set("liquidadas", "1");
+  if (f.cesadas) p.set("cesadas", "1");
   return p.toString();
 }
 
@@ -749,6 +771,6 @@ export function filtrosDeUrl(p: { get(k: string): string | null }): Filtros {
   if (f.mes) { f.desde = ""; f.hasta = ""; }
   const grupo = p.get("grupo") ?? "";
   f.grupo = grupo === "todos" ? null : GRUPOS_VALIDOS.includes(grupo) ? (grupo as GrupoEducacion) : FILTROS_VACIOS.grupo;
-  f.liquidadas = p.get("liquidadas") === "1";
+  f.cesadas = p.get("cesadas") === "1";
   return f;
 }

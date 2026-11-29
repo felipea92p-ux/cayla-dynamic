@@ -69,19 +69,13 @@ describe("personasSinSolicitar", () => {
   const activas = [persona("a"), persona("b"), persona("c"), persona("d")];
 
   it("deja fuera a quien tiene un estudio, aunque ya haya terminado", () => {
-    const r = personasSinSolicitar(activas, [{ persona_id: "a" }], [], new Set(), false);
+    const r = personasSinSolicitar(activas, [{ persona_id: "a" }], []);
     expect(r.map((p) => p.persona_id)).toEqual(["b", "c", "d"]);
   });
 
   it("deja fuera a quien tiene una solicitud por revisar", () => {
-    const r = personasSinSolicitar(activas, [], [{ persona_id: "b" }], new Set(), false);
+    const r = personasSinSolicitar(activas, [], [{ persona_id: "b" }]);
     expect(r.map((p) => p.persona_id)).toEqual(["a", "c", "d"]);
-  });
-
-  it("oculta a las liquidadas, salvo que se pidan", () => {
-    const liq = new Set(["c"]);
-    expect(personasSinSolicitar(activas, [], [], liq, false).map((p) => p.persona_id)).toEqual(["a", "b", "d"]);
-    expect(personasSinSolicitar(activas, [], [], liq, true).map((p) => p.persona_id)).toEqual(["a", "b", "c", "d"]);
   });
 });
 

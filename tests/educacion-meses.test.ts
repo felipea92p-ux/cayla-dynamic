@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   agruparEstudios, casillasDeEstudio, conteoTarjetas, entregasEnOrden, FILTROS_VACIOS, filtrosAUrl, filtrosDeUrl,
   finTrasUnPaso, hayFiltros, limitesDeLaLinea, mesDe, mesesConConstancia, mesesConDatosDeLaVentana, mesesDeLaLinea,
-  montoMensual, pasaFiltros, resumenPorSede, sedesDe, sumarMeses, ventanaDeMeses, ventanaParaFiltros,
+  estudiosDeLaPestana, montoMensual, pasaFiltros, resumenPorSede, sedesDe, sumarMeses, ventanaDeMeses, ventanaParaFiltros,
   type ContextoDeFiltros, type Filtros,
 } from "@/lib/admin/educacion-meses";
 import { estadoParaMostrar, grupoDeEstudio } from "@/lib/admin/educacion-grupos";
@@ -35,7 +35,7 @@ function ent(over: Partial<EntregaDeFamilia> = {}): EntregaDeFamilia {
 }
 
 const ctx = (over: Partial<ContextoDeFiltros> = {}): ContextoDeFiltros => ({
-  liquidadas: new Set(), familiasConPendiente: new Set(), entregasPorFamilia: null, familiasSinLeer: new Set(), personaPedida: null, ...over,
+  cesadas: new Set(), familiasConPendiente: new Set(), entregasPorFamilia: null, familiasSinLeer: new Set(), personaPedida: null, ...over,
 });
 const filtros = (over: Partial<Filtros> = {}): Filtros => ({ ...FILTROS_VACIOS, ...over });
 
@@ -282,9 +282,9 @@ describe("pasaFiltros", () => {
     expect(pasaFiltros(t, filtros({ vigencia: "activas" }), ctx())).toBe(false);
   });
 
-  it("las personas ya liquidadas se ocultan salvo que se pidan", () => {
-    expect(pasaFiltros(e, filtros(), ctx({ liquidadas: new Set(["p1"]) }))).toBe(false);
-    expect(pasaFiltros(e, filtros({ liquidadas: true }), ctx({ liquidadas: new Set(["p1"]) }))).toBe(true);
+  it("quienes ya no están en CAYLA se ocultan salvo que se pidan", () => {
+    expect(pasaFiltros(e, filtros(), ctx({ cesadas: new Set(["p1"]) }))).toBe(false);
+    expect(pasaFiltros(e, filtros({ cesadas: true }), ctx({ cesadas: new Set(["p1"]) }))).toBe(true);
   });
 
   it("?persona= manda sobre todos los demás filtros", () => {
@@ -533,11 +533,11 @@ describe("lo que espera revisión no se esconde por un valor que nadie eligió",
     expect(pasaFiltros(terminado, filtros({ vigencia: "activas" }), ctx())).toBe(false); // sin nada que revisar, sí se oculta
   });
 
-  it("una persona ya liquidada con una constancia por revisar también sale", () => {
-    const c = ctx({ familiasConPendiente: new Set(["f1"]), liquidadas: new Set(["p1"]) });
+  it("alguien que ya no está en CAYLA con una constancia por revisar también sale", () => {
+    const c = ctx({ familiasConPendiente: new Set(["f1"]), cesadas: new Set(["p1"]) });
     const vigente = agruparEstudios([sit()])[0];
     expect(pasaFiltros(vigente, filtros(), c)).toBe(true);
-    expect(pasaFiltros(vigente, filtros(), ctx({ liquidadas: new Set(["p1"]) }))).toBe(false);
+    expect(pasaFiltros(vigente, filtros(), ctx({ cesadas: new Set(["p1"]) }))).toBe(false);
   });
 
   it("pero si quien mira ELIGE «terminados», se respeta lo que eligió", () => {
@@ -560,5 +560,40 @@ describe("un estudio cuyas constancias no se pudieron leer nunca se esconde", ()
     expect(pasaFiltros(e, filtros({ mes: "2026-09" }), sinLeer)).toBe(true);
     // Leído y de verdad sin constancias ese mes: ahí sí se queda fuera.
     expect(pasaFiltros(e, filtros({ mes: "2026-09" }), ctx({ entregasPorFamilia: mapa }))).toBe(false);
+  });
+});
+
+describe("estudiosDeLaPestana: quien ya no está en CAYLA (2026-11-28)", () => {
+  // p1 sigue; p2 cesó (un estudio terminado, sin nada por revisar); p3 cesó y dejó una constancia esperando.
+  const estudios = agruparEstudios([
+    sit(),
+    sit({ familia_id: "f2", asignacion_id: "a2", persona_id: "p2", persona: "Quien se fue", vigencia: "terminada", estado_constancia: "sin_calendario" }),
+    sit({ familia_id: "f3", asignacion_id: "a3", persona_id: "p3", persona: "Se fue y espera", estado_constancia: "pendiente_revision" }),
+  ]);
+  const c = ctx({ cesadas: new Set(["p2", "p3"]), familiasConPendiente: new Set(["f3"]) });
+  const quienes = (f: Partial<Filtros>) => estudiosDeLaPestana(estudios, filtros(f), c).map((e) => e.persona_id).sort();
+
+  it("«Solicitaron», la que se abre, ya no trae a quien se fue — salvo con una constancia por revisar", () => {
+    expect(FILTROS_VACIOS.grupo).toBe("solicitaron");
+    expect(quienes({})).toEqual(["p1", "p3"]);
+  });
+
+  it("«Todos» es todos, sin excepción (Felipe, 2026-10-17)", () => {
+    expect(quienes({ grupo: null })).toEqual(["p1", "p2", "p3"]);
+  });
+
+  it("la casilla de Filtros los vuelve a traer en cualquier pestaña", () => {
+    expect(quienes({ cesadas: true })).toEqual(["p1", "p2", "p3"]);
+  });
+
+  it("las demás pestañas siguen filtrando por su grupo, sin quien se fue", () => {
+    expect(quienes({ grupo: "por_completar" })).toEqual([]);
+    expect(quienes({ grupo: "por_completar", cesadas: true })).toEqual(["p2"]);
+  });
+
+  it("la casilla viaja en el enlace, y un enlace viejo con «liquidadas» no la enciende", () => {
+    expect(filtrosAUrl(filtros({ cesadas: true }))).toContain("cesadas=1");
+    expect(filtrosDeUrl(new URLSearchParams("cesadas=1")).cesadas).toBe(true);
+    expect(filtrosDeUrl(new URLSearchParams("liquidadas=1")).cesadas).toBe(false);
   });
 });
