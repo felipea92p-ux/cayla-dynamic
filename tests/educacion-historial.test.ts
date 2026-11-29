@@ -45,6 +45,17 @@ describe("decirHecho · el apoyo", () => {
     expect(decirHecho(x, "do").detalle).toContain("Dejó de estudiar");
     expect(decirHecho(x, "ella").detalle).not.toContain("Dejó de estudiar");
   });
+  it("una anulación (0625) se dice como tal y ella SÍ lee el motivo, como en un rechazo", () => {
+    const x = h({ campo: "educacion_anulacion", valor_nuevo: "anulada", motivo: "El apoyo ya no es válido" });
+    expect(decirHecho(x, "do")).toMatchObject({ titulo: "Apoyo anulado", tono: "alerta" });
+    expect(decirHecho(x, "ella").titulo).toBe("Se anuló tu apoyo");
+    expect(decirHecho(x, "ella").detalle).toContain("El apoyo ya no es válido");
+    expect(decirHecho(x, "do").detalle).toContain("No se paga nada de lo que faltaba");
+  });
+  it("una anulación que corta en lo pagado dice hasta cuándo se pagó", () => {
+    const x = h({ campo: "educacion_anulacion", valor_nuevo: "cortada al 2026-10-28", motivo: "Dejó el curso" });
+    expect(decirHecho(x, "do").detalle).toContain("Se paga hasta el 28/10/2026");
+  });
   it("un campo que no se conoce se dice igual, con su valor: no se esconde", () => {
     expect(decirHecho(h({ campo: "educacion_algo_nuevo", valor_nuevo: "x" }), "do")).toMatchObject({ titulo: "Cambio en Educación", detalle: "x" });
   });

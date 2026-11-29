@@ -129,6 +129,10 @@ export function decirHecho(h: HechoEducacion, vista: "do" | "ella"): HechoDicho 
     case "educacion_cierre":
       return { tipo: "apoyo", tono: "neutral", titulo: ella ? "Se cerró tu apoyo" : "Apoyo cerrado",
         detalle: `Último día: ${fechasLegibles(vn)}${!ella && h.motivo ? ` · «${h.motivo}»` : ""}` };
+    case "educacion_anulacion":
+      // 0625: anulada entera o cortada en el último día pagado. El motivo lo lee también la integrante.
+      return { tipo: "apoyo", tono: "alerta", titulo: ella ? "Se anuló tu apoyo" : "Apoyo anulado",
+        detalle: `${vn === "anulada" ? "No se paga nada de lo que faltaba" : `Se paga hasta el ${fechasLegibles(vn.replace(/^cortada al /, ""))}`}${h.motivo ? ` · «${h.motivo}»` : ""}` };
     case "educacion_cierre_por_cese":
       return { tipo: "apoyo", tono: "neutral", titulo: "Apoyos cerrados por cese", detalle: fechasLegibles(vn) };
   }

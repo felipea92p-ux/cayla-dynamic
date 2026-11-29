@@ -98,6 +98,19 @@ export interface Entrega {
 }
 
 /** Una fila de `fn_educacion_aprobadas_del_periodo` (0525): lo aprobado en un ciclo. */
+/** Lo que pasaría al anular un estudio, antes de confirmar (`fn_educacion_anular_efecto`, 0625). */
+export interface EfectoAnulacion {
+  /** false: el estudio ya terminó dentro de periodos pagados y no queda nada por anular. */
+  se_puede: boolean;
+  /** Vigencias que se anulan enteras: nunca llegaron a un periodo pagado. */
+  anula: number;
+  /** Vigencias que se cortan en el último día pagado. */
+  corta: number;
+  /** Ese último día pagado, si se corta alguna. */
+  corte: string | null;
+  mensaje: string;
+}
+
 export interface AprobadaDelCiclo {
   entrega_id: string;
   familia_id: string;
