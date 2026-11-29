@@ -115,6 +115,17 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-11-28-educacion-sin-quienes-ya-no-estan",
+    fecha: "2026-11-28",
+    titulo: "Educación ya no muestra a quienes se fueron",
+    queMejoro:
+      "Al abrir Educación ya no aparecen los estudios de quienes ya no están en CAYLA: la lista queda solo con el " +
+      "equipo de hoy. Si alguien que se fue dejó una constancia esperando revisión, esa sí sigue apareciendo.\n\n" +
+      "Para verlos de nuevo, elige la pestaña «Todos» o marca «Incluir a quienes ya no están en CAYLA» en Filtros. " +
+      "La descarga del cuadro y del ZIP los sigue incluyendo, como antes.",
+    audiencia: "do",
+  },
+  {
     id: "2026-11-27-asistencia-sin-datos-amontonados",
     fecha: "2026-11-27",
     titulo: "Asistencia se lee más clara",

@@ -25,7 +25,7 @@ import {
 import {
   CLAVES_DE_URL, FILTROS_VACIOS, MESES_INICIALES, agruparEstudios, conteoTarjetas, entregaPasaFiltros,
   entregasDeEstudio, familiasDe, filtrosAUrl, filtrosDeUrl, finTrasUnPaso, mesesConDatosDeLaVentana, mesesDeLaLinea,
-  mesLargo, montoMensual, pasaFiltros, resumenPorSede, sedesDe, ventanaParaFiltros, mesDe,
+  estudiosDeLaPestana, mesLargo, montoMensual, pasaFiltros, resumenPorSede, sedesDe, ventanaParaFiltros, mesDe,
   type CoberturaMes, type ContextoDeFiltros, type Estudio, type Filtros,
 } from "@/lib/admin/educacion-meses";
 import { formularioDeCalendario, mesesQueCuenta, resumenDelPanel, ultimaAprobada } from "@/lib/admin/educacion-panel";
@@ -161,7 +161,7 @@ function EducacionContenido() {
   const [historialSolicitudes, setHistorialSolicitudes] = useState<SolicitudHistorial[] | null>(null);
   const [cargandoHistorialSol, setCargandoHistorialSol] = useState(false);
   const [asignaciones, setAsignaciones] = useState<Map<string, Asignacion>>(new Map());
-  const [liquidadas, setLiquidadas] = useState<Set<string>>(new Set());
+  const [cesadas, setCesadas] = useState<Set<string>>(new Set());
   const [candidatos, setCandidatos] = useState<Candidato[]>([]);
   const [limite, setLimite] = useState(LIMITE_RESPALDO);
   const [config, setConfig] = useState({ texto: "", plazo: 5, avisoColab: 7, avisoDo: 7 });
@@ -255,9 +255,12 @@ function EducacionContenido() {
     setSolicitudesPendientes((solPend.data ?? []) satisfies SolicitudPendiente[]);
     setAsignaciones(new Map(((lista.data ?? []) as unknown as Asignacion[]).map((a) => [a.id, a])));
     setCandidatos((cands.data ?? []) satisfies Candidato[]);
-    // Quién ya se liquidó (0421/0422): se ocultan por defecto. Si falla, no se oculta a nadie.
-    setLiquidadas(new Set(((pf.data ?? []) as unknown as { persona_id: string; liquidada: boolean }[])
-      .filter((f) => f.liquidada).map((f) => f.persona_id)));
+    // Quién ya no está en CAYLA: tiene fecha de cese (0086: esa fecha y el estado `inactivo` van juntos).
+    // Se ocultan por defecto. Antes se miraba `liquidada` (0421), y quien cesó sin liquidación pagada —una
+    // practicante, o alguien a quien todavía no se le paga— seguía apareciendo meses después. Aquí no tiene
+    // trabajo pendiente: una constancia suya por revisar sale igual. Si falla, no se oculta a nadie.
+    setCesadas(new Set(((pf.data ?? []) as unknown as { persona_id: string; fecha_cese: string | null }[])
+      .filter((f) => f.fecha_cese !== null).map((f) => f.persona_id)));
     const l = (lim.data as { limite_bytes: number; tipos: string[] }[] | null)?.[0];
     if (l) setLimite({ bytes: Number(l.limite_bytes), tipos: l.tipos.join(",") });
     const c = new Map(((cfg.data ?? []) as { clave: string; valor: unknown }[]).map((x) => [x.clave, x.valor]));
@@ -352,8 +355,8 @@ function EducacionContenido() {
   );
   const filtrosConSusMeses = !rangoFiltros || constancias.rangoListo(rangoFiltros);
   const ctx = useMemo<ContextoDeFiltros>(
-    () => ({ liquidadas, familiasConPendiente, entregasPorFamilia: filtrosConSusMeses ? entregasPorFamilia : null, familiasSinLeer: NINGUNA, personaPedida }),
-    [liquidadas, familiasConPendiente, entregasPorFamilia, filtrosConSusMeses, personaPedida],
+    () => ({ cesadas, familiasConPendiente, entregasPorFamilia: filtrosConSusMeses ? entregasPorFamilia : null, familiasSinLeer: NINGUNA, personaPedida }),
+    [cesadas, familiasConPendiente, entregasPorFamilia, filtrosConSusMeses, personaPedida],
   );
   const cargandoConstancias = !filtrosConSusMeses && situaciones.length > 0;
 
@@ -371,16 +374,11 @@ function EducacionContenido() {
   const delAlcance = estudios.filter((e) => pasaFiltros(e, filtros, ctx, ["tarjeta", "grupo"]));
   const conteo = conteoTarjetas(delAlcance, familiasConPendiente);
   const deLaBusqueda = estudios.filter((e) => pasaFiltros(e, filtros, ctx, ["grupo"]));
-  // «TODOS» ES TODOS, SIN EXCEPCIÓN (Felipe, 2026-10-17): también los estudios de personas ya
-  // liquidadas, que las demás pastillas dejan fuera por defecto, y al final quienes no pidieron
-  // educación. «Estado del apoyo» ya arranca en «Todos»; si alguien lo cambia, se respeta.
-  // «Solicitaron» (la vista por defecto) muestra esos mismos estudios, sin quienes nunca pidieron.
+  // «Todos» trae también a quienes ya no están en CAYLA, y al final a quienes no pidieron educación;
+  // las demás pestañas —«Solicitaron» incluida— los dejan fuera (`estudiosDeLaPestana` dice por qué).
   const todos = filtros.grupo === null;
-  const todosLosEstudios = todos || filtros.grupo === "solicitaron";
-  const filtrosDeTodos: Filtros = { ...filtros, liquidadas: true };
-  const deTodos = estudios.filter((e) => pasaFiltros(e, filtrosDeTodos, ctx, ["grupo"]));
-  const visibles = todosLosEstudios ? deTodos
-    : deLaBusqueda.filter((e) => filtros.grupo === "sin_solicitar" || grupoDeEstudio(e) === filtros.grupo);
+  const deTodos = estudiosDeLaPestana(estudios, { ...filtros, grupo: null }, ctx);
+  const visibles = estudiosDeLaPestana(estudios, filtros, ctx);
 
   const sedesConConteo = useMemo(() => {
     const sinSede = estudios.filter((e) => pasaFiltros(e, filtros, ctx, ["sede"]));
@@ -388,10 +386,10 @@ function EducacionContenido() {
   }, [estudios, filtros, ctx, sedes]);
 
   // Quién no pidió nada: personas activas sin estudio ni solicitud por revisar.
-  const sinSolicitar = personasSinSolicitar(candidatos, situaciones, solicitudesPendientes, liquidadas, todos || filtros.liquidadas)
+  const sinSolicitar = personasSinSolicitar(candidatos, situaciones, solicitudesPendientes)
     .filter((c) => (!filtros.sede || c.sede === filtros.sede) && (!filtros.buscar.trim() || c.persona.toLowerCase().includes(filtros.buscar.trim().toLowerCase())));
   const conteoGrupo: Record<GrupoEducacion, number> = {
-    solicitaron: deTodos.length, al_dia: 0, por_revisar: 0, por_completar: 0, en_falta: 0, sin_solicitar: sinSolicitar.length,
+    solicitaron: estudiosDeLaPestana(estudios, { ...filtros, grupo: "solicitaron" }, ctx).length, al_dia: 0, por_revisar: 0, por_completar: 0, en_falta: 0, sin_solicitar: sinSolicitar.length,
   };
   for (const e of deLaBusqueda) conteoGrupo[grupoDeEstudio(e)] += 1;
   const niveles = useMemo(() => nivelesDeApoyo(candidatos), [candidatos]);
@@ -635,14 +633,14 @@ function EducacionContenido() {
   // traen las que pide la descarga: los meses del filtro, o toda la historia si no hay fecha puesta.
   //
   // PERO «lo que se ve» NO incluye lo que la pantalla esconde POR DEFECTO: los apoyos terminados
-  // («vigentes y por empezar») y las personas ya liquidadas. Eso no lo eligió nadie, y un expediente
+  // («vigentes y por empezar») y quienes ya no están en CAYLA. Eso no lo eligió nadie, y un expediente
   // de julio sin quien terminó el 31/07 es justo el expediente incompleto que no se nota. Tampoco
   // cuentan la pestaña ni la tarjeta que hayan quedado puestas: son una forma de mirar, no un recorte.
   // Si quien descarga ELIGIÓ «terminados» o «todos», eso sí se respeta.
   // Llevan datos personales: no se suben a git ni se reenvían.
-  const incluyeOcultos = filtros.vigencia === "activas" || !filtros.liquidadas;
+  const incluyeOcultos = filtros.vigencia === "activas" || !filtros.cesadas;
   function estudiosParaAuditoria(porFamilia: ReadonlyMap<string, EntregaDeFamilia[]>): Estudio[] {
-    const f: Filtros = { ...filtros, vigencia: filtros.vigencia === "activas" ? "todas" : filtros.vigencia, liquidadas: true };
+    const f: Filtros = { ...filtros, vigencia: filtros.vigencia === "activas" ? "todas" : filtros.vigencia, cesadas: true };
     const conTodas: ContextoDeFiltros = { ...ctx, entregasPorFamilia: porFamilia };
     return estudios.filter((e) => pasaFiltros(e, f, conTodas, ["tarjeta", "grupo"]));
   }
@@ -718,7 +716,7 @@ function EducacionContenido() {
       const lista = estudiosParaAuditoria(porFamilia);
       const { filas } = armarAuditoria(lista, porFamilia);
       descargarCsv(`educacion-constancias-${hoy}.csv`, generarCsv(filas, COLUMNAS_AUDITORIA));
-      avisar("ok", `Cuadro descargado: ${filas.length} filas de ${lista.length} estudios${incluyeOcultos ? ", incluidos los apoyos terminados y las personas liquidadas" : ""}.`);
+      avisar("ok", `Cuadro descargado: ${filas.length} filas de ${lista.length} estudios${incluyeOcultos ? ", incluidos los apoyos terminados y quienes ya no están en CAYLA" : ""}.`);
     } finally {
       setDescargando(false);
     }
@@ -739,7 +737,7 @@ function EducacionContenido() {
       if (!r.ok) { avisar("error", `No se armó el ZIP: ${r.error}.`); return; }
       const cuando = filtros.mes || `${filtros.desde || "inicio"}_a_${filtros.hasta || hoy}`;
       descargarBlob(nombreLegible(`Educación ${filtros.sede || "todas las sedes"} ${cuando}`) + ".zip", r.blob);
-      avisar("ok", `ZIP listo: ${archivos.length} archivo${archivos.length === 1 ? "" : "s"} de ${lista.length} estudios y su índice${incluyeOcultos ? "; incluye apoyos terminados y personas liquidadas" : ""}.`);
+      avisar("ok", `ZIP listo: ${archivos.length} archivo${archivos.length === 1 ? "" : "s"} de ${lista.length} estudios y su índice${incluyeOcultos ? "; incluye apoyos terminados y a quienes ya no están en CAYLA" : ""}.`);
     } catch {
       avisar("error", "No se armó el ZIP: algo falló al juntar los archivos. Prueba con menos meses o con una sola sede.");
     } finally {

@@ -100,20 +100,23 @@ export interface PersonaActiva {
 /**
  * Las personas activas que no tienen ningún estudio —de ningún tiempo: quien ya
  * terminó el suyo pidió, y no es «sin solicitar»— ni una solicitud por revisar.
- * Las ya liquidadas salen salvo que se pida verlas.
+ *
+ * Quien ya no está en CAYLA nunca llega aquí: `activas` sale de
+ * `fn_educacion_candidatos`, que solo trae `estado = 'activo'`. Hasta el
+ * 2026-11-28 esta función además descartaba a las liquidadas, y esa rama no
+ * podía dispararse nunca —liquidada exige fecha de cese, y fecha de cese exige
+ * estar inactiva (0086)—; se quitó en vez de traducirla a «cesadas».
  */
 export function personasSinSolicitar(
   activas: PersonaActiva[],
   estudios: { persona_id: string }[],
   solicitudesPendientes: { persona_id: string }[],
-  liquidadas: Set<string>,
-  incluirLiquidadas: boolean,
 ): PersonaActiva[] {
   const conAlgo = new Set<string>([
     ...estudios.map((e) => e.persona_id),
     ...solicitudesPendientes.map((s) => s.persona_id),
   ]);
-  return activas.filter((p) => !conAlgo.has(p.persona_id) && (incluirLiquidadas || !liquidadas.has(p.persona_id)));
+  return activas.filter((p) => !conAlgo.has(p.persona_id));
 }
 
 export interface NivelDeApoyo {
