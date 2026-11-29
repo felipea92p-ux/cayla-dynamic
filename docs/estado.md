@@ -1123,7 +1123,7 @@ practicante con subvención bajo la RMV sin convenio firmado → **PARA**. Prueb
 
 **Lo que hay que saber ANTES de pegar la 0573.** Rige con los horarios que haya ese día, y con base 30 cada hora vale 1.5 veces lo
 que valía. Un horario de 25.5 h/sem pasa de ≈ S/ 689 a S/ 1 045.50; uno de 17 h (11:20–18:00 con 1 h de almuerzo, 3 días) paga
-S/ 697; uno de 45 h/sem llega al tope. **Conviene ajustar los horarios ANTES de pegarla**, o el primer periodo sale más caro. Abierto para el laboralista: el feriado del practicante (art. 42.4) y si pagar por
+S/ 697; uno de 45 h/sem llega al tope. **Conviene ajustar los horarios ANTES de pegarla**, o el primer periodo sale más caro. Abierto para el laboralista: ~~el feriado del practicante (art. 42.4)~~ —cerrado por la 0625 (2026-11-28): el inciso lo dice sin condición y se paga con el prorrateo de planilla desde el 29-nov— y si pagar por
 horas marcadas cumple el art. 45. Y Felipe pausó la sesión de la tarjeta vieja «Migración: pago fijo proporcional del preprofesional»
 (diseño anterior, valores fijos en la función): no debe retomarse.
 
