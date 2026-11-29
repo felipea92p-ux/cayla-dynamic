@@ -17,7 +17,8 @@
 --   5. 17 h a la semana → 29.04;
 --   6. practicante sin modalidad → como planilla: 27.85;
 --   7. planilla, igual que antes (29.43), y RxH en cero;
---   8. un feriado anterior al 2026-11-29 no se le paga; uno posterior, sí.
+--   8. un feriado de un periodo ya cerrado (8-oct-2026) no se le paga; uno
+--      posterior, sí. (Hasta la 0626 el corte era el 29-nov; ver la prueba 511.)
 -- ============================================================================
 begin;
 select plan(14);
@@ -27,7 +28,7 @@ insert into sedes (id, codigo, nombre, activa) values
 
 insert into feriados (fecha, nombre) values ('2030-03-13', 'Feriado de laboratorio 510')
 on conflict do nothing;
-insert into feriados (fecha, nombre) values ('2026-11-01', 'Todos los Santos (lab 510)')
+insert into feriados (fecha, nombre) values ('2026-10-08', 'Combate de Angamos (lab 510)')
 on conflict do nothing;
 insert into feriados (fecha, nombre) values ('2026-12-08', 'Inmaculada Concepción (lab 510)')
 on conflict do nothing;
@@ -125,8 +126,8 @@ select is((fn_feriado_devengado_nucleo('00000000-0000-0000-0000-000000510001', '
   'El detalle del feriado dice 4.75 h (5 × 114/120)');
 
 -- 8 · Desde cuándo
-select is((fn_feriado_devengado_nucleo('00000000-0000-0000-0000-000000510009', '2026-10-29', '2026-11-28', 31) ->> 'monto')::numeric,
-  0::numeric, 'El feriado del 1-nov-2026 no se le paga: rige desde el 29-nov');
+select is((fn_feriado_devengado_nucleo('00000000-0000-0000-0000-000000510009', '2026-09-29', '2026-10-28', 30) ->> 'monto')::numeric,
+  0::numeric, 'El feriado del 8-oct-2026 no se le paga: ese periodo ya se cerró (corte 0626: 29-oct)');
 select ok((fn_feriado_devengado_nucleo('00000000-0000-0000-0000-000000510009', '2026-11-29', '2026-12-28', 30) ->> 'monto')::numeric > 0,
   'El del 8-dic-2026 sí');
 select is((fn_feriado_devengado_nucleo('00000000-0000-0000-0000-000000510009', '2026-11-29', '2026-12-28', 30) ->> 'sobretasa')::numeric,
