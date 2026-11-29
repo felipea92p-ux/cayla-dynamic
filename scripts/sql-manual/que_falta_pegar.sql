@@ -480,7 +480,8 @@ with repo(numero, nombre, nunca) as (values
     (622, 'la_boleta_muestra_lo_ya_depositado', false),
     (623, 'el_organigrama_vive_en_el_sistema', false),
     (624, 'el_organigrama_marca_una_especialidad_en_comun', false),
-    (625, 'el_practicante_cobra_sus_feriados_subvencionados', false)
+    (625, 'el_practicante_cobra_sus_feriados_subvencionados', false),
+    (626, 'el_feriado_del_practicante_se_paga_desde_el_periodo_abierto', false)
 ),
 diff as (
   -- `falta` NO incluye las que nunca se van a aplicar: esas se explican aparte
