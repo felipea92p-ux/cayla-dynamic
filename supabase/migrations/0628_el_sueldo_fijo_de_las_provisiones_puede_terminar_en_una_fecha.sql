@@ -16,9 +16,9 @@
 --   El 2026-11-30 pidió cobrar por horas desde el periodo de noviembre, igual
 --   que el resto, SIN tocar lo ya devengado. Con un solo sí o no eso es
 --   imposible: apagarlo pasa el sueldo a horas (bien) y además reescribe hacia
---   atrás todo lo devengado desde 2020 (mal: vacaciones 657.02 → 269.27, y la
---   CTS de mayo, la grati de julio y la CTS de noviembre aparecen «pagadas de
---   más»). Esta columna separa los dos trabajos: `sueldo_fijo` sigue diciendo
+--   atrás todo lo devengado desde su ingreso (mal: la reserva de vacaciones
+--   baja, y la CTS y la gratificación ya pagadas aparecen «pagadas de más»).
+--   Esta columna separa los dos trabajos: `sueldo_fijo` sigue diciendo
 --   cómo se paga el mes; `provision_fija_hasta` dice hasta cuándo se provisiona
 --   como fijo.
 --
