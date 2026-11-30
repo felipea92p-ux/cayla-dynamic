@@ -110,6 +110,12 @@ select ok(
       and tipo = 'salida_final' and timestamp_marca::date = '2026-05-11'),
   'y de verdad quedó anulada — no fue un lives_ok sobre una excepción silenciada');
 
+-- 0629 · Anulada su salida, el 11/05 de RxH quedó sin salida, y desde la 0629
+-- un día sin salida frena pagar el grupo (lo pagaría en cero). Se le registra
+-- la salida corregida, que es lo que haría una líder después de anular.
+insert into marcajes (client_uuid, persona_id, sede_id, tipo, timestamp_marca) values
+  (gen_random_uuid(), '00000000-0000-0000-0000-000000000263', '00000000-0000-0000-0000-000000000260', 'salida_final',  '2026-05-11T17:30:00-05:00');
+
 
 -- ── 6-8 · Se paga RxH también: ahí sí se completa el periodo ───────────────
 select lives_ok(
