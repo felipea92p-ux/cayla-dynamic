@@ -483,7 +483,8 @@ with repo(numero, nombre, nunca) as (values
     (625, 'el_practicante_cobra_sus_feriados_subvencionados', false),
     (626, 'el_feriado_del_practicante_se_paga_desde_el_periodo_abierto', false),
     (627, 'una_asignacion_de_educacion_anulada_no_se_paga', false),
-    (628, 'el_sueldo_fijo_de_las_provisiones_puede_terminar_en_una_fecha', false)
+    (628, 'el_sueldo_fijo_de_las_provisiones_puede_terminar_en_una_fecha', false),
+    (629, 'un_dia_sin_salida_tampoco_cierra_el_mes', false)
 ),
 diff as (
   -- `falta` NO incluye las que nunca se van a aplicar: esas se explican aparte
@@ -793,29 +794,31 @@ plata(etiqueta, funcion, estado, orden) as (
   union all
   select 'PLATA', 'fn_planilla_congelar', coalesce((
            select string_agg(case md5(p.prosrc)
-             when '3e581b656db64e9d3e55c4d404836441' then '✓   al día (0476)'
-             when 'e12ef7d2fddff5b26cf339e0a5eb81ce' then '✓   al día (0476, pegada sin comentarios)'
-             when 'bb6f77c44573275aff389960ca109dc5' then '✓   al día (0476, pegada desde Windows)'
-             when 'dd9fc21c9df58e77bc1b0e4b638c3306' then '✓   al día (0476, desde Windows y sin comentarios)'
-             when '93e3ea7dc0e661b90f7dc2ebb8b5f59c' then '✗   0476 con los acentos rotos — vuelve a pegarla'
-             when '7a66a410278e86724092adf360904535' then '❌  se quedó en la 0323 — la vigente es la 0476'
-             when '331e95a0eef8131185dfaff61987082e' then '❌  se quedó en la 0323 — la vigente es la 0476'
-             when '645667b844f2e977534fbad6829632c5' then '❌  se quedó en la 0284 — la vigente es la 0476'
-             when '28aedd342f7cc05fa05347a7909d6596' then '❌  se quedó en la 0284 — la vigente es la 0476'
-             when '1692771a95d4fe46d1d01d7005b37728' then '❌  se quedó en la 0280 — la vigente es la 0476'
-             when '63364f40980570e732b03374d04428cc' then '❌  se quedó en la 0280 — la vigente es la 0476'
-             when '998f5305129d865719e531fd9c0d957f' then '❌  se quedó en la 0244 — la vigente es la 0476'
-             when '42d59bddd0d28090c32178c38ecb287b' then '❌  se quedó en la 0244 — la vigente es la 0476'
-             when 'e7e8058baf4eaef7b832c089c7c47fbd' then '❌  se quedó en la 0243 — la vigente es la 0476'
-             when '9504720348bfa5234384012989fb569a' then '❌  se quedó en la 0243 — la vigente es la 0476'
-             when 'af7956b5b84122c148196ff6a559adda' then '❌  se quedó en la 0201 — la vigente es la 0476'
-             when '1cc68dc56acb76a68f3c6ce4cea9b82a' then '❌  se quedó en la 0201 — la vigente es la 0476'
-             when '8c07866249e413c2b76bb7f5a75b47da' then '❌  se quedó en la 0134 — la vigente es la 0476'
-             when '1c6297943a4725112e48982c4c9ee285' then '❌  se quedó en la 0134 — la vigente es la 0476'
-             when '1b916cb6ba3643297fe75e6b1c3a24d1' then '❌  se quedó en la 0127 — la vigente es la 0476'
-             when 'd73fcd77d90d6909fedc1ef55a14c318' then '❌  se quedó en la 0127 — la vigente es la 0476'
-             when '3ef6a55f0b4d70ebc4f9cb7572d4a939' then '❌  se quedó en la 0096 — la vigente es la 0476'
-             when 'b1f1c38057e2417d581e2506818527a4' then '❌  se quedó en la 0096 — la vigente es la 0476'
+             when 'd0aaa85ac134afe20557a403b0933881' then '✓   al día (0629)'
+             when '1c942384b81a6364906bae1f22ce7992' then '✓   al día (0629, pegada sin comentarios)'
+             when 'cd19d7cbb5f73d429ed874deff3cfe54' then '✓   al día (0629, pegada desde Windows)'
+             when 'c95ffc77e61ffbfc0b375ad892dc365f' then '✓   al día (0629, desde Windows y sin comentarios)'
+             when '99f2c5dac7e214703ea7f764949dd18c' then '✗   0629 con los acentos rotos — vuelve a pegarla'
+             when '3e581b656db64e9d3e55c4d404836441' then '❌  se quedó en la 0476 — la vigente es la 0629'
+             when 'e12ef7d2fddff5b26cf339e0a5eb81ce' then '❌  se quedó en la 0476 — la vigente es la 0629'
+             when '7a66a410278e86724092adf360904535' then '❌  se quedó en la 0323 — la vigente es la 0629'
+             when '331e95a0eef8131185dfaff61987082e' then '❌  se quedó en la 0323 — la vigente es la 0629'
+             when '645667b844f2e977534fbad6829632c5' then '❌  se quedó en la 0284 — la vigente es la 0629'
+             when '28aedd342f7cc05fa05347a7909d6596' then '❌  se quedó en la 0284 — la vigente es la 0629'
+             when '1692771a95d4fe46d1d01d7005b37728' then '❌  se quedó en la 0280 — la vigente es la 0629'
+             when '63364f40980570e732b03374d04428cc' then '❌  se quedó en la 0280 — la vigente es la 0629'
+             when '998f5305129d865719e531fd9c0d957f' then '❌  se quedó en la 0244 — la vigente es la 0629'
+             when '42d59bddd0d28090c32178c38ecb287b' then '❌  se quedó en la 0244 — la vigente es la 0629'
+             when 'e7e8058baf4eaef7b832c089c7c47fbd' then '❌  se quedó en la 0243 — la vigente es la 0629'
+             when '9504720348bfa5234384012989fb569a' then '❌  se quedó en la 0243 — la vigente es la 0629'
+             when 'af7956b5b84122c148196ff6a559adda' then '❌  se quedó en la 0201 — la vigente es la 0629'
+             when '1cc68dc56acb76a68f3c6ce4cea9b82a' then '❌  se quedó en la 0201 — la vigente es la 0629'
+             when '8c07866249e413c2b76bb7f5a75b47da' then '❌  se quedó en la 0134 — la vigente es la 0629'
+             when '1c6297943a4725112e48982c4c9ee285' then '❌  se quedó en la 0134 — la vigente es la 0629'
+             when '1b916cb6ba3643297fe75e6b1c3a24d1' then '❌  se quedó en la 0127 — la vigente es la 0629'
+             when 'd73fcd77d90d6909fedc1ef55a14c318' then '❌  se quedó en la 0127 — la vigente es la 0629'
+             when '3ef6a55f0b4d70ebc4f9cb7572d4a939' then '❌  se quedó en la 0096 — la vigente es la 0629'
+             when 'b1f1c38057e2417d581e2506818527a4' then '❌  se quedó en la 0096 — la vigente es la 0629'
              else '⚠   md5 sin catalogar: ' || left(md5(p.prosrc), 8) || ' — mídela con ./scripts/donde-vive.sh fn_planilla_congelar'
            end, ' · ')
            from pg_proc p join pg_namespace n on n.oid = p.pronamespace
