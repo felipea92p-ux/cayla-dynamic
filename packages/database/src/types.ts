@@ -4967,6 +4967,7 @@ export type Database = {
           personal_direccion: boolean
           pin_hash: string
           practicante_modalidad: string | null
+          provision_fija_hasta: string | null
           prueba_pactada_dias: number | null
           regimen_pension: string | null
           retencion_4ta: string | null
@@ -5013,6 +5014,7 @@ export type Database = {
           personal_direccion?: boolean
           pin_hash: string
           practicante_modalidad?: string | null
+          provision_fija_hasta?: string | null
           prueba_pactada_dias?: number | null
           regimen_pension?: string | null
           retencion_4ta?: string | null
@@ -5059,6 +5061,7 @@ export type Database = {
           personal_direccion?: boolean
           pin_hash?: string
           practicante_modalidad?: string | null
+          provision_fija_hasta?: string | null
           prueba_pactada_dias?: number | null
           regimen_pension?: string | null
           retencion_4ta?: string | null
