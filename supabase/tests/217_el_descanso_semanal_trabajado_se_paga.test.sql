@@ -96,6 +96,12 @@ select 'd0217000-0000-0000-0000-000000000007', date '2026-08-01' + g, 8 from gen
 insert into jornadas (persona_id, fecha, horas_trabajadas)
 select 'd0217000-0000-0000-0000-000000000008', date '2026-07-10' + g, 8 from generate_series(0,6) g;
 
+-- 0629 · Una jornada insertada a mano nace `abierta` (el default de la tabla),
+-- aunque traiga sus horas. En la realidad un día con horas ya tiene salida, y
+-- desde la 0629 un día abierto frena el cierre (la aserción 10 congela). Se
+-- cierran para que el escenario sea uno que el sistema puede producir.
+update jornadas set estado = 'cerrada' where persona_id::text like 'd0217000%';
+
 select set_config('request.jwt.claim.sub', 'aaaaaaaa-2170-0000-0000-00000000aaaa', true);
 
 create temporary table calc_217 on commit drop as

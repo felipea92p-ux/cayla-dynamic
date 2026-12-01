@@ -115,6 +115,19 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-11-30-planilla-no-cierra-con-un-dia-sin-salida",
+    fecha: "2026-11-30",
+    titulo: "La planilla no se cierra con un día sin salida",
+    queMejoro:
+      "Al marcar un grupo de Planilla como pagado, el sistema ahora se detiene si alguien de ese grupo tiene, dentro " +
+      "del periodo, un día con entrada y sin salida. Te dice quién y qué día. Antes ese día se pagaba en cero sin " +
+      "avisar.\n\n" +
+      "Vale también para el último día del periodo. Si la persona sigue en su turno, espera a que marque su salida. " +
+      "Si se le olvidó, el sistema la pone unas horas después de su hora de salida y queda para confirmar en " +
+      "Correcciones. Si ya se fue, registra su salida en Correcciones. Después vuelve a cerrar.",
+    audiencia: "do",
+  },
+  {
     id: "2026-11-28-educacion-sin-quienes-ya-no-estan",
     fecha: "2026-11-28",
     titulo: "Educación ya no muestra a quienes se fueron",

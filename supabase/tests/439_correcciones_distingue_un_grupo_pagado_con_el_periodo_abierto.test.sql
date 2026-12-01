@@ -76,7 +76,16 @@ select fn_registrar_marcaje('00000000-0000-0000-0000-000000043902', 'entrada'::t
 
 -- ── Se paga SOLO planilla, a mitad del periodo ──────────────────────────────
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000043909', true);
+-- 0629 · Desde la 0629 este pago ya no pasa: hay un día con entrada y sin
+-- salida, y el freno se niega a pagarlo en cero. Es justo lo que evita que el
+-- incidente vuelva a ocurrir. Esta prueba defiende la REPARACIÓN del estado que
+-- el incidente dejó (anterior a la 0629), así que lo reproduce escondiendo esos
+-- días del freno solo durante el pago y devolviéndolos después tal como estaban.
+create temporary table abiertas_0629 on commit drop as
+  select id, estado from jornadas where estado in ('abierta', 'en_pausa');
+update jornadas set estado = 'cerrada' where id in (select id from abiertas_0629);
 select fn_periodo_pagado('00000000-0000-0000-0000-0000000439aa', true, 'planilla');
+update jornadas j set estado = a.estado from abiertas_0629 a where j.id = a.id;
 
 -- ── Con el grupo pagado: A marca su salida y entra sellada ──────────────────
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000004390a', true);
