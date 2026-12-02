@@ -24,6 +24,24 @@ export function fechaLimaHoy(): string {
 }
 
 /**
+ * La cola local, o nada si no se puede leer. NUNCA lanza.
+ *
+ * Antes, si IndexedDB fallaba aquí, el error subía hasta el arranque del
+ * terminal y lo dejaba en «No se pudo cargar el equipo» aunque el servidor
+ * hubiera contestado (Trujillo, 2026-12-02). Sin poder leer la cola, lo que
+ * queda es lo que dijo el servidor, que es la fuente de verdad: una marca que no
+ * se puede leer de la cola tampoco la puede subir sync.ts, así que superponerla
+ * o no da lo mismo para lo que ya está en la base.
+ */
+async function pendientesSinLanzar() {
+  try {
+    return await obtenerPendientes();
+  } catch {
+    return [];
+  }
+}
+
+/**
  * El resultado de cargar el estado del día: el mapa, y si de verdad se pudo
  * CONFIRMAR contra el servidor o es solo lo que hay en la cola local.
  *
@@ -126,7 +144,7 @@ export async function cargarMarcajesHoyPorPersona(): Promise<EstadoDelDia> {
   // pero SOLO los de HOY: una marca vieja atascada de ayer no debe mostrarse como si
   // fuera de hoy (eso confundía el estado del día tras cruzar la medianoche).
   const hoy = fechaLimaHoy();
-  const pendientes = await obtenerPendientes();
+  const pendientes = await pendientesSinLanzar();
   for (const p of pendientes) {
     if (fechaLima(p.timestampCliente) !== hoy) continue;
     // El servidor YA contestó que no a esta marca (rechazo real, no un corte
@@ -190,7 +208,7 @@ export async function confirmarEstadoPuntual(personaId: string): Promise<Marcaje
   // periódico — un marcaje optimista recién hecho no debe desaparecer solo
   // porque esta confirmación puntual llegó primero que la sincronización.
   const hoy = hoyStr;
-  const pendientes = await obtenerPendientes();
+  const pendientes = await pendientesSinLanzar();
   for (const p of pendientes) {
     if (p.personaId !== personaId) continue;
     if (fechaLima(p.timestampCliente) !== hoy) continue;

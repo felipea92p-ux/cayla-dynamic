@@ -6,6 +6,30 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
+## 2026-12-02 — El terminal se recupera solo si se borran los datos del navegador · sin SQL · rama `claude/terminal-copia-cerrada-74d86a`
+
+**Qué pasó.** En la Mac de Trujillo se borraron los datos de Chrome con el terminal abierto (~15:23). Chrome cerró la conexión a
+IndexedDB y el terminal la siguió usando: desde ahí toda lectura o escritura de la copia local lanzaba. A las 16:11 una marca volvió
+«sin sesión» y tampoco entró a la cola, y la pantalla dijo «quedó guardada». A las 17:25, ya vinculada de nuevo, el servidor mandó la
+lista 7 veces (200) y la pantalla dijo siempre «No se pudo cargar el equipo»: guardar la copia lanzaba y tumbaba el arranque.
+«Volver a intentar» y volver de `/terminal/vincular` (`router.replace`) reusaban la conexión muerta. Leído en los registros de
+Supabase y Vercel por la IP de la sede.
+
+**Qué cambia.** `lib/terminal/base-local.ts`: la copia se reabre sola si el navegador la cierra y la operación que se topa con la
+conexión cerrándose se repite una vez (la usan la cola de marcas y la de ubicación). Una lista que llegó se muestra aunque no se pueda
+guardar, y una copia ilegible es «sin copia» (`roster.ts`, `estado-dia.ts`). `lib/terminal/desenlace-marca.ts`: «guardada» y «se
+sincronizará» solo si la marca está en la cola; si no está en ningún lado se dice, con la hora, y se retira la marca optimista. Lo
+mismo en «Voy a almacén». Un fallo inesperado al abrir tiene su propio texto y «Volver a intentar» abre la página de nuevo.
+
+**Verificado.** Pruebas nuevas (`terminal-copia-cerrada`, `terminal-copia-ilegible`, `desenlace-marca`) en rojo contra `main` y en
+verde con el arreglo; suite entera (4389) y typecheck en verde. En un Chrome aparte con un servidor falso y nombres inventados, borrando
+los datos del sitio por CDP como en la sede: con `main` se repite lo de Trujillo (lista mandada, pantalla en error; «quedó guardada» con
+la cola vacía); con el arreglo sale la lista y la marca queda en la cola.
+
+**Falta.** Felipe fusiona. La marca de las 16:11 de Trujillo no está en ningún lado: la registra el líder en Correcciones.
+
+---
+
 ## 2026-11-28 — «Anular» en Educación deja de pagar el mes en curso · migración **0627 SIN PEGAR** · prueba 512 · rama `claude/estudio-noviembre-invalidado-5be849`, sin subir
 
 **Qué pasó.** El apoyo Tecsup de noviembre de Diego Narro (practicante, OTRU) dejó de ser válido y no había forma de quitarlo: la planilla

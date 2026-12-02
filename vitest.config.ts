@@ -19,6 +19,10 @@ export default defineConfig({
       // el paquete se resuelve por el enlace del workspace y la prueba y el código
       // terminan viendo dos módulos distintos (tests/sync-terminal.test.ts).
       "@cayla-dynamic/database": path.resolve(raiz, "packages/database/src/index.ts"),
+      // Lo mismo con `idb`: es dependencia de apps/web, no de la raíz, y sin el
+      // alias un `vi.mock("idb")` desde tests/ no alcanza al que importa el
+      // código (tests/terminal-copia-cerrada.test.ts).
+      idb: path.resolve(raiz, "apps/web/node_modules/idb"),
       "@": path.resolve(raiz, "apps/web"),
     },
   },

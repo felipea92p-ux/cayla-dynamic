@@ -34,8 +34,24 @@ export interface RosterCargado {
  * legítimamente vacía — «los falsos positivos son el peor error».
  */
 async function respaldoLocal(): Promise<RosterCargado> {
-  const entradas = await obtenerRoster();
+  const entradas = await copiaGuardada();
   return { entradas, fuente: entradas.length > 0 ? "cache" : "ninguna" };
+}
+
+/**
+ * La copia guardada, o nada si no se puede leer. NUNCA lanza.
+ *
+ * Una copia que no se puede leer es, para el terminal, lo mismo que no tener
+ * copia: `respaldoLocal` la devuelve como "ninguna" y la pantalla lo dice. Lo que
+ * no puede pasar es lo de Trujillo (2026-12-02): que el error de IndexedDB suba
+ * hasta el arranque y lo tumbe entero.
+ */
+async function copiaGuardada(): Promise<RosterEntry[]> {
+  try {
+    return await obtenerRoster();
+  } catch {
+    return [];
+  }
 }
 
 /**
@@ -112,7 +128,7 @@ export async function cargarRoster(): Promise<RosterCargado> {
   // diciendo con eso no es de dónde vienen los nombres, es que SÍ hubo respuesta
   // — y por tanto la pantalla no debe hablar de avería.
   if (data.length === 0) {
-    return { entradas: await obtenerRoster(), fuente: "servidor" };
+    return { entradas: await copiaGuardada(), fuente: "servidor" };
   }
 
   // La vista trae la sede ya resuelta en dos columnas, así que se acabó el
@@ -130,6 +146,15 @@ export async function cargarRoster(): Promise<RosterCargado> {
     pruebaDias: typeof p.prueba_dias === "number" ? p.prueba_dias : null,
     pruebaPlazo: typeof p.prueba_plazo === "number" ? p.prueba_plazo : null,
   }));
-  await guardarRoster(roster);
+  // UNA LISTA QUE LLEGÓ SE MUESTRA AUNQUE NO SE PUEDA GUARDAR. En Trujillo
+  // (2026-12-02) el servidor mandó las 19 personas siete veces y la pantalla dijo
+  // siete veces «No se pudo cargar el equipo»: guardar la copia lanzaba (el
+  // navegador había cerrado la base) y ese error tiraba también la lista buena.
+  // Guardar es para la próxima vez que falte la red; no puede costar la de ahora.
+  try {
+    await guardarRoster(roster);
+  } catch {
+    // Sin copia nueva: la próxima carga sin red usa la anterior, o dice que no hay.
+  }
   return { entradas: roster, fuente: "servidor" };
 }

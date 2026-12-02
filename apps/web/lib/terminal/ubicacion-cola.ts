@@ -23,7 +23,6 @@
 // QUÉ NO HACE
 //   No toca `marcajes`, `fn_registrar_marcaje` ni la cola de marcajes.
 // ============================================================================
-import { openDB, type IDBPDatabase } from "idb";
 import { hoyLima, rangoDelDiaLima } from "@cayla-dynamic/shared";
 import { puestoDesdeFilas, type PuestoDelDia } from "@/lib/admin/almacen";
 import { leerPuestosResueltos } from "@/lib/puestos-resueltos";
@@ -31,6 +30,7 @@ import { createTerminalSupabaseClient } from "@cayla-dynamic/database";
 import { conTope, topeDeRed } from "./tope-de-red";
 import { esFalloDeRed, esRechazoDeSesion, SEGUNDOS_ESPERA_ENVIO } from "./enviar-marcaje";
 import { refrescarInfoTerminal } from "./terminal-info";
+import { baseQueSeReabre } from "./base-local";
 import type { CambioUbicacion, Ubicacion } from "./ubicacion";
 
 const DB_NAME = "cayla-terminal-ubicacion";
@@ -51,24 +51,16 @@ export interface CambioEnCola {
   descartada?: boolean;
 }
 
-let dbPromise: Promise<IDBPDatabase> | null = null;
-function getDb() {
-  if (!dbPromise) {
-    dbPromise = openDB(DB_NAME, 1, {
-      upgrade(db) {
-        if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: "clientUuid" });
-      },
-    }).catch((e) => {
-      dbPromise = null;
-      throw e;
-    });
-  }
-  return dbPromise;
-}
+// Se vuelve a abrir sola si el navegador la cierra, igual que la de marcajes
+// (base-local.ts). Antes solo se reabría si ABRIR fallaba; una conexión que el
+// navegador cerraba después quedaba muerta hasta recargar la página.
+const usar = baseQueSeReabre(DB_NAME, 1, (db) => {
+  if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: "clientUuid" });
+});
 
 export async function encolarCambio(c: CambioEnCola): Promise<boolean> {
   try {
-    await (await getDb()).put(STORE, c);
+    await usar((db) => db.put(STORE, c));
     return true;
   } catch {
     return false;
@@ -77,7 +69,7 @@ export async function encolarCambio(c: CambioEnCola): Promise<boolean> {
 
 async function todos(): Promise<CambioEnCola[]> {
   try {
-    return (await (await getDb()).getAll(STORE)) as CambioEnCola[];
+    return (await usar((db) => db.getAll(STORE))) as CambioEnCola[];
   } catch {
     return [];
   }
@@ -92,7 +84,7 @@ export async function cambiosPendientes(): Promise<CambioEnCola[]> {
 
 async function quitar(clientUuid: string) {
   try {
-    await (await getDb()).delete(STORE, clientUuid);
+    await usar((db) => db.delete(STORE, clientUuid));
   } catch {
     // Se queda en la cola: el reintento lo manda otra vez y el servidor lo
     // reconoce por su client_uuid.
@@ -102,12 +94,14 @@ async function quitar(clientUuid: string) {
 async function anotarFallo(c: CambioEnCola, error: string, cuenta: boolean, apartarYa = false) {
   const intentos = c.intentos + (cuenta ? 1 : 0);
   try {
-    await (await getDb()).put(STORE, {
-      ...c,
-      intentos,
-      ultimoError: error,
-      descartada: apartarYa || (cuenta && intentos >= TOPE_RECHAZOS) ? true : c.descartada,
-    });
+    await usar((db) =>
+      db.put(STORE, {
+        ...c,
+        intentos,
+        ultimoError: error,
+        descartada: apartarYa || (cuenta && intentos >= TOPE_RECHAZOS) ? true : c.descartada,
+      }),
+    );
   } catch {
     // Sin almacén local no hay contador que subir.
   }
@@ -152,22 +146,25 @@ export async function enviarCambio(c: CambioEnCola): Promise<ResultadoEnvioUbica
 
 /**
  * Guarda y, si hay red, intenta subir YA. Devuelve si quedó confirmado por el
- * servidor y si el servidor lo rechazó (para decirlo en pantalla sin mentir).
+ * servidor, si el servidor lo rechazó y si quedó en la cola (para decirlo en
+ * pantalla sin mentir: «se enviará» solo si de verdad está guardado).
  */
-export async function registrarCambio(c: CambioEnCola): Promise<{ confirmado: boolean; rechazado: boolean }> {
+export async function registrarCambio(
+  c: CambioEnCola,
+): Promise<{ confirmado: boolean; rechazado: boolean; encolado: boolean }> {
   const encolado = await encolarCambio(c);
-  if (typeof navigator !== "undefined" && !navigator.onLine) return { confirmado: false, rechazado: false };
+  if (typeof navigator !== "undefined" && !navigator.onLine) return { confirmado: false, rechazado: false, encolado };
   const r = await enviarCambio(c);
   if (r.ok) {
     if (encolado) await quitar(c.clientUuid);
-    return { confirmado: true, rechazado: false };
+    return { confirmado: true, rechazado: false, encolado };
   }
   // Un rechazo con la persona delante se APARTA en el acto (no se borra): la
   // pantalla ya le dice que no quedó, y dejarlo en cola la seguiría mostrando
   // en almacén mientras se reintenta algo que el servidor ya dijo que no.
   const rechazado = r.llego && !esRechazoDeSesion(r.error);
   if (encolado) await anotarFallo(c, r.error ?? "sin detalle", rechazado, rechazado);
-  return { confirmado: false, rechazado };
+  return { confirmado: false, rechazado, encolado };
 }
 
 let sincronizando = false;

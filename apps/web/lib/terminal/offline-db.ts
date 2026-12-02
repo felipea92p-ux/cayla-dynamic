@@ -1,5 +1,5 @@
-import { openDB, type IDBPDatabase } from "idb";
 import type { TipoMarca } from "@cayla-dynamic/shared";
+import { baseQueSeReabre } from "./base-local";
 
 const DB_NAME = "cayla-terminal";
 const DB_VERSION = 1;
@@ -52,36 +52,29 @@ export interface OutboxEntry {
   confirmoSinRefrigerio?: boolean;
 }
 
-let dbPromise: Promise<IDBPDatabase> | null = null;
-
-function getDb() {
-  if (!dbPromise) {
-    dbPromise = openDB(DB_NAME, DB_VERSION, {
-      upgrade(db) {
-        db.createObjectStore("roster", { keyPath: "id" });
-        db.createObjectStore("outbox", { keyPath: "clientUuid" });
-      },
-    });
-  }
-  return dbPromise;
-}
+// Se vuelve a abrir sola si el navegador la cierra (borrar los datos del sitio
+// con el terminal abierto: Trujillo, 2026-12-02). Ver base-local.ts.
+const usar = baseQueSeReabre(DB_NAME, DB_VERSION, (db) => {
+  db.createObjectStore("roster", { keyPath: "id" });
+  db.createObjectStore("outbox", { keyPath: "clientUuid" });
+});
 
 export async function guardarRoster(entries: RosterEntry[]) {
-  const db = await getDb();
-  const tx = db.transaction("roster", "readwrite");
-  await tx.store.clear();
-  await Promise.all(entries.map((e) => tx.store.put(e)));
-  await tx.done;
+  // Vaciar y volver a poner en la misma transacción: si se repite, queda igual.
+  await usar(async (db) => {
+    const tx = db.transaction("roster", "readwrite");
+    await tx.store.clear();
+    await Promise.all(entries.map((e) => tx.store.put(e)));
+    await tx.done;
+  });
 }
 
 export async function obtenerRoster(): Promise<RosterEntry[]> {
-  const db = await getDb();
-  return db.getAll("roster");
+  return usar((db) => db.getAll("roster"));
 }
 
 export async function encolarMarcaje(entry: OutboxEntry) {
-  const db = await getDb();
-  await db.put("outbox", entry);
+  await usar((db) => db.put("outbox", entry));
 }
 
 /**
@@ -104,8 +97,7 @@ export async function encolarMarcaje(entry: OutboxEntry) {
  * esto habría que pasarlo a Date.
  */
 export async function obtenerPendientes(): Promise<OutboxEntry[]> {
-  const db = await getDb();
-  const todas: OutboxEntry[] = await db.getAll("outbox");
+  const todas: OutboxEntry[] = await usar((db) => db.getAll("outbox"));
   return todas
     .filter((e) => !e.descartada)
     .sort((a, b) => a.timestampCliente.localeCompare(b.timestampCliente));
@@ -118,13 +110,14 @@ export async function obtenerPendientes(): Promise<OutboxEntry[]> {
  * reintentándose, pero deja de contar como "de hoy" mientras tanto.
  */
 export async function marcarComoRechazadaPorServidor(clientUuid: string, error: string) {
-  const db = await getDb();
-  const entry: OutboxEntry | undefined = await db.get("outbox", clientUuid);
-  if (entry) {
-    entry.rechazadaPorServidor = true;
-    entry.ultimoError = error;
-    await db.put("outbox", entry);
-  }
+  await usar(async (db) => {
+    const entry: OutboxEntry | undefined = await db.get("outbox", clientUuid);
+    if (entry) {
+      entry.rechazadaPorServidor = true;
+      entry.ultimoError = error;
+      await db.put("outbox", entry);
+    }
+  });
 }
 
 /**
@@ -134,25 +127,24 @@ export async function marcarComoRechazadaPorServidor(clientUuid: string, error: 
  * perdía asistencia real en silencio. Ahora queda guardada y recuperable.
  */
 export async function marcarComoDescartada(clientUuid: string, error: string) {
-  const db = await getDb();
-  const entry: OutboxEntry | undefined = await db.get("outbox", clientUuid);
-  if (entry) {
-    entry.descartada = true;
-    entry.ultimoError = error;
-    await db.put("outbox", entry);
-  }
+  await usar(async (db) => {
+    const entry: OutboxEntry | undefined = await db.get("outbox", clientUuid);
+    if (entry) {
+      entry.descartada = true;
+      entry.ultimoError = error;
+      await db.put("outbox", entry);
+    }
+  });
 }
 
 /** Marcas apartadas: sirven para diagnosticar y, si hace falta, reponerlas a mano. */
 export async function obtenerDescartadas(): Promise<OutboxEntry[]> {
-  const db = await getDb();
-  const todas: OutboxEntry[] = await db.getAll("outbox");
+  const todas: OutboxEntry[] = await usar((db) => db.getAll("outbox"));
   return todas.filter((e) => e.descartada === true);
 }
 
 export async function eliminarDeOutbox(clientUuid: string) {
-  const db = await getDb();
-  await db.delete("outbox", clientUuid);
+  await usar((db) => db.delete("outbox", clientUuid));
 }
 
 /**
@@ -164,11 +156,14 @@ export async function eliminarDeOutbox(clientUuid: string) {
  * diga qué pasó— y no suma.
  */
 export async function registrarIntentoFallido(clientUuid: string, error: string, cuentaParaElTope = true) {
-  const db = await getDb();
-  const entry = await db.get("outbox", clientUuid);
-  if (entry) {
-    if (cuentaParaElTope) entry.intentos += 1;
-    entry.ultimoError = error;
-    await db.put("outbox", entry);
-  }
+  // Leer y escribir en la misma vuelta: si la conexión se cae en medio, la
+  // repetición vuelve a leer el contador, no suma dos veces.
+  await usar(async (db) => {
+    const entry: OutboxEntry | undefined = await db.get("outbox", clientUuid);
+    if (entry) {
+      if (cuentaParaElTope) entry.intentos += 1;
+      entry.ultimoError = error;
+      await db.put("outbox", entry);
+    }
+  });
 }
