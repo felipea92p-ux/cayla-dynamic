@@ -115,6 +115,17 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-02-el-terminal-se-recupera-si-se-borran-los-datos",
+    fecha: "2026-12-02",
+    titulo: "El terminal se recupera solo si se borran los datos del navegador",
+    queMejoro:
+      "Si en la Mac de la sede se borran los datos del navegador con el terminal abierto, el terminal ya no se queda " +
+      "en «No se pudo cargar el equipo»: vuelve a guardar su copia por su cuenta y muestra la lista apenas llega.\n\n" +
+      "Y si una marca no queda registrada ni guardada en esa Mac, la pantalla ya no dice que «quedó guardada»: dice " +
+      "que no quedó y muestra la hora. Si alguien te avisa una marca así, regístrala desde el panel, en Correcciones.",
+    audiencia: "panel",
+  },
+  {
     id: "2026-11-30-planilla-no-cierra-con-un-dia-sin-salida",
     fecha: "2026-11-30",
     titulo: "La planilla no se cierra con un día sin salida",
