@@ -23,6 +23,7 @@ import {
 } from "@/lib/terminal/offline-db";
 import { sincronizarApartadas } from "@/lib/terminal/apartadas";
 import { enviarMarcaje, esRechazoDeEstado, esRechazoDeSesion, esSesionPerdida } from "@/lib/terminal/enviar-marcaje";
+import { desenlaceDeMarca, mensajeDeMarca } from "@/lib/terminal/desenlace-marca";
 import { conTope, topeDeRed } from "@/lib/terminal/tope-de-red";
 import { cargarRoster } from "@/lib/terminal/roster";
 import { cargarMarcajesHoyPorPersona, confirmarEstadoPuntual, siguienteAccionPara } from "@/lib/terminal/estado-dia";
@@ -354,11 +355,13 @@ export default function MarcarPage() {
       // que no contestó ni el servidor ni la copia local.
       setEstadoRoster(rosterCargado.fuente === "ninguna" ? "error" : "listo");
     } catch {
-      // El `catch` queda para lo que sí lanza: IndexedDB (navegación privada,
-      // almacenamiento bloqueado). Un refresco que falla con la lista YA en
-      // pantalla no la borra ni asusta a nadie: se sigue marcando con lo que
-      // hay. Solo se declara error cuando no hemos llegado a tener nada.
-      setEstadoRoster((previo) => (previo === "listo" ? "listo" : "error"));
+      // Ya NO llega aquí lo de IndexedDB: la lista y la cola local devuelven
+      // «sin copia» en vez de lanzar (roster.ts, estado-dia.ts). Lo que caiga
+      // aquí es inesperado, y se dice así —"falla"—, no «ni del servidor ni de
+      // su copia», que en Trujillo (2026-12-02) era falso. Un refresco que falla
+      // con la lista YA en pantalla no la borra ni asusta a nadie: se sigue
+      // marcando con lo que hay.
+      setEstadoRoster((previo) => (previo === "listo" ? "listo" : "falla"));
     }
   }, []);
 
@@ -421,7 +424,7 @@ export default function MarcarPage() {
     // terminal, la sesión— la grilla se quedaba en «cargando» para siempre, que
     // es la misma mentira de antes con otra cara: una pantalla que promete que
     // ya viene. Se declara el error, y el botón de reintentar es la salida.
-    .catch(() => setEstadoRoster((previo) => (previo === "listo" ? "listo" : "error")));
+    .catch(() => setEstadoRoster((previo) => (previo === "listo" ? "listo" : "falla")));
   }, [router, cargarTodo]);
 
   useEffect(() => {
@@ -837,11 +840,27 @@ export default function MarcarPage() {
     ubicacionesRef.current.set(cambio.personaId, lista);
     setUbicacionesVista(new Map(ubicacionesRef.current));
 
-    const { confirmado, rechazado } = await registrarCambio(cambio);
+    const { confirmado, rechazado, encolado } = await registrarCambio(cambio);
     const nombre = personaActual.nombres;
     if (rechazado) {
       mostrarMensaje(
         `No quedó registrado — el sistema no aceptó el cambio de ${nombre}. Avisa a tu líder de equipo.`,
+        "alerta",
+      );
+      return;
+    }
+    // Ni confirmado ni en la cola: no está en ningún lado, y decir «se enviará»
+    // sería falso (Trujillo, 2026-12-02). Se retira el optimista y se avisa.
+    if (!confirmado && !encolado) {
+      const cambios = ubicacionesRef.current.get(cambio.personaId) ?? [];
+      ubicacionesRef.current.set(
+        cambio.personaId,
+        cambios.filter((u) => u.timestamp !== cambio.timestampCliente),
+      );
+      setUbicacionesVista(new Map(ubicacionesRef.current));
+      mostrarMensaje(
+        `No quedó registrado — el cambio de ${nombre} no llegó al sistema y esta Mac no pudo guardarlo. ` +
+          "Vuelve a intentarlo o avisa a tu líder de equipo.",
         "alerta",
       );
       return;
@@ -1001,23 +1020,42 @@ export default function MarcarPage() {
       }
     }
 
-    // El texto NO empieza por «Listo» cuando no lo está. Es lo único que la
-    // persona lee antes de darse la vuelta, y en una pantalla que se limpia a
-    // los pocos segundos no hay una segunda oportunidad de decírselo.
+    // El texto NO empieza por «Listo» cuando no lo está, y NO dice «guardada»
+    // si no quedó en la cola (desenlace-marca.ts: Trujillo, 2026-12-02). Es lo
+    // único que la persona lee antes de darse la vuelta, y en una pantalla que
+    // se limpia a los pocos segundos no hay una segunda oportunidad de decírselo.
+    const desenlace = desenlaceDeMarca({
+      encolada,
+      confirmada: sincronizadoAhora,
+      rechazada: rechazadaPorElServidor,
+      sinSesion: sinSesionEnEnvio,
+    });
+
+    // Una marca que no está en ningún lado tampoco puede seguir contando en
+    // este terminal: se retira la que se puso de forma optimista arriba, para
+    // que el próximo toque de esta persona le ofrezca lo que de verdad le toca.
+    if (desenlace === "perdida") {
+      const marcas = marcajesHoyRef.current.get(entry.personaId) ?? [];
+      marcajesHoyRef.current.set(
+        entry.personaId,
+        marcas.filter((m) => !(m.timestamp === entry.timestampCliente && m.tipo === entry.tipo)),
+      );
+      refrescarVista();
+    }
+
+    const { texto, tono } = mensajeDeMarca(desenlace, {
+      nombre: personaActual.nombres,
+      tipo: TIPO_MARCA_LABELS[entry.tipo],
+      timestampCliente: entry.timestampCliente,
+      sinSesion: sinSesionEnEnvio,
+    });
     mostrarMensaje(
-      sinSesionEnEnvio
-        ? `Tu marca de ${personaActual.nombres} quedó guardada, pero NO se está enviando: `
-          + "esta Mac perdió su vínculo con el sistema. Avisa a tu líder de equipo ANTES de irte."
-        : rechazadaPorElServidor
-          ? `No quedó registrada — el sistema no aceptó esta marca de ${personaActual.nombres}. `
-            + "Avisa a tu líder de equipo ANTES de irte: no se va a arreglar sola."
-          : `Listo — ${TIPO_MARCA_LABELS[entry.tipo]} de ${personaActual.nombres}${
-              sincronizadoAhora ? "" : " (se sincronizará cuando vuelva la conexión)"
-            }`,
-      sinSesionEnEnvio || rechazadaPorElServidor ? "alerta" : "ok",
-      // Al entrar, dónde le toca hoy (0579). Solo si la marca no fue rechazada
-      // y solo si le toca almacén: un «hoy te toca piso» a todo el equipo sería ruido.
-      entry.tipo === "entrada" && !sinSesionEnEnvio && !rechazadaPorElServidor &&
+      texto,
+      tono,
+      // Al entrar, dónde le toca hoy (0579). Solo si la marca está registrada o
+      // en camino, y solo si le toca almacén: un «hoy te toca piso» a todo el
+      // equipo sería ruido.
+      entry.tipo === "entrada" && (desenlace === "registrada" || desenlace === "en_cola") &&
         ofreceAlmacen(terminal.sedesTienda, terminal.sedeCodigo, personaActual.sedeCodigo)
         ? textoPlanDeHoy(planDeHoy(entry.personaId))
         : null,
@@ -1256,7 +1294,17 @@ export default function MarcarPage() {
               presencia={presenciaPorPersona}
               resaltado={resaltadoActivo}
               onSeleccionar={seleccionarPersona}
-              onReintentar={() => { setEstadoRoster("cargando"); void arrancar(); }}
+              onReintentar={() => {
+                // Ante algo inesperado, lo más sano es abrir la página de nuevo:
+                // empieza todo de cero (como al recargar por versión nueva). Sin
+                // internet no, porque la página podría no volver a cargar.
+                if (estadoRoster === "falla" && navigator.onLine) {
+                  window.location.reload();
+                  return;
+                }
+                setEstadoRoster("cargando");
+                void arrancar();
+              }}
             />
           </div>
         )}

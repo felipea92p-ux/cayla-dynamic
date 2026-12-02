@@ -107,7 +107,11 @@ export function SelectorSede({
  * red, sin nadie de soporte al lado — y lo que leía era «Nadie en esta sede
  * todavía», o sea que se había borrado el equipo entero.
  */
-export type EstadoRoster = "cargando" | "listo" | "error";
+export type EstadoRoster = "cargando" | "listo" | "error" | "falla";
+// "error": no contestó ni el servidor ni la copia guardada (`fuente === "ninguna"`).
+// "falla": algo LANZÓ en el arranque —no debería: lo que toca la red y la copia
+// local ya no lanza—. Antes las dos decían «ni del servidor ni de su copia», y
+// en Trujillo (2026-12-02) esa frase era falsa: el servidor sí había contestado.
 
 export function NombreGrid({
   roster,
@@ -157,7 +161,7 @@ export function NombreGrid({
     // o sea cuando NO contestó ni el servidor ni la copia local que el terminal
     // guarda para trabajar sin red: no es «hoy no vino nadie», es que esta Mac
     // no tiene la lista.
-    if (estado === "error") {
+    if (estado === "error" || estado === "falla") {
       return (
         <div className="terminal-hoja flex max-w-xl flex-col items-center gap-5 text-center" data-tono="alerta">
           <span aria-hidden className="text-5xl">⚠️</span>
@@ -171,8 +175,10 @@ export function NombreGrid({
               Y la máquina se llama «esta Mac» en las dos frases: cuatro líneas
               más arriba «equipo» son las personas de la sede. */}
           <p className="text-xl text-taupe">
-            Esta Mac no pudo leer la lista, ni del servidor ni de su copia guardada. Si hay internet
-            en la tienda, toca «Volver a intentar». Si sigue igual, hoy no se puede marcar en esta
+            {estado === "falla"
+              ? "Algo falló al abrir el terminal en esta Mac. Toca «Volver a intentar»: la página se vuelve a abrir."
+              : "Esta Mac no pudo leer la lista, ni del servidor ni de su copia guardada. Si hay internet en la tienda, toca «Volver a intentar»."}{" "}
+            Si sigue igual, hoy no se puede marcar en esta
             Mac: <strong className="text-tinta">anota tu hora de llegada y dísela a tu líder de equipo</strong>,
             que la registra desde el panel. Tus horas no se pierden.
           </p>
