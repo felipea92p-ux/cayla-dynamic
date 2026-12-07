@@ -11,11 +11,14 @@
 // La lógica vive solo en el navegador, así que ninguna prueba pgTAP la alcanza.
 // Vive acá y en ningún otro sitio: no hay gemelo en SQL que pueda separarse.
 // ============================================================================
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, it, expect } from "vitest";
 import {
   categoriasFueraDeOrden,
   construirDocumento,
   documentoAJson,
+  documentoATexto,
   documentoDesdeGuardado,
   documentoTieneCambios,
   type CategoriaCuadro,
@@ -412,3 +415,174 @@ describe("documentoTieneCambios — compara el papel, no el cuadro crudo", () =>
   });
 });
 
+
+// ============================================================================
+// La base legal que cita el documento
+// ============================================================================
+// Desde la primera versión publicada (2026-08-04), con constancia del equipo,
+// el documento citaba para la asignación por cumpleaños el art. 19 inciso d del D.S. 001-97-TR, que
+// es la canasta de Navidad. El cumpleaños es el inciso g, y es lo que citaban
+// desde el principio el contrato (cláusula «Bono de onomástico») y la constancia
+// del bono. Que S/ 180 al año no paguen EsSalud ni pensión se sostiene con ese
+// inciso: tres papeles que citan dos incisos distintos son el primer argumento
+// de quien quiera discutirlo en una fiscalización. Lo mismo con el feriado: el
+// art. 8 del D. Leg. 713 no es el de la sobretasa, el 9 sí.
+//
+// La tabla se fija entera, y no solo la fila del cumpleaños, porque es la tabla
+// de bases legales: un inciso movido en cualquier fila es el mismo defecto.
+// ============================================================================
+describe("la base legal que cita el documento", () => {
+  const cuadroMinimo = (): Cuadro => ({
+    categorias: [{ ...cat("colibri", 1, 1130), personas: 13 }],
+    movilidad: [{ sede: "LIM", valor: 12 }],
+    brecha: null,
+    bono_cumpleanos: 180,
+  });
+  const doc = () => construirDocumento(cuadroMinimo(), "7 de diciembre de 2026");
+
+  const tablaDeBases = (): string[][] => {
+    const sec = doc().secciones.find((s) => s.titulo === "Lo que se recibe además de la remuneración");
+    const tabla = sec?.bloques.find((b) => b.tipo === "tabla" && b.cabeceras[1] === "Base legal");
+    if (tabla === undefined || tabla.tipo !== "tabla") throw new Error("no hay tabla de bases legales");
+    return tabla.filas;
+  };
+
+  it("el cumpleaños se cita por el inciso g, no por el d (canasta de Navidad)", () => {
+    const fila = tablaDeBases().find((f) => f[0] === "Asignación por cumpleaños");
+    expect(fila?.[1]).toBe("D.S. 001-97-TR, art. 19 inciso g");
+  });
+
+  it("cada concepto no remunerativo cita su propio inciso del art. 19", () => {
+    expect(tablaDeBases()).toEqual([
+      ["Movilidad supeditada a asistencia", "D.S. 001-97-TR, art. 19 inciso e"],
+      ["Apoyo a los estudios", "D.S. 001-97-TR, art. 19 inciso f"],
+      ["Asignación por cumpleaños", "D.S. 001-97-TR, art. 19 inciso g"],
+      ["Viáticos por viaje, contra comprobante", "D.S. 001-97-TR, art. 19 inciso i"],
+    ]);
+  });
+
+  it("el feriado trabajado cita el artículo 9 del D. Leg. 713, que es el de la sobretasa", () => {
+    const texto = documentoATexto(doc()).replace(/\s+/g, " ");
+    expect(texto).toContain("conforme al artículo 9 del Decreto Legislativo 713");
+    expect(texto).not.toContain("artículo 8 del Decreto Legislativo 713");
+  });
+
+  // El contrato y la constancia no se arman con esta estructura: se leen como
+  // texto fuente. Basta con que cada uno nombre el inciso g junto al art. 19;
+  // si alguien cambia el inciso en uno solo, los tres dejan de coincidir.
+  it("el contrato y la constancia del bono citan el mismo inciso que la política", () => {
+    const raiz = path.resolve(import.meta.dirname, "..");
+    const leer = (ruta: string) => readFileSync(path.join(raiz, ruta), "utf8").replace(/\s+/g, " ");
+    expect(leer("apps/web/lib/admin/contrato-texto.ts")).toContain("artículo 19 inciso g) del Decreto Supremo N.° 001-97-TR");
+    expect(leer("apps/web/components/papel-bono.tsx")).toContain("literal g) del artículo 19");
+  });
+});
+
+// ============================================================================
+// El plazo del bono de cumpleaños queda escrito
+// ============================================================================
+// Decidido el 2026-12-07 (docs/bono-cumpleanos.md, regla 3): se pide firmando
+// desde el día 1 del mes del cumpleaños hasta dos días antes del cierre de la
+// planilla de ese mes. Vencerlo hace perder S/ 180, y el contrato deja el bono
+// «sujeto a la política de la empresa»: si este párrafo desaparece, el sistema
+// aplica un plazo que nadie recibió por escrito.
+//
+// La última prueba impide volver a escribir un día fijo. Hasta el 2026-12-07
+// el párrafo decía «el último día para firmar es el 26», calculado sobre un
+// cierre el 28; ese día producción mostró que diciembre de 2026 cierra el 31.
+// El cierre lo decide DO periodo por periodo, así que el día exacto lo dice Lo
+// mío y el papel solo dice la regla.
+// ============================================================================
+describe("el plazo del bono de cumpleaños queda escrito", () => {
+  const cuadroMinimo = (): Cuadro => ({
+    categorias: [{ ...cat("colibri", 1, 1130), personas: 13 }],
+    movilidad: [],
+    brecha: null,
+    bono_cumpleanos: 180,
+  });
+  const texto = () => documentoATexto(construirDocumento(cuadroMinimo(), "7 de diciembre de 2026")).replace(/\s+/g, " ");
+
+  it("dice desde cuándo y hasta cuándo se pide, y dónde", () => {
+    const t = texto();
+    expect(t).toContain("firmando su constancia en Lo mío");
+    expect(t).toContain("desde el día 1 del mes de tu cumpleaños");
+    expect(t).toContain("hasta dos días antes del cierre de la planilla de ese mes");
+  });
+
+  it("dice qué pasa si el plazo vence, y que el fin de contrato no lo quita", () => {
+    const t = texto();
+    expect(t).toContain("Si el plazo pasa sin que la firmes, la asignación de ese año ya no se entrega");
+    expect(t).toContain("Si tu contrato termina ese mes, también te corresponde");
+  });
+
+  it("no promete un día fijo: remite a Lo mío, que lo lee del periodo", () => {
+    const t = texto();
+    expect(t).toContain("Lo mío te muestra ese último día");
+    expect(t).not.toMatch(/último día para firmar es el \d+/);
+    expect(t).not.toMatch(/Si cumples después del \d+/);
+  });
+});
+
+// ============================================================================
+// El monto del bono lo dice la base, no este archivo
+// ============================================================================
+// Hasta el 2026-12-07 la política escribía «S/ 180» a mano en dos lugares,
+// mientras el monto que se paga vive en `parametros_laborales` (clave
+// `bono_onomastico`). Si el bono subía, el documento seguía diciendo 180 y
+// `documentoTieneCambios` no pedía publicarlo de nuevo, porque el texto no
+// cambiaba: el equipo habría seguido dejando constancia de un monto falso.
+//
+// La primera prueba usa un monto que no es 180 a propósito: si alguien vuelve a
+// escribir el número a mano, el documento dice dos montos y salta.
+// ============================================================================
+describe("el monto del bono lo dice la base, no este archivo", () => {
+  const cuadroCon = (bono: number | string | null | undefined): Cuadro => ({
+    categorias: [{ ...cat("colibri", 1, 1130), personas: 13 }],
+    movilidad: [{ sede: "LIM", valor: 12 }],
+    brecha: null,
+    ...(bono === undefined ? {} : { bono_cumpleanos: bono }),
+  });
+  const texto = (c: Cuadro) => documentoATexto(construirDocumento(c, "7 de diciembre de 2026")).replace(/\s+/g, " ");
+
+  it("dice el monto que trae la base, y ningún otro", () => {
+    const t = texto(cuadroCon(200));
+    expect(t).toContain("Asignación por cumpleaños. S/ 200.00, UNA SOLA VEZ AL AÑO");
+    expect(t).toContain("se suman los S/ 200.00 de la asignación por cumpleaños");
+    expect(t).not.toMatch(/S\/ ?180\b/);
+  });
+
+  it("PostgREST puede traer el numeric como texto: se lee igual", () => {
+    expect(texto(cuadroCon("180.00"))).toContain("Asignación por cumpleaños. S/ 180.00, UNA SOLA VEZ AL AÑO");
+  });
+
+  it("si el monto cambia, el documento cambia y pide publicarse de nuevo", () => {
+    const publicado = construirDocumento(cuadroCon(180), "1 de diciembre de 2026");
+    const hoy = construirDocumento(cuadroCon(200), "7 de diciembre de 2026");
+    expect(documentoTieneCambios(hoy, publicado)).toBe(true);
+  });
+
+  it("el mismo monto con otra fecha no es un cambio", () => {
+    const publicado = construirDocumento(cuadroCon(180), "1 de diciembre de 2026");
+    const hoy = construirDocumento(cuadroCon(180), "7 de diciembre de 2026");
+    expect(documentoTieneCambios(hoy, publicado)).toBe(false);
+  });
+
+  // Sin monto vigente el bono no existe, y el papel no puede prometerlo. Lo
+  // mismo con una base que todavía no trae el campo: calla en vez de inventar.
+  it.each([
+    ["sin monto vigente", null],
+    ["con monto cero", 0],
+    ["con una base que todavía no trae el campo", undefined],
+  ])("%s, el documento no menciona el bono en ninguno de sus tres lugares", (_caso, bono) => {
+    const doc = construirDocumento(cuadroCon(bono), "7 de diciembre de 2026");
+    expect(documentoATexto(doc)).not.toMatch(/cumpleaños/i);
+    const sec = doc.secciones.find((s) => s.titulo === "Lo que se recibe además de la remuneración");
+    const tabla = sec?.bloques.find((b) => b.tipo === "tabla" && b.cabeceras[1] === "Base legal");
+    if (tabla === undefined || tabla.tipo !== "tabla") throw new Error("no hay tabla de bases legales");
+    expect(tabla.filas.map((f) => f[0])).toEqual([
+      "Movilidad supeditada a asistencia",
+      "Apoyo a los estudios",
+      "Viáticos por viaje, contra comprobante",
+    ]);
+  });
+});

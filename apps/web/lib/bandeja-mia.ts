@@ -8,7 +8,7 @@ import { loQueNoSePudo } from "./admin/lo-que-no-se-pudo";
 import { esJornadaEnCurso } from "./admin/jornada-esperada";
 import { traerAcusesPendientes, type AcusePendiente } from "./acuses-pendientes";
 import { ordenarContratoVigente } from "./mi-contrato";
-import { puedePedirBono, traerMiBono, type MiBono } from "./mi-bono";
+import { invitacionAPedirBono, puedePedirBono, traerMiBono, type MiBono } from "./mi-bono";
 import { formatSoles } from "./rangos";
 import { esBoletaPorFirmar } from "./boletas";
 import { nombreDelPeriodo, traerMisBoletas, type FilaMiBoleta } from "./mis-boletas";
@@ -586,7 +586,7 @@ export function armarBandeja(fuentes: FuentesBandeja, hoy: string = hoyLima()): 
   }
 
   // El bono de cumpleaños (0477/0478). Pedirlo ES firmar su constancia, así
-  // que le toca a ELLA en el mes de su onomástico, o después si se le pasó.
+  // que le toca a ELLA en el mes de su onomástico, hasta su plazo (0630).
   // Qué le toca lo decide `fn_mi_bono_cumpleanos` —la misma función que es la
   // puerta del pedido—, no el tablero: por eso acá no hay regla, solo lectura.
   if (fuentes.bono && puedePedirBono(fuentes.bono)) {
@@ -598,9 +598,7 @@ export function armarBandeja(fuentes: FuentesBandeja, hoy: string = hoyLima()): 
         clave: "bono:pedir", origen: "bono", estado: "por_firmar", fecha: hoy,
         titulo: "Pide tu bono de cumpleaños",
         respuesta: null,
-        detalle: b.estado === "vencido"
-          ? `${monto}Ya pasó tu cumpleaños y todavía no lo pides: aún estás a tiempo.`
-          : `${monto}Es el mes de tu cumpleaños. Lo pides firmando tu constancia.`,
+        detalle: `${monto}${invitacionAPedirBono(b)}`,
         nuevo: true,
         ir: "/mio/cumpleanos",
         marcarVistoComo: null,

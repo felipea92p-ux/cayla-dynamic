@@ -8466,10 +8466,45 @@ export type Database = {
           vista_at: string
         }[]
       }
+      fn_bono_cumpleanos_de: {
+        Args: { p_anio: number; p_persona_id: string }
+        Returns: {
+          documento_id: string
+          entregado_el: string
+          estado: string
+          firmado_el: string
+          mes: number
+          monto: number
+          periodo_fin: string
+          plazo_hasta: string
+          via: string
+        }[]
+      }
+      fn_bono_cumpleanos_plazo: {
+        Args: { p_anio: number; p_mes: number }
+        Returns: string
+      }
       fn_bono_monto_vigente: { Args: never; Returns: number }
       fn_bono_pasar_pedidos_de_practicantes_a_boleta: {
         Args: never
         Returns: number
+      }
+      fn_bonos_cumpleanos_del_anio: {
+        Args: { p_anio?: number | null }
+        Returns: {
+          bono_entregado_el: string
+          bono_estado: string
+          bono_firmada_el: string
+          bono_id: string
+          bono_mes: number
+          bono_monto: number
+          bono_periodo_fin: string
+          bono_plazo_hasta: string
+          bono_via: string
+          persona: string
+          persona_id: string
+          sede: string
+        }[]
       }
       fn_bonos_por_transferir: {
         Args: never
@@ -10233,6 +10268,7 @@ export type Database = {
           monto: number
           pedido_el: string
           periodo_fin: string
+          plazo_hasta: string
           via: string
         }[]
       }

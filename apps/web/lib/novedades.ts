@@ -115,6 +115,17 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-07-el-bono-de-cumpleanos-se-vuelve-a-poder-pedir",
+    fecha: "2026-12-07",
+    titulo: "El bono de cumpleaños se vuelve a poder pedir",
+    queMejoro:
+      "Si cumples años este mes y tu contrato termina este mismo mes, ya puedes pedir tu bono de cumpleaños desde " +
+      "Lo mío. Antes solo aparecía un mensaje y no había cómo firmarlo.\n\n" +
+      "Tu Resumen ahora dice hasta qué día puedes pedirlo. El plazo está explicado en la versión nueva de la " +
+      "Política salarial: léela y deja tu constancia.",
+    audiencia: "todos",
+  },
+  {
     id: "2026-12-07-turnos-cuenta-el-refrigerio-de-cada-dia",
     fecha: "2026-12-07",
     titulo: "Turnos descuenta el refrigerio de cada día",

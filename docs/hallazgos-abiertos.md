@@ -136,7 +136,14 @@ se confirmó el mecanismo razonando sobre el SQL vigente.
   Toca sobre todo a LIM, cuyo horario programado es de 9 h.
 - **La política salarial publicada cita el art. 8** para la sobretasa del feriado,
   que es del art. 9, y el **inciso d)** para el bono de cumpleaños, que es el g).
-  Una línea cada uno más republicar.
+  Una línea cada uno más republicar. ✅ *corregido en el código el 2026-12-07,
+  con prueba (`tests/politica-salarial.test.ts`, que también vigila que el
+  contrato y la constancia citen el mismo inciso). Falta lo que no hace el
+  código: que DO publique la versión nueva desde «Versiones y publicación», el
+  mismo día en que se fusione la entrega 1 del bono (`docs/bono-cumpleanos.md`,
+  sección 4), porque esa versión también trae el plazo para pedirlo.
+  Hasta entonces la pantalla la marca «Desactualizada»; al publicarla se piden
+  de nuevo las constancias.*
 
 ### Confirmado y pendiente · disciplina
 
