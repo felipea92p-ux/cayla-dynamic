@@ -72,6 +72,14 @@ export interface Cuadro {
   categorias: CategoriaCuadro[];
   movilidad: TarifaMovilidad[];
   brecha: number | string | null;
+  /**
+   * El monto vigente de la asignación por cumpleaños, el mismo que se paga:
+   * `fn_cuadro_categorias` lo lee con `fn_bono_monto_vigente()`
+   * (`parametros_laborales`, clave `bono_onomastico`). Opcional porque una base
+   * sin la migración que lo agrega no lo trae. Sin monto, el documento no
+   * promete el bono: ver `construirDocumento`.
+   */
+  bono_cumpleanos?: number | string | null;
 }
 
 export type Bloque =
@@ -220,6 +228,15 @@ export function construirDocumento(cuadro: Cuadro, fecha: string): Documento {
   const cats = [...cuadro.categorias].sort((a, b) => a.orden - b.orden);
   const factores = cats[0]?.factores.map((f) => f.factor) ?? [];
   const movil = rangoMovilidad(cuadro.movilidad ?? []);
+  // El bono llega de la base como las tarifas de movilidad, no escrito acá:
+  // hasta el 2026-12-07 decía «S/ 180» a mano, y si el monto subía, el
+  // documento seguía diciendo 180 sin que `documentoTieneCambios` pidiera
+  // publicarlo de nuevo. Sin monto vigente (o con una base que todavía no lo
+  // trae) el documento calla el bono en sus tres lugares —el destacado, la fila
+  // de bases legales y el ejemplo—, igual que calla la movilidad sin tarifas:
+  // un papel con constancia no puede prometer algo que el sistema no paga.
+  const montoBono = num(cuadro.bono_cumpleanos);
+  const hayBono = montoBono !== null && montoBono > 0;
 
   const secciones: Seccion[] = [];
 
@@ -570,20 +587,56 @@ export function construirDocumento(cuadro: Cuadro, fecha: string): Documento {
     });
   }
 
-  bloquesConceptos.push({
-    tipo: "destacado",
-    texto:
-      "Asignación por cumpleaños. S/ 180, UNA SOLA VEZ AL AÑO, en el mes de tu cumpleaños. No es un " +
-      "monto mensual y no se prorratea: se entrega completo, ese mes y ninguno más.",
-  });
+  if (hayBono) {
+    bloquesConceptos.push({
+      tipo: "destacado",
+      texto:
+        `Asignación por cumpleaños. ${soles(montoBono)}, UNA SOLA VEZ AL AÑO, en el mes de tu cumpleaños. ` +
+        "No es un monto mensual y no se prorratea: se entrega completo, ese mes y ninguno más.",
+    });
 
+    // El plazo para pedirla (decidido el 2026-12-07, docs/bono-cumpleanos.md,
+    // regla 3). Va en la política y no solo en la pantalla porque vencerlo hace
+    // perder el bono, y el contrato lo deja «sujeto a la política de la
+    // empresa y a la constancia de entrega»: una condición que quita plata
+    // tiene que estar en el documento que el equipo recibió con constancia.
+    //
+    // Los «dos días» son los de `fn_bono_cumpleanos_de`. Si cambian allá,
+    // cambian acá en el mismo PR y la política se vuelve a publicar: el papel
+    // no puede prometer un plazo distinto al que aplica el sistema.
+    //
+    // Y no escribe el día del mes. Hasta el 2026-12-07 decía «como la planilla
+    // cierra el 28, el último día para firmar es el 26», y ese mismo día
+    // producción mostró que el periodo de diciembre de 2026 cierra el 31: el
+    // papel les habría quitado tres días a quienes cumplen ese mes. El cierre
+    // lo decide DO al crear cada periodo, así que el día exacto lo dice Lo mío,
+    // que lo lee de `periodos_planilla`.
+    bloquesConceptos.push({
+      tipo: "parrafo",
+      texto:
+        "Cómo se recibe. La pides firmando su constancia en Lo mío, desde el día 1 del mes de tu cumpleaños " +
+        "hasta dos días antes del cierre de la planilla de ese mes. Lo mío te muestra ese último día desde " +
+        "el día 1. Se paga en esa misma planilla. Si cumples en los últimos días del mes, fírmala igual " +
+        "dentro del plazo, aunque sea antes de tu cumpleaños. Si tu contrato termina ese mes, también te " +
+        "corresponde: fírmala antes de tu último día de trabajo. Si el plazo pasa sin que la firmes, la " +
+        "asignación de ese año ya no se entrega.",
+    });
+  }
+
+  // El cumpleaños es el inciso g) («asignaciones o bonificaciones por
+  // cumpleaños, matrimonio, nacimiento de hijos, fallecimiento…»). Hasta el
+  // 2026-12-07 decía inciso d, que es la canasta de Navidad: así salió desde
+  // la primera versión publicada (4-ago), mientras el contrato y la constancia
+  // del bono citaban el g. Que el bono no pague EsSalud ni pensión se sostiene
+  // con el g, así que los tres papeles tienen que citar lo mismo
+  // (tests/politica-salarial.test.ts).
   bloquesConceptos.push({
     tipo: "tabla",
     cabeceras: ["Concepto", "Base legal"],
     filas: [
       ["Movilidad supeditada a asistencia", "D.S. 001-97-TR, art. 19 inciso e"],
       ["Apoyo a los estudios", "D.S. 001-97-TR, art. 19 inciso f"],
-      ["Asignación por cumpleaños", "D.S. 001-97-TR, art. 19 inciso d"],
+      ...(hayBono ? [["Asignación por cumpleaños", "D.S. 001-97-TR, art. 19 inciso g"]] : []),
       ["Viáticos por viaje, contra comprobante", "D.S. 001-97-TR, art. 19 inciso i"],
     ],
   });
@@ -698,7 +751,10 @@ export function construirDocumento(cuadro: Cuadro, fecha: string): Documento {
         tipo: "parrafo",
         texto:
           "Feriados. Si trabajas un día feriado se te paga triple: el día feriado que te corresponde, las " +
-          "horas que trabajaste, y una vez más esas horas como sobretasa, conforme al artículo 8 del Decreto " +
+          // Artículo 9, no 8: el 9 es el que manda pagar el feriado trabajado
+          // sin descanso sustitutorio «con una sobretasa de 100 %». Corregido
+          // el 2026-12-07 junto con el inciso del cumpleaños (hallazgos-abiertos).
+          "horas que trabajaste, y una vez más esas horas como sobretasa, conforme al artículo 9 del Decreto " +
           "Legislativo 713. La única excepción es que se acuerde contigo, previamente y por escrito, un día de " +
           "descanso sustitutorio. Ese día debe ser uno en el que te correspondía trabajar: un día libre " +
           "otorgado sobre tu descanso semanal no sustituye nada, y en ese caso la sobretasa se paga igual.",
@@ -851,8 +907,11 @@ export function construirDocumento(cuadro: Cuadro, fecha: string): Documento {
           tipo: "parrafo",
           texto:
             "A esa referencia hay que restarle el aporte a tu sistema de pensiones, que se descuenta solo " +
-            "de la remuneración y no de los apoyos. Y aparte, en el mes de tu cumpleaños, se suman los " +
-            "S/ 180 de la asignación por cumpleaños.",
+            "de la remuneración y no de los apoyos." +
+            (hayBono
+              ? ` Y aparte, en el mes de tu cumpleaños, se suman los ${soles(montoBono)} de la asignación ` +
+                "por cumpleaños, si la pediste dentro del plazo."
+              : ""),
         },
       ],
     });
