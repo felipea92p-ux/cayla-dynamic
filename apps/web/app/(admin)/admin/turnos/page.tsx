@@ -1325,8 +1325,11 @@ export default function TurnosPage() {
         const ausente = ausencias.get(p.id) ?? new Set<string>();
         const perdidos = trabajados.filter((f) => ausente.has(f)).length;
         for (const f of ausente) (r.bloques[f] ??= []).push({ desde: 0, hasta: 24 * 60, estado: "no_puede" });
-        // Lo que hoy suma se mide con el refrigerio de cada día; `refrigerioMin` (uno por persona) es solo para el motor.
-        const netoActual = trabajados.reduce((a, f) => a + Math.max(0, actual[f]!.salida - actual[f]!.entrada - refrigerioDe(p.id, f)), 0) / 60;
+        // El objetivo se mide con el MISMO refrigerio con que el motor arma y cuenta los turnos (uno por persona,
+        // el mínimo de la semana). Medirlo con el de cada día y dejar al motor con el mínimo lo hacía proponer
+        // menos horas de las que la persona tiene hoy (revisión del 7-dic). Que el motor use el refrigerio de
+        // cada día es otro cambio: toca sugerencia-turnos.ts y la comprobación de fn_publicar_semana (0586).
+        const netoActual = trabajados.reduce((a, f) => a + Math.max(0, actual[f]!.salida - actual[f]!.entrada - refrigerioMin), 0) / 60;
         const jornada = jornadas.get(p.id) ?? null;
         const diasTrabajo = Math.max(0, trabajados.length - perdidos);
         const base = jornada ?? netoActual;
@@ -1418,9 +1421,16 @@ export default function TurnosPage() {
     return () => { vivo = false; };
   }, [sedeSel, lunes, puedeVer, releerBorrador, alDia]);
 
-  // El refrigerio de esa persona ESE día, con la regla de jornada-esperada (la misma que usan el pago y «Mis turnos»).
+  // El refrigerio de esa persona ESE día, con la regla de jornada-esperada (la de «Mis turnos», Horas e Incidencias). Para mostrar.
   const refrigerioDe = useCallback(
     (id: string, fecha: string) => refrigerioDelDia(fecha, horarioVigente(horarios.get(id) ?? [], fecha)),
+    [horarios],
+  );
+  // Para decidir si la líder puede publicarse su propio turno se cuenta como lo cuenta la base al publicar
+  // (fn_publicar_semana, 0586: `almuerzo_min_minutos` del horario vigente). Con el refrigerio de cada día, el
+  // navegador aceptaría un turno que la base después rechaza, y la semana entera de la sede no se publicaría.
+  const refrigerioAlPublicar = useCallback(
+    (id: string, fecha: string) => horarioVigente(horarios.get(id) ?? [], fecha)?.almuerzo_min_minutos ?? 0,
     [horarios],
   );
   const conHorario = useCallback((id: string) => {
@@ -1433,7 +1443,7 @@ export default function TurnosPage() {
   );
   const publicacionBorrador = semanaBorrador
     ? filasParaPublicar({
-        propuesta: comoPropuesta(semanaBorrador, dias, refrigerioDe), actual: turnoActualMin, fechas: dias,
+        propuesta: comoPropuesta(semanaBorrador, dias, refrigerioAlPublicar), actual: turnoActualMin, fechas: dias,
         lider: esRolEncargada(rol) && yo ? { id: yo.id, jornada: jornadasSede.get(yo.id) ?? null } : undefined,
       })
     : null;
