@@ -601,7 +601,7 @@ export function construirDocumento(cuadro: Cuadro, fecha: string): Documento {
     // empresa y a la constancia de entrega»: una condición que quita plata
     // tiene que estar en el documento que el equipo recibió con constancia.
     //
-    // Los «dos días» son los de `fn_bono_cumpleanos_de`. Si cambian allá,
+    // Los «dos días» son los de `fn_bono_cumpleanos_plazo` (0630). Si cambian allá,
     // cambian acá en el mismo PR y la política se vuelve a publicar: el papel
     // no puede prometer un plazo distinto al que aplica el sistema.
     //

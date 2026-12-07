@@ -108,7 +108,7 @@ desechable, que la boleta final de quien cesó lo recoge una vez, ni cero ni dos
 > (`fn_crear_periodo`, 0183). Se lee de la tabla, no se asume el 28: los
 > periodos duran entre 20 y 46 días y DO los crea a mano. «Fecha de término del
 > pago/ciclo» se lee como el **cierre del periodo**, no como el día en que se
-> paga. Los «2 días» van en `fn_bono_cumpleanos_de` como constante con nombre y
+> paga. Los «2 días» van en `fn_bono_cumpleanos_plazo` como constante con nombre y
 > no en el catálogo de parámetros: cambiarlos mueve quién cobra S/ 180, eso es
 > clase *plata*, y esa clase todavía no se puede editar (0552).
 >
@@ -130,8 +130,9 @@ desechable, que la boleta final de quien cesó lo recoge una vez, ni cero ni dos
 Dos casos en los que no hay corte que leer, y los dos se resuelven hacia el lado
 de la integrante, nunca dejándola sin plazo: si el periodo de su mes todavía no
 existe, o si su cierre cae el 1 o el 2 del mes (el corte quedaría antes del día
-1), el plazo llega hasta el último día del mes. Lo que se firme ahí entra al
-periodo que esté abierto cuando DO lo cree (0479: no se inventa una fecha de pago).
+1), el plazo llega hasta el último día del mes. Lo que se firme ahí entra a la
+boleta del último periodo que ya empezó; si no hay ninguno, queda «pedido» y DO
+lo transfiere (0478/0479: no se inventa una fecha de pago).
 
 Con este corte **desaparece un caso especial**: antes, quien firmaba después del
 cierre de su mes cobraba en la planilla siguiente. Ahora todo bono firmado entra a la
@@ -157,8 +158,14 @@ planilla de su mes, que es donde lo pone el historial (regla 9).
 > **SE ROMPE SI:** alguien vuelve a hacer que una pantalla del bono lea
 > `fn_documentos_tablero` en vez de esta función. Lo vigila la prueba nueva (abajo).
 
-Es el primer commit y no cambia ninguna regla (Kent Beck: primero se cambia el
-terreno). El segundo commit cambia las reglas 2, 3 y 17 dentro de esa función.
+Se planeó en dos commits —primero la función sin cambiar reglas, después las
+reglas 2, 3 y 17 (Kent Beck: primero se cambia el terreno)— y se hizo en **una
+sola migración, la 0630**. El motivo es cómo llega el SQL a producción: a mano,
+pegada por pegada. Una 0630 «solo terreno» no le sirve a nadie en producción y
+duplica las pegadas y los frenos md5 con la planilla de diciembre encima. Dentro
+del archivo siguen separados: el plazo (A) y la función única (B) primero; las
+puertas que la leen (C–F) después. El corte del plazo vive aparte, en
+`fn_bono_cumpleanos_plazo`, porque no depende de la persona.
 
 **Estados que devuelve**, los mismos que ya conoce la pantalla más uno:
 

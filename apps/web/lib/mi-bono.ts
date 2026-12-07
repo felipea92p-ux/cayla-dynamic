@@ -1,4 +1,5 @@
 import type { ClienteCayla } from "@cayla-dynamic/database";
+import { nombreDelMesLima } from "@cayla-dynamic/shared";
 import { compartirMientrasVuela } from "./compartir-mientras-vuela";
 
 /**
@@ -30,9 +31,19 @@ export type EstadoMiBono =
   | "sin_fecha"
   /** Cumple más adelante este año. */
   | "proximo"
-  /** Cumple este mes: puede pedirlo. */
+  /** Es su mes y no pasó su plazo (`plazo_hasta`): puede pedirlo. */
   | "este_mes"
-  /** Ya cumplió este año y no lo pidió: todavía puede. */
+  /**
+   * Su mes pasó —o su plazo cerró— sin pedirlo: ya no se puede (0630). El
+   * plazo es del día 1 de su mes hasta dos días antes del cierre del periodo
+   * de pago que termina ese mes; lo calcula `fn_bono_cumpleanos_plazo`.
+   */
+  | "no_pidio"
+  /**
+   * SOLO ANTES DE LA 0630: ya cumplió y no lo pidió, y la base todavía lo
+   * dejaba pedir. Se conserva para que una base sin la 0630 —o una que la
+   * revierta— no rompa la pantalla: la puerta sigue siendo la base.
+   */
   | "vencido"
   /** Ya se entregó este año: planilla pagada, transferencia confirmada, o cargo en papel. */
   | "entregado";
@@ -63,6 +74,40 @@ export interface MiBono {
   via?: ViaBono | null;
   /** El cierre del periodo cuya boleta lleva el bono. Solo si la vía es la boleta. */
   periodo_fin?: string | null;
+  /**
+   * El último día para pedirlo este año (0630). Opcional por la misma razón
+   * que `via`: una base sin la 0630 no lo manda, y entonces no se promete fecha.
+   */
+  plazo_hasta?: string | null;
+}
+
+/** «29 de diciembre», de una fecha de Lima ya resuelta (`2026-12-29`). */
+function diaDelMes(iso: string): string {
+  return `${Number(iso.slice(8, 10))} de ${nombreDelMesLima(iso)}`;
+}
+
+/**
+ * La frase que la invita a pedirlo. Una sola, para Info, su tarjeta y la
+ * Bandeja: hasta la 0630 eran tres copias del mismo texto, y la que se olvide
+ * al cambiar la regla es la que le promete a alguien un plazo que ya no existe
+ * —«aún estás a tiempo» fue exactamente eso.
+ */
+export function invitacionAPedirBono(b: MiBono): string {
+  if (b.estado === "vencido") {
+    return "Ya pasó tu cumpleaños y todavía no lo pides: aún estás a tiempo.";
+  }
+  const plazo = b.plazo_hasta ? ` Tienes hasta el ${diaDelMes(b.plazo_hasta)}.` : "";
+  return `Es el mes de tu cumpleaños. Pídelo firmando tu constancia.${plazo}`;
+}
+
+/**
+ * Por qué ya no está el botón. No promete nada que el sistema no haga: no
+ * dice «pídelo a DO», dice que hable con DO si algo se lo impidió, porque esa
+ * conversación es de una persona, no de una regla.
+ */
+export function plazoCerradoBono(b: MiBono): string {
+  const cuando = b.plazo_hasta ? ` el ${diaDelMes(b.plazo_hasta)}` : "";
+  return `El plazo para pedir tu bono de este año cerró${cuando}. Si algo te impidió pedirlo, conversa con Desarrollo Organizacional.`;
 }
 
 /** Lo único que habilita el botón «Pedir mi bono». Es la misma condición que exige la base. */
@@ -76,14 +121,18 @@ export function puedePedirBono(b: MiBono | null | undefined): boolean {
  * Sí cuando hay algo que hacer o que esperar (pedirlo, o ver que ya lo pidió o
  * que ya está en su boleta),
  * y en el mes de su cumpleaños también cuando ya se entregó: es el mes en que
- * lo va a buscar. Fuera de eso no: una tarjeta que dice «tu cumpleaños es en
- * marzo» durante once meses es ruido que enseña a no mirar el Resumen.
+ * lo va a buscar. Y en su mes cuando el plazo ya cerró sin pedirlo (0630): son
+ * los dos o tres últimos días, justo cuando va a buscar el botón y ya no está;
+ * la tarjeta le dice por qué. Fuera de eso no: una tarjeta que dice «tu
+ * cumpleaños es en marzo» durante once meses es ruido que enseña a no mirar el
+ * Resumen.
  */
 export function mostrarBonoEnInfo(b: MiBono | null | undefined, hoy: string): boolean {
   if (!b) return false;
   if (b.estado === "este_mes" || b.estado === "vencido" || b.estado === "pedido"
       || b.estado === "en_boleta") return true;
-  return b.estado === "entregado" && b.mes_cumpleanos === Number(hoy.slice(5, 7));
+  const esSuMes = b.mes_cumpleanos === Number(hoy.slice(5, 7));
+  return (b.estado === "entregado" || b.estado === "no_pidio") && esSuMes;
 }
 
 /** Lee tu bono. Una sola fila, o null si la sesión no está enlazada con una persona. */

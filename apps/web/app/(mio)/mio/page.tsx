@@ -71,7 +71,7 @@ import { compartirMientrasVuela } from "@/lib/compartir-mientras-vuela";
 import { cicloVigente, type DiaTrabajado } from "@/lib/admin/ciclo-sobretiempo";
 import { locacionDeHoy, type ContratoLocacion } from "@/lib/admin/locaciones";
 import { traerBandeja } from "@/lib/bandeja-mia";
-import { mostrarBonoEnInfo, puedePedirBono, traerMiBono, type MiBono } from "@/lib/mi-bono";
+import { invitacionAPedirBono, mostrarBonoEnInfo, plazoCerradoBono, puedePedirBono, traerMiBono, type MiBono } from "@/lib/mi-bono";
 import { esMesDeCumpleanos } from "@/lib/saludos-cumpleanos";
 import { esBoletaPorFirmar } from "@/lib/boletas";
 import { contarBoletasPorFirmar, nombreDelPeriodo, traerMisBoletas, type FilaMiBoleta } from "@/lib/mis-boletas";
@@ -1687,9 +1687,7 @@ export default function MioPage() {
         clave: "bono",
         texto: "Pide tu bono de cumpleaños",
         detalle: `${miBono?.monto != null ? `${formatSoles(miBono.monto)}. ` : ""}${
-          miBono?.estado === "vencido"
-            ? "Ya pasó tu cumpleaños y todavía no lo pides: aún estás a tiempo."
-            : "Es el mes de tu cumpleaños: pídelo firmando tu constancia."}`,
+          miBono ? invitacionAPedirBono(miBono) : ""}`,
         ir: () => router.push("/mio/cumpleanos"),
       });
     }
@@ -2128,6 +2126,7 @@ export default function MioPage() {
               valor={miBono.estado === "pedido" ? "Pedido"
                 : miBono.estado === "en_boleta" ? "En tu boleta"
                 : miBono.estado === "entregado" ? (miBono.via === "boleta" ? "Pagado" : "Entregado")
+                : miBono.estado === "no_pidio" ? "Plazo cerrado"
                 : miBono.monto != null ? formatSoles(miBono.monto) : "Te toca"}
               pie={miBono.estado === "pedido"
                 ? `Lo pediste el ${diaYMes(miBono.pedido_el!)}. Desarrollo Organizacional te lo transfiere y aquí verás la fecha.`
@@ -2141,13 +2140,14 @@ export default function MioPage() {
                           miBono.monto != null ? `: ${formatSoles(miBono.monto)}` : ""}. ¡Feliz cumpleaños!`
                       : `${miBono.pedido_el ? "Transferido" : "Recibido"} el ${miBono.entregado_el ? diaYMes(miBono.entregado_el) : "—"}${
                           miBono.monto != null ? `: ${formatSoles(miBono.monto)}` : ""}. ¡Feliz cumpleaños!`
-                    : miBono.estado === "vencido"
-                      ? "Ya pasó tu cumpleaños y todavía no lo pides: aún estás a tiempo."
-                      : "Es el mes de tu cumpleaños. Pídelo firmando tu constancia."}
+                    : miBono.estado === "no_pidio"
+                      ? plazoCerradoBono(miBono)
+                      : invitacionAPedirBono(miBono)}
               alerta={puedePedirBono(miBono)}
               accion={
                 <Link href="/mio/cumpleanos" className="text-tinta underline underline-offset-2 hover:text-rojo-profundo">
-                  {puedePedirBono(miBono) ? "Pedir mi bono →" : "Ver mi constancia →"}
+                  {puedePedirBono(miBono) ? "Pedir mi bono →"
+                    : miBono.estado === "no_pidio" ? "Ver mi bono →" : "Ver mi constancia →"}
                 </Link>
               }
             />

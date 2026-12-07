@@ -239,10 +239,11 @@ interface FilaTablero {
   bono_anio: number | null;
   bono_firmada_el: string | null;
   bono_mes: number | null;
-  // Lo calcula la 0161. Los tres estados que exigen acción son 'este_mes',
-  // 'vencido' y 'sin_fecha'; los otros tres significan «no hay nada que hacer»
-  // y por eso se pintan en gris.
-  bono_estado: "ok" | "sin_fecha" | "no_aplica" | "este_mes" | "vencido" | "proximo" | null;
+  // Desde la 0630 lo calcula `fn_bono_cumpleanos_de`, la misma regla que Info y
+  // la firma. Esta pantalla ya NO lo usa: la pestaña del bono lee
+  // `fn_bonos_cumpleanos_del_anio` (ver `FilaBono`), porque el tablero calla a
+  // quien tiene el contrato por vencer y ese silencio fue el defecto de diciembre.
+  bono_estado: "ok" | "sin_fecha" | "no_aplica" | "este_mes" | "no_pidio" | "proximo" | null;
   estado: "sin_ruta" | "se_nego" | "ok";
   /** 0492 — firmada, pero toca renovarla: 'incompleta' (versión corta, sin
    *  pasaje) o 'vencida' (un año). La renueva la propia persona desde Info, y
@@ -257,10 +258,41 @@ const POR_RENOVAR: Record<"incompleta" | "vencida", string> = {
   vencida: "por renovar · pasó un año",
 };
 
+/**
+ * Una fila de la pestaña «Cargos de cumpleaños», tal como la da
+ * `fn_bonos_cumpleanos_del_anio` (0630): todas las personas activas, sin el
+ * filtro de fin de contrato del tablero. Le toca a quien está en su mes aunque
+ * su contrato termine ese mes — y esas son justo las que el tablero no veía.
+ */
+interface FilaBono {
+  persona_id: string;
+  persona: string;
+  sede: string;
+  bono_mes: number | null;
+  bono_estado: "no_aplica" | "sin_fecha" | "proximo" | "este_mes" | "no_pidio"
+    | "pedido" | "en_boleta" | "entregado";
+  /** Último día para firmarlo (dos días antes del cierre del periodo de su mes). */
+  bono_plazo_hasta: string | null;
+  bono_id: string | null;
+  bono_firmada_el: string | null;
+  bono_monto: number | null;
+  bono_via: "boleta" | "transferencia" | "papel" | null;
+  bono_periodo_fin: string | null;
+  bono_entregado_el: string | null;
+}
+
 // Qué exige acción de Desarrollo Organizacional y qué no. Se escribe una vez
 // acá y no repartido en cada `if` de la tabla: el día que se agregue un estado,
-// se decide en un solo lugar de qué lado cae.
-const BONO_PENDIENTE = new Set(["este_mes", "vencido"]);
+// se decide en un solo lugar de qué lado cae. Desde la 0630 solo `este_mes`
+// pide algo: pasado el plazo es `no_pidio`, que ya no se puede firmar.
+const BONO_PENDIENTE = new Set<FilaBono["bono_estado"]>(["este_mes"]);
+// Hay constancia firmada este año, por cualquier vía.
+const BONO_FIRMADO = new Set<FilaBono["bono_estado"]>(["pedido", "en_boleta", "entregado"]);
+
+/** «29/12», para una insignia que no cabe en largo. */
+function diaMesCorto(iso: string): string {
+  return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+}
 
 const MES_LARGO = [
   "enero", "febrero", "marzo", "abril", "mayo", "junio",
@@ -410,6 +442,11 @@ export default function DocumentacionPage() {
 
   // ── El tablero de firmas ────────────────────────────────────────────────
   const [tablero, setTablero] = useState<FilaTablero[]>([]);
+  // La pestaña del bono (0630). `errorBonos` existe porque, a diferencia del
+  // resto de la pantalla, una lista vacía aquí se lee «nadie tiene pendiente»:
+  // si no se pudo leer, hay que decirlo.
+  const [bonos, setBonos] = useState<FilaBono[]>([]);
+  const [errorBonos, setErrorBonos] = useState(false);
   const [politica, setPolitica] = useState<EstadoPolitica | null>(null);
   /**
    * Todo lo archivado, tal como lo devuelve `fn_documentos_listar` — incluidas
@@ -548,7 +585,7 @@ export default function DocumentacionPage() {
   // se saca el lote, se reparte por sede, y vuelve firmado en días distintos.
   // Un botón por fila obligaba a veinte pasadas por el diálogo de impresión, y
   // a la vigésima nadie recuerda cuáles ya sacó.
-  function imprimirLote(que: TipoDoc, filas: FilaTablero[]) {
+  function imprimirLote(que: TipoDoc, filas: { persona_id: string }[]) {
     const candidatas = filas
       .map((f) => personas.find((per) => per.id === f.persona_id))
       .filter((per): per is Persona => Boolean(per));
@@ -769,7 +806,7 @@ export default function DocumentacionPage() {
    *  fecha son LOS DE LA FILA que se firmó (`monto_declarado`, `fecha_firma`),
    *  nunca el vigente hoy: si el bono sube el año que viene, el papel de este
    *  año tiene que seguir diciendo lo que de verdad se firmó. */
-  function abrirVerBono(f: FilaTablero, doc: DocArchivado) {
+  function abrirVerBono(f: Pick<FilaBono, "persona_id" | "persona" | "bono_firmada_el">, doc: DocArchivado) {
     const quien = personas.find((p) => p.id === f.persona_id);
     setVerBono({
       persona: quien ? `${quien.nombres} ${quien.apellidos}` : f.persona,
@@ -971,6 +1008,7 @@ export default function DocumentacionPage() {
       tab, pol,
       { data: archivos }, { data: bono }, { data: fin }, { data: fisicas },
       { data: yo }, { data: cfgFirmante }, { data: fe },
+      bonosRes,
     ] = await Promise.all([
       supabase.from("personas")
         .select("id, nombres, apellidos, documento, cargo, funcion, sede_base_id, fecha_ingreso, en_planilla, tipo_vinculo")
@@ -1030,11 +1068,17 @@ export default function DocumentacionPage() {
       supabase.rpc("fn_persona_actual_id"),
       supabase.from("configuracion").select("valor").eq("clave", "firmante_empresa").maybeSingle(),
       supabase.rpc("fn_firma_empresa"),
+      // El bono de cada persona activa, con la regla única (0630).
+      supabase.rpc("fn_bonos_cumpleanos_del_anio"),
     ]);
     const lista = (ps as Persona[]) ?? [];
     setPersonas(lista);
 
     setTablero((tab.data as FilaTablero[]) ?? []);
+    setBonos(((bonosRes.data ?? []) as FilaBono[]).map((f) => ({
+      ...f, bono_monto: f.bono_monto === null ? null : Number(f.bono_monto),
+    })));
+    setErrorBonos(Boolean(bonosRes.error));
     if (!personaUrlAplicada.current) {
       personaUrlAplicada.current = true;
       const pid = new URLSearchParams(window.location.search).get("persona");
@@ -1280,13 +1324,18 @@ export default function DocumentacionPage() {
   // A quién hay que perseguirle el cargo del bono. Se cuenta una sola vez y se
   // usa en el resumen y en el aviso: dos conteos del mismo hecho es la forma
   // más barata de que la pantalla se contradiga a sí misma.
-  const bonoPendientes = tablero.filter((f) => BONO_PENDIENTE.has(f.bono_estado ?? ""));
-  // Quién sale en el apartado del bono: quien tiene algo pendiente y quien ya
-  // firmó este año. Los demás —cumple en octubre, entró después, sin fecha
-  // cargada— no aparecen: son 'nada que hacer' y llenaban la tabla de filas que
-  // solo enseñaban a ignorarla.
-  const bonoRelevantes = tablero.filter(
-    (f) => BONO_PENDIENTE.has(f.bono_estado ?? "") || f.bono_estado === "ok");
+  const bonoPendientes = bonos.filter((f) => BONO_PENDIENTE.has(f.bono_estado));
+  // Quién sale en el apartado del bono: quien tiene algo pendiente, quien ya
+  // firmó este año, y quien cumple ESTE mes y dejó pasar el plazo (los dos o
+  // tres últimos días: así el «No lo pidió» se ve cuando todavía se puede
+  // conversar). Los demás —cumple en octubre, entró después, sin fecha cargada,
+  // no lo pidió en septiembre— no aparecen: son 'nada que hacer' y llenaban la
+  // tabla de filas que solo enseñaban a ignorarla. El historial mes por mes es
+  // la entrega 2 (docs/bono-cumpleanos.md).
+  const mesDeHoy = Number(hoyLima().slice(5, 7));
+  const bonoRelevantes = bonos.filter(
+    (f) => BONO_PENDIENTE.has(f.bono_estado) || BONO_FIRMADO.has(f.bono_estado)
+      || (f.bono_estado === "no_pidio" && f.bono_mes === mesDeHoy));
   const rutasPendientes = tablero.filter((f) => f.estado !== "ok");
 
   // Mismo criterio de arriba (sin firmar primero) MÁS una separación por
@@ -1379,7 +1428,34 @@ export default function DocumentacionPage() {
     );
   }
 
-  function FilaAccionesBono({ f }: { f: FilaTablero }) {
+  /**
+   * El estado del bono en una palabra, igual en la tabla y en las fichas del
+   * teléfono. «Firmó · falta transferir» va en ámbar porque es plata que se
+   * debe y nadie la tiene en una boleta; «No lo pidió» en gris porque ya no
+   * hay nada que hacer con el sistema (0630).
+   */
+  function InsigniaBono({ f }: { f: FilaBono }) {
+    switch (f.bono_estado) {
+      case "pedido":
+        return <Insignia variante="advertencia">Firmó · falta transferir</Insignia>;
+      case "en_boleta":
+        return <Insignia variante="positivo">Firmado · en boleta</Insignia>;
+      case "entregado":
+        return <Insignia variante="positivo">{f.bono_via === "boleta" ? "Firmado · pagado" : "Firmado · entregado"}</Insignia>;
+      case "este_mes":
+        return (
+          <Insignia variante="advertencia">
+            {f.bono_plazo_hasta ? `Puede firmar hasta el ${diaMesCorto(f.bono_plazo_hasta)}` : "Cumple este mes"}
+          </Insignia>
+        );
+      case "no_pidio":
+        return <Insignia variante="neutral">No lo pidió · cumplió en {MES_LARGO[(f.bono_mes ?? 1) - 1]}</Insignia>;
+      default:
+        return null;
+    }
+  }
+
+  function FilaAccionesBono({ f }: { f: FilaBono }) {
     // Firmado desde el sistema: sin archivo, pero con firma guardada.
     const firmadoDigital = f.bono_id
       ? documentos.find((d) => d.id === f.bono_id && d.firma_persona)
@@ -1389,7 +1465,7 @@ export default function DocumentacionPage() {
       : firmadoDigital
         ? () => abrirVerBono(f, firmadoDigital)
         : null;
-    const subirEtiqueta = f.bono_estado === "ok" ? "Subir otro" : "Subir cargo";
+    const subirEtiqueta = BONO_FIRMADO.has(f.bono_estado) ? "Subir otro" : "Subir cargo";
     return (
       <div className="flex items-center justify-end gap-1.5">
         <Boton variante={ver ? "secundario" : "primario"} tamano="sm"
@@ -1953,7 +2029,7 @@ export default function DocumentacionPage() {
                 intro="Hay tres documentos distintos, cada uno con su pestaña. Lo que pide atención hoy está arriba, en «Para atender»."
                 secciones={[
                   { titulo: "Declaraciones de ruta", texto: "Cada persona declara su ruta y el monto de su movilidad. Sin esa declaración firmada, el monto deja de ser no remunerativo. Una negativa a firmar deja constancia, pero NO habilita el pago de movilidad." },
-                  { titulo: "Cargos de cumpleaños", texto: "El cargo del bono de onomástico se entrega una vez al año. Aquí aparece en el mes del cumpleaños; si se pasa el mes sin cargo, queda marcado." },
+                  { titulo: "Cargos de cumpleaños", texto: "El bono de onomástico se pide una vez al año, desde el día 1 del mes del cumpleaños hasta dos días antes del cierre de la planilla de ese mes. Aquí aparece en ese mes; si pasa el plazo sin firmar, queda «No lo pidió»." },
                   { titulo: "Política de movilidad", texto: "Es un solo documento para toda la empresa y lo firma quien firma por CAYLA. Va fechado el día en que empezó a pagarse movilidad: una política firmada después de los primeros pagos queda por escrito como tardía." },
                   { titulo: "Anular no borra", texto: "Un documento anulado se queda en el historial con quién lo anuló, cuándo y por qué." },
                 ]}
@@ -2466,8 +2542,14 @@ export default function DocumentacionPage() {
               completas con «cumple en octubre» repetido no informaban: el
               90% del año la respuesta es «nada que hacer», y una lista que
               casi siempre dice eso deja de leerse. */}
-          {pestana === "cumples" && tablero.length > 0 && (
+          {pestana === "cumples" && (
             <div className="mb-8">
+              {errorBonos && (
+                <BannerAviso variante="alerta" enLinea role="alert" className="mb-3">
+                  No se pudo traer la lista del bono de cumpleaños, así que esta lista puede estar incompleta.
+                  Recarga la página; si se repite, avisa a quien mantiene el sistema.
+                </BannerAviso>
+              )}
               {/* Venía dentro de la tarjeta «Pendientes especiales», que repetía esta misma lista: el aviso se queda, la tarjeta no. */}
               {bonoMonto === null && bonoPendientes.length > 0 && (
                 <BannerAviso variante="alerta" enLinea className="mb-3">
@@ -2506,16 +2588,10 @@ export default function DocumentacionPage() {
                           <td className="px-4 py-2">{f.persona}</td>
                           <td className="px-4 py-2 text-xs text-taupe">{f.sede}</td>
                           <td className="px-4 py-2">
-                            {f.bono_estado === "ok" ? (
-                              <Insignia variante="positivo">Firmado</Insignia>
-                            ) : f.bono_estado === "este_mes" ? (
-                              <Insignia variante="advertencia">Cumple este mes</Insignia>
-                            ) : (
-                              <Insignia variante="alerta">Sin cargo · cumplió en {MES_LARGO[(f.bono_mes ?? 1) - 1]}</Insignia>
-                            )}
+                            <InsigniaBono f={f} />
                           </td>
                           <td className="px-4 py-2 text-taupe">
-                            {f.bono_estado === "ok" ? fechaLarga(f.bono_firmada_el!) : "—"}
+                            {BONO_FIRMADO.has(f.bono_estado) && f.bono_firmada_el ? fechaLarga(f.bono_firmada_el) : "—"}
                           </td>
                           <td className="px-4 py-2"><FilaAccionesBono f={f} /></td>
                         </Fila>
@@ -2534,13 +2610,7 @@ export default function DocumentacionPage() {
                           <div className="font-medium text-tinta">{f.persona}</div>
                           <div className="text-xs text-taupe">{f.sede}</div>
                         </div>
-                        {f.bono_estado === "ok" ? (
-                          <Insignia variante="positivo">Firmado</Insignia>
-                        ) : f.bono_estado === "este_mes" ? (
-                          <Insignia variante="advertencia">Cumple este mes</Insignia>
-                        ) : (
-                          <Insignia variante="alerta">Sin cargo · cumplió en {MES_LARGO[(f.bono_mes ?? 1) - 1]}</Insignia>
-                        )}
+                        <InsigniaBono f={f} />
                       </div>
                       <div className="mt-2 flex justify-end">
                         <FilaAccionesBono f={f} />
