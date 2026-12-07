@@ -24,7 +24,7 @@ import { Filtro } from "@/components/ui/filtro";
 import { Insignia } from "@/components/ui/insignia";
 import { Modal } from "@/components/ui/modal";
 import { cuentaEnCobertura, esRolEncargada, fechaLima, horaLima, hoyLima, leCorrespondeHorario, puedeOperarEquipo, puedeVerTodasLasSedes, rangoDelDiaLima, type MarcajeDelDia, sumarDias } from "@cayla-dynamic/shared";
-import { diaDeLaSedeDe, esperadoDelDia, esTurnoEspejoViejo, horarioVigente, type HorarioTramo, type TurnoDia } from "@/lib/admin/jornada-esperada";
+import { diaDeLaSedeDe, esperadoDelDia, esTurnoEspejoViejo, horarioVigente, refrigerioDelDia, type HorarioTramo, type TurnoDia } from "@/lib/admin/jornada-esperada";
 import { cicloVigente, type DiaTrabajado } from "@/lib/admin/ciclo-sobretiempo";
 import { consecuenciaDeUsarBase as consecuenciaDeUsarBaseLib } from "@/lib/admin/revision-turnos";
 import { useAlDia } from "@/lib/tiempo-real";
@@ -1325,7 +1325,8 @@ export default function TurnosPage() {
         const ausente = ausencias.get(p.id) ?? new Set<string>();
         const perdidos = trabajados.filter((f) => ausente.has(f)).length;
         for (const f of ausente) (r.bloques[f] ??= []).push({ desde: 0, hasta: 24 * 60, estado: "no_puede" });
-        const netoActual = trabajados.reduce((a, f) => a + Math.max(0, actual[f]!.salida - actual[f]!.entrada - refrigerioMin), 0) / 60;
+        // Lo que hoy suma se mide con el refrigerio de cada día; `refrigerioMin` (uno por persona) es solo para el motor.
+        const netoActual = trabajados.reduce((a, f) => a + Math.max(0, actual[f]!.salida - actual[f]!.entrada - refrigerioDe(p.id, f)), 0) / 60;
         const jornada = jornadas.get(p.id) ?? null;
         const diasTrabajo = Math.max(0, trabajados.length - perdidos);
         const base = jornada ?? netoActual;
@@ -1417,7 +1418,11 @@ export default function TurnosPage() {
     return () => { vivo = false; };
   }, [sedeSel, lunes, puedeVer, releerBorrador, alDia]);
 
-  const refrigerioDe = useCallback((id: string) => horarioVigente(horarios.get(id) ?? [], lunes)?.almuerzo_min_minutos ?? 0, [horarios, lunes]);
+  // El refrigerio de esa persona ESE día, con la regla de jornada-esperada (la misma que usan el pago y «Mis turnos»).
+  const refrigerioDe = useCallback(
+    (id: string, fecha: string) => refrigerioDelDia(fecha, horarioVigente(horarios.get(id) ?? [], fecha)),
+    [horarios],
+  );
   const conHorario = useCallback((id: string) => {
     const p = personas.find((x) => x.id === id);
     return leCorrespondeHorario(p?.tipoVinculo ?? null, null);
@@ -1567,7 +1572,7 @@ export default function TurnosPage() {
         return { tipo: "turno", entrada: hhmm(c.entrada), salida: c.salida ? hhmm(c.salida) : null, almacen, enBorrador };
       });
       const visible = (f: string) => { const n = enCapa(p.id, f); return n === undefined ? turnoActualMin(p.id, f) : n; };
-      const netas = horasNetas(Object.fromEntries(dias.map((f) => [f, visible(f)])), dias, refrigerioDe(p.id));
+      const netas = horasNetas(Object.fromEntries(dias.map((f) => [f, visible(f)])), dias, (f) => refrigerioDe(p.id, f));
       return {
         id: p.id, nombre: `${p.nombres} ${p.apellidos ?? ""}`.trim(), lider: esEncargada(p), aparte: aparteDe(p), casillas,
         horas: cumpleJornada(netas.total, jornadasSede.get(p.id) ?? null, netas.porDia),

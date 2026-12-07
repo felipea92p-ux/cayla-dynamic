@@ -75,15 +75,20 @@ export function filasParaGuardar(semana: SemanaTurnos, fechas: readonly string[]
     }));
 }
 
-/** Horas netas de cada día trabajado (turno menos refrigerio, nunca negativo) y su total. */
+/**
+ * Horas netas de cada día trabajado (turno menos refrigerio, nunca negativo) y su total.
+ * El refrigerio es el de CADA día (`refrigerioDelDia` de jornada-esperada): un número
+ * solo vale para las pruebas o para quien tiene el mismo todos los días.
+ */
 export function horasNetas(
   porFecha: Readonly<Record<string, Turno | null>>,
   fechas: readonly string[],
-  refrigerioMin: number,
+  refrigerioMin: number | ((fecha: string) => number),
 ): { total: number; porDia: { fecha: string; horas: number }[] } {
+  const refri = typeof refrigerioMin === "number" ? () => refrigerioMin : refrigerioMin;
   const porDia = fechas.flatMap((fecha) => {
     const t = porFecha[fecha] ?? null;
-    return t ? [{ fecha, horas: Math.max(0, t.salida - t.entrada - refrigerioMin) / 60 }] : [];
+    return t ? [{ fecha, horas: Math.max(0, t.salida - t.entrada - refri(fecha)) / 60 }] : [];
   });
   return { total: porDia.reduce((a, d) => a + d.horas, 0), porDia };
 }
@@ -143,12 +148,13 @@ export function compararSemanas(args: {
   fechas: readonly string[];
   antes: (personaId: string, fecha: string) => Turno | null;
   despues: SemanaTurnos;
-  refrigerioMin: (personaId: string) => number;
+  /** Minutos de refrigerio de esa persona ESE día. */
+  refrigerioMin: (personaId: string, fecha: string) => number;
   jornada: (personaId: string) => number | null;
 }): PersonaComparada[] {
   const { fechas, antes, despues, refrigerioMin, jornada } = args;
   return Object.entries(despues).map(([id, porFecha]) => {
-    const ref = refrigerioMin(id);
+    const ref = (fecha: string) => refrigerioMin(id, fecha);
     const deAntes = Object.fromEntries(fechas.map((f) => [f, antes(id, f)]));
     const a = horasNetas(deAntes, fechas, ref);
     const d = horasNetas(porFecha, fechas, ref);
@@ -169,11 +175,11 @@ export function compararSemanas(args: {
 export function comoPropuesta(
   semana: SemanaTurnos,
   fechas: readonly string[],
-  refrigerioMin: (personaId: string) => number,
+  refrigerioMin: (personaId: string, fecha: string) => number,
 ): Pick<Propuesta, "turnos" | "resumen"> {
   const resumen: Propuesta["resumen"] = {};
   for (const [id, porFecha] of Object.entries(semana)) {
-    const h = horasNetas(porFecha, fechas, refrigerioMin(id));
+    const h = horasNetas(porFecha, fechas, (fecha) => refrigerioMin(id, fecha));
     resumen[id] = { horas: h.total, dias: h.porDia.length, objetivo: h.total };
   }
   return { turnos: semana, resumen };
