@@ -24,7 +24,7 @@ import { Filtro } from "@/components/ui/filtro";
 import { Insignia } from "@/components/ui/insignia";
 import { Modal } from "@/components/ui/modal";
 import { cuentaEnCobertura, esRolEncargada, fechaLima, horaLima, hoyLima, leCorrespondeHorario, puedeOperarEquipo, puedeVerTodasLasSedes, rangoDelDiaLima, type MarcajeDelDia, sumarDias } from "@cayla-dynamic/shared";
-import { diaDeLaSedeDe, esperadoDelDia, esTurnoEspejoViejo, horarioVigente, type HorarioTramo, type TurnoDia } from "@/lib/admin/jornada-esperada";
+import { diaDeLaSedeDe, esperadoDelDia, esTurnoEspejoViejo, horarioVigente, refrigerioDelDia, type HorarioTramo, type TurnoDia } from "@/lib/admin/jornada-esperada";
 import { cicloVigente, type DiaTrabajado } from "@/lib/admin/ciclo-sobretiempo";
 import { consecuenciaDeUsarBase as consecuenciaDeUsarBaseLib } from "@/lib/admin/revision-turnos";
 import { useAlDia } from "@/lib/tiempo-real";
@@ -1325,6 +1325,10 @@ export default function TurnosPage() {
         const ausente = ausencias.get(p.id) ?? new Set<string>();
         const perdidos = trabajados.filter((f) => ausente.has(f)).length;
         for (const f of ausente) (r.bloques[f] ??= []).push({ desde: 0, hasta: 24 * 60, estado: "no_puede" });
+        // El objetivo se mide con el MISMO refrigerio con que el motor arma y cuenta los turnos (uno por persona,
+        // el mínimo de la semana). Medirlo con el de cada día y dejar al motor con el mínimo lo hacía proponer
+        // menos horas de las que la persona tiene hoy (revisión del 7-dic). Que el motor use el refrigerio de
+        // cada día es otro cambio: toca sugerencia-turnos.ts y la comprobación de fn_publicar_semana (0586).
         const netoActual = trabajados.reduce((a, f) => a + Math.max(0, actual[f]!.salida - actual[f]!.entrada - refrigerioMin), 0) / 60;
         const jornada = jornadas.get(p.id) ?? null;
         const diasTrabajo = Math.max(0, trabajados.length - perdidos);
@@ -1417,7 +1421,18 @@ export default function TurnosPage() {
     return () => { vivo = false; };
   }, [sedeSel, lunes, puedeVer, releerBorrador, alDia]);
 
-  const refrigerioDe = useCallback((id: string) => horarioVigente(horarios.get(id) ?? [], lunes)?.almuerzo_min_minutos ?? 0, [horarios, lunes]);
+  // El refrigerio de esa persona ESE día, con la regla de jornada-esperada (la de «Mis turnos», Horas e Incidencias). Para mostrar.
+  const refrigerioDe = useCallback(
+    (id: string, fecha: string) => refrigerioDelDia(fecha, horarioVigente(horarios.get(id) ?? [], fecha)),
+    [horarios],
+  );
+  // Para decidir si la líder puede publicarse su propio turno se cuenta como lo cuenta la base al publicar
+  // (fn_publicar_semana, 0586: `almuerzo_min_minutos` del horario vigente). Con el refrigerio de cada día, el
+  // navegador aceptaría un turno que la base después rechaza, y la semana entera de la sede no se publicaría.
+  const refrigerioAlPublicar = useCallback(
+    (id: string, fecha: string) => horarioVigente(horarios.get(id) ?? [], fecha)?.almuerzo_min_minutos ?? 0,
+    [horarios],
+  );
   const conHorario = useCallback((id: string) => {
     const p = personas.find((x) => x.id === id);
     return leCorrespondeHorario(p?.tipoVinculo ?? null, null);
@@ -1428,7 +1443,7 @@ export default function TurnosPage() {
   );
   const publicacionBorrador = semanaBorrador
     ? filasParaPublicar({
-        propuesta: comoPropuesta(semanaBorrador, dias, refrigerioDe), actual: turnoActualMin, fechas: dias,
+        propuesta: comoPropuesta(semanaBorrador, dias, refrigerioAlPublicar), actual: turnoActualMin, fechas: dias,
         lider: esRolEncargada(rol) && yo ? { id: yo.id, jornada: jornadasSede.get(yo.id) ?? null } : undefined,
       })
     : null;
@@ -1567,7 +1582,7 @@ export default function TurnosPage() {
         return { tipo: "turno", entrada: hhmm(c.entrada), salida: c.salida ? hhmm(c.salida) : null, almacen, enBorrador };
       });
       const visible = (f: string) => { const n = enCapa(p.id, f); return n === undefined ? turnoActualMin(p.id, f) : n; };
-      const netas = horasNetas(Object.fromEntries(dias.map((f) => [f, visible(f)])), dias, refrigerioDe(p.id));
+      const netas = horasNetas(Object.fromEntries(dias.map((f) => [f, visible(f)])), dias, (f) => refrigerioDe(p.id, f));
       return {
         id: p.id, nombre: `${p.nombres} ${p.apellidos ?? ""}`.trim(), lider: esEncargada(p), aparte: aparteDe(p), casillas,
         horas: cumpleJornada(netas.total, jornadasSede.get(p.id) ?? null, netas.porDia),

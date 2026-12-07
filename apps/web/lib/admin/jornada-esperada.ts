@@ -126,15 +126,30 @@ export function horasEntre(entrada: string, salida: string, refrigerioMin: numbe
 }
 
 /**
+ * Minutos de refrigerio de ESE día: el del día en el horario base por día y,
+ * si el día no lo dice, el resumen del tramo. Sale del horario base aunque un
+ * turno puntual pise la entrada y la salida: un turno guarda a qué hora se
+ * entra y se sale, nunca cuánto se almuerza.
+ *
+ * Es por día y no por persona porque un mismo horario mezcla días con y sin
+ * refrigerio (el que entra a las 13:00 ya llega almorzado), y el resumen
+ * `almuerzo_min_minutos` guarda el MÍNIMO de la semana (0444): usarlo para
+ * todos los días le contaba a alguien con un día sin refrigerio horas que no
+ * trabaja — Turnos marcaba «pasa de 48 h» a quien tenía 47.75 (2026-12-07).
+ */
+export function refrigerioDelDia(fecha: string, horario: HorarioTramo | null): number {
+  const delDia = horario?.horario_por_dia?.[String(dowDe(fecha))] ?? null;
+  return delDia?.r ?? horario?.almuerzo_min_minutos ?? 0;
+}
+
+/**
  * Qué le tocaba ese día. `turno` es el turno puntual de esa fecha (o null), y
  * `horario` el tramo de horario base vigente (o null).
  */
 export function esperadoDelDia(fecha: string, turno: TurnoDia | null, horario: HorarioTramo | null): Esperado {
   const dow = String(dowDe(fecha));
   const delDia = horario?.horario_por_dia?.[dow] ?? null;
-  // El refrigerio del día sale del horario base aunque el turno lo pise: un
-  // turno guarda entrada y salida, nunca cuánto se almuerza.
-  const refrigerio = delDia?.r ?? horario?.almuerzo_min_minutos ?? 0;
+  const refrigerio = refrigerioDelDia(fecha, horario);
 
   // 1 · El turno del día manda.
   if (turno) {

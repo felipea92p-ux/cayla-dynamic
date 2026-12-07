@@ -115,6 +115,18 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-07-turnos-cuenta-el-refrigerio-de-cada-dia",
+    fecha: "2026-12-07",
+    titulo: "Turnos descuenta el refrigerio de cada día",
+    queMejoro:
+      "Las horas de la semana en Turnos ahora descuentan el refrigerio que cada persona tiene ese día en su horario. " +
+      "Antes, si alguien tenía días con refrigerio y días sin él, Turnos no se lo descontaba ningún día, y avisaba " +
+      "«pasa de 48 h» a quien no pasaba.\n\n" +
+      "Es la misma cuenta que ya hacían «Mis turnos» y Horarios. Si a alguien le cambió el número, es este arreglo: " +
+      "sus turnos no cambiaron.",
+    audiencia: "panel",
+  },
+  {
     id: "2026-12-02-el-terminal-se-recupera-si-se-borran-los-datos",
     fecha: "2026-12-02",
     titulo: "El terminal se recupera solo si se borran los datos del navegador",

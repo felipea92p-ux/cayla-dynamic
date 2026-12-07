@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  dowDe, horarioVigente, esperadoDelDia, fechasDelRango, estadoDelDia, esTurnoEspejoViejo,
+  dowDe, horarioVigente, esperadoDelDia, refrigerioDelDia, fechasDelRango, estadoDelDia, esTurnoEspejoViejo,
   esJornadaEnCurso, cuentaEnLoQueLeTocaba,
   diaDeLaSede, diaDeLaSedeDe, esFeriadoSinTurno, SEDE_SIN_TURNOS,
   type HorarioTramo, type Esperado, type TurnoDia,
@@ -563,5 +563,50 @@ describe("diaDeLaSedeDe con esFeriado — el martes de Fiestas Patrias en una se
 
   it("un feriado en domingo, en una sede que no abre domingos: nadie trabajaría por horario, así que no hay nada que preguntar", () => {
     expect(diaDeLaSedeDe(["a", "b"], "2026-11-01", sinTurno, tramosDe, true)).toBe("no_trabaja");
+  });
+});
+
+// Un horario de la semana del 7-dic-2026 en TRU (Janis): días con 75 min de
+// refrigerio y un miércoles que entra a las 13:00 sin él. El resumen del tramo
+// guarda el MÍNIMO (0444): 0. Usar ese resumen para todos los días daba 54 h y
+// Turnos decía «pasa de 48 h»; con el de cada día son 47.75 h.
+const MIXTO: HorarioTramo = {
+  persona_id: "p3",
+  vigente_desde: "2026-12-07",
+  vigente_hasta: null,
+  hora_entrada: "07:45",
+  hora_salida: "20:45",
+  dias_laborables: [0, 1, 3, 4, 5, 6],
+  horario_por_dia: {
+    "1": { e: "10:30", s: "19:45", r: 75 },
+    "3": { e: "13:00", s: "20:45", r: 0 },
+    "4": { e: "10:30", s: "19:45", r: 75 },
+    "5": { e: "10:30", s: "19:45", r: 75 },
+    "6": { e: "10:30", s: "19:45", r: 75 },
+    "0": { e: "07:45", s: "17:00", r: 75 },
+  },
+  almuerzo_min_minutos: 0,
+};
+
+describe("refrigerioDelDia — el de ese día, no el resumen del tramo", () => {
+  it("toma el refrigerio del día aunque el resumen diga otro", () => {
+    expect(refrigerioDelDia("2026-12-07", MIXTO)).toBe(75); // lunes
+    expect(refrigerioDelDia("2026-12-09", MIXTO)).toBe(0); // miércoles, entra 13:00
+    expect(refrigerioDelDia("2026-01-05", AQP)).toBe(60); // el resumen dice 45
+  });
+  it("sin dato del día cae al resumen, y sin horario es 0", () => {
+    expect(refrigerioDelDia("2026-12-08", MIXTO)).toBe(0); // martes: no está en el jsonb → resumen
+    expect(refrigerioDelDia("2026-01-05", { ...AQP, horario_por_dia: null })).toBe(45);
+    expect(refrigerioDelDia("2026-01-05", null)).toBe(0);
+  });
+  it("es el mismo que descuenta esperadoDelDia", () => {
+    for (const f of ["2026-12-07", "2026-12-09", "2026-12-13"]) {
+      expect(esperadoDelDia(f, null, MIXTO).refrigerioMin).toBe(refrigerioDelDia(f, MIXTO));
+    }
+  });
+  it("la semana suma 47.75 h, no 54", () => {
+    const fechas = ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13"];
+    const total = fechas.reduce((a, f) => a + esperadoDelDia(f, null, MIXTO).horas, 0);
+    expect(total).toBe(47.75);
   });
 });

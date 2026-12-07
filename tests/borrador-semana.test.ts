@@ -77,6 +77,23 @@ describe("compararSemanas — lo que hay contra lo que se propone", () => {
   it("horasNetas nunca resta de más", () => {
     expect(horasNetas({ a: T(9, 9.5) }, ["a"], 60).total).toBe(0);
   });
+  it("horasNetas descuenta el refrigerio de cada día", () => {
+    // Lunes con 75 min y miércoles sin refrigerio (entra 13:00): 8 + 7.75, no 9.25 + 7.75.
+    const semana = { lun: T(10.5, 19.75), mie: T(13, 20.75) };
+    const refri = (f: string) => (f === "lun" ? 75 : 0);
+    expect(horasNetas(semana, ["lun", "mie"], refri).total).toBe(15.75);
+    expect(horasNetas(semana, ["lun", "mie"], 0).total).toBe(17);
+  });
+  it("compararSemanas pregunta el refrigerio por persona Y fecha", () => {
+    const pedidos: string[] = [];
+    const despues = { ana: { "2026-11-09": T(9, 17.5), "2026-11-10": T(13, 20) } };
+    const [ana] = compararSemanas({
+      fechas: ["2026-11-09", "2026-11-10"], antes: () => null, despues, jornada: () => null,
+      refrigerioMin: (id, f) => { pedidos.push(`${id}|${f}`); return f === "2026-11-09" ? 60 : 0; },
+    });
+    expect(ana.despues.horas).toBe(14.5);
+    expect(pedidos).toContain("ana|2026-11-10");
+  });
 });
 
 describe("lo que se guarda", () => {
