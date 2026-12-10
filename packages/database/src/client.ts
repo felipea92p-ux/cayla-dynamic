@@ -30,9 +30,16 @@ export function createTerminalSupabaseClient(): ClienteCayla {
   return crearClienteConAlmacen("cayla-auth-terminal");
 }
 
+/**
+ * La clave de localStorage donde vive la sesión del panel y de «Lo mío». Se
+ * exporta porque `apps/web/lib/sesion-cerrada.ts` necesita saber si esa sesión
+ * sigue guardada —y enterarse cuando otra pestaña la borra— sin repetir el texto.
+ */
+export const CLAVE_SESION_PANEL = "cayla-auth-admin";
+
 /** Cliente del PANEL DE ADMINISTRACIÓN (sesión personal de admin/supervisor). */
 export function createAdminSupabaseClient(): ClienteCayla {
-  return crearClienteConAlmacen("cayla-auth-admin");
+  return crearClienteConAlmacen(CLAVE_SESION_PANEL);
 }
 
 /**

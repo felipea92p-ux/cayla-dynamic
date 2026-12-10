@@ -115,6 +115,17 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-10-si-tu-sesion-se-cierra-dynamic-te-lo-dice",
+    fecha: "2026-12-10",
+    titulo: "Si tu sesión se cierra, Dynamic te lo dice",
+    queMejoro:
+      "Si tu sesión se cierra con una pantalla abierta (por ejemplo, porque cerraste sesión en otra pestaña), ahora " +
+      "aparece un aviso arriba con un botón para volver a entrar. Antes la pantalla seguía igual y, al guardar, " +
+      "decía «No tienes permiso para hacer esto» aunque sí lo tuvieras.\n\n" +
+      "Si tenías algo escrito sin guardar, entra en otra pestaña y vuelve: lo guardas desde la misma pantalla.",
+    audiencia: "todos",
+  },
+  {
     id: "2026-12-07-el-bono-de-cumpleanos-se-vuelve-a-poder-pedir",
     fecha: "2026-12-07",
     titulo: "El bono de cumpleaños se vuelve a poder pedir",

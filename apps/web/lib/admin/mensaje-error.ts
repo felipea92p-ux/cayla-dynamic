@@ -23,6 +23,8 @@
 // El resto —violaciones de constraint, permisos, fallas de conexión— son
 // errores de sistema que se filtraron a la pantalla. Esos sí se traducen.
 
+import { haySesionDelPanel } from "@/lib/sesion-cerrada";
+
 /** La forma mínima del error de Supabase (PostgrestError y sus primos). */
 export interface ErrorBase {
   message: string;
@@ -53,6 +55,9 @@ const POR_CODIGO: Record<string, string> = {
   PGRST202: "El sistema no encontró esta función. Avisa a Felipe: falta aplicar una migración.",
   PGRST204: "El sistema no reconoce una columna nueva. Suele arreglarse solo en unos minutos; si no, avisa a Felipe.",
 };
+
+const SESION_CERRADA =
+  "Tu sesión se cerró, así que no se guardó. Vuelve a entrar con el aviso de arriba y repítelo.";
 
 // Los constraints con nombre propio, traducidos uno por uno.
 //
@@ -119,7 +124,16 @@ export function mensajeDeError(error: ErrorBase | null | undefined, accion?: str
     return accion ? `No se pudo ${accion}: ${texto}` : texto;
   }
 
-  const traducido = error.code ? POR_CODIGO[error.code] : undefined;
+  // UN 42501 SIN SESIÓN NO ES FALTA DE PERMISO. Sin sesión guardada, supabase-js
+  // firma con la llave anónima, y `anon` no puede ejecutar casi nada: Postgres
+  // contesta «permission denied» y esto decía «No tienes permiso para hacer
+  // esto.» — a Felipe, con su cuenta de admin, al guardar un horario el
+  // 2026-12-10. El aviso lo mandaba a buscar en los permisos lo que era una
+  // sesión cerrada (lib/sesion-cerrada.ts). Solo cambia cuando se SABE que no hay
+  // sesión: en el servidor, o si no se puede leer el almacén, queda lo de siempre.
+  const traducido = error.code === "42501" && haySesionDelPanel() === false
+    ? SESION_CERRADA
+    : error.code ? POR_CODIGO[error.code] : undefined;
 
   // Sin código conocido: si el mensaje parece nuestro (español, sin jerga de
   // Postgres), se muestra. Si no, se dice algo honesto en vez de inventar.
