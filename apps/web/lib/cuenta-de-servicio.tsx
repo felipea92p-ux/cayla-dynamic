@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { createAdminSupabaseClient } from "@cayla-dynamic/database";
 import { Colibri } from "@/components/marca";
+import { AvisoSesionCerrada } from "@/components/aviso-sesion-cerrada";
+import { salirDeLaSesion } from "@/lib/sesion-cerrada";
 
 // ============================================================================
 // Una cuenta de servicio no entra a Dynamic
@@ -119,7 +121,9 @@ export function mensajeSinAcceso(motivo: MotivoSinAcceso): string {
  * terminal de la sede o saca a la caja de Retail).
  */
 export async function cerrarSesionSinAcceso(supabase: Cliente, motivo: MotivoSinAcceso): Promise<void> {
-  await supabase.auth.signOut({ scope: motivo === "baja" ? "global" : "local" });
+  // A propósito: la pantalla de «sin acceso» ya dice por qué; la barra de
+  // «tu sesión se cerró» encima sería un segundo aviso, y además equivocado.
+  await salirDeLaSesion(supabase, motivo === "baja" ? "global" : "local");
 }
 
 /**
@@ -156,7 +160,14 @@ export function GuardaDeAcceso({ children }: { children: React.ReactNode }) {
   if (motivo === "baja") return <CuentaDadaDeBajaSinAcceso />;
   if (motivo === "terminal") return <SinAccesoConOtroUsuario titulo="Esta es la cuenta del terminal" texto={MENSAJE_CUENTA_DE_TERMINAL} />;
   if (motivo === "sin_ficha") return <SinAccesoConOtroUsuario titulo="Este usuario no tiene ficha" texto={MENSAJE_CUENTA_SIN_FICHA} />;
-  return <>{children}</>;
+  // La barra va DESPUÉS de la pantalla, no en su lugar: si la sesión se cierra
+  // con un formulario a medio escribir, lo escrito sigue ahí (lib/sesion-cerrada.ts).
+  return (
+    <>
+      {children}
+      <AvisoSesionCerrada />
+    </>
+  );
 }
 
 function SinAccesoConOtroUsuario({ titulo, texto }: { titulo: string; texto: string }) {

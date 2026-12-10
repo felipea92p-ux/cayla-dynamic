@@ -33,6 +33,7 @@ import { NovedadesWidget } from "@/components/novedades-widget";
 import { SelectorTema } from "@/components/selector-tema";
 import { MarcoDeLoMio } from "@/components/nav/marco-de-lo-mio";
 import { interruptoresVidrio } from "@/lib/vidrio";
+import { salirDeLaSesion } from "@/lib/sesion-cerrada";
 import { GRUPOS_MIO, TABS, type Tab } from "@/lib/mio-secciones";
 import { areaNombre, parseAreas } from "@/lib/areas";
 import { Boton } from "@/components/ui/boton";
@@ -1802,7 +1803,7 @@ export default function MioPage() {
         // misma pantalla: ese formulario vuelve siempre a /mio, así que cerrar
         // sesión y entrar de nuevo devolvía aquí para siempre. El login del
         // panel sí reparte por rol.
-        onSalir={() => void supabase.auth.signOut().then(() => router.replace("/admin/login"))}
+        onSalir={() => void salirDeLaSesion(supabase).then(() => router.replace("/admin/login"))}
         sesion={yo?.nombre}
         placa={yo ? {
           nombre: yo.nombre,

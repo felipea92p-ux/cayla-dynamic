@@ -32,6 +32,7 @@ import { usePersonaActual } from "@/lib/admin/use-rol";
 import { useClavePorCambiar } from "@/lib/admin/use-clave-por-cambiar";
 import { usePulsoContadores } from "@/lib/admin/use-pulso-contadores";
 import { useAlDia } from "@/lib/tiempo-real";
+import { salirDeLaSesion } from "@/lib/sesion-cerrada";
 import { traerBandeja } from "@/lib/bandeja-mia";
 import { CUENTA_VACIA } from "@/lib/admin/bandeja-equipo";
 import { HOLGURA_MISMA_ENTRADA_MS, lectorDeLaBandeja, olvidarLaBandeja, useLecturaBandeja } from "@/lib/admin/bandeja-compartida";
@@ -293,8 +294,9 @@ function MarcoConChrome({ pathname, children }: { pathname: string; children: Re
   }, [persona?.id, pulso]);
 
   async function cerrarSesion() {
-    const supabase = createAdminSupabaseClient();
-    await supabase.auth.signOut();
+    // `salirDeLaSesion` y no `signOut()` directo: esta salida es a propósito y
+    // no debe asomar la barra de «tu sesión se cerró» (lib/sesion-cerrada.ts).
+    await salirDeLaSesion(createAdminSupabaseClient());
     olvidarLaBandeja();
     router.replace("/admin/login");
   }
