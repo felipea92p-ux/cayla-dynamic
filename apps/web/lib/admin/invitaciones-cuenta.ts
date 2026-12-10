@@ -1,19 +1,21 @@
 import type { createServiceRoleClient } from "@cayla-dynamic/database";
 import * as Sentry from "@sentry/nextjs";
 import { mensajeDeError } from "@/lib/admin/mensaje-error";
+import { armarHistorial, type Historial } from "@/lib/admin/espera-reenvio";
 
 // Los correos de acceso a la cuenta: la invitación para elegir clave y el de
 // «recuperar acceso». SOLO servidor —usa la llave de servicio—; lo llama
 // `/api/admin/cuentas`.
 //
 // QUÉ PROMETE: a cada persona le llega como mucho UNA invitación automática en
-// su vida (en cuanto su ficha tiene correo) y UNA manual por cada correo. Lo
-// garantiza la base —los índices únicos de la 0572—, no este archivo: aquí solo
-// se respeta el orden reservar → enviar → cerrar.
+// su vida (en cuanto su ficha tiene correo), y las manuales que hagan falta con
+// al menos 10 minutos entre un correo y el siguiente al mismo buzón. Lo
+// garantiza la base —el índice único de la 0572 y el trigger de la 0632—, no
+// este archivo: aquí solo se respeta el orden reservar → enviar → cerrar.
 //
 // QUÉ ASUME: que `invitaciones_cuenta` existe. Si no, no sale ningún correo: sin
-// dónde reservar no hay forma de prometer «una sola vez», y mandar sin esa
-// promesa es justo lo que se vino a evitar.
+// dónde reservar no hay forma de prometer nada, y mandar sin esa promesa es
+// justo lo que se vino a evitar.
 
 type Admin = NonNullable<ReturnType<typeof createServiceRoleClient>>;
 
@@ -125,43 +127,26 @@ export async function invitablesSinCuenta(admin: Admin) {
   }));
 }
 
-export interface Historial {
-  // La automática que salió (o está saliendo). Nunca hay más de una.
-  automatica: { correo: string; at: string } | null;
-  // Por qué no salió la última automática, si su último intento falló.
-  automaticaFallo: string | null;
-  // Correos a los que ya se mandó la manual, con su fecha.
-  manuales: Record<string, string>;
-}
+export type { Historial };
 
 export async function historialDeInvitaciones(admin: Admin, personaIds: string[]): Promise<Record<string, Historial>> {
-  const out: Record<string, Historial> = {};
-  if (personaIds.length === 0) return out;
+  if (personaIds.length === 0) return {};
   const { data, error } = await admin
     .from("invitaciones_cuenta")
     .select("persona_id, correo, origen, estado, detalle, creada_at")
     .in("persona_id", personaIds)
     .order("creada_at");
   if (error) throw error;
-  for (const f of data ?? []) {
-    const h = (out[f.persona_id] ??= { automatica: null, automaticaFallo: null, manuales: {} });
-    if (f.origen === "automatica") {
-      // En orden de creación: un intento que funciona después de uno fallido
-      // borra el fallo, y uno fallido después de nada lo deja dicho.
-      if (f.estado === "fallida") h.automaticaFallo = f.detalle;
-      else { h.automatica = { correo: f.correo, at: f.creada_at }; h.automaticaFallo = null; }
-    } else if (f.estado !== "fallida") {
-      h.manuales[f.correo] = f.creada_at;
-    }
-  }
-  return out;
+  return armarHistorial(data ?? []);
 }
 
 type Reserva = { ok: true; id: string } | { ok: false; yaEnviada: true } | { ok: false; yaEnviada: false; error: string };
 
 // El compare-and-set. Si otro pedido ya reservó este envío —doble clic, dos
-// pantallas guardando a la vez— el índice único de la 0572 lo rechaza con 23505
-// y aquí se devuelve «ya enviada» sin haber mandado nada.
+// pantallas guardando a la vez— o el correo anterior a ese buzón salió hace
+// menos de 10 minutos, la base lo rechaza con 23505 (el índice único de la 0572
+// para la automática, el trigger de la 0632 para la manual) y aquí se devuelve
+// «ya enviada» sin haber mandado nada.
 export async function reservarEnvio(
   admin: Admin,
   r: { personaId: string; correo: string; origen: Origen; tipo: Tipo; enviadaPor: string | null },
