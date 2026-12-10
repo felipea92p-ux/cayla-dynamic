@@ -126,6 +126,17 @@ export const NOVEDADES: readonly Novedad[] = [
     audiencia: "todos",
   },
   {
+    id: "2026-12-10-el-acceso-se-puede-reenviar-mas-de-una-vez",
+    fecha: "2026-12-10",
+    titulo: "El acceso a la cuenta se puede reenviar más de una vez",
+    queMejoro:
+      "En Cuentas, «Volver a invitar» ya no se bloquea después del primer reenvío: puedes mandarle el correo de acceso " +
+      "a alguien las veces que haga falta, con 10 minutos entre uno y otro. Mientras tanto el botón dice cuánto falta.\n\n" +
+      "Cada correo nuevo anula el enlace del anterior, así que pídele a la persona que abra el último. Al lado de su " +
+      "nombre ves cuántas veces se le reenvió y a qué hora fue el último.",
+    audiencia: "do",
+  },
+  {
     id: "2026-12-07-el-bono-de-cumpleanos-se-vuelve-a-poder-pedir",
     fecha: "2026-12-07",
     titulo: "El bono de cumpleaños se vuelve a poder pedir",

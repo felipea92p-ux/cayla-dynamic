@@ -19,7 +19,8 @@ import { filtrarCuentas, sedesDe } from "@/lib/admin/filtrar-cuentas";
 import { useToast } from "@/components/toast";
 import { mensajeDeError } from "@/lib/admin/mensaje-error";
 import { guardarMiClave } from "@/lib/admin/mi-clave";
-import { fechaLima, REQUISITOS_CLAVE, ROL_LABELS, problemasDeClave, puedeGestionarCatalogos } from "@cayla-dynamic/shared";
+import { fechaLima, horaLima, REQUISITOS_CLAVE, ROL_LABELS, problemasDeClave, puedeGestionarCatalogos } from "@cayla-dynamic/shared";
+import { MINUTOS_ENTRE_CORREOS_DE_ACCESO, minutosDeEspera } from "@/lib/admin/espera-reenvio";
 import { CabeceraPagina } from "@/components/ui/cabecera-pagina";
 import { sobretituloDeHoy } from "@/lib/admin/sobretitulo";
 
@@ -38,12 +39,17 @@ interface Promovible {
   sede: string;
 }
 
-// Lo que ya salió para cada persona (0572): la invitación automática, y la
-// manual al correo que tiene hoy. Cada una se manda una sola vez.
+// Lo que ya salió para cada persona (0572): la invitación automática —una en su
+// vida— y las manuales al correo que tiene hoy. Las manuales no tienen tope
+// desde la 0632, pero entre un correo y el siguiente al mismo buzón pasan 10
+// minutos: `proximoAt` dice desde cuándo se puede volver a mandar.
 interface Envios {
   automaticaAt: string | null;
   automaticaFallo: string | null;
+  /** El último envío manual a su correo de hoy. */
   manualAt: string | null;
+  manualVeces: number;
+  proximoAt: string | null;
 }
 
 interface Invitable extends Envios {
@@ -66,6 +72,16 @@ interface Pendiente extends Envios {
 function diaMes(iso: string) {
   const [, m, d] = fechaLima(iso).split("-");
   return `${d}/${m}`;
+}
+
+// «reenviado el 10/12, 14:20» o «reenviado 3 veces · la última el 10/12, 14:20».
+// La hora va porque ahora puede salir más de uno el mismo día, y quien llama
+// diciendo «no me llegó» necesita saber cuál es el último: es el único enlace
+// que sirve.
+function yaSalio(verbo: string, p: Envios) {
+  if (!p.manualAt) return "";
+  const cuando = `${diaMes(p.manualAt)}, ${horaLima(p.manualAt)}`;
+  return p.manualVeces > 1 ? `${verbo} ${p.manualVeces} veces · la última el ${cuando}` : `${verbo} el ${cuando}`;
 }
 
 // UNA LISTA QUE NO SE PUDO CARGAR NO SE PINTA COMO UNA LISTA VACÍA.
@@ -131,6 +147,10 @@ export default function CuentasPage() {
   // Un clic en la fila de al lado dejaba a alguien sin poder entrar. Por eso pregunta antes.
   const [confirmandoReseteo, setConfirmandoReseteo] = useState<Cuenta | null>(null);
   const [tanda, setTanda] = useState(false);
+  // La hora con la que se decide si un botón de envío ya se puede encender. Se
+  // redibuja cada 15 s solo mientras alguna fila está esperando sus 10 minutos
+  // (0632), y sin pedir nada a la base: lo que cambia es el reloj, no los datos.
+  const [ahora, setAhora] = useState(() => Date.now());
   // Se queda local a propósito, sin pasar al toast global: `enTanda` la reusa
   // como progreso en vivo ("Enviando 3 de 10…"), actualizándola en cada vuelta
   // del lote. Un toast por vuelta sería una fila de avisos apilándose y
@@ -209,6 +229,9 @@ export default function CuentasPage() {
     setPromovibles(data.promovibles ?? []);
     setInvitables(data.invitables ?? []);
     setPendientes(data.pendientes ?? []);
+    // El reloj de los botones se pone al día con la lista: con la hora de hace
+    // 15 s, un reenvío recién hecho diría «en 11 min».
+    setAhora(Date.now());
     setCargando(false);
     // Abrir esta pantalla también manda las invitaciones automáticas que
     // faltaban. Si salió alguna, se dice: un correo que sale sin que nadie
@@ -234,6 +257,21 @@ export default function CuentasPage() {
       if (esAdmin) void listar();
     });
   }, [router, esAdmin, listar]);
+
+  useEffect(() => {
+    const esperando = [...invitables, ...pendientes].some((p) => minutosDeEspera(p.proximoAt) > 0);
+    if (!esperando) return;
+    const t = setInterval(() => { if (document.visibilityState === "visible") setAhora(Date.now()); }, 15_000);
+    return () => clearInterval(t);
+  }, [invitables, pendientes]);
+  // Se le puede mandar ahora: tiene correo y ya pasaron los 10 minutos desde el último.
+  const listaParaEnviar = (p: Envios & { email: string | null }) => !!p.email && minutosDeEspera(p.proximoAt, ahora) === 0;
+  // Qué dice el botón de una fila: el envío, «otra vez», o cuánto falta.
+  const textoDelBoton = (p: Envios, primero: string) => {
+    const espera = minutosDeEspera(p.proximoAt, ahora);
+    if (espera > 0) return `${primero} en ${espera} min`;
+    return p.manualVeces > 0 ? `${primero} otra vez` : primero;
+  };
 
   const sedes = useMemo(() => sedesDe(cuentas), [cuentas]);
   // Si la sede elegida ya no está entre las cuentas (al recargar la lista se fue la última persona de
@@ -570,8 +608,8 @@ export default function CuentasPage() {
         </p>
         <p className="mb-3 text-sm text-taupe">
           <strong>La invitación sale sola, una vez</strong>, en cuanto su ficha tiene correo. Acá solo queda quien
-          todavía no lo tiene, o a quien no le pudo salir: a ella se la mandas a mano, también una sola vez por
-          correo.
+          todavía no lo tiene, o a quien no le pudo salir: a ella se la mandas a mano, las veces que haga falta, con{" "}
+          {MINUTOS_ENTRE_CORREOS_DE_ACCESO} minutos entre un correo y el siguiente.
         </p>
         {cargando ? (
           <p className="text-sm text-taupe">Cargando…</p>
@@ -584,10 +622,10 @@ export default function CuentasPage() {
             {invitables.some((p) => p.email) && (
               <Boton
                 variante="primario"
-                onClick={() => enTanda(invitables.filter((p) => p.email && !p.manualAt), "invitar")}
-                disabled={tanda || procesando !== null || !invitables.some((p) => p.email && !p.manualAt)}
+                onClick={() => enTanda(invitables.filter(listaParaEnviar), "invitar")}
+                disabled={tanda || procesando !== null || !invitables.some(listaParaEnviar)}
               >
-                {tanda ? "Enviando…" : `Invitar a todas (${invitables.filter((p) => p.email && !p.manualAt).length})`}
+                {tanda ? "Enviando…" : `Invitar a todas (${invitables.filter(listaParaEnviar).length})`}
               </Boton>
             )}
             {invitables.map((p) => (
@@ -602,14 +640,14 @@ export default function CuentasPage() {
                   {p.email && p.automaticaFallo && !p.manualAt && (
                     <span className="block text-xs text-ambar">no salió sola: {p.automaticaFallo}</span>
                   )}
-                  {p.manualAt && <span className="block text-xs text-taupe">invitada a mano el {diaMes(p.manualAt)}</span>}
+                  {p.manualAt && <span className="block text-xs text-taupe">{yaSalio("invitada a mano", p)}</span>}
                 </span>
                 <Boton
                   variante="secundario"
                   onClick={() => invitar(p)}
-                  disabled={procesando === p.id || !p.email || tanda || !!p.manualAt}
+                  disabled={procesando === p.id || tanda || !listaParaEnviar(p)}
                 >
-                  {procesando === p.id ? "…" : p.manualAt ? "Ya invitada" : "Invitar"}
+                  {procesando === p.id ? "…" : textoDelBoton(p, "Invitar")}
                 </Boton>
               </div>
             ))}
@@ -619,14 +657,15 @@ export default function CuentasPage() {
         <h2 className="mb-1 mt-10 font-serif text-lg">Volver a invitar — todavía no han entrado</h2>
         <p className="mb-3 text-sm text-taupe">
           {interruptoresVidrio().panel ? (
-            <>Tienen cuenta pero <strong>nunca entraron</strong>: el correo se perdió, llegó a spam o quedó pendiente. Les llega otra vez la invitación, o el enlace para recuperar el acceso si ya tenían clave. <strong>Se reenvía una sola vez por correo</strong>: si está mal, cámbialo en Cuentas del equipo y se abre un envío más.</>
+            <>Tienen cuenta pero <strong>nunca entraron</strong>: el correo se perdió, llegó a spam o quedó pendiente. Les llega otra vez la invitación, o el enlace para recuperar el acceso si ya tenían clave. <strong>Se reenvía las veces que haga falta, con {MINUTOS_ENTRE_CORREOS_DE_ACCESO} minutos entre uno y otro</strong>: cada correo nuevo anula el enlace del anterior, así que pídele que abra el último. Si el correo está mal, cámbialo en Cuentas del equipo.</>
           ) : (
             <>
           Tienen cuenta creada pero <strong>nunca han iniciado sesión</strong>: el correo se perdió, llegó a spam
           o quedó pendiente. A quien fue invitada le llega otra vez la invitación; a quien ya tenía clave le llega
-          el enlace de «recuperar acceso» para poner la suya. <strong>Se reenvía una sola vez por correo</strong>: si
-          ese correo está mal, cámbialo en Cuentas del equipo y se abre un envío más. Van de a una, con una pausa
-          entre correos, porque el proyecto tiene un tope por hora.
+          el enlace de «recuperar acceso» para poner la suya. <strong>Se reenvía las veces que haga falta, con{" "}
+          {MINUTOS_ENTRE_CORREOS_DE_ACCESO} minutos entre uno y otro</strong>: cada correo nuevo anula el enlace del
+          anterior, así que pídele que abra el último. Si ese correo está mal, cámbialo en Cuentas del equipo. Van de
+          a una, con una pausa entre correos, porque el proyecto tiene un tope por hora.
             </>
           )}
         </p>
@@ -641,10 +680,10 @@ export default function CuentasPage() {
             {pendientes.some((p) => p.email) && (
               <Boton
                 variante="primario"
-                onClick={() => enTanda(pendientes.filter((p) => p.email && !p.manualAt), "reinvitar")}
-                disabled={tanda || procesando !== null || !pendientes.some((p) => p.email && !p.manualAt)}
+                onClick={() => enTanda(pendientes.filter(listaParaEnviar), "reinvitar")}
+                disabled={tanda || procesando !== null || !pendientes.some(listaParaEnviar)}
               >
-                {tanda ? "Enviando…" : `Reenviar a todas (${pendientes.filter((p) => p.email && !p.manualAt).length})`}
+                {tanda ? "Enviando…" : `Reenviar a todas (${pendientes.filter(listaParaEnviar).length})`}
               </Boton>
             )}
             {pendientes.map((p) => (
@@ -654,7 +693,7 @@ export default function CuentasPage() {
                   {p.email ? (
                     <span className="block text-xs text-taupe">
                       {p.email} · {p.manualAt
-                        ? `reenviado el ${diaMes(p.manualAt)}`
+                        ? yaSalio("reenviado", p)
                         : p.confirmado ? "le llega «recuperar acceso»" : "le llega la invitación"}
                     </span>
                   ) : (
@@ -665,9 +704,9 @@ export default function CuentasPage() {
                 <Boton
                   variante="secundario"
                   onClick={() => reinvitar(p)}
-                  disabled={procesando === p.id || !p.email || tanda || !!p.manualAt}
+                  disabled={procesando === p.id || tanda || !listaParaEnviar(p)}
                 >
-                  {procesando === p.id ? "…" : p.manualAt ? "Ya reenviado" : "Reenviar"}
+                  {procesando === p.id ? "…" : textoDelBoton(p, "Reenviar")}
                 </Boton>
               </div>
             ))}

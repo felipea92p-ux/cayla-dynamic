@@ -12,6 +12,7 @@ import {
   normalizarCorreo,
   reservarEnvio,
 } from "@/lib/admin/invitaciones-cuenta";
+import { MINUTOS_ENTRE_CORREOS_DE_ACCESO, proximoEnvioAt } from "@/lib/admin/espera-reenvio";
 import {
   problemasDeClave,
   puedeActuarSobre,
@@ -26,6 +27,15 @@ import {
 //         | invitar (correo para que elija su clave) | reinvitar | promover
 //         | invitar-automatico (la única que no exige admin: ver más abajo)
 //         | cambiar-correo (el usuario con el que entra, en la cuenta y en la ficha).
+
+// Lo que se le dice a quien aprieta «Invitar» o «Reenviar» antes de que pasen
+// los 10 minutos que la base pide entre dos correos al mismo buzón (0632). La
+// pantalla ya apaga el botón durante la espera; esto es para cuando dos
+// personas aprietan a la vez, o el reloj del navegador va adelantado.
+function esperaEntreCorreos(correo: string) {
+  return `A ${correo} ya le salió un correo de acceso hace menos de ${MINUTOS_ENTRE_CORREOS_DE_ACCESO} minutos. ` +
+    "Espera un poco y vuelve a mandarlo: cada correo nuevo deja sin efecto el enlace del anterior.";
+}
 
 // Estas claves son la única credencial de una cuenta del panel hasta que su dueña
 // la cambia. `Math.random()` NO sirve para eso: no es criptográfico y su estado
@@ -255,9 +265,10 @@ export async function POST(req: Request) {
         }));
 
       // Qué correos ya salieron, para que la pantalla diga «le llegó sola el
-      // 31/10» y apague el botón manual que ya se usó. Si no se puede leer, los
-      // botones se quedan encendidos: el freno de verdad es la base, que igual
-      // rechaza el segundo envío.
+      // 31/10 · reenviado 2 veces» y espere con el botón apagado los 10 minutos
+      // que pide la base entre un correo y el siguiente (0632). Si no se puede
+      // leer, los botones se quedan encendidos: el freno de verdad es la base,
+      // que igual rechaza el envío que llega antes de tiempo.
       let historial: Awaited<ReturnType<typeof historialDeInvitaciones>> = {};
       try {
         historial = await historialDeInvitaciones(admin, [...invitables, ...pendientes].map((p) => p.id));
@@ -266,11 +277,15 @@ export async function POST(req: Request) {
       }
       const conHistorial = <T extends { id: string; email: string | null }>(p: T) => {
         const h = historial[p.id];
+        const correo = normalizarCorreo(p.email);
+        const manual = h?.manuales[correo];
         return {
           ...p,
           automaticaAt: h?.automatica?.at ?? null,
           automaticaFallo: h?.automaticaFallo ?? null,
-          manualAt: h?.manuales[normalizarCorreo(p.email)] ?? null,
+          manualAt: manual?.ultimaAt ?? null,
+          manualVeces: manual?.veces ?? 0,
+          proximoAt: proximoEnvioAt(h?.ultimoPorCorreo[correo]),
         };
       };
 
@@ -302,7 +317,8 @@ export async function POST(req: Request) {
       // El botón manual de quien todavía no tiene cuenta. Normalmente la
       // invitación ya salió sola (ver `invitarAutomaticamente`); este botón es
       // para cuando no pudo —el tope de correos por hora, un correo que
-      // Supabase rechazó— y se puede usar UNA vez por correo (0572).
+      // Supabase rechazó—. Se puede usar las veces que haga falta, con 10
+      // minutos entre un correo y el siguiente al mismo buzón (0632).
       const { data: p } = await admin
         .from("personas")
         .select("id, auth_user_id, rol, email, nombres, apellidos")
@@ -325,7 +341,7 @@ export async function POST(req: Request) {
       });
       if (r.estado === "ya-enviada") {
         return NextResponse.json(
-          { error: `Ya se le mandó la invitación manual a ${destino}. Se manda una sola vez por correo; si ese correo está mal, corrígelo en Datos personales.` },
+          { error: esperaEntreCorreos(destino) },
           { status: 409 },
         );
       }
@@ -351,9 +367,11 @@ export async function POST(req: Request) {
       // con un error en inglés y el segundo llegaría hablando de recuperar una
       // clave que la persona nunca tuvo.
       //
-      // Y se manda UNA vez por correo (0572), sea cual sea de los dos. Si ese
-      // correo estaba mal, «Cambiar correo» en Cuentas del equipo abre un envío
-      // más — al correo nuevo, no al mismo buzón otra vez.
+      // Y entre un correo y el siguiente al mismo buzón pasan al menos 10
+      // minutos, sea cual sea de los dos (0632): cada uno deja sin efecto el
+      // enlace del anterior. Hasta el 2026-12-10 era UNO por correo para siempre
+      // (0572). Si el correo estaba mal, «Cambiar correo» en Cuentas del equipo
+      // abre el envío al correo nuevo en el acto.
       const { data: p } = await admin
         .from("personas")
         .select("id, auth_user_id, rol, email, nombres, apellidos")
@@ -392,7 +410,7 @@ export async function POST(req: Request) {
       if (!reserva.ok) {
         return reserva.yaEnviada
           ? NextResponse.json(
-              { error: `Ya se le reenvió el acceso a ${correo}. Se reenvía una sola vez por correo; si ese correo está mal, cámbialo en Cuentas del equipo.` },
+              { error: esperaEntreCorreos(correo) },
               { status: 409 },
             )
           : NextResponse.json({ error: reserva.error }, { status: 500 });
