@@ -486,7 +486,8 @@ with repo(numero, nombre, nunca) as (values
     (628, 'el_sueldo_fijo_de_las_provisiones_puede_terminar_en_una_fecha', false),
     (629, 'un_dia_sin_salida_tampoco_cierra_el_mes', false),
     (630, 'el_bono_de_cumpleanos_se_pide_hasta_dos_dias_antes_del_cierre', false),
-    (631, 'la_politica_salarial_lee_el_monto_del_bono', false)
+    (631, 'la_politica_salarial_lee_el_monto_del_bono', false),
+    (632, 'el_acceso_se_puede_reenviar_cada_diez_minutos', false)
 ),
 diff as (
   -- `falta` NO incluye las que nunca se van a aplicar: esas se explican aparte

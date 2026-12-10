@@ -8,6 +8,11 @@
 --
 -- Control: sin la 0572 la tabla no existe y el archivo aborta en la primera
 -- aserción.
+--
+-- Desde la 0632 la manual ya no es «una por correo para siempre» sino «una cada
+-- 10 minutos por correo». Las aserciones de la manual siguen valiendo tal cual
+-- porque dentro de la prueba `now()` no avanza: el segundo envío cae siempre
+-- dentro de la espera. Lo que la 0632 agrega se prueba en la 517.
 
 begin;
 select plan(15);
