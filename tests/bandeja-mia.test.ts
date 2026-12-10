@@ -681,7 +681,7 @@ describe("armarBandeja · visto (0473)", () => {
 // Pedirlo es firmar su constancia; desde la 0479 el bono entra a su boleta, y
 // solo si no había periodo abierto queda para que DO lo transfiera. Lo que se
 // defiende:
-//   · le toca a ELLA solo en su mes, o después si se le pasó — y lo decide
+//   · le toca a ELLA solo en su mes, hasta su plazo (0630) — y lo decide
 //     `fn_mi_bono_cumpleanos`, no el `bono_estado` del tablero (que se lo
 //     ofrecería a una practicante);
 //   · pedido, deja de ser pendiente y pasa a «esperando», que nunca cuenta;
@@ -702,7 +702,17 @@ describe("armarBandeja · bono de cumpleaños", () => {
     expect(b.avisos).toBe(1);
   });
 
-  it.each(["proximo", "sin_fecha", "no_aplica"] as const)("%s: no le pide nada", (estado) => {
+  it("este_mes con plazo: el detalle dice hasta qué día, en palabras (0630)", () => {
+    const b = armarBandeja({ ...VACIO, bono: bono({ estado: "este_mes", mes_cumpleanos: 12, plazo_hasta: "2026-12-29" }) }, HOY);
+    expect(b.pendientes[0].detalle).toContain("Tienes hasta el 29 de diciembre.");
+  });
+
+  it("este_mes sin plazo (base sin la 0630): no promete fecha", () => {
+    const b = armarBandeja({ ...VACIO, bono: bono({ estado: "este_mes" }) }, HOY);
+    expect(b.pendientes[0].detalle).not.toContain("Tienes hasta");
+  });
+
+  it.each(["proximo", "sin_fecha", "no_aplica", "no_pidio"] as const)("%s: no le pide nada", (estado) => {
     const b = armarBandeja({ ...VACIO, bono: bono({ estado }) }, HOY);
     expect(b.pendientes).toHaveLength(0);
     expect(b.esperando).toHaveLength(0);

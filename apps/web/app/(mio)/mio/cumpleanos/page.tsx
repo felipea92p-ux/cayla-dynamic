@@ -7,12 +7,13 @@ import { createAdminSupabaseClient } from "@cayla-dynamic/database";
 import { EnlaceVolver } from "@/components/enlace-volver";
 import { Cargando } from "@/components/cargando";
 import { PapelBono } from "@/components/papel-bono";
+import { BannerAviso } from "@/components/ui/banner-aviso";
 import { Boton } from "@/components/ui/boton";
 import { CabeceraPagina } from "@/components/ui/cabecera-pagina";
 import { mensajeDeError } from "@/lib/admin/mensaje-error";
 import { useTituloDocumento } from "@/lib/admin/use-titulo-documento";
 import { nombreDelMes } from "@/lib/bandeja-mia";
-import { puedePedirBono, traerMiBono, type MiBono } from "@/lib/mi-bono";
+import { invitacionAPedirBono, plazoCerradoBono, puedePedirBono, traerMiBono, type MiBono } from "@/lib/mi-bono";
 import { formatSoles } from "@/lib/rangos";
 import { FirmaEditor } from "@/app/(admin)/admin/personas/[id]/FirmaEditor";
 
@@ -263,9 +264,13 @@ function MiCumpleanosContenido() {
       )}
       {bono?.estado === "proximo" && bono.mes_cumpleanos && (
         <p className="rounded-lg bg-sand/40 px-4 py-3 text-sm text-taupe">
-          Tu cumpleaños es en {nombreDelMes(bono.mes_cumpleanos)}: desde el primer día de ese mes vas a poder
-          pedirlo aquí, y también te lo recordaremos en tu Info.
+          Tu cumpleaños es en {nombreDelMes(bono.mes_cumpleanos)}: vas a poder pedirlo aquí desde el primer día
+          de ese mes hasta dos días antes del cierre de la planilla, y también te lo recordaremos en tu Info.
         </p>
+      )}
+      {/* Pasó su plazo sin pedirlo (0630): se dice cuándo cerró, sin botón y sin promesas. */}
+      {bono?.estado === "no_pidio" && (
+        <BannerAviso variante="neutral" enLinea>{plazoCerradoBono(bono)}</BannerAviso>
       )}
 
       {/* Ya lo pidió (en su boleta, o esperando a DO), o ya se entregó. */}
@@ -338,13 +343,12 @@ function MiCumpleanosContenido() {
         </div>
       )}
 
-      {/* Pedirlo: su mes, o después si se le pasó. */}
+      {/* Pedirlo: en su mes, hasta su plazo (0630). La fecha va antes que la
+          constancia: es lo único de esta pantalla que caduca. */}
       {bono && puedePedirBono(bono) && (
         <div className="rounded-2xl border border-sand p-5">
-          {bono.estado === "vencido" && (
-            <p className="mb-4 rounded-lg bg-ambar/10 px-3 py-2 text-sm text-tinta">
-              Ya pasó tu cumpleaños y todavía no lo pides: aún estás a tiempo.
-            </p>
+          {(bono.plazo_hasta || bono.estado === "vencido") && (
+            <BannerAviso variante="informativo" enLinea className="mb-4">{invitacionAPedirBono(bono)}</BannerAviso>
           )}
           {bono.monto === null && (
             <p className="mb-4 rounded-lg bg-rojo/10 px-3 py-2 text-sm text-rojo">

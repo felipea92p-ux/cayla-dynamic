@@ -102,7 +102,8 @@ select is((select estado from fn_mi_bono_cumpleanos()), 'este_mes',
 
 select pg_temp.como('00000000-0000-0000-0000-000000377014');
 select is((select estado from fn_mi_bono_cumpleanos()),
-  case when extract(month from fn_hoy_lima()) = 12 then 'vencido' else 'proximo' end,
+  -- Desde la 0630, un mes que pasó sin firma es `no_pidio` (antes `vencido`).
+  case when extract(month from fn_hoy_lima()) = 12 then 'no_pidio' else 'proximo' end,
   'ESTADO · el cumpleaños de otro mes no se confunde con este');
 
 
@@ -114,8 +115,10 @@ select pg_temp.como('00000000-0000-0000-0000-000000377013');
 select is(pg_temp.pudo_pedir(), true, 'PUERTA · la practicante sí lo pide: el tablero y su pantalla coinciden (0519)');
 
 select pg_temp.como('00000000-0000-0000-0000-000000377014');
-select is(pg_temp.pudo_pedir(), extract(month from fn_hoy_lima()) = 12,
-  'PUERTA · antes de su mes no se pide (si ya pasó, sí)');
+-- Hasta la 0630 un mes ya pasado se podía pedir («vencido»). Desde la 0630 el
+-- plazo cierra dos días antes del fin del periodo de su mes: ni antes ni después.
+select is(pg_temp.pudo_pedir(), false,
+  'PUERTA · fuera de su mes no se pide: ni antes, ni pasado su plazo (0630)');
 
 select pg_temp.como('00000000-0000-0000-0000-000000377011');
 select is(pg_temp.pudo_pedir(), true, 'PEDIDO · en su mes, con firma guardada, se pide');

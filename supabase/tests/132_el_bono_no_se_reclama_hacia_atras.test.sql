@@ -21,6 +21,11 @@
 begin;
 select plan(8);
 
+-- Sin periodos, «este mes» llega hasta fin de mes (0630): la prueba vale
+-- cualquier día. Y donde antes decía `vencido`, desde la 0630 dice `no_pidio`.
+delete from periodo_grupo_pago;
+delete from periodos_planilla;
+
 insert into sedes (id, codigo, nombre, activa)
 values ('00000000-0000-0000-0000-0000000d2f00', 'ZZBN2', 'Sede de laboratorio bono 2', true);
 
@@ -73,7 +78,7 @@ values ('00000000-0000-0000-0000-0000000d2f02', make_date(1995, 12, 15));
 select isnt(
   (select bono_estado from fn_documentos_tablero()
     where persona_id = '00000000-0000-0000-0000-0000000d2f01'),
-  'vencido',
+  'no_pidio',
   'HACIA ATRÁS · quien cumplió antes del arranque NO sale acusada de nada');
 
 select is(
@@ -112,7 +117,7 @@ delete from parametros_laborales where clave = 'bono_onomastico';
 select is(
   (select bono_estado from fn_documentos_tablero()
     where persona_id = '00000000-0000-0000-0000-0000000d2f01'),
-  case when extract(month from fn_hoy_lima())::int > 3 then 'vencido'
+  case when extract(month from fn_hoy_lima())::int > 3 then 'no_pidio'
        when extract(month from fn_hoy_lima())::int = 3 then 'este_mes'
        else 'proximo' end,
   'SIN PARÁMETRO · sin la fila, el corte no se aplica y el tablero vuelve a lo de antes');

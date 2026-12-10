@@ -17,9 +17,17 @@
 -- si estamos en el mes M, tienen que quedar M-1 vencidos, exactamente 1 de este
 -- mes y 12-M próximos. Un test que solo pasa en agosto no prueba una regla,
 -- prueba el día en que se escribió.
+--
+-- Desde la 0630 los meses que pasaron sin firma se llaman `no_pidio` (ya no se
+-- pueden pedir: regla 3 de docs/bono-cumpleanos.md), no `vencido`. Y «este mes»
+-- llega hasta dos días antes del cierre del periodo: sin periodos, hasta fin de
+-- mes. Por eso se borran: así la prueba sigue valiendo cualquier día del mes.
 -- ============================================================================
 begin;
 select plan(11);
+
+delete from periodo_grupo_pago;
+delete from periodos_planilla;
 
 insert into sedes (id, codigo, nombre, activa)
 values ('00000000-0000-0000-0000-0000000d1f00', 'ZZBON', 'Sede de laboratorio bono', true);
@@ -103,7 +111,7 @@ select is(
   (select count(*)::int from fn_documentos_tablero()
     where persona_id::text like '00000000-0000-0000-0000-0000000d1f%'
       and persona_id::text < '00000000-0000-0000-0000-0000000d1f13'
-      and bono_estado = 'vencido'),
+      and bono_estado = 'no_pidio'),
   extract(month from fn_hoy_lima())::int - 1,
   'CALENDARIO · quedan en rojo exactamente los meses que ya pasaron');
 
