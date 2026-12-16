@@ -160,7 +160,7 @@ begin
           then renovaciones_decision.borrador_id end;
 
   insert into correcciones_auditoria (persona_id, campo_modificado, valor_anterior, valor_nuevo, corregido_por, motivo)
-  values (p_persona, 'renovacion_contrato', null,
+  values (p_persona, 'contrato_renovacion', null,
           p_decision || ' · vence ' || v_vence::text || case when p_decision = 'renovar' then ' · ' || p_meses || ' meses' else '' end,
           v_yo, 'Decisión de renovación de contrato');
 end;
