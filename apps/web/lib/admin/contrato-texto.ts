@@ -38,6 +38,7 @@
 // revisión legal de un abogado.
 
 import { EMPRESA, maximoSemanalPracticante } from "@cayla-dynamic/shared";
+import { esAtencionClienta } from "./contrato-atencion";
 
 export interface DatosContrato {
   tipo: "nuevo" | "renovacion" | "adendum" | "convenio_practicas" | "indefinido";
@@ -196,6 +197,9 @@ export interface DatosContrato {
   firmanteNombre: string;
   firmanteDni: string;
   firmanteCargo: string;
+
+  /** Solo en una renovación que se prepara desde el contrato que vence: se cita en la cláusula SEGUNDA. */
+  contratoAnterior?: { fecha: string; vence: string } | null;
 }
 
 /**
@@ -836,7 +840,23 @@ function clausulaNaturalezaYPlazo(d: DatosContrato): string {
     <h3>SEGUNDA. PLAZO</h3>
     <p>El contrato inicia el ${formatearFecha(d.fechaInicio)} y culmina el ${formatearFecha(d.fechaFin)}, fecha en
     la cual quedará extinguido automáticamente sin necesidad de comunicación previa, salvo renovación expresa por
-    escrito.</p>`;
+    escrito.</p>${clausulaAvisoDePlazo(d)}`;
+}
+
+/** Lo que la SEGUNDA agrega: el contrato que se renueva, y el aviso de que un plazo igual a la prueba se renueva antes. */
+function clausulaAvisoDePlazo(d: DatosContrato): string {
+  let texto = "";
+  if (d.tipo === "renovacion" && d.contratoAnterior) {
+    texto += `
+    <p>El presente documento renueva el contrato de fecha ${formatearFecha(d.contratoAnterior.fecha)}, con vencimiento
+    el ${formatearFecha(d.contratoAnterior.vence)}, y se suscribe antes de dicho vencimiento.</p>`;
+  }
+  if (d.tipo === "nuevo" && esAtencionClienta(d.cargo) && d.fechaFin < finDelPeriodoDePrueba(d.fechaInicio)) {
+    texto += `
+    <p>El plazo del presente contrato no excede el periodo de prueba: de continuar la relación, la renovación debe
+    firmarse antes de su vencimiento. LA EMPRESA comunicará por escrito, antes de esa fecha, su decisión de renovar o no.</p>`;
+  }
+  return texto;
 }
 
 /**
@@ -867,10 +887,26 @@ function clausulaTerminacion(d: DatosContrato): string {
     728: renuncia voluntaria de ${colaborador} (con treinta (30) días de anticipación, salvo exoneración por LA
     EMPRESA), mutuo disenso, jubilación, invalidez absoluta permanente, o comisión de falta grave u otra causa
     justa de despido debidamente comprobada conforme a los artículos 22 a 25 del mismo cuerpo legal.</p>
-    <p>Si LA EMPRESA pusiera fin al contrato sin la existencia de causa justa, corresponderá a ${colaborador} la
+    ${
+      esAtencionClienta(d.cargo)
+        ? `<p>Si LA EMPRESA pusiera fin al contrato sin causa justa, superado el periodo de prueba, corresponderá a
+    ${colaborador} la indemnización del régimen de la pequeña empresa: veinte (20) remuneraciones diarias por cada año
+    completo de servicios, con las fracciones en dozavos, hasta un máximo de ciento veinte (120) remuneraciones
+    diarias, conforme al artículo 56 del Decreto Supremo N.° 013-2013-PRODUCE.</p>`
+        : `<p>Si LA EMPRESA pusiera fin al contrato sin la existencia de causa justa, corresponderá a ${colaborador} la
     indemnización equivalente a una remuneración y media (1.5) ordinaria mensual por cada año completo de
     servicios, con las fracciones de año computadas por dozavos y treintavos, y con un tope de doce (12)
-    remuneraciones, conforme al artículo 38 del TUO del Decreto Legislativo N.° 728.</p>`;
+    remuneraciones, conforme al artículo 38 del TUO del Decreto Legislativo N.° 728.</p>`
+    }`;
+  }
+  if (esAtencionClienta(d.cargo)) {
+    return `
+    <h3>VIGÉSIMA. TERMINACIÓN</h3>
+    <p>El contrato finaliza en la fecha pactada, o antes por mutuo acuerdo, renuncia voluntaria de ${colaborador}
+    (con treinta (30) días de anticipación, salvo exoneración), falta grave u otra causa justa conforme a los
+    artículos 22 a 25 del TUO del Decreto Legislativo N.° 728. Si LA EMPRESA lo resolviera antes de su vencimiento
+    sin causa justa, superado el periodo de prueba, corresponderá a ${colaborador} la indemnización que la ley
+    establezca para su régimen laboral.</p>`;
   }
   return `
     <h3>VIGÉSIMA. TERMINACIÓN</h3>
@@ -880,6 +916,60 @@ function clausulaTerminacion(d: DatosContrato): string {
     indemnización equivalente a una remuneración y media (1.5) por cada mes dejado de laborar hasta el término del
     contrato, con el límite de doce (12) remuneraciones, conforme al artículo 76 del TUO del Decreto Legislativo
     N.° 728.</p>`;
+}
+
+/** OCTAVA y NOVENA. */
+function clausulasConductaEImagen(d: DatosContrato): string {
+  const colaborador = etiquetaColaborador(d);
+  if (esAtencionClienta(d.cargo)) {
+    return `
+    <h3>OCTAVA. CONDUCTA, PRESENTACIÓN E INTEGRIDAD</h3>
+    <p>${colaborador} se obliga a mantener conducta ética, profesional y respetuosa, y una presentación personal
+    acorde al artículo 39 del Reglamento Interno de Trabajo. Debe manejar con diligencia la caja, los bienes y la
+    mercadería que se le asignen durante su turno.</p>
+    <p>LA EMPRESA no efectuará descuentos unilaterales por faltantes de caja ni por pérdida o deterioro de mercadería,
+    bienes o equipos. Todo cobro por esos conceptos requiere la acreditación previa del hecho y de su monto, el
+    descargo escrito de ${colaborador}, que se responde por escrito, y su acuerdo escrito o la resolución de la
+    autoridad competente, conforme al artículo 29 del Reglamento Interno de Trabajo.</p>
+    <p>Los bienes que LA EMPRESA entrega a ${colaborador} bajo su custodia se detallan en el ANEXO IV —
+    Constancia de Recepción y Responsabilidad de Activos, el cual forma parte integrante del presente contrato.</p>
+
+    <h3>NOVENA. USO DE IMAGEN</h3>
+    <p>${colaborador} autoriza a LA EMPRESA a usar su imagen en las comunicaciones internas y en los registros propios
+    del trabajo. El uso de su imagen o voz con fines publicitarios (redes sociales, catálogos, campañas) requiere una
+    autorización escrita aparte, libre y revocable, conforme a la Ley N.° 29733. Negarla no afecta su relación
+    laboral.</p>`;
+  }
+  return `
+    <h3>OCTAVA. CONDUCTA, PRESENTACIÓN E INTEGRIDAD</h3>
+    <p>${colaborador} se obliga a mantener conducta ética, profesional y respetuosa, así como una adecuada
+    presentación personal acorde a la imagen de LA EMPRESA. Es responsable del adecuado manejo de la caja, los
+    bienes y los recursos que LA EMPRESA le asigne durante su turno para el ejercicio de sus funciones. El
+    descuento de importes de su remuneración por faltantes comprobados se sujetará a los límites establecidos por
+    la legislación vigente, en particular al límite del treinta por ciento (30%) de la remuneración neta mensual
+    previsto en el artículo 648 del Código Procesal Civil, y requerirá la autorización escrita de ${colaborador} o
+    resolución judicial.</p>
+    <p>Los bienes que LA EMPRESA entrega a ${colaborador} bajo su custodia se detallan en el ANEXO IV —
+    Constancia de Recepción y Responsabilidad de Activos, el cual forma parte integrante del presente contrato.</p>
+
+    <h3>NOVENA. USO DE IMAGEN</h3>
+    <p>${colaborador} autoriza expresamente a LA EMPRESA el uso de su imagen, voz y representación en fotografías
+    o videos tomados durante actividades laborales o promocionales en la sede ${d.sedeNombre}, con fines
+    corporativos, institucionales o publicitarios, sin compensación adicional, respetando siempre su dignidad e
+    integridad personal, en los límites de la Ley N.° 29733, Ley de Protección de Datos Personales.</p>`;
+}
+
+/** Solo atención a la clienta: su puesto incluye mover mercadería en almacén. */
+function clausulaSeguridadAlmacen(d: DatosContrato): string {
+  if (!esAtencionClienta(d.cargo)) return "";
+  const colaborador = etiquetaColaborador(d);
+  return `
+    <h3>VIGÉSIMA PRIMERA. SEGURIDAD Y SALUD EN EL TRABAJO DE ALMACÉN</h3>
+    <p>Conforme a la Ley N.° 29783 y a la Norma Básica de Ergonomía (R.M. N.° 375-2008-TR), LA EMPRESA capacitará a
+    ${colaborador} en manipulación de cargas y le proveerá ayudas mecánicas o el apoyo de otra persona.
+    ${colaborador} no levantará ni trasladará sin ayuda cargas de más de quince (15) kilogramos. Durante la gestación y la
+    lactancia no manipulará cargas y sus tareas de almacén se adecuarán, sin rebaja de remuneración.
+    ${colaborador} comunicará de inmediato cualquier condición de riesgo o accidente.</p>`;
 }
 
 function clausulaDisciplina(d: DatosContrato): string {
@@ -1402,22 +1492,7 @@ export function construirContrato(datosSinEscapar: DatosContrato): string {
     ${clausulaRemuneracion(d)}
     ${clausulaBeneficios(d)}
 
-    <h3>OCTAVA. CONDUCTA, PRESENTACIÓN E INTEGRIDAD</h3>
-    <p>${colaborador} se obliga a mantener conducta ética, profesional y respetuosa, así como una adecuada
-    presentación personal acorde a la imagen de LA EMPRESA. Es responsable del adecuado manejo de la caja, los
-    bienes y los recursos que LA EMPRESA le asigne durante su turno para el ejercicio de sus funciones. El
-    descuento de importes de su remuneración por faltantes comprobados se sujetará a los límites establecidos por
-    la legislación vigente, en particular al límite del treinta por ciento (30%) de la remuneración neta mensual
-    previsto en el artículo 648 del Código Procesal Civil, y requerirá la autorización escrita de ${colaborador} o
-    resolución judicial.</p>
-    <p>Los bienes que LA EMPRESA entrega a ${colaborador} bajo su custodia se detallan en el ANEXO IV —
-    Constancia de Recepción y Responsabilidad de Activos, el cual forma parte integrante del presente contrato.</p>
-
-    <h3>NOVENA. USO DE IMAGEN</h3>
-    <p>${colaborador} autoriza expresamente a LA EMPRESA el uso de su imagen, voz y representación en fotografías
-    o videos tomados durante actividades laborales o promocionales en la sede ${d.sedeNombre}, con fines
-    corporativos, institucionales o publicitarios, sin compensación adicional, respetando siempre su dignidad e
-    integridad personal, en los límites de la Ley N.° 29733, Ley de Protección de Datos Personales.</p>
+    ${clausulasConductaEImagen(d)}
 
     <h3>DÉCIMA. CONFIDENCIALIDAD</h3>
     <p>Toda información relacionada con procesos internos, inventarios, proveedores, estrategias comerciales, datos
@@ -1473,6 +1548,7 @@ export function construirContrato(datosSinEscapar: DatosContrato): string {
     presente contrato.${d.email ? ` El domicilio electrónico de ${colaborador} es ${d.email}.` : ""}</p>
 
     ${clausulaTerminacion(d)}
+    ${clausulaSeguridadAlmacen(d)}
 
     <p>En señal de conformidad, las partes firman el presente contrato en ${enLaCiudadDe(d)}, el
     ${formatearFecha(d.fechaInicio)}, en tres (3) ejemplares de igual tenor.</p>

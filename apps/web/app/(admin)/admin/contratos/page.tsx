@@ -48,6 +48,7 @@ import {
   tipoQueCorresponde,
   type DatosContrato,
 } from "@/lib/admin/contrato-texto";
+import { esAtencionClienta, FUNCIONES_ATENCION } from "@/lib/admin/contrato-atencion";
 
 // Generador de contratos: se elige a la persona, el sistema jala lo que ya
 // sabe de ella (DNI, sueldo vigente, horario, sede) y arma el contrato
@@ -472,7 +473,7 @@ function camposIniciales(p: Persona, sedeNombre: string, sedeCiudad: string | nu
       `consolidación operativa, en los términos del artículo 57 del TUO del Decreto Legislativo N.° 728. ` +
       `[REVISAR antes de imprimir — en especial si la sede es Central, que no es tienda y puede necesitar ` +
       `otra causa objetiva.]`,
-    funciones: FUNCIONES_PLACEHOLDER,
+    funciones: esAtencionClienta(p.cargo ?? "") ? FUNCIONES_ATENCION : FUNCIONES_PLACEHOLDER,
     activosLibre: "",
     sinActivosAdicionales: false,
     adendum: "",
