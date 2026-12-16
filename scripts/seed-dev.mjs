@@ -37,6 +37,15 @@ async function porVencer(personaId, p, dias, documento) {
   }
 }
 
+async function firmaPorCayla(personaId) {
+  const { error } = await supabase.from("personas").update({ tipo_documento: "dni", documento: "00000100" }).eq("id", personaId);
+  if (error) throw error;
+  const { error: errorConfig } = await supabase
+    .from("configuracion")
+    .upsert({ clave: "firmante_empresa", valor: { persona_id: personaId, cargo: "Gerencia General" } });
+  if (errorConfig) throw errorConfig;
+}
+
 async function crearUsuarioAuth(email, password) {
   const { data, error } = await supabase.auth.admin.createUser({
     email,
@@ -123,6 +132,15 @@ async function main() {
     // Renovaciones: dos de tienda con el contrato por vencer (una dentro de los 30 días en que se prepara).
     const venceEnDias = { Bruno: 20, Carla: 45 }[p.nombres];
     if (venceEnDias) await porVencer(persona.id, p, venceEnDias, p.nombres === "Bruno" ? "00000101" : "00000102");
+
+    // Quien firma por CAYLA en los contratos de prueba: sin firmante no se prepara ninguna renovación.
+    if (p.rol === "admin") await firmaPorCayla(persona.id);
+    // Bruno entra a «Lo mío» para ver su renovación una vez liberada.
+    if (p.nombres === "Bruno") {
+      const id = await crearUsuarioAuth("bruno@cayla.dev", ADMIN_PASSWORD);
+      const { error: errorLogin } = await supabase.from("personas").update({ auth_user_id: id }).eq("id", persona.id);
+      if (errorLogin) throw errorLogin;
+    }
 
     const loginInfo = emailLogin ? ` — login ${emailLogin} / ${ADMIN_PASSWORD}` : "";
     console.log(`  ${p.nombres} ${p.apellidos} (${p.rol}, ${p.sede}) — PIN ${PIN_DEFAULT}${loginInfo}`);
