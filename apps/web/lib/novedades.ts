@@ -115,6 +115,17 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-16-las-renovaciones-de-contrato-se-preparan-solas",
+    fecha: "2026-12-16",
+    titulo: "Las renovaciones de contrato se preparan solas",
+    queMejoro:
+      "Cada líder de equipo ve en la Bandeja a quién de su sede le vence el contrato en los próximos 60 días y propone " +
+      "renovar o no. Desarrollo Organizacional decide en Contratos → Renovaciones.\n\n" +
+      "Desde 30 días antes, al abrir Contratos, el borrador de cada renovación decidida aparece armado. Nadie lo ve ni " +
+      "lo firma hasta que DO lo libera.",
+    audiencia: "panel",
+  },
+  {
     id: "2026-12-10-si-tu-sesion-se-cierra-dynamic-te-lo-dice",
     fecha: "2026-12-10",
     titulo: "Si tu sesión se cierra, Dynamic te lo dice",

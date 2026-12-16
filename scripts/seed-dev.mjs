@@ -22,6 +22,21 @@ const TERMINAL_PASSWORD = "terminal-dev-1234";
 const ADMIN_PASSWORD = "admin-dev-1234";
 const ROLES_CON_LOGIN_ADMIN = ["admin", "lider_do", "supervisor_sede"];
 
+async function porVencer(personaId, p, dias, documento) {
+  const fecha = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+  const pasos = [
+    supabase.from("personas")
+      .update({ cargo: "Asesora de Tienda", tipo_documento: "dni", documento, fecha_ingreso: fecha(-70), fecha_fin_contrato: fecha(dias) })
+      .eq("id", personaId),
+    supabase.from("datos_personales").insert({ persona_id: personaId, nombre_dni: `${p.nombres} ${p.apellidos}`, direccion: "Calle de prueba 123" }),
+    supabase.from("asignaciones_salario").insert({ persona_id: personaId, rango: "colibri", salario_mensual_soles: 1500, vigente_desde: fecha(-70) }),
+  ];
+  for (const paso of pasos) {
+    const { error } = await paso;
+    if (error) throw error;
+  }
+}
+
 async function crearUsuarioAuth(email, password) {
   const { data, error } = await supabase.auth.admin.createUser({
     email,
@@ -104,6 +119,10 @@ async function main() {
       vigente_desde: "2026-01-01",
       tarifa_hora_soles: 15.0,
     });
+
+    // Renovaciones: dos de tienda con el contrato por vencer (una dentro de los 30 días en que se prepara).
+    const venceEnDias = { Bruno: 20, Carla: 45 }[p.nombres];
+    if (venceEnDias) await porVencer(persona.id, p, venceEnDias, p.nombres === "Bruno" ? "00000101" : "00000102");
 
     const loginInfo = emailLogin ? ` — login ${emailLogin} / ${ADMIN_PASSWORD}` : "";
     console.log(`  ${p.nombres} ${p.apellidos} (${p.rol}, ${p.sede}) — PIN ${PIN_DEFAULT}${loginInfo}`);

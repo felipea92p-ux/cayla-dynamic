@@ -1362,6 +1362,10 @@ export default function ContratosPage() {
       const dato = datosPersonales.find((x) => x.persona_id === f.persona_id);
       const sueldo = salarios.find((x) => x.persona_id === f.persona_id)?.salario_mensual_soles;
       const sede = sedes.find((x) => x.id === f.sede_id);
+      if (!firmante.nombre.trim() || !firmante.dni.trim()) {
+        faltan[f.persona_id] = "sin_firmante";
+        continue;
+      }
       if (!p?.cargo || !p.documento || !dato?.nombre_dni || sueldo === undefined || !sede) {
         faltan[f.persona_id] = p && !p.cargo ? "sin_cargo" : "faltan_datos";
         continue;

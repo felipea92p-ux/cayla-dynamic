@@ -47,7 +47,7 @@ export function PropuestasLider() {
   if (filas.length === 0) return null;
 
   return (
-    <TarjetaInfo como="section" titulo="Contratos de tu equipo que vencen">
+    <TarjetaInfo como="section" titulo="Contratos de tu equipo que vencen" className="mb-6">
       <ul className="space-y-3">
         {filas.map((f) => (
           <li key={f.persona_id} className="space-y-2 border-t border-sand pt-3 first:border-0 first:pt-0">

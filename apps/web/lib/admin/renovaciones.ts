@@ -34,6 +34,7 @@ const BLOQUEOS: Record<string, string> = {
   sin_causa: "Falta la causa objetiva de su sede.",
   causa_vieja: "La causa de su sede lleva más de 6 meses sin confirmarse.",
   sin_cargo: "Falta el cargo en su ficha.",
+  sin_firmante: "Falta configurar quién firma por CAYLA.",
   sin_funciones: "No hay funciones: genera este primer contrato a mano.",
 };
 
