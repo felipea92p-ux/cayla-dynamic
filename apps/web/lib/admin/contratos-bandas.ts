@@ -23,7 +23,17 @@ export const TEXTO_BANDA: Record<Banda, { titulo: string; ayuda: string }> = {
   al_dia: { titulo: "Al día", ayuda: "Vigentes, sin vencimiento y los firmados en papel antes del generador." },
 };
 
-export function bandaDe(f: { estado: string; fecha_fin_contrato: string | null }): Banda {
+export function bandaDe(f: {
+  estado: string;
+  fecha_fin_contrato: string | null;
+  dias_restantes?: number | null;
+  /** DO decidió «no renovar» ESA fecha de fin (0633). */
+  no_continua?: boolean;
+}): Banda {
+  // Ya se sabe que se va: en un contrato firmado por vencer no queda nada que decidir hasta su último día.
+  // Solo «por_vencer»: si falta la firma se sigue pidiendo (un plazo sin firma puede presumirse indefinido),
+  // y pasada la fecha vuelve a gritar (art. 77).
+  if (f.no_continua === true && f.estado === "por_vencer" && (f.dias_restantes ?? -1) >= 0) return "al_dia";
   switch (f.estado) {
     case "desnaturalizado":
     case "vencido":
