@@ -32,6 +32,7 @@
 //     fila ya dice si se resuelve aquí.
 // ============================================================================
 
+import { PropuestasLider } from "@/components/contratos/propuestas-lider";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -720,6 +721,8 @@ export default function BandejaPage() {
             />
           }
         />
+
+        <PropuestasLider />
 
         {/* Enlace compacto, no una sección: esto no se resuelve aquí —se
             resuelve dejando constancia en Normas—, así que no le corresponde

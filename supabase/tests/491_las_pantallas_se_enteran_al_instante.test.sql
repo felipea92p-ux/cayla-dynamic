@@ -73,6 +73,7 @@ insert into decision (tabla, estado, tema) values
   ('datos_personales', 'lote 3', null), ('derechohabientes', 'lote 3', null),
   ('contratos_generados', 'lote 3', null), ('confirmaciones_firma_contrato', 'lote 3', null),
   ('contratos_locacion', 'lote 3', null),
+  ('renovaciones_decision', 'lote 3', null), ('causas_objetivas_sede', 'lote 3', null),
   ('contrato_revisiones_pedidas', 'lote 3', null), ('documentos_acuses', 'lote 3', null),
   ('documentos_firmados', 'lote 3', null), ('documentos_institucionales', 'lote 3', null),
   ('documentos_tipos', 'lote 3', null), ('firmas_escaneadas', 'lote 3', null),
@@ -119,7 +120,8 @@ insert into decision (tabla, estado, tema) values
   ('organigrama_bloques', 'excluida', null),              -- el organigrama (0623) lo cambia DO muy de vez en cuando:
   ('organigrama_personas', 'excluida', null),             -- la pantalla relee al guardar y al volver a ella, y nadie
   ('organigrama_lineas', 'excluida', null),               -- necesita verlo moverse en vivo
-  ('organigrama_publicacion', 'excluida', null);
+  ('organigrama_publicacion', 'excluida', null),
+  ('escala_salarial_fechada', 'excluida', null);          -- solo cambia por migración (0635)
 
 -- ── 1–4. Las cuatro funciones ───────────────────────────────────────────────
 select ok(to_regprocedure('fn_tiempo_real_enviar(text)') is not null, 'existe fn_tiempo_real_enviar(text)');

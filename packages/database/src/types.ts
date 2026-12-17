@@ -1303,6 +1303,49 @@ export type Database = {
           },
         ]
       }
+      causas_objetivas_sede: {
+        Row: {
+          confirmada_at: string
+          confirmada_por: string
+          sede_id: string
+          texto: string
+        }
+        Insert: {
+          confirmada_at?: string
+          confirmada_por: string
+          sede_id: string
+          texto: string
+        }
+        Update: {
+          confirmada_at?: string
+          confirmada_por?: string
+          sede_id?: string
+          texto?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "causas_objetivas_sede_confirmada_por_fkey"
+            columns: ["confirmada_por"]
+            isOneToOne: false
+            referencedRelation: "personas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "causas_objetivas_sede_confirmada_por_fkey"
+            columns: ["confirmada_por"]
+            isOneToOne: false
+            referencedRelation: "terminal_roster"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "causas_objetivas_sede_sede_id_fkey"
+            columns: ["sede_id"]
+            isOneToOne: true
+            referencedRelation: "sedes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       configuracion: {
         Row: {
           clave: string
@@ -1483,14 +1526,14 @@ export type Database = {
           firma_empresa: string | null
           firma_persona: string | null
           firma_persona_confirmada_at: string | null
-          firma_persona_ip: string | null
-          firma_persona_user_agent: string | null
           firmante_empresa_cargo: string | null
           firmante_empresa_id: string | null
           generado_at: string
           generado_por: string
           horas_semanales: number | null
           id: string
+          liberado_at: string | null
+          liberado_por: string | null
           persona_id: string
           registrado_por: string | null
           remuneracion_mensual: number
@@ -1515,14 +1558,14 @@ export type Database = {
           firma_empresa?: string | null
           firma_persona?: string | null
           firma_persona_confirmada_at?: string | null
-          firma_persona_ip?: string | null
-          firma_persona_user_agent?: string | null
           firmante_empresa_cargo?: string | null
           firmante_empresa_id?: string | null
           generado_at?: string
           generado_por: string
           horas_semanales?: number | null
           id?: string
+          liberado_at?: string | null
+          liberado_por?: string | null
           persona_id: string
           registrado_por?: string | null
           remuneracion_mensual: number
@@ -1547,14 +1590,14 @@ export type Database = {
           firma_empresa?: string | null
           firma_persona?: string | null
           firma_persona_confirmada_at?: string | null
-          firma_persona_ip?: string | null
-          firma_persona_user_agent?: string | null
           firmante_empresa_cargo?: string | null
           firmante_empresa_id?: string | null
           generado_at?: string
           generado_por?: string
           horas_semanales?: number | null
           id?: string
+          liberado_at?: string | null
+          liberado_por?: string | null
           persona_id?: string
           registrado_por?: string | null
           remuneracion_mensual?: number
@@ -1592,6 +1635,20 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "contratos_generados_firmante_empresa_id_fkey"
+            columns: ["firmante_empresa_id"]
+            isOneToOne: false
+            referencedRelation: "personas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contratos_generados_firmante_empresa_id_fkey"
+            columns: ["firmante_empresa_id"]
+            isOneToOne: false
+            referencedRelation: "terminal_roster"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "contratos_generados_generado_por_fkey"
             columns: ["generado_por"]
             isOneToOne: false
@@ -1601,6 +1658,20 @@ export type Database = {
           {
             foreignKeyName: "contratos_generados_generado_por_fkey"
             columns: ["generado_por"]
+            isOneToOne: false
+            referencedRelation: "terminal_roster"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contratos_generados_liberado_por_fkey"
+            columns: ["liberado_por"]
+            isOneToOne: false
+            referencedRelation: "personas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contratos_generados_liberado_por_fkey"
+            columns: ["liberado_por"]
             isOneToOne: false
             referencedRelation: "terminal_roster"
             referencedColumns: ["id"]
@@ -2785,6 +2856,33 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      escala_salarial_fechada: {
+        Row: {
+          created_at: string
+          desde_sueldo: number | null
+          monto: number
+          rango: string
+          sustento: string
+          vigente_desde: string
+        }
+        Insert: {
+          created_at?: string
+          desde_sueldo?: number | null
+          monto: number
+          rango: string
+          sustento: string
+          vigente_desde: string
+        }
+        Update: {
+          created_at?: string
+          desde_sueldo?: number | null
+          monto?: number
+          rango?: string
+          sustento?: string
+          vigente_desde?: string
+        }
+        Relationships: []
       }
       etiquetas_complemento: {
         Row: {
@@ -5742,6 +5840,101 @@ export type Database = {
           },
         ]
       }
+      renovaciones_decision: {
+        Row: {
+          borrador_id: string | null
+          decision: string | null
+          decision_at: string | null
+          decision_por: string | null
+          id: string
+          meses: number
+          persona_id: string
+          propuesta: boolean | null
+          propuesta_at: string | null
+          propuesta_motivo: string | null
+          propuesta_por: string | null
+          vence: string
+        }
+        Insert: {
+          borrador_id?: string | null
+          decision?: string | null
+          decision_at?: string | null
+          decision_por?: string | null
+          id?: string
+          meses?: number
+          persona_id: string
+          propuesta?: boolean | null
+          propuesta_at?: string | null
+          propuesta_motivo?: string | null
+          propuesta_por?: string | null
+          vence: string
+        }
+        Update: {
+          borrador_id?: string | null
+          decision?: string | null
+          decision_at?: string | null
+          decision_por?: string | null
+          id?: string
+          meses?: number
+          persona_id?: string
+          propuesta?: boolean | null
+          propuesta_at?: string | null
+          propuesta_motivo?: string | null
+          propuesta_por?: string | null
+          vence?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "renovaciones_decision_borrador_id_fkey"
+            columns: ["borrador_id"]
+            isOneToOne: false
+            referencedRelation: "contratos_generados"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "renovaciones_decision_decision_por_fkey"
+            columns: ["decision_por"]
+            isOneToOne: false
+            referencedRelation: "personas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "renovaciones_decision_decision_por_fkey"
+            columns: ["decision_por"]
+            isOneToOne: false
+            referencedRelation: "terminal_roster"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "renovaciones_decision_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "personas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "renovaciones_decision_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "terminal_roster"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "renovaciones_decision_propuesta_por_fkey"
+            columns: ["propuesta_por"]
+            isOneToOne: false
+            referencedRelation: "personas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "renovaciones_decision_propuesta_por_fkey"
+            columns: ["propuesta_por"]
+            isOneToOne: false
+            referencedRelation: "terminal_roster"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       turno_cambios: {
         Row: {
           id: string
@@ -8578,6 +8771,10 @@ export type Database = {
           via: string
         }[]
       }
+      fn_causa_sede_guardar: {
+        Args: { p_sede: string | null; p_texto: string | null }
+        Returns: undefined
+      }
       fn_cerrar_derechohabiente: {
         Args: { p_hasta?: string | null; p_id: string | null }
         Returns: undefined
@@ -8724,6 +8921,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      fn_contrato_liberar: { Args: { p_id: string | null }; Returns: undefined }
       fn_contrato_marcar_tramite: {
         Args: { p_fecha?: string | null; p_id: string | null; p_tramite: string | null }
         Returns: undefined
@@ -11061,6 +11259,61 @@ export type Database = {
           p_persona_id: string | null
         }
         Returns: Json
+      }
+      fn_renovacion_bloqueo: {
+        Args: { p_meses: number | null; p_persona: string | null }
+        Returns: string
+      }
+      fn_renovacion_decidir: {
+        Args: { p_decision: string | null; p_meses?: number | null; p_persona: string | null }
+        Returns: undefined
+      }
+      fn_renovacion_proponer: {
+        Args: { p_motivo: string | null; p_persona: string | null; p_propone: boolean | null }
+        Returns: undefined
+      }
+      fn_renovacion_registrar_borrador: {
+        Args: {
+          p_cargo: string | null
+          p_datos: Json | null
+          p_fin: string | null
+          p_html: string | null
+          p_inicio: string | null
+          p_persona: string | null
+          p_remuneracion: number | null
+        }
+        Returns: string
+      }
+      fn_renovaciones_de_mi_sede: {
+        Args: never
+        Returns: {
+          cargo: string
+          persona: string
+          persona_id: string
+          propuesta: boolean
+          propuesta_motivo: string
+          vence: string
+        }[]
+      }
+      fn_renovaciones_tablero: {
+        Args: never
+        Returns: {
+          bloqueo: string
+          borrador_firmado: boolean
+          borrador_id: string
+          borrador_liberado: boolean
+          cargo: string
+          decision: string
+          meses: number
+          persona: string
+          persona_id: string
+          propuesta: boolean
+          propuesta_motivo: string
+          propuesta_por: string
+          sede: string
+          sede_id: string
+          vence: string
+        }[]
       }
       fn_repagar_periodo: {
         Args: { p_grupo?: string | null; p_motivo: string | null; p_periodo_id: string | null }
