@@ -723,6 +723,8 @@ export default function ContratosPage() {
   // su contrato puede estar «al día» y el filtro de pendientes lo escondería.
   // El ref evita que cada `cargar()` posterior pise lo que se escribió.
   const personaUrlAplicada = useRef(false);
+  // La persona con la que se llegó a la pestaña de honorarios (`?persona=`): su panel se abre solo, una vez.
+  const [honorariosAbrir, setHonorariosAbrir] = useState<string | null>(null);
   // Los dos filtros de la tabla. `filtroEstado` arranca en «pendientes» y no en
   // «todos» a propósito: una tabla donde casi todas las filas dicen «al día»
   // enseña a ignorarla, que es el mismo criterio con el que el tablero viejo
@@ -1046,7 +1048,13 @@ export default function ContratosPage() {
       personaUrlAplicada.current = true;
       const pid = new URLSearchParams(window.location.search).get("persona");
       const fila = pid ? ((tab.data as FilaTablero[]) ?? []).find((f) => f.persona_id === pid) : undefined;
-      if (fila) { setBusca(fila.persona); setFiltroEstado("todos"); }
+      // Quien cobra por honorarios va a SU pestaña, con su panel abierto: ahí se programa su pase a planilla
+      // (0639), y Equipo manda aquí con `?persona=`. Va antes que el tablero porque, con el pase ya
+      // programado, también figura en él.
+      if (pid && ((ps.data as Persona[]) ?? []).some((p) => p.id === pid && p.tipo_vinculo === "rxh")) {
+        setFiltroEstado("honorarios");
+        setHonorariosAbrir(pid);
+      } else if (fila) { setBusca(fila.persona); setFiltroEstado("todos"); }
     }
     setCargando(false);
   }, [supabase, router]);
@@ -3838,6 +3846,7 @@ export default function ContratosPage() {
                   <ContratosHonorarios
                     supabase={supabase} tablero={honorarios} pases={pases}
                     firmante={{ ...firmante, tieneFirma: firmaUrl !== null }}
+                    personaInicial={honorariosAbrir} alSoltarInicial={() => setHonorariosAbrir(null)}
                     contratoDeTrabajo={{
                       de: (pase: FilaPase) => contratoDelPase(pase, contratosVivosDe(pase.persona_id)),
                       // El generador de siempre, con la persona puesta; el tipo y la fecha de inicio los pone su pase.

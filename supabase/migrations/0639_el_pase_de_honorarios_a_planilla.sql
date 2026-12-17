@@ -56,6 +56,12 @@
 --     Es el mismo cuerpo del repositorio (a603c05d40e74aaa409ab33866bdd484)
 --     pegado desde Windows: 4489 caracteres, 88 de ellos `\r`, uno por línea.
 --     El bloque 0 lo comprueba y se niega si producción tiene otra versión.
+--   · Y una segunda, `fn_set_tipo_vinculo`: deja de aceptar el cambio de
+--     honorarios a planilla (lo manda al pase). Los demás cambios de vínculo
+--     no se tocan. MD5 DE PARTIDA (cuerpo de la 0504, 2624 caracteres), medido
+--     en PRODUCCIÓN el 2026-12-17 (coincide con el repositorio):
+--       tal cual        da6490ac5d12722e38fcba0a2d47dea9
+--       sin comentarios 9788a588a0087e372c0f9322310c3ed9
 --
 -- ── ESTADOS QUE NUNCA DEBEN EXISTIR (y qué los hace imposibles) ──────────────
 --
@@ -106,6 +112,7 @@
 --   drop table if exists pases_a_planilla;   -- solo si no se aplicó ninguno
 --   drop function if exists fn_pases_a_planilla_inmutables();
 --   Y `fn_contratos_tablero`: volver a pegar la de la 0491 (misma firma).
+--   Y `fn_set_tipo_vinculo`: volver a pegar la de la 0504 (misma firma).
 --   Un pase ya aplicado no se deshace borrando: el vínculo se devuelve con
 --   `fn_set_tipo_vinculo`, que deja su propio rastro.
 --
@@ -148,6 +155,20 @@ begin
                ), chr(10))) = '691a66004c7f81fa6ee2757887a4dd93'))
   then
     raise exception E'0639 · PARA. Producción no tiene el cuerpo de fn_contratos_tablero del que se copió esta migración (0491).\nCorre ./scripts/donde-vive.sh fn_contratos_tablero y reconstrúyela desde la versión de producción. (Nada se ha modificado.)';
+  end if;
+  if not exists (
+    select 1
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace,
+           lateral (values (p.prosrc), (replace(p.prosrc, chr(13), ''))) as v(src)
+     where n.nspname = 'public' and p.proname = 'fn_set_tipo_vinculo'
+       and (md5(v.src) = 'da6490ac5d12722e38fcba0a2d47dea9'
+            or md5(array_to_string(array(
+                 select regexp_replace(l, '[[:space:]]*--.*$', '')
+                 from unnest(string_to_array(v.src, chr(10))) as l
+                 where btrim(l) not like '--%'
+               ), chr(10))) = '9788a588a0087e372c0f9322310c3ed9'))
+  then
+    raise exception E'0639 · PARA. Producción no tiene el cuerpo de fn_set_tipo_vinculo del que se copió esta migración (0504).\nCorre ./scripts/donde-vive.sh fn_set_tipo_vinculo y reconstrúyela desde la versión de producción. (Nada se ha modificado.)';
   end if;
 end
 $$;
@@ -780,7 +801,85 @@ $function$
 ;
 
 
--- ── 13 · Quién puede llamar qué ──────────────────────────────────────────────
+-- ── 13 · Equipo ya no pasa a nadie de honorarios a planilla ──────────────────
+-- Cuerpo de la 0504; el único cambio es el bloque marcado CAMBIO 0639. Misma
+-- firma: `create or replace`, los permisos que ya tenía se conservan.
+create or replace function fn_set_tipo_vinculo(p_persona_id uuid, p_tipo text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_antes  text;
+  v_estado text;
+  v_quien  uuid;
+begin
+  if fn_es_admin_o_lider() is not true then
+    raise exception 'Solo un administrador o líder puede cambiar el tipo de vínculo.';
+  end if;
+
+  if p_tipo is null or p_tipo not in ('planilla', 'prueba', 'rxh', 'no_trabajador', 'practicante') then
+    raise exception 'Tipo de vínculo inválido: %. Los válidos son planilla, prueba, rxh, no_trabajador y practicante.', p_tipo;
+  end if;
+
+  select tipo_vinculo, estado into v_antes, v_estado
+  from personas where id = p_persona_id;
+
+  if not found then
+    raise exception 'Persona inválida.';
+  end if;
+
+  if v_estado = 'inactivo' then
+    raise exception 'No se puede cambiar el vínculo de una persona ya cesada: su liquidación se calculó con el vínculo anterior.';
+  end if;
+
+  if v_antes = p_tipo then
+    return;
+  end if;
+
+  -- ⇩⇩⇩ CAMBIO 0639 ⇩⇩⇩ de honorarios a planilla no se pasa de golpe. La
+  -- planilla calcula cada periodo ENTERO con el vínculo de hoy: cambiarlo a
+  -- mitad de un mes reescribe como planilla lo que se trabajó —y a veces ya se
+  -- pagó— por honorarios. Se pasa con fecha, por el pase (`fn_pase_a_planilla_*`),
+  -- que además cierra la locación. Los demás cambios siguen por aquí.
+  if v_antes = 'rxh' and p_tipo = 'planilla' then
+    raise exception 'De honorarios a planilla se pasa con fecha, para no dejar un mes pagado a medias: en Contratos › Recibo por honorarios, abre a la persona y elige «Pasa a planilla».';
+  end if;
+  -- ⇧⇧⇧ FIN CAMBIO 0639 ⇧⇧⇧
+
+  -- CAMBIO 0324 ⇩ limpia la modalidad si deja de ser practicante, para que el
+  -- CHECK de coherencia nunca la deje colgada de un vínculo que ya no es ese.
+  update personas
+     set tipo_vinculo = p_tipo,
+         practicante_modalidad = case when p_tipo = 'practicante' then practicante_modalidad else null end
+   where id = p_persona_id;
+
+  v_quien := fn_persona_actual_id();
+  if v_quien is null then
+    raise exception 'No puedo identificar quién hace el cambio, así que no puedo auditarlo. Iniciá sesión con tu usuario.';
+  end if;
+
+  insert into correcciones_auditoria
+    (persona_id, campo_modificado, valor_anterior, valor_nuevo, motivo, corregido_por)
+  values (p_persona_id, 'personas.tipo_vinculo', v_antes, p_tipo,
+          case
+            when p_tipo = 'planilla'
+              then 'Pasa a planilla: vuelve a acumular gratificación, CTS y vacaciones, y a recibir movilidad y EsSalud.'
+            when p_tipo = 'prueba'
+              then 'Periodo de prueba: se le mide asistencia y se le pagan sus horas, pero no acumula beneficios (decisión de Felipe registrada en la 0085).'
+            when p_tipo = 'rxh'
+              then 'Recibo por honorarios: deja de acumular beneficios, de recibir movilidad y de generar EsSalud. Tampoco se le mide disciplina.'
+            when p_tipo = 'practicante'
+              then 'Practicante (modalidad formativa, Ley 28518): no es relación laboral. No acumula gratificación, CTS ni vacaciones, ni aporta a pensión. No genera EsSalud: CAYLA lo asegura con un seguro privado FOLA (art. 42.8). Se le paga por sus horas, pero no se le mide disciplina — igual que a un RxH, es lo que sostiene que no sea un vínculo laboral.'
+            else 'No trabajador: ni asistencia ni beneficios.'
+          end,
+          v_quien);
+end;
+$$;
+
+
+-- ── 14 · Quién puede llamar qué ──────────────────────────────────────────────
 revoke all on function
   fn_pase_a_planilla_revisar(uuid, date),
   fn_pase_a_planilla_aplicar_interno(uuid, uuid, boolean),
@@ -798,7 +897,7 @@ grant execute on function
   to authenticated;
 
 
--- ── 14 · La tarea de la madrugada ────────────────────────────────────────────
+-- ── 15 · La tarea de la madrugada ────────────────────────────────────────────
 -- 10:10 UTC = 05:10 en Lima: el día en que el pase empieza, la persona ya
 -- amanece en planilla, antes de la primera marca. Se quita la anterior antes
 -- de registrarla, para que pegar esto dos veces no deje dos tareas.
@@ -806,7 +905,7 @@ select cron.unschedule(j.jobid) from cron.job j where j.jobname = 'aplicar-pases
 select cron.schedule('aplicar-pases-a-planilla', '10 10 * * *', $$select fn_pases_a_planilla_aplicar_pendientes()$$);
 
 
--- ── 15 · Registro ────────────────────────────────────────────────────────────
+-- ── 16 · Registro ────────────────────────────────────────────────────────────
 insert into migraciones_aplicadas (numero, nombre) values (639, 'el_pase_de_honorarios_a_planilla')
 on conflict (numero) do update set nombre = excluded.nombre, aplicada_at = now();
 

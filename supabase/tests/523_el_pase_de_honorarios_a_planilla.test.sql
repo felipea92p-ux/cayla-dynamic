@@ -21,12 +21,14 @@
 --     que la tarea de la madrugada solo aplique los que ya se pueden aplicar, y
 -- (g) que quien tiene un pase programado entre al tablero de contratos de
 --     trabajo —para generarle y firmarle el suyo antes del pase— sin que su
---     fecha de término por honorarios lo haga pasar por riesgo del art. 77.
+--     fecha de término por honorarios lo haga pasar por riesgo del art. 77, y
+-- (h) que Equipo ya no pueda pasar a nadie de honorarios a planilla de golpe
+--     (`fn_set_tipo_vinculo` se niega), sin tocar los demás cambios de vínculo.
 -- Las fechas se arman desde `fn_hoy_lima()`. Los periodos duran 31 días para
 -- que dos nunca terminen en el mismo mes (`periodos_etiqueta_unica`).
 -- ============================================================================
 begin;
-select plan(71);
+select plan(75);
 
 -- La regla es sobre periodos: los de esta prueba no pueden convivir con otros.
 delete from periodos_planilla;
@@ -194,6 +196,22 @@ select is(
   null, 'desmarcado el pago, su primer día vuelve a poder elegirse: manda el último evento');
 reset role;
 
+-- ── 6a · La puerta vieja se cierra ───────────────────────────────────────
+set local role authenticated;
+select throws_ok(
+  $$ select fn_set_tipo_vinculo('00000000-0000-0000-0000-00000639c002', 'planilla') $$,
+  'P0001',
+  'De honorarios a planilla se pasa con fecha, para no dejar un mes pagado a medias: en Contratos › Recibo por honorarios, abre a la persona y elige «Pasa a planilla».',
+  'DEBE BLOQUEAR: Equipo ya no pasa a nadie de honorarios a planilla de golpe');
+select lives_ok(
+  $$ select fn_set_tipo_vinculo('00000000-0000-0000-0000-00000639d001', 'rxh') $$,
+  'los demás cambios siguen: de planilla a honorarios');
+reset role;
+select is((select tipo_vinculo from personas where id = '00000000-0000-0000-0000-00000639c002'), 'rxh',
+  'y la persona a la que se le negó sigue por honorarios');
+-- DePlanilla vuelve a como estaba, para lo que sigue.
+update personas set tipo_vinculo = 'planilla' where id = '00000000-0000-0000-0000-00000639d001';
+
 -- ── 6b · El contrato de trabajo, antes del pase ──────────────────────────
 -- Antigua tiene su pase programado y sigue por honorarios. Su ficha trae una
 -- fecha de término de esa etapa, ya vencida, y marcó después: para el art. 77
@@ -283,6 +301,10 @@ select results_eq(
   $$ values ('personas.fecha_fin_contrato', to_char(fn_hoy_lima() + 30, 'YYYY-MM-DD'), null::text, '00000000-0000-0000-0000-00000639a001'::uuid),
             ('personas.tipo_vinculo', 'rxh', 'planilla', '00000000-0000-0000-0000-00000639a001'::uuid) $$,
   'quedan los dos rastros, a nombre de quien lo hizo');
+select is(
+  (select row(de_tipo, a_tipo, origen)::text from seguros_cambios where persona_id = '00000000-0000-0000-0000-00000639c003'),
+  row(null::text, 'essalud', 'vinculo')::text,
+  'y el pase deja anotado su seguro: de «sin seguro» a EsSalud (el disparador de seguros escucha la columna)');
 select results_eq(
   $$ select aplicado_at is not null, aplicado_por from pases_a_planilla where persona_id = '00000000-0000-0000-0000-00000639c003' $$,
   $$ values (true, '00000000-0000-0000-0000-00000639a001'::uuid) $$,

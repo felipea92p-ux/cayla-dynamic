@@ -108,6 +108,8 @@ export function ContratosHonorarios({
   pases,
   firmante,
   contratoDeTrabajo,
+  personaInicial,
+  alSoltarInicial,
 }: {
   supabase: ClienteCayla;
   tablero: ReturnType<typeof useLocacionesTablero>;
@@ -116,15 +118,22 @@ export function ContratosHonorarios({
   firmante: FirmanteCayla;
   /** El contrato de trabajo de quien pasa a planilla: cómo va, y abrir el generador con esa persona. */
   contratoDeTrabajo: ContratoDeTrabajoDelPase;
+  /** A quién abrir al llegar (Equipo manda aquí con `?persona=`). La dueña del dato es la página: al cerrar se suelta. */
+  personaInicial?: string | null;
+  alSoltarInicial?: () => void;
 }) {
   const [banda, setBanda] = useState<BandaLocacion | null>(null);
-  const [abierta, setAbierta] = useState<FilaTableroLocacion | null>(null);
+  const [elegida, setElegida] = useState<FilaTableroLocacion | null>(null);
   // Mientras sube un escaneo, el panel no se cierra: se perdería lo escrito y el aviso de si quedó.
   const [ocupado, setOcupado] = useState(false);
   // El drawer le devuelve el foco a la fila que lo abrió.
   const filaQueAbrio = useRef<HTMLElement | null>(null);
 
   const { filas, fallo, cargando } = tablero;
+  // El panel abierto es el que se eligió aquí o, si no se eligió ninguno, el de la persona con la que se llegó.
+  // Se deriva en vez de copiarse a un estado: así no hay un efecto que espere a que carguen las filas.
+  const abierta = elegida ?? (personaInicial ? (filas.find((f) => f.persona_id === personaInicial) ?? null) : null);
+  const setAbierta = (f: FilaTableroLocacion | null) => { setElegida(f); if (f === null) alSoltarInicial?.(); };
   const enBanda = (b: BandaLocacion) => filas.filter((f) => bandaLocacion(f.estado) === b);
   const n = (b: BandaLocacion) => enBanda(b).length;
 
