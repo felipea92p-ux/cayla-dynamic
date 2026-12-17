@@ -1,8 +1,6 @@
 import { hoyLima, puedeVerNovedad, type AudienciaNovedad } from "@cayla-dynamic/shared";
 
-// =====================================================================    audiencia: "do",
-  },
-  {
+// ============================================================================
 // Novedades del sistema — lo que mejoró en Dynamic, dicho para quien lo usa.
 // ============================================================================
 //
@@ -124,7 +122,9 @@ export const NOVEDADES: readonly Novedad[] = [
       "En Liquidaciones, el tiempo de servicios de los dos papeles incluye el último día trabajado: " +
       "del 1 de julio al 31 de diciembre son 6 meses.\n\n" +
       "Si la ficha no tiene cargo, el certificado lo avisa y no se imprime hasta que lo escribas en Equipo.",
-=======
+    audiencia: "do",
+  },
+  {
     id: "2026-12-17-el-contrato-ya-no-detalla-los-beneficios-extra",
     fecha: "2026-12-17",
     titulo: "El contrato ya no detalla los beneficios extra",
