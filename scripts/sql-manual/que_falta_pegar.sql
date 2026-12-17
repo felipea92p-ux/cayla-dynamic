@@ -492,7 +492,9 @@ with repo(numero, nombre, nunca) as (values
     (635, 'la_escala_salarial_con_fecha', false),
     (636, 'el_tiempo_de_servicios_cuenta_el_ultimo_dia', false),
     (637, 'la_cts_del_semestre_sin_depositar_no_se_pierde_al_cesar', false),
-    (638, 'deshacer_no_continua', false)
+    (638, 'deshacer_no_continua', false),
+    (639, 'el_pase_de_honorarios_a_planilla', false),
+    (640, 'la_disciplina_se_mide_desde_el_pase_a_planilla', false)
 ),
 diff as (
   -- `falta` NO incluye las que nunca se van a aplicar: esas se explican aparte
