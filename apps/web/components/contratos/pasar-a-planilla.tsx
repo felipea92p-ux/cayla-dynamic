@@ -104,7 +104,9 @@ export function PasesDeLaPestana({
         )}
       </h2>
       <p className="mb-2 text-xs text-taupe">
-        Siguen por honorarios hasta que su pase se aplique. Cada periodo se paga entero con un solo vínculo.
+        {abiertos.length > 0
+          ? "Siguen por honorarios hasta que su pase se aplique. Cada periodo se paga entero con un solo vínculo."
+          : "Ya están en planilla. Se quedan en esta lista catorce días, para que se vea que el pase se hizo."}
       </p>
       <TarjetaInfo className="overflow-hidden p-0 sm:p-0">
         <ul className="divide-y divide-sand">
@@ -147,13 +149,15 @@ export function PasesDeLaPestana({
 
 /** El pase ya programado de una persona, dentro de su panel: en qué está, y cancelarlo. */
 export function PaseProgramado({
-  supabase, pase, alOcupar, alCambiar,
+  supabase, pase, alOcupar, alCambiar, alAplicar,
 }: {
   supabase: ClienteCayla;
   pase: FilaPase;
   alOcupar: (ocupado: boolean) => void;
   /** Avisa que el pase cambió, con el texto para el aviso. */
   alCambiar: (texto: string) => void;
+  /** Avisa que el pase se aplicó: la persona ya no cobra por honorarios. */
+  alAplicar: (texto: string) => void;
 }) {
   const [cancelando, setCancelando] = useState(false);
   const [motivo, setMotivo] = useState("");
@@ -172,6 +176,18 @@ export function PaseProgramado({
     alOcupar(false);
     if (e) { setError(mensajeDeError(e, "cancelar el pase")); return; }
     alCambiar("Pase cancelado. Sigue por honorarios.");
+  }
+
+  async function aplicar() {
+    setError(null);
+    setGuardando(true);
+    alOcupar(true);
+    const { error: e } = await supabase.rpc("fn_pase_a_planilla_aplicar", { p_id: pase.id });
+    setGuardando(false);
+    alOcupar(false);
+    // Si no se pudo, la base dice qué falta. Y el pase se relee: pudo aplicarlo otra persona en el mismo momento.
+    if (e) { setError(mensajeDeError(e, "aplicar el pase")); alCambiar(""); return; }
+    alAplicar(`${pase.persona} ya está en planilla, desde el ${dia(pase.desde)}.`);
   }
 
   return (
@@ -209,8 +225,15 @@ export function PaseProgramado({
           </div>
         </div>
       ) : (
-        <div className="flex flex-wrap gap-x-4 pt-1">
-          <Boton variante="enlace" className="text-xs" onClick={() => setCancelando(true)}>Cancelar el pase</Boton>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
+          {pase.estado === "lista" && (
+            <Boton tamano="sm" variante="primario" onClick={() => void aplicar()} disabled={guardando} cargando={guardando}>
+              Aplicar ahora
+            </Boton>
+          )}
+          <Boton variante="enlace" className="text-xs" onClick={() => setCancelando(true)} disabled={guardando}>
+            Cancelar el pase
+          </Boton>
         </div>
       )}
     </TarjetaInfo>
@@ -223,14 +246,17 @@ export function PaseProgramado({
  * depende cómo se paga un mes, y tiene que ser un gesto de quien decide.
  */
 export function FormPasarAPlanilla({
-  supabase, personaId, persona, alCancelar, alOcupar, alProgramar,
+  supabase, personaId, persona, alCancelar, alOcupar, alProgramar, alAplicar,
 }: {
   supabase: ClienteCayla;
   personaId: string;
   persona: string;
   alCancelar: () => void;
   alOcupar: (ocupado: boolean) => void;
+  /** El pase quedó programado, esperando su fecha o el pago del periodo. */
   alProgramar: (texto: string) => void;
+  /** El pase se aplicó en el acto: la persona ya no cobra por honorarios. */
+  alAplicar: (texto: string) => void;
 }) {
   const [opciones, setOpciones] = useState<OpcionDePase[] | null>(null);
   const [fallo, setFallo] = useState<string | null>(null);
@@ -252,14 +278,22 @@ export function FormPasarAPlanilla({
     setError(null);
     setGuardando(true);
     alOcupar(true);
-    const { error: e } = await supabase.rpc("fn_pase_a_planilla_programar", { p_persona_id: personaId, p_desde: elegida });
+    const { data, error: e } = await supabase.rpc("fn_pase_a_planilla_programar", { p_persona_id: personaId, p_desde: elegida });
     setGuardando(false);
     alOcupar(false);
     if (e) { setError(mensajeDeError(e, "programar el pase")); return; }
-    alProgramar(`Pase programado: ${persona} pasa a planilla desde el ${dia(elegida)}.`);
+    // La base dice si lo aplicó en el acto: la pantalla no lo adivina por lo que mostraba la opción.
+    if ((data as { aplicado?: boolean } | null)?.aplicado === true) {
+      alAplicar(`${persona} ya está en planilla, desde el ${dia(elegida)}.`);
+    } else {
+      alProgramar(`Pase programado: ${persona} pasa a planilla desde el ${dia(elegida)}.`);
+    }
   }
 
   if (opciones === null) return <Cargando />;
+
+  // El botón dice lo que va a pasar: con esa fecha el vínculo cambia ahora, o queda esperando.
+  const ahora = opciones.find((o) => o.desde === elegida)?.aplicable_hoy === true;
 
   return (
     <div className="space-y-4">
@@ -319,6 +353,8 @@ export function FormPasarAPlanilla({
 
       <p className="max-w-prose text-xs text-taupe">
         Su fecha de ingreso no cambia: CTS, gratificación, vacaciones y periodo de prueba cuentan desde su primer día.
+        Al aplicarse el pase, su vínculo pasa a Planilla y la locación que siga abierta se termina la víspera (una
+        generada sin firmar se anula).
       </p>
 
       {error && <BannerAviso enLinea role="alert">{error}</BannerAviso>}
@@ -331,7 +367,7 @@ export function FormPasarAPlanilla({
           disabled={!elegida || guardando || fallo !== null}
           cargando={guardando}
         >
-          Programar el pase
+          {ahora ? "Pasar a planilla ahora" : "Programar el pase"}
         </Boton>
       </div>
     </div>

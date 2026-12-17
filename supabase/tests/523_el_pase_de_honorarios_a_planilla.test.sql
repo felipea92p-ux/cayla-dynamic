@@ -12,13 +12,18 @@
 --     antes de su ingreso, sobre un periodo con un grupo pagado o con la
 --     persona ya marcada como pagada,
 -- (c) que solo haya un pase abierto por persona, que no se edite ni se borre,
---     y que cancelarlo exija un motivo, y
--- (d) que nadie fuera de DO lo vea ni lo toque.
+--     y que cancelarlo exija un motivo,
+-- (d) que nadie fuera de DO lo vea ni lo toque,
+-- (e) que aplicar sea todo o nada: el vínculo cambia, la locación que seguía
+--     abierta se cierra, la fecha de término de su etapa por honorarios se
+--     quita, queda el rastro y la fecha de ingreso NO se mueve, y
+-- (f) que aplicar se NIEGUE si entre programar y aplicar apareció un pago, y
+--     que la tarea de la madrugada solo aplique los que ya se pueden aplicar.
 -- Las fechas se arman desde `fn_hoy_lima()`. Los periodos duran 31 días para
 -- que dos nunca terminen en el mismo mes (`periodos_etiqueta_unica`).
 -- ============================================================================
 begin;
-select plan(34);
+select plan(67);
 
 -- La regla es sobre periodos: los de esta prueba no pueden convivir con otros.
 delete from periodos_planilla;
@@ -36,6 +41,9 @@ insert into personas (id, nombres, apellidos, sede_base_id, rol, pin_hash, auth_
   -- Nueva: entró por honorarios dentro del periodo abierto.
   ('00000000-0000-0000-0000-00000639c002', 'Nueva',   'Rxh', '00000000-0000-0000-0000-000006390001', 'integrante', 'x', null, fn_hoy_lima() - 5,   'rxh', null),
   ('00000000-0000-0000-0000-00000639c003', 'Otra',    'Rxh', '00000000-0000-0000-0000-000006390001', 'integrante', 'x', null, fn_hoy_lima() - 100, 'rxh', null),
+  -- Para «aplicar»: una con el botón y otra a la que se le marca un pago después de programar.
+  ('00000000-0000-0000-0000-00000639c004', 'Boton',   'Rxh', '00000000-0000-0000-0000-000006390001', 'integrante', 'x', null, fn_hoy_lima() - 5,   'rxh', null),
+  ('00000000-0000-0000-0000-00000639c005', 'Tarde',   'Rxh', '00000000-0000-0000-0000-000006390001', 'integrante', 'x', null, fn_hoy_lima() - 5,   'rxh', null),
   ('00000000-0000-0000-0000-00000639d001', 'DePlanilla', 'Lab', '00000000-0000-0000-0000-000006390001', 'integrante', 'x', null, '2023-01-01', 'planilla', 'Vendedora');
 insert into personas (id, nombres, apellidos, sede_base_id, rol, pin_hash, fecha_ingreso, tipo_vinculo, estado, fecha_cese) values
   ('00000000-0000-0000-0000-00000639d002', 'Cesada', 'Rxh', '00000000-0000-0000-0000-000006390001', 'integrante', 'x', fn_hoy_lima() - 200, 'rxh', 'inactivo', fn_hoy_lima() - 30);
@@ -183,17 +191,202 @@ select is(
   null, 'desmarcado el pago, su primer día vuelve a poder elegirse: manda el último evento');
 reset role;
 
--- ── 7 · Un pago que llega después de programar ───────────────────────────
--- El grupo de honorarios del periodo abierto se paga: el pase de Antigua (para
--- el periodo que viene) no se ve afectado, pero a Nueva ya no se le puede
--- ofrecer su primer día.
+-- ── 7 · Aplicar: todo o nada ─────────────────────────────────────────────
+-- Otra venía por honorarios de antes, con una locación FIRMADA que llega más
+-- allá del pase y una fecha de término en su ficha. Pasa desde el inicio del
+-- periodo abierto: se aplica en el acto.
+insert into contratos_locacion (id, persona_id, servicio, fecha_inicio, fecha_fin, fecha_firma, storage_path,
+                                nombre_archivo, mime, bytes, registrado_por) values
+  ('00000000-0000-0000-0000-00000639f001', '00000000-0000-0000-0000-00000639c003', 'Atención en tienda',
+   fn_hoy_lima() - 60, fn_hoy_lima() + 30, fn_hoy_lima() - 60, '63900000-0000-0000-0000-000000000001.pdf',
+   'contrato.pdf', 'application/pdf', 1000, '00000000-0000-0000-0000-00000639a001'),
+  -- Y una vieja que ya terminó sola: no se toca.
+  ('00000000-0000-0000-0000-00000639f002', '00000000-0000-0000-0000-00000639c003', 'Atención en tienda',
+   fn_hoy_lima() - 100, fn_hoy_lima() - 61, fn_hoy_lima() - 100, '63900000-0000-0000-0000-000000000002.pdf',
+   'contrato.pdf', 'application/pdf', 1000, '00000000-0000-0000-0000-00000639a001');
+-- Nueva tiene una locación GENERADA que no llegó a firmar.
+insert into contratos_locacion (id, persona_id, servicio, fecha_inicio, fecha_fin, documento_html, honorarios,
+                                periodicidad, ruc_locador, firma_empresa, firmante_empresa_id, registrado_por) values
+  ('00000000-0000-0000-0000-00000639f003', '00000000-0000-0000-0000-00000639c002', 'Atención en tienda',
+   fn_hoy_lima() - 5, fn_hoy_lima() + 100, '<p>Contrato</p>', 1500, 'mensual', '10700000011',
+   'data:image/png;base64,AAAA', '00000000-0000-0000-0000-00000639a001', '00000000-0000-0000-0000-00000639a001');
+update personas set fecha_fin_contrato = fn_hoy_lima() + 30 where id = '00000000-0000-0000-0000-00000639c003';
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000639b001","role":"authenticated"}', true);
+set local role authenticated;
+select is(
+  fn_pase_a_planilla_programar('00000000-0000-0000-0000-00000639c003', fn_hoy_lima() - 10) ->> 'aplicado', 'true',
+  'si no hay nada que esperar, programar aplica el pase en el acto');
+select results_eq(
+  $$ select persona, estado, aplicado_solo from fn_pases_a_planilla_tablero() where persona = 'Otra Rxh' $$,
+  $$ values ('Otra Rxh', 'aplicado', false) $$,
+  'el tablero lo muestra aplicado, y por una persona');
+select throws_ok(
+  $$ select fn_pase_a_planilla_cancelar((select id from fn_pases_a_planilla_tablero() where persona = 'Otra Rxh'), 'Me equivoqué') $$,
+  'P0001', 'Ese pase ya se aplicó: la persona ya está en planilla.', 'DEBE BLOQUEAR: cancelar un pase ya aplicado');
+select throws_ok(
+  $$ select fn_pase_a_planilla_aplicar((select id from fn_pases_a_planilla_tablero() where persona = 'Otra Rxh')) $$,
+  'P0001', 'Ese pase ya se aplicó.', 'DEBE BLOQUEAR: aplicar dos veces');
+reset role;
+
+select results_eq(
+  $$ select tipo_vinculo, en_planilla, fecha_ingreso, fecha_fin_contrato from personas where id = '00000000-0000-0000-0000-00000639c003' $$,
+  $$ values ('planilla', true, fn_hoy_lima() - 100, null::date) $$,
+  'el vínculo pasa a planilla, la fecha de ingreso NO se mueve y la fecha de término de su etapa por honorarios se quita');
+select results_eq(
+  $$ select terminado_el, terminado_por, terminado_motivo from contratos_locacion where id = '00000000-0000-0000-0000-00000639f001' $$,
+  $$ values (fn_hoy_lima() - 11, '00000000-0000-0000-0000-00000639a001'::uuid,
+             'Pasa a planilla desde el ' || to_char(fn_hoy_lima() - 10, 'DD/MM/YYYY') || '.') $$,
+  'la locación firmada que seguía abierta se termina la víspera del pase, con su motivo');
+select is((select terminado_el from contratos_locacion where id = '00000000-0000-0000-0000-00000639f002'), null,
+  'la locación que ya había terminado sola no se toca');
+select results_eq(
+  $$ select campo_modificado, valor_anterior, valor_nuevo, corregido_por from correcciones_auditoria
+      where persona_id = '00000000-0000-0000-0000-00000639c003' order by campo_modificado $$,
+  $$ values ('personas.fecha_fin_contrato', to_char(fn_hoy_lima() + 30, 'YYYY-MM-DD'), null::text, '00000000-0000-0000-0000-00000639a001'::uuid),
+            ('personas.tipo_vinculo', 'rxh', 'planilla', '00000000-0000-0000-0000-00000639a001'::uuid) $$,
+  'quedan los dos rastros, a nombre de quien lo hizo');
+select results_eq(
+  $$ select aplicado_at is not null, aplicado_por from pases_a_planilla where persona_id = '00000000-0000-0000-0000-00000639c003' $$,
+  $$ values (true, '00000000-0000-0000-0000-00000639a001'::uuid) $$,
+  'y el pase queda aplicado por ella');
+
+-- ── 8 · Aplicar se niega si todavía falta algo ───────────────────────────
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000639b001","role":"authenticated"}', true);
+set local role authenticated;
+select throws_like(
+  $$ select fn_pase_a_planilla_aplicar((select id from fn_pases_a_planilla_tablero() where persona = 'Antigua Rxh')) $$,
+  '%falta pagar del todo el periodo%', 'DEBE BLOQUEAR: aplicar con el periodo anterior sin pagar del todo');
+select throws_ok(
+  $$ select fn_pase_a_planilla_aplicar_interno(gen_random_uuid(), '00000000-0000-0000-0000-00000639a001', false) $$,
+  '42501', null, 'el núcleo no se llama desde un cliente');
+select throws_ok($$ select fn_pases_a_planilla_aplicar_pendientes() $$, '42501', null, 'ni la tarea de la madrugada');
+reset role;
+select is((select tipo_vinculo from personas where id = '00000000-0000-0000-0000-00000639c001'), 'rxh',
+  'y la persona del pase que no se pudo aplicar sigue por honorarios');
+-- El periodo anterior ya está pagado, pero la fecha no llegó: tampoco.
+update periodos_planilla set estado = 'pagado', pagado_at = now() where id = '00000000-0000-0000-0000-00000639e003';
+select throws_like(
+  $$ select fn_pase_a_planilla_aplicar_interno((select id from pases_a_planilla where persona_id = '00000000-0000-0000-0000-00000639c001' and cancelado_at is null),
+                                               '00000000-0000-0000-0000-00000639a001', false) $$,
+  '%el pase es para el%', 'DEBE BLOQUEAR: aplicar antes de su fecha, aunque lo anterior ya esté pagado');
+update periodos_planilla set estado = 'abierto', pagado_at = null where id = '00000000-0000-0000-0000-00000639e003';
+
+-- ── 9 · Tres pases listos, escritos como los dejaría «programar» un día antes ─
+-- (programar los habría aplicado en el acto; así se prueban el botón, la tarea
+-- y el pago que aparece entre programar y aplicar).
+insert into pases_a_planilla (id, persona_id, desde, programado_por) values
+  ('00000000-0000-0000-0000-000006399002', '00000000-0000-0000-0000-00000639c002', fn_hoy_lima() - 5, '00000000-0000-0000-0000-00000639a001'),
+  ('00000000-0000-0000-0000-000006399004', '00000000-0000-0000-0000-00000639c004', fn_hoy_lima() - 5, '00000000-0000-0000-0000-00000639a001'),
+  ('00000000-0000-0000-0000-000006399005', '00000000-0000-0000-0000-00000639c005', fn_hoy_lima() - 5, '00000000-0000-0000-0000-00000639a001');
+-- A Tarde se le marca el pago del periodo DESPUÉS de programado su pase.
+insert into planilla_pago_persona_eventos (periodo_id, persona_id, grupo, tipo, monto, creado_por) values
+  ('00000000-0000-0000-0000-00000639e003', '00000000-0000-0000-0000-00000639c005', 'rxh', 'marcado', 500, '00000000-0000-0000-0000-00000639a001');
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000639b002","role":"authenticated"}', true);
+set local role authenticated;
+select throws_ok(
+  $$ select fn_pase_a_planilla_aplicar('00000000-0000-0000-0000-000006399004') $$,
+  'P0001', 'Solo Desarrollo Organizacional aplica un pase a planilla.', 'DEBE BLOQUEAR: una integrante no aplica un pase');
+reset role;
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000639b001","role":"authenticated"}', true);
+set local role authenticated;
+select results_eq(
+  $$ select persona, estado, imposible from fn_pases_a_planilla_tablero() where persona in ('Boton Rxh', 'Tarde Rxh', 'Nueva Rxh') order by persona $$,
+  $$ values ('Boton Rxh', 'lista', null::text), ('Nueva Rxh', 'lista', null::text), ('Tarde Rxh', 'imposible', 'pago_marcado') $$,
+  'el tablero distingue el pase listo del que un pago marcado dejó sin poder aplicarse');
+select throws_like(
+  $$ select fn_pase_a_planilla_aplicar('00000000-0000-0000-0000-000006399005') $$,
+  '%ya figura marcada como pagada%', 'DEBE BLOQUEAR: aplicar con un pago marcado después de programar');
+select lives_ok(
+  $$ select fn_pase_a_planilla_aplicar('00000000-0000-0000-0000-000006399004') $$,
+  '«Aplicar ahora» aplica el que está listo');
+reset role;
+select is((select tipo_vinculo from personas where id = '00000000-0000-0000-0000-00000639c004'), 'planilla',
+  'y la persona queda en planilla');
+select is((select tipo_vinculo from personas where id = '00000000-0000-0000-0000-00000639c005'), 'rxh',
+  'la del pago marcado sigue por honorarios: no quedó a medias');
+
+-- ── 10 · La tarea de la madrugada ────────────────────────────────────────
+-- Sin sesión: como la corre pg_cron. Quedan tres pases abiertos: el de Nueva
+-- (listo), el de Antigua (espera pago y fecha) y el de Tarde (imposible).
+select set_config('request.jwt.claims', '', true);
+select is(fn_pases_a_planilla_aplicar_pendientes(), 1, 'la tarea aplica solo el que ya se puede aplicar');
+select results_eq(
+  $$ select p.nombres, p.tipo_vinculo from personas p
+      where p.id in ('00000000-0000-0000-0000-00000639c001', '00000000-0000-0000-0000-00000639c002', '00000000-0000-0000-0000-00000639c005')
+      order by p.nombres $$,
+  $$ values ('Antigua', 'rxh'), ('Nueva', 'planilla'), ('Tarde', 'rxh') $$,
+  'los que todavía esperan algo se quedan como estaban');
+select results_eq(
+  $$ select aplicado_at is not null, aplicado_por from pases_a_planilla where id = '00000000-0000-0000-0000-000006399002' $$,
+  $$ values (true, null::uuid) $$,
+  'un pase aplicado por la tarea no tiene quién lo aplicó');
+select results_eq(
+  $$ select corregido_por, motivo like '%Se aplicó solo%' from correcciones_auditoria
+      where persona_id = '00000000-0000-0000-0000-00000639c002' and campo_modificado = 'personas.tipo_vinculo' $$,
+  $$ values ('00000000-0000-0000-0000-00000639a001'::uuid, true) $$,
+  'pero el rastro va a nombre de quien lo programó, y dice que se aplicó solo');
+select results_eq(
+  $$ select anulado_at is not null, anulado_por, terminado_el from contratos_locacion where id = '00000000-0000-0000-0000-00000639f003' $$,
+  $$ values (true, '00000000-0000-0000-0000-00000639a001'::uuid, null::date) $$,
+  'la locación generada que no llegó a firmarse se anula: nunca valió');
+select is(fn_pases_a_planilla_aplicar_pendientes(), 0, 'y correrla otra vez no aplica nada más');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000639b001","role":"authenticated"}', true);
+set local role authenticated;
+select results_eq(
+  $$ select persona, estado, aplicado_solo from fn_pases_a_planilla_tablero() where persona = 'Nueva Rxh' $$,
+  $$ values ('Nueva Rxh', 'aplicado', true) $$,
+  'el tablero dice que ese se aplicó solo');
+reset role;
+
+-- Quien ya pasó a planilla no puede tener otro pase.
+set local role authenticated;
+select throws_ok(
+  $$ select fn_pase_a_planilla_programar('00000000-0000-0000-0000-00000639c002', fn_hoy_lima() + 21) $$,
+  'P0001', 'Esa persona no figura por honorarios: no hay pase que programar.', 'DEBE BLOQUEAR: un pase para quien ya está en planilla');
+reset role;
+
+-- Y si alguien la devuelve a honorarios, su pase aplicado deja de anunciarse.
+update personas set tipo_vinculo = 'rxh' where id = '00000000-0000-0000-0000-00000639c004';
+set local role authenticated;
+select is_empty(
+  $$ select 1 from fn_pases_a_planilla_tablero() where persona = 'Boton Rxh' $$,
+  'un pase aplicado deja de mostrarse si la persona volvió a honorarios');
+reset role;
+
+-- Vuelve a pasar: en la lista sale una vez, no una por cada pase que tuvo.
+insert into pases_a_planilla (id, persona_id, desde, programado_por) values
+  ('00000000-0000-0000-0000-000006399014', '00000000-0000-0000-0000-00000639c004', fn_hoy_lima() - 5, '00000000-0000-0000-0000-00000639a001');
+select fn_pase_a_planilla_aplicar_interno('00000000-0000-0000-0000-000006399014', '00000000-0000-0000-0000-00000639a001', false);
+set local role authenticated;
+select is(
+  (select count(*) from fn_pases_a_planilla_tablero() where persona = 'Boton Rxh'), 1::bigint,
+  'quien pasó, volvió y pasó otra vez sale una sola vez en la lista');
+reset role;
+
+-- ── 11 · Un pago del grupo que llega después de programar ────────────────
+-- El grupo de honorarios del periodo abierto se paga. A Tarde ya no se le
+-- puede ofrecer su primer día, y su pase pasa a chocar con el pago del grupo,
+-- que manda sobre la marca de la persona.
 insert into periodo_grupo_pago (periodo_id, grupo, estado, pagado_at) values
   ('00000000-0000-0000-0000-00000639e003', 'rxh', 'pagado', now());
 set local role authenticated;
 select results_eq(
-  $$ select desde, clase from fn_pase_a_planilla_opciones('00000000-0000-0000-0000-00000639c002') $$,
+  $$ select estado, imposible, choca_ini from fn_pases_a_planilla_tablero() where persona = 'Tarde Rxh' $$,
+  $$ values ('imposible', 'mes_con_pago', fn_hoy_lima() - 10) $$,
+  'con un grupo del periodo ya pagado, el pase programado dentro de ese periodo queda imposible');
+select throws_like(
+  $$ select fn_pase_a_planilla_aplicar('00000000-0000-0000-0000-000006399005') $$,
+  '%ya hay pagos hechos%', 'DEBE BLOQUEAR: aplicarlo dejaría el periodo pagado a medias');
+select lives_ok(
+  $$ select fn_pase_a_planilla_cancelar('00000000-0000-0000-0000-000006399005', 'El periodo ya se pagó por honorarios') $$,
+  'la salida es cancelarlo');
+select results_eq(
+  $$ select desde, clase from fn_pase_a_planilla_opciones('00000000-0000-0000-0000-00000639c005') $$,
   $$ values (fn_hoy_lima() + 21, 'periodo_siguiente') $$,
-  'con un grupo del periodo ya pagado, ese periodo deja de ofrecerse: solo queda el que viene');
+  'y programar otro: ese periodo deja de ofrecerse, solo queda el que viene');
 reset role;
 
 select * from finish();

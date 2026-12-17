@@ -206,6 +206,8 @@ export function ContratosHonorarios({
             firmante={firmante}
             pase={paseDe(pases.filas, abierta.persona_id)}
             alCambiar={() => { void tablero.recargar(); void pases.recargar(); }}
+            // Aplicado el pase, la persona sale de esta lista: su panel se cierra.
+            alPasar={() => { setAbierta(null); void tablero.recargar(); void pases.recargar(); }}
             alOcupar={setOcupado}
           />
         )}
@@ -252,13 +254,15 @@ function FilaPersona({ f, alAbrir }: { f: FilaTableroLocacion; alAbrir: (el: HTM
 
 /** Todos los contratos de una persona: los que valen primero, los anulados al final. */
 function Historial({
-  supabase, fila, firmante, pase, alCambiar, alOcupar,
+  supabase, fila, firmante, pase, alCambiar, alPasar, alOcupar,
 }: {
   supabase: ClienteCayla;
   fila: FilaTableroLocacion;
   firmante: FirmanteCayla;
   /** Su pase a planilla programado, si lo tiene (0639). */
   pase: FilaPase | null;
+  /** Avisa que su pase se aplicó: ya no cobra por honorarios. */
+  alPasar: () => void;
   /** Avisa que se registró algo, para que el tablero se ponga al día. */
   alCambiar: () => void;
   alOcupar: (ocupado: boolean) => void;
@@ -343,7 +347,8 @@ function Historial({
           supabase={supabase}
           pase={pase}
           alOcupar={alOcupar}
-          alCambiar={(texto) => { avisar("ok", texto); alCambiar(); }}
+          alCambiar={(texto) => { if (texto) avisar("ok", texto); alCambiar(); }}
+          alAplicar={(texto) => { avisar("ok", texto); alPasar(); }}
         />
       )}
 
@@ -390,6 +395,7 @@ function Historial({
           alCancelar={() => setModo(null)}
           alOcupar={alOcupar}
           alProgramar={alListo}
+          alAplicar={(texto) => { avisar("ok", texto); alPasar(); }}
         />
       ) : (
         <div className="flex flex-wrap gap-2">

@@ -56,6 +56,7 @@
 --   · cancelado sin quién o sin porqué ............ check
 --   · un pase editado o borrado ................... trigger (molde de la 0610)
 --   · un pase aplicado con el vínculo sin cambiar . una sola transacción
+--   · planilla con una locación todavía valiendo .. aplicar la cierra antes
 --   · un mes pagado a medias por el pase .......... reglas A y B, al programar
 --                                                   Y otra vez al aplicar
 --
@@ -68,16 +69,39 @@
 --     pase. Si pasa, ese periodo se recalcula con el vínculo de hoy (planilla).
 --     Es el mismo riesgo que ya tiene cualquier cambio de vínculo.
 --
+-- ── QUÉ HACE «APLICAR», EN UNA SOLA TRANSACCIÓN ─────────────────────────────
+--
+--   1 · vuelve a comprobar las dos reglas (entre programar y aplicar pudo
+--       pagarse un grupo o marcarse un pago);
+--   2 · ninguna locación queda valiendo desde la fecha del pase: la firmada se
+--       termina la víspera, la generada sin firmar se anula;
+--   3 · si la ficha tenía una fecha de término y la persona no tiene un
+--       contrato de trabajo firmado, la fecha se quita: era de su etapa por
+--       honorarios, y dejarla la haría figurar como «desnaturalizada» (0231)
+--       al primer marcaje;
+--   4 · el vínculo pasa a `planilla`, con su fila en `correcciones_auditoria`;
+--   5 · el pase queda aplicado.
+--   Se aplica de tres formas y las tres pasan por el mismo núcleo: al
+--   programar, si ya se puede; con el botón «Aplicar ahora»; o sola, cada
+--   madrugada (pg_cron), a nombre de quien la programó. La tarea no tiene
+--   sesión: por eso el núcleo recibe a nombre de quién va, y por eso no se
+--   concede a `authenticated`.
+--
 -- CÓMO SE REVIERTE
+--   select cron.unschedule('aplicar-pases-a-planilla');
 --   drop function if exists
+--     fn_pases_a_planilla_aplicar_pendientes(), fn_pase_a_planilla_aplicar(uuid),
+--     fn_pase_a_planilla_aplicar_interno(uuid, uuid, boolean),
 --     fn_pases_a_planilla_tablero(), fn_pase_a_planilla_cancelar(uuid, text),
 --     fn_pase_a_planilla_programar(uuid, date), fn_pase_a_planilla_opciones(uuid),
 --     fn_pase_a_planilla_revisar(uuid, date);
 --   drop table if exists pases_a_planilla;   -- solo si no se aplicó ninguno
 --   drop function if exists fn_pases_a_planilla_inmutables();
+--   Un pase ya aplicado no se deshace borrando: el vínculo se devuelve con
+--   `fn_set_tipo_vinculo`, que deja su propio rastro.
 --
 -- CÓMO SE COMPRUEBA QUE ENTRÓ
---   El select del final: una tabla, cinco funciones y el registro.
+--   El select del final: una tabla, ocho funciones, una tarea y el registro.
 -- ============================================================================
 
 
@@ -294,7 +318,8 @@ $fn$;
 
 -- ── 6 · Programar ────────────────────────────────────────────────────────────
 -- Contrato: deja el pase programado para una persona activa por honorarios,
--- en una de sus fechas posibles. Devuelve {id, aplicado}.
+-- en una de sus fechas posibles, y si ya se puede aplicar lo aplica en la
+-- misma transacción. Devuelve {id, aplicado}.
 create or replace function fn_pase_a_planilla_programar(p_persona_id uuid, p_desde date)
 returns jsonb
 language plpgsql security definer set search_path = public
@@ -304,6 +329,7 @@ declare
   v_p     personas%rowtype;
   v_r     record;
   v_id    uuid;
+  v_ya    boolean;
 begin
   if fn_es_admin_o_lider() is not true then
     raise exception 'Solo Desarrollo Organizacional pasa a alguien de honorarios a planilla.';
@@ -347,7 +373,13 @@ begin
   values (p_persona_id, p_desde, v_quien)
   returning id into v_id;
 
-  return jsonb_build_object('id', v_id, 'aplicado', false);
+  -- Si no hay nada que esperar, no se hace esperar a la madrugada.
+  v_ya := jsonb_array_length(v_r.por_pagar) = 0 and not v_r.falta_fecha;
+  if v_ya then
+    perform fn_pase_a_planilla_aplicar_interno(v_id, v_quien, false);
+  end if;
+
+  return jsonb_build_object('id', v_id, 'aplicado', v_ya);
 end;
 $fn$;
 
@@ -419,25 +451,216 @@ as $fn$
     left join sedes s on s.id = p.sede_base_id
     cross join lateral fn_pase_a_planilla_revisar(x.persona_id, x.desde) r
    where x.cancelado_at is null
-     and (x.aplicado_at is null or x.aplicado_at >= now() - interval '14 days')
+     -- El aplicado se muestra catorce días, y solo mientras la persona siga
+     -- fuera de honorarios: si alguien la devolvió, «pasó a planilla» ya no es
+     -- cierto. Y uno por persona, el último: quien pasó, volvió y pasó otra vez
+     -- no sale dos veces (el `id` desempata dos aplicados en el mismo instante).
+     and (x.aplicado_at is null
+          or (x.aplicado_at >= now() - interval '14 days' and p.tipo_vinculo <> 'rxh'
+              and not exists (select 1 from pases_a_planilla y
+                               where y.persona_id = x.persona_id and y.aplicado_at is not null
+                                 and (y.aplicado_at, y.id) > (x.aplicado_at, x.id))))
      and fn_es_admin_o_lider() is true
    order by (x.aplicado_at is not null), x.desde, p.apellidos, x.id;
 $fn$;
 
 
--- ── 9 · Quién puede llamar qué ───────────────────────────────────────────────
-revoke all on function fn_pase_a_planilla_revisar(uuid, date) from public, anon, authenticated;
+-- ── 9 · Aplicar: el núcleo ───────────────────────────────────────────────────
+-- Contrato: aplica UN pase, a nombre de `p_quien`, o no hace nada y dice por
+-- qué. Todo o nada: las locaciones, la fecha de término, el vínculo y el pase
+-- cambian en la misma transacción. No comprueba quién llama: eso es de quien
+-- la llama, y por eso no se concede a `authenticated`.
+create or replace function fn_pase_a_planilla_aplicar_interno(p_id uuid, p_quien uuid, p_solo boolean)
+returns void
+language plpgsql security definer set search_path = public
+as $fn$
+declare
+  v_x     pases_a_planilla%rowtype;
+  v_p     personas%rowtype;
+  v_r     record;
+  v_dia   text;
+  v_falta jsonb;
+begin
+  if p_quien is null then
+    raise exception 'Falta a nombre de quién se aplica el pase.';
+  end if;
+
+  -- El pase y después la ficha, siempre en ese orden: dos «aplicar» a la vez,
+  -- o un «cancelar» en el mismo instante, esperan su turno.
+  select * into v_x from pases_a_planilla x where x.id = p_id for update;
+  if not found then
+    raise exception 'Ese pase no existe.';
+  end if;
+  if v_x.aplicado_at is not null then
+    raise exception 'Ese pase ya se aplicó.';
+  end if;
+  if v_x.cancelado_at is not null then
+    raise exception 'Ese pase se canceló: no se aplica.';
+  end if;
+
+  select * into v_p from personas p where p.id = v_x.persona_id for update;
+  if v_p.estado <> 'activo' or v_p.tipo_vinculo <> 'rxh' then
+    raise exception 'Esa persona ya no figura por honorarios: el pase no se aplica. Cancélalo.';
+  end if;
+
+  -- 1 · Las dos reglas, otra vez: lo que valía al programar pudo cambiar.
+  v_dia := to_char(v_x.desde, 'DD/MM/YYYY');
+  select * into v_r from fn_pase_a_planilla_revisar(v_x.persona_id, v_x.desde);
+  if v_r.imposible = 'mes_con_pago' then
+    raise exception 'Este pase ya no se puede aplicar: en el periodo del % al % ya hay pagos hechos. Cancélalo y programa otro.',
+      to_char(v_r.choca_ini, 'DD/MM/YYYY'), to_char(v_r.choca_fin, 'DD/MM/YYYY');
+  elsif v_r.imposible = 'pago_marcado' then
+    raise exception 'Este pase no se puede aplicar: en el periodo del % al % la persona ya figura marcada como pagada. Si ese pago no se hizo, desmárcalo en Planilla; si se hizo, cancela el pase y programa otro.',
+      to_char(v_r.choca_ini, 'DD/MM/YYYY'), to_char(v_r.choca_fin, 'DD/MM/YYYY');
+  elsif v_r.imposible is not null then
+    raise exception 'Este pase ya no se puede aplicar: el % dejó de ser una fecha posible. Cancélalo y programa otro.', v_dia;
+  end if;
+  if jsonb_array_length(v_r.por_pagar) > 0 then
+    v_falta := v_r.por_pagar -> 0;
+    raise exception 'Todavía no se puede aplicar: falta pagar del todo el periodo del % al % (honorarios y planilla).',
+      to_char((v_falta ->> 'fecha_ini')::date, 'DD/MM/YYYY'), to_char((v_falta ->> 'fecha_fin')::date, 'DD/MM/YYYY');
+  end if;
+  if v_r.falta_fecha then
+    raise exception 'Todavía no se puede aplicar: el pase es para el %.', v_dia;
+  end if;
+
+  -- 2 · Ninguna locación queda valiendo desde la fecha del pase. La generada
+  -- que nadie firmó nunca valió: se anula (0615). La firmada se termina la
+  -- víspera; si empezaba después, la víspera de su inicio.
+  update contratos_locacion c
+     set anulado_at = now(), anulado_por = p_quien,
+         anulado_motivo = 'Pasa a planilla desde el ' || v_dia || ': este contrato no llegó a firmarse.'
+   where c.persona_id = v_x.persona_id
+     and c.anulado_at is null and c.terminado_el is null
+     and c.fecha_firma is null and c.fecha_fin >= v_x.desde;
+  update contratos_locacion c
+     set terminado_el = greatest(v_x.desde - 1, c.fecha_inicio - 1),
+         terminado_motivo = 'Pasa a planilla desde el ' || v_dia || '.',
+         terminado_por = p_quien, terminado_at = now()
+   where c.persona_id = v_x.persona_id
+     and c.anulado_at is null and c.terminado_el is null
+     and c.fecha_firma is not null and c.fecha_fin >= v_x.desde;
+
+  -- 3 · La fecha de término que traía era de su etapa por honorarios. Si ya
+  -- firmó su contrato de trabajo, esa fecha la puso ese contrato y se queda.
+  if v_p.fecha_fin_contrato is not null
+     and (fn_contrato_firmado_vigente_de(v_x.persona_id)).id is null then
+    update personas set fecha_fin_contrato = null where id = v_x.persona_id;
+    insert into correcciones_auditoria
+      (persona_id, campo_modificado, valor_anterior, valor_nuevo, motivo, corregido_por)
+    values (v_x.persona_id, 'personas.fecha_fin_contrato', to_char(v_p.fecha_fin_contrato, 'YYYY-MM-DD'), null,
+            'Pasa a planilla desde el ' || v_dia || ': la fecha de término que tenía era de su etapa por honorarios.',
+            p_quien);
+  end if;
+
+  -- 4 · El vínculo, con su rastro.
+  update personas set tipo_vinculo = 'planilla', practicante_modalidad = null where id = v_x.persona_id;
+  insert into correcciones_auditoria
+    (persona_id, campo_modificado, valor_anterior, valor_nuevo, motivo, corregido_por)
+  values (v_x.persona_id, 'personas.tipo_vinculo', 'rxh', 'planilla',
+          'Pase de honorarios a planilla desde el ' || v_dia
+            || '. Su fecha de ingreso no cambia: gratificación, CTS y vacaciones cuentan desde su primer día.'
+            || case when p_solo then ' Se aplicó solo, al cumplirse su fecha y el pago del periodo anterior, a nombre de quien lo programó.' else '' end,
+          p_quien);
+
+  -- 5 · Y el pase, en la misma transacción que el vínculo.
+  update pases_a_planilla
+     set aplicado_at = now(), aplicado_por = case when p_solo then null else p_quien end
+   where id = p_id;
+end;
+$fn$;
+
+comment on function fn_pase_a_planilla_aplicar_interno(uuid, uuid, boolean) is
+  'Aplica un pase a planilla a nombre de quien se le diga (0639): cierra la locación abierta, cambia el vínculo y deja rastro, todo o nada. NUNCA concedida a authenticated: la llaman programar, el botón y la tarea de la madrugada.';
+
+
+-- ── 10 · Aplicar ahora (el botón) ────────────────────────────────────────────
+-- Contrato: DO aplica en el momento un pase que ya se puede aplicar. Si todavía
+-- falta algo, no hace nada y dice qué.
+create or replace function fn_pase_a_planilla_aplicar(p_id uuid)
+returns void
+language plpgsql security definer set search_path = public
+as $fn$
+declare
+  v_quien uuid := fn_persona_actual_id();
+begin
+  if fn_es_admin_o_lider() is not true then
+    raise exception 'Solo Desarrollo Organizacional aplica un pase a planilla.';
+  end if;
+  if v_quien is null then
+    raise exception 'Tu cuenta todavía no está enlazada con tu ficha.';
+  end if;
+  perform fn_pase_a_planilla_aplicar_interno(p_id, v_quien, false);
+end;
+$fn$;
+
+
+-- ── 11 · Aplicar los pendientes (la tarea de la madrugada) ───────────────────
+-- Contrato: aplica cada pase abierto que YA se puede aplicar, a nombre de quien
+-- lo programó, y devuelve cuántos aplicó. Los que todavía esperan algo se
+-- saltan en silencio: no son un error. Si uno falla, los demás siguen.
+create or replace function fn_pases_a_planilla_aplicar_pendientes()
+returns integer
+language plpgsql security definer set search_path = public
+as $fn$
+declare
+  v_x record;
+  v_n integer := 0;
+begin
+  for v_x in
+    select x.id, x.programado_por
+      from pases_a_planilla x
+      join personas p on p.id = x.persona_id
+      cross join lateral fn_pase_a_planilla_revisar(x.persona_id, x.desde) r
+     where x.aplicado_at is null and x.cancelado_at is null
+       and p.estado = 'activo' and p.tipo_vinculo = 'rxh'
+       and r.imposible is null and jsonb_array_length(r.por_pagar) = 0 and not r.falta_fecha
+     order by x.desde, x.id
+  loop
+    begin
+      perform fn_pase_a_planilla_aplicar_interno(v_x.id, v_x.programado_por, true);
+      v_n := v_n + 1;
+    exception when others then
+      -- Entre la consulta y el candado pudo cambiar algo (se pagó un grupo, se
+      -- canceló el pase). Queda para la próxima madrugada o para una persona.
+      raise warning '0639 · el pase % no se aplicó solo: %', v_x.id, sqlerrm;
+    end;
+  end loop;
+  return v_n;
+end;
+$fn$;
+
+comment on function fn_pases_a_planilla_aplicar_pendientes() is
+  'La tarea de la madrugada del pase a planilla (0639): aplica los pases abiertos que ya se pueden aplicar, a nombre de quien los programó. Solo la llama pg_cron.';
+
+
+-- ── 12 · Quién puede llamar qué ──────────────────────────────────────────────
+revoke all on function
+  fn_pase_a_planilla_revisar(uuid, date),
+  fn_pase_a_planilla_aplicar_interno(uuid, uuid, boolean),
+  fn_pases_a_planilla_aplicar_pendientes()
+  from public, anon, authenticated;
 revoke all on function
   fn_pase_a_planilla_opciones(uuid), fn_pase_a_planilla_programar(uuid, date),
-  fn_pase_a_planilla_cancelar(uuid, text), fn_pases_a_planilla_tablero()
+  fn_pase_a_planilla_cancelar(uuid, text), fn_pase_a_planilla_aplicar(uuid),
+  fn_pases_a_planilla_tablero()
   from public, anon;
 grant execute on function
   fn_pase_a_planilla_opciones(uuid), fn_pase_a_planilla_programar(uuid, date),
-  fn_pase_a_planilla_cancelar(uuid, text), fn_pases_a_planilla_tablero()
+  fn_pase_a_planilla_cancelar(uuid, text), fn_pase_a_planilla_aplicar(uuid),
+  fn_pases_a_planilla_tablero()
   to authenticated;
 
 
--- ── 10 · Registro ────────────────────────────────────────────────────────────
+-- ── 13 · La tarea de la madrugada ────────────────────────────────────────────
+-- 10:10 UTC = 05:10 en Lima: el día en que el pase empieza, la persona ya
+-- amanece en planilla, antes de la primera marca. Se quita la anterior antes
+-- de registrarla, para que pegar esto dos veces no deje dos tareas.
+select cron.unschedule(j.jobid) from cron.job j where j.jobname = 'aplicar-pases-a-planilla';
+select cron.schedule('aplicar-pases-a-planilla', '10 10 * * *', $$select fn_pases_a_planilla_aplicar_pendientes()$$);
+
+
+-- ── 14 · Registro ────────────────────────────────────────────────────────────
 insert into migraciones_aplicadas (numero, nombre) values (639, 'el_pase_de_honorarios_a_planilla')
 on conflict (numero) do update set nombre = excluded.nombre, aplicada_at = now();
 
@@ -450,5 +673,7 @@ select
     where table_schema = 'public' and table_name = 'pases_a_planilla') as tabla_de_1,
   (select count(*) from pg_proc where proname in (
      'fn_pase_a_planilla_revisar', 'fn_pase_a_planilla_opciones', 'fn_pase_a_planilla_programar',
-     'fn_pase_a_planilla_cancelar', 'fn_pases_a_planilla_tablero')) as funciones_de_5,
+     'fn_pase_a_planilla_cancelar', 'fn_pases_a_planilla_tablero', 'fn_pase_a_planilla_aplicar_interno',
+     'fn_pase_a_planilla_aplicar', 'fn_pases_a_planilla_aplicar_pendientes')) as funciones_de_8,
+  (select count(*) from cron.job where jobname = 'aplicar-pases-a-planilla') as tarea_de_1,
   (select numero || ' · ' || nombre from migraciones_aplicadas where numero = 639) as registro;

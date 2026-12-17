@@ -10838,6 +10838,10 @@ export type Database = {
           valor_min: number
         }[]
       }
+      fn_pase_a_planilla_aplicar: {
+        Args: { p_id: string | null }
+        Returns: undefined
+      }
       fn_pase_a_planilla_cancelar: {
         Args: { p_id: string | null; p_motivo: string | null }
         Returns: undefined
