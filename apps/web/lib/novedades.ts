@@ -115,6 +115,16 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-17-plazo-del-contrato-en-meses",
+    fecha: "2026-12-17",
+    titulo: "El plazo del contrato se elige en meses",
+    queMejoro:
+      "En Contratos ya no hace falta escribir la fecha de fin: toca 3, 4, 5, 6 o 12 meses y se calcula sola, " +
+      "también en Renovaciones. Un contrato nuevo o una renovación abre con 6 meses.\n\n" +
+      "Y si escribes una fecha que no existe, como un 31 de junio, el campo lo dice en el momento.",
+    audiencia: "do",
+  },
+  {
     id: "2026-12-17-el-contrato-ya-no-detalla-los-beneficios-extra",
     fecha: "2026-12-17",
     titulo: "El contrato ya no detalla los beneficios extra",

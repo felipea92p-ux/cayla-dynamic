@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cartaNoRenovacion, fechasDeRenovacion, textoBloqueo, tocaPreparar, type FilaRenovacion } from "../apps/web/lib/admin/renovaciones";
+import { cartaNoRenovacion, fechasDeRenovacion, finDePlazo, plazoDe, PLAZOS_EN_MESES, textoBloqueo, tocaPreparar, type FilaRenovacion } from "../apps/web/lib/admin/renovaciones";
 
 const fila: FilaRenovacion = {
   persona_id: "p", persona: "P", cargo: "Asesora de Tienda", sede_id: "s", sede: "S", vence: "2027-01-31",
@@ -37,5 +37,26 @@ describe("renovaciones", () => {
     const h = cartaNoRenovacion({ nombre: "<b>x</b>", sede: "S", vence: "2027-01-31", hoy: "2027-01-10", firmante: "F", cargoFirmante: "G" });
     expect(h).not.toContain("<b>x</b>");
     expect(h).toContain("31 de enero de 2027");
+  });
+});
+
+describe("plazo en meses", () => {
+  it("6 meses desde el 1 de enero termina el 30 de junio, no en un 31 que no existe", () => {
+    expect(finDePlazo("2027-01-01", 6)).toBe("2027-06-30");
+    expect(finDePlazo("2027-01-01", 3)).toBe("2027-03-31");
+  });
+
+  it("si empieza a fin de mes recorta como Postgres, sin pasarse al mes siguiente", () => {
+    expect(finDePlazo("2026-08-31", 6)).toBe("2027-02-27");
+  });
+
+  it("reconoce cuántos meses hay entre las dos fechas", () => {
+    for (const m of PLAZOS_EN_MESES) expect(plazoDe("2027-01-01", finDePlazo("2027-01-01", m))).toBe(m);
+  });
+
+  it("una fecha que no es un plazo exacto, o vacía, no es ningún plazo", () => {
+    expect(plazoDe("2027-01-01", "2027-06-29")).toBeNull();
+    expect(plazoDe("2027-01-01", "")).toBeNull();
+    expect(plazoDe("", "2027-06-30")).toBeNull();
   });
 });

@@ -35,7 +35,16 @@ import { useToast } from "@/components/toast";
 import { PanelPrueba } from "@/components/pruebas/panel-prueba";
 import { ContratosHonorarios, useLocacionesTablero } from "@/components/contratos/honorarios";
 import { porAtenderRenovaciones, RenovacionesDO, useRenovaciones } from "@/components/contratos/renovaciones-do";
-import { cartaNoRenovacion, fechasDeRenovacion, tocaPreparar, type FilaRenovacion } from "@/lib/admin/renovaciones";
+import { PlazoEnMeses } from "@/components/contratos/plazo-en-meses";
+import {
+  cartaNoRenovacion,
+  fechasDeRenovacion,
+  finDePlazo,
+  plazoDe,
+  PLAZO_BASE_MESES,
+  tocaPreparar,
+  type FilaRenovacion,
+} from "@/lib/admin/renovaciones";
 import { cuantasParaAtender } from "@/lib/admin/locaciones";
 import { etiquetaDePrueba, nombreDe as nombreDePrueba, puedeHacerContrato, textoDelDia, type FilaPrueba } from "@/lib/admin/pruebas";
 import { hoyLima, maximoSemanalPracticante, puedeEstamparFirmaDeEmpresa, puedeGestionarContratos, sumarDias } from "@cayla-dynamic/shared";
@@ -92,13 +101,6 @@ const MAX_BYTES = 50 * 1024 * 1024;
 // dentro de una frase: ahí un salto de línea no significa nada y solo estorba.
 function unaLinea(texto: string): string {
   return texto.replace(/\s+/g, " ").trim();
-}
-
-// "2026-09-04" + 3 meses → "2026-12-03": el día anterior al aniversario, que es
-// como se cuenta un plazo de contrato (del 4 de setiembre al 3 de diciembre).
-function finDePlazo(inicioIso: string, meses: number): string {
-  const [y, m, d] = inicioIso.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1 + meses, d - 1)).toISOString().slice(0, 10);
 }
 
 /**
@@ -1104,9 +1106,10 @@ export default function ContratosPage() {
     // vacío bloquea «Generar borrador», y en Safari un valor tecleado a mano
     // puede verse en pantalla sin llegar nunca al estado de React. El 2026-09-04
     // pasó justo eso con un convenio: 03/12/2026 a la vista y el botón apagado.
-    // Nace con el plazo más probable —tres meses para un convenio, un año para
-    // un contrato modal— y se cambia en un clic.
-    setFechaFin(finDePlazo(inicio, esConvenioDeEstaPersona ? 3 : 12));
+    // Nace con el plazo más probable —tres meses para un convenio, seis para un
+    // contrato (Felipe, 2026-12-17, lo mismo que propone Renovaciones; un adendum
+    // sigue en un año)— y se cambia en un toque.
+    setFechaFin(finDePlazo(inicio, esConvenioDeEstaPersona ? 3 : tipo === "adendum" ? 12 : PLAZO_BASE_MESES));
 
     // TRAER EL ANEXO I / PLAN FORMATIVO DEL DOCUMENTO ANTERIOR, SI HAY (hallazgo
     // de la auditoría 2026-09-14, ver `traerDelAnteriorSiHay`). Async y con
@@ -2977,7 +2980,13 @@ export default function ContratosPage() {
                         etiqueta="Fecha de inicio"
                         type="date"
                         value={fechaInicio}
-                        onChange={(e) => setFechaInicio(e.target.value)}
+                        onChange={(e) => {
+                          // Si el plazo es de tantos meses, sigue siendo de tantos meses: el fin acompaña.
+                          const nuevo = e.target.value;
+                          const plazo = esAdendum ? null : plazoDe(fechaInicio, fechaFin);
+                          setFechaInicio(nuevo);
+                          if (plazo && nuevo) setFechaFin(finDePlazo(nuevo, plazo));
+                        }}
                       />
                       {esIndefinido ? (
                         <Campo
@@ -2993,9 +3002,21 @@ export default function ContratosPage() {
                           value={fechaFin}
                           min={fechaInicio || undefined}
                           onChange={(e) => setFechaFin(e.target.value)}
+                          // Un 31 de junio se ve en el campo pero llega vacío: hay que decirlo acá, no al final.
+                          error={fechaFin ? undefined : "Esa fecha no existe o está incompleta. Toca un plazo o revisa el día."}
                         />
                       )}
                     </div>
+                    {!esIndefinido && !esAdendum && (
+                      <div className="flex flex-col gap-1">
+                        <span className="text-sm text-taupe">Plazo</span>
+                        <PlazoEnMeses
+                          etiqueta="Plazo del contrato"
+                          valor={plazoDe(fechaInicio, fechaFin)}
+                          alElegir={(m) => setFechaFin(finDePlazo(fechaInicio || hoyLima(), m))}
+                        />
+                      </div>
+                    )}
                     <Campo
                       etiqueta="Cargo"
                       list="cargos-existentes"
