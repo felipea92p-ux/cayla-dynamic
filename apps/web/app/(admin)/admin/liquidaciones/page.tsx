@@ -1300,6 +1300,9 @@ function Linea({ etiqueta, jsonb }: { etiqueta: string; jsonb: Record<string, un
   // escondido: un monto más chico sin explicación es indistinguible de un error.
   const montoBruto = jsonb.monto_bruto === undefined ? null : n(jsonb.monto_bruto);
   const descuentoAfp = jsonb.descuento_afp === undefined ? null : n(jsonb.descuento_afp);
+  // CAMBIO 0637 · el semestre de CTS cerrado y sin depositar viaja DENTRO del
+  // monto: se dice, o la hoja muestra una cifra que nadie puede cuadrar.
+  const anterior = jsonb.semestre_anterior as Record<string, unknown> | null | undefined;
 
   return (
     <tr className="border-t border-sand align-top">
@@ -1322,6 +1325,15 @@ function Linea({ etiqueta, jsonb }: { etiqueta: string; jsonb: Record<string, un
         {yaDep !== null && yaDep !== 0 && (
           <span className="block text-xs text-taupe">
             devengado {formatSoles(devengado ?? 0)} − ya depositado {formatSoles(yaDep)}
+          </span>
+        )}
+        {anterior && (
+          <span className="block text-xs text-taupe">
+            {s(anterior.motivo)
+              ? `falta sumar el semestre del ${fechaLarga(s(anterior.desde))} al ${fechaLarga(s(anterior.hasta))}: ${s(anterior.motivo)}`
+              : `incluye ${formatSoles(n(anterior.monto))} del semestre del ${fechaLarga(s(anterior.desde))} al ${fechaLarga(s(anterior.hasta))}, sin depositar`}
+            {n(anterior.ya_depositado) > 0 &&
+              ` (${formatSoles(n(anterior.devengado))} − adelanto ${formatSoles(n(anterior.ya_depositado))})`}
           </span>
         )}
         {descuentoAfp !== null && descuentoAfp !== 0 && (
