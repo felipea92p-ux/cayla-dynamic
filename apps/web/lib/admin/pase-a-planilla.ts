@@ -217,3 +217,15 @@ export function situacionDelPase(p: FilaPase): string {
   if (p.estado === "lista") return "Ya se puede aplicar. Si nadie lo hace antes, se aplica sola esta madrugada.";
   return `${cuandoSeAplica(p)} Hasta entonces sigue por honorarios.`;
 }
+
+/**
+ * «Renovación» no existe para quien pasa de honorarios a planilla y todavía no tiene su contrato de trabajo: no
+ * hay contrato de trabajo que renovar. Su primer contrato es «nuevo» (decisión de Felipe, 2026-12-17). Los demás
+ * tipos se respetan: Desarrollo Organizacional puede elegirle un indefinido.
+ *
+ * Es un valor DERIVADO a propósito, como el convenio de una practicante: el tipo que la pantalla propone por
+ * defecto sale de la fecha de ingreso, y corregirlo con otro `setState` dejaría un instante con el tipo equivocado.
+ */
+export function tipoDeContratoConPase<T extends string>(tipo: T, tienePaseSinContrato: boolean): T | "nuevo" {
+  return tienePaseSinContrato && tipo === "renovacion" ? "nuevo" : tipo;
+}

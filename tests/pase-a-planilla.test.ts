@@ -5,6 +5,7 @@ import {
   contratoDelPase,
   paseParaContrato,
   textoContratoDelPase,
+  tipoDeContratoConPase,
   cuandoSeAplica,
   ESTADO_PASE,
   paseDe,
@@ -193,7 +194,7 @@ describe("el pase abierto de una persona", () => {
 // con qué fecha de inicio nace: «nuevo», desde el día del pase.
 describe("el contrato de trabajo de quien pasa a planilla", () => {
   const pases = [
-    { persona_id: "yud", estado: "espera_pago" as const, desde: "2026-11-29" },
+    { persona_id: "ana", estado: "espera_pago" as const, desde: "2026-11-29" },
     { persona_id: "may", estado: "aplicado" as const, desde: "2026-12-03" },
   ];
   const firmado = { fecha_inicio: "2026-11-29", fecha_firma: "2026-12-18" };
@@ -218,13 +219,30 @@ describe("el contrato de trabajo de quien pasa a planilla", () => {
   });
 
   it("el pase decide el contrato que falta, esté abierto o ya aplicado", () => {
-    expect(paseParaContrato(pases, "yud", [])?.desde).toBe("2026-11-29");
+    expect(paseParaContrato(pases, "ana", [])?.desde).toBe("2026-11-29");
     expect(paseParaContrato(pases, "may", [])?.desde).toBe("2026-12-03");
   });
 
   it("y deja de decidir cuando ese contrato ya existe, o si la persona no tiene pase", () => {
-    expect(paseParaContrato(pases, "yud", [borrador])).toBeNull();
-    expect(paseParaContrato(pases, "yud", [viejo])?.desde).toBe("2026-11-29");
+    expect(paseParaContrato(pases, "ana", [borrador])).toBeNull();
+    expect(paseParaContrato(pases, "ana", [viejo])?.desde).toBe("2026-11-29");
     expect(paseParaContrato(pases, "otra", [])).toBeNull();
+  });
+});
+
+describe("el tipo de contrato de quien pasa a planilla", () => {
+  it("su «renovación» es «nuevo»: no tiene contrato de trabajo que renovar", () => {
+    expect(tipoDeContratoConPase("renovacion", true)).toBe("nuevo");
+  });
+
+  it("los demás tipos se respetan: DO puede elegirle un indefinido", () => {
+    expect(tipoDeContratoConPase("indefinido", true)).toBe("indefinido");
+    expect(tipoDeContratoConPase("nuevo", true)).toBe("nuevo");
+    expect(tipoDeContratoConPase("adendum", true)).toBe("adendum");
+  });
+
+  it("sin pase, o con su contrato ya generado, nada cambia", () => {
+    expect(tipoDeContratoConPase("renovacion", false)).toBe("renovacion");
+    expect(tipoDeContratoConPase("nuevo", false)).toBe("nuevo");
   });
 });

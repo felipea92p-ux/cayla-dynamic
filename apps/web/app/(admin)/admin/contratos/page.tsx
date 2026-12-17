@@ -35,7 +35,7 @@ import { useToast } from "@/components/toast";
 import { PanelPrueba } from "@/components/pruebas/panel-prueba";
 import { ContratosHonorarios, useLocacionesTablero } from "@/components/contratos/honorarios";
 import { usePasesAPlanilla } from "@/components/contratos/pasar-a-planilla";
-import { contratoDelPase, paseAbierto, paseParaContrato, type FilaPase } from "@/lib/admin/pase-a-planilla";
+import { contratoDelPase, paseAbierto, paseParaContrato, tipoDeContratoConPase, type FilaPase } from "@/lib/admin/pase-a-planilla";
 import { porAtenderRenovaciones, RenovacionesDO, useRenovaciones } from "@/components/contratos/renovaciones-do";
 import { PlazoEnMeses } from "@/components/contratos/plazo-en-meses";
 import {
@@ -1085,9 +1085,7 @@ export default function ContratosPage() {
     // mismo lote de `setState` que `personaId`, así que cuando este efecto corre
     // ya lo ve puesto.
     if (editando) return;
-    // Quien pasa de honorarios a planilla estrena su relación laboral con el pase: su contrato es «nuevo»,
-    // aunque su fecha de ingreso sea anterior (decisión de Felipe, 2026-12-17).
-    setTipo(paseQueDecide(p.id) ? "nuevo" : tipoQueCorresponde(p.fecha_ingreso, hoyLima()));
+    setTipo(tipoQueCorresponde(p.fecha_ingreso, hoyLima()));
     // `personas` fuera de las dependencias por la misma razón que el efecto de
     // abajo: `cargar()` la devuelve con otra referencia y repondría el tipo
     // que quien usa la pantalla acaba de elegir a mano.
@@ -1138,14 +1136,17 @@ export default function ContratosPage() {
     // el fin de los días de prueba, y el contrato que se le genera arranca el
     // día que ingresó (caso Robert Cabrera, 2026-10-24: ingreso 19/10, prueba
     // hasta el 21/10, y la regla anterior proponía el 22).
-    const esConvenioDeEstaPersona = p.tipo_vinculo === "practicante" || tipo === "convenio_practicas";
+    // El tipo, ya corregido para quien pasa de honorarios a planilla (ver `tipoEfectivo`).
+    const paseDeEstaPersona = paseQueDecide(p.id);
+    const tipoAqui = tipoDeContratoConPase(tipo, paseDeEstaPersona !== null);
+    const esConvenioDeEstaPersona = p.tipo_vinculo === "practicante" || tipoAqui === "convenio_practicas";
     const continuaElAnterior =
       p.fecha_fin_contrato !== null &&
       p.tipo_vinculo !== "prueba" &&
-      (tipo === "renovacion" || p.tipo_vinculo === "practicante");
+      (tipoAqui === "renovacion" || p.tipo_vinculo === "practicante");
     // Y el contrato «nuevo» de quien pasa de honorarios a planilla empieza el día del pase: lo anterior fue
     // por honorarios, y la fecha de término que trae su ficha es de esa etapa.
-    const paseDelContrato = tipo === "nuevo" ? paseQueDecide(p.id) : null;
+    const paseDelContrato = tipoAqui === "nuevo" ? paseDeEstaPersona : null;
     const inicio = paseDelContrato
       ? paseDelContrato.desde
       : continuaElAnterior && p.fecha_fin_contrato ? sumarDias(p.fecha_fin_contrato, 1) : (p.fecha_ingreso || hoyLima());
@@ -1157,7 +1158,7 @@ export default function ContratosPage() {
     // Nace con el plazo más probable —tres meses para un convenio, seis para un
     // contrato (Felipe, 2026-12-17, lo mismo que propone Renovaciones; un adendum
     // sigue en un año)— y se cambia en un toque.
-    setFechaFin(finDePlazo(inicio, esConvenioDeEstaPersona ? 3 : tipo === "adendum" ? 12 : PLAZO_BASE_MESES));
+    setFechaFin(finDePlazo(inicio, esConvenioDeEstaPersona ? 3 : tipoAqui === "adendum" ? 12 : PLAZO_BASE_MESES));
 
     // TRAER EL ANEXO I / PLAN FORMATIVO DEL DOCUMENTO ANTERIOR, SI HAY (hallazgo
     // de la auditoría 2026-09-14, ver `traerDelAnteriorSiHay`). Async y con
@@ -1168,7 +1169,7 @@ export default function ContratosPage() {
     // tecleó nada todavía) — así una respuesta lenta nunca borra lo que quien
     // usa la pantalla ya empezó a escribir.
     let cancelado = false;
-    const tipoParaBuscar = p.tipo_vinculo === "practicante" ? "convenio_practicas" : tipo;
+    const tipoParaBuscar = p.tipo_vinculo === "practicante" ? "convenio_practicas" : tipoAqui;
     void traerDelAnteriorSiHay(p.id, tipoParaBuscar).then((anterior) => {
       if (cancelado || !anterior?.datos_formulario) return;
       const d = anterior.datos_formulario;
@@ -1269,7 +1270,11 @@ export default function ContratosPage() {
   // renovación/adendum — elegibles a mano — y esto solo la reemplaza cuando
   // la persona es practicante, sin que quien usa la pantalla tenga que saber
   // por qué el desplegable de tipo desaparece.
-  const tipoEfectivo = persona?.tipo_vinculo === "practicante" ? "convenio_practicas" : tipo;
+  // Y quien pasa de honorarios a planilla no tiene contrato de trabajo que renovar: su «renovación» es «nuevo»
+  // (`tipoDeContratoConPase`). Derivado, igual que el convenio: quién es la persona manda sobre lo elegido.
+  const tipoEfectivo = persona?.tipo_vinculo === "practicante"
+    ? "convenio_practicas"
+    : tipoDeContratoConPase(tipo, persona !== null && paseQueDecide(persona.id) !== null);
   // La modalidad efectiva: la de la ficha si la persona YA es practicante
   // (0324) — eso no se pisa a mano —, o la elegida en pantalla cuando el
   // convenio se generó eligiéndolo del desplegable para alguien que no está
@@ -2966,7 +2971,9 @@ export default function ContratosPage() {
                         <span className="text-sm text-taupe">Tipo de documento</span>
                         <div className="mt-1 grid gap-2 sm:grid-cols-2">
                           {ORDEN_TIPOS.map((clave) => {
-                            const activo = tipo === clave;
+                            const activo = tipoEfectivo === clave;
+                            // Quien pasa de honorarios a planilla no tiene contrato de trabajo que renovar.
+                            const sinRenovacion = clave === "renovacion" && persona !== null && paseQueDecide(persona.id) !== null;
                             return (
                               <button
                                 key={clave}
@@ -2974,14 +2981,16 @@ export default function ContratosPage() {
                                 // Un borrador es de su tipo. Cambiarlo a media
                                 // edición no sería corregirlo — mismo criterio
                                 // que bloquea la Persona de al lado.
-                                disabled={editando !== null}
+                                disabled={editando !== null || sinRenovacion}
                                 onClick={() => setTipo(clave)}
                                 className={`rounded-lg border p-3 text-left transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60 ${
                                   activo ? "border-rojo bg-rojo/5" : "border-sand hover:bg-hueso/60"
                                 }`}
                               >
                                 <span className="block text-sm font-medium text-tinta">{TIPO_CONTRATO[clave]}</span>
-                                <span className="block text-xs text-taupe">{DESCRIPCION_TIPO[clave]}</span>
+                                <span className="block text-xs text-taupe">
+                                  {sinRenovacion ? "No aplica: pasa de honorarios a planilla y aún no tiene contrato de trabajo." : DESCRIPCION_TIPO[clave]}
+                                </span>
                               </button>
                             );
                           })}
