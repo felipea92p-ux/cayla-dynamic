@@ -35,11 +35,14 @@ describe("racimoDeVencimientos", () => {
 describe("quien no continúa", () => {
   const fila = (estado: string, dias_restantes: number) => ({ estado, fecha_fin_contrato: "2026-12-31", dias_restantes, no_continua: true });
 
-  it("sale de «Para atender» hasta su último día inclusive", () => {
-    for (const estado of ["por_vencer", "sin_firmar", "tramite_pendiente", "sin_contrato"]) {
-      expect(bandaDe(fila(estado, 14))).toBe("al_dia");
-      expect(bandaDe(fila(estado, 0))).toBe("al_dia");
-    }
+  it("con contrato firmado por vencer, sale de «Para atender» hasta su último día inclusive", () => {
+    expect(bandaDe(fila("por_vencer", 14))).toBe("al_dia");
+    expect(bandaDe(fila("por_vencer", 0))).toBe("al_dia");
+  });
+
+  it("si falta la firma o la copia, la marca no lo esconde", () => {
+    expect(bandaDe(fila("sin_firmar", 14))).toBe("firma");
+    expect(bandaDe(fila("tramite_pendiente", 14))).toBe("firma");
   });
 
   it("vuelve a pedir atención si la fecha pasó y sigue activa", () => {

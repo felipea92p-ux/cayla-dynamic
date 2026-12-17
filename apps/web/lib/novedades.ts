@@ -121,6 +121,7 @@ export const NOVEDADES: readonly Novedad[] = [
     queMejoro:
       "En Contratos, toca «No continúa» en la fila de quien se va al terminar su contrato o convenio. Sale de " +
       "«Para atender» y queda en «Al día» hasta su último día. Si cambia la decisión, «Sí continúa» la devuelve.\n\n" +
+      "El botón sale en los firmados que vencen en 60 días. Si hay un borrador sin firmar, anúlalo primero.\n\n" +
       "La baja se sigue registrando en Equipo. Si la fecha pasa y sigue activa, vuelve a aparecer.",
     audiencia: "do",
   },

@@ -555,6 +555,7 @@ export default function ContratosPage() {
   const honorarios = useLocacionesTablero(supabase);
   // Renovaciones que se preparan solas (0633): lo que vence en 60 días, y por qué alguna no se pudo armar.
   const renovaciones = useRenovaciones(supabase, puede);
+  const [decidiendo, setDecidiendo] = useState(false);
   // El tablero con la marca «no continúa»: así todo lo que pregunta `bandaDe` responde igual.
   // La fecha es la de la FICHA, que es contra la que se guarda la decisión: a una practicante el tablero le
   // puede mostrar el tope de 12 meses en su lugar.
@@ -2611,27 +2612,23 @@ export default function ContratosPage() {
             }
           };
           const etiquetaPrueba = pruebaFila ? etiquetaDePrueba(pruebaFila) : null;
-          const seVa = f.no_continua === true && (f.dias_restantes ?? -1) >= 0;
-          // Solo a quien vence dentro de la ventana de 60 días y no tiene ya un borrador de renovación en camino.
+          const marcado = f.no_continua === true && (f.dias_restantes ?? -1) >= 0;
+          const seVa = marcado && bandaDe(f) === "al_dia";
+          // Solo en un contrato o convenio firmado que está por vencer: con un borrador sin firmar no se esconde nada.
           const puedeDecirNo =
-            !renovaciones.fallo &&
-            bandaDe(f) !== "al_dia" &&
-            Boolean(personaFila?.fecha_fin_contrato) &&
-            f.dias_restantes !== null &&
-            f.dias_restantes >= 0 &&
-            f.dias_restantes <= 60 &&
-            !renovaciones.filas.some((r) => r.persona_id === f.persona_id && r.borrador_id);
+            !renovaciones.fallo && f.estado === "por_vencer" && Boolean(personaFila?.fecha_fin_contrato);
           const botonContinuidad =
-            seVa || puedeDecirNo ? (
+            marcado || puedeDecirNo ? (
               <Boton
                 variante="sutil"
                 tamano="sm"
+                disabled={decidiendo}
                 onClick={(ev) => {
                   ev.stopPropagation();
-                  void decidirContinuidad(f.persona_id, seVa);
+                  void decidirContinuidad(f.persona_id, marcado);
                 }}
               >
-                {seVa ? "Sí continúa" : "No continúa"}
+                {marcado ? "Sí continúa" : "No continúa"}
               </Boton>
             ) : null;
           return {
@@ -2644,7 +2641,7 @@ export default function ContratosPage() {
                 ? `hasta ${formatearFecha(f.fecha_fin_contrato)}`
                 : "—",
             sede: f.sede,
-            estadoLabel: seVa ? "No continúa" : etiquetaPrueba ? etiquetaPrueba.texto : estadoLabel,
+            estadoLabel: seVa ? "No continúa" : etiquetaPrueba ? etiquetaPrueba.texto : marcado ? `${estadoLabel} · no continúa` : estadoLabel,
             estadoVariante: seVa ? ("informativo" as const) : etiquetaPrueba ? etiquetaPrueba.variante : variantePorEstado(f.estado),
             banda: bandaDe(f) as Banda | null,
             // «hace 6 días» / «en 9 días»: la urgencia a simple vista, ahora a la vista en la fila y no en un title.
@@ -2693,6 +2690,7 @@ export default function ContratosPage() {
   // «No continúa» desde la propia fila. Es la misma decisión que «No renovar» de Renovaciones (0633), que
   // además sirve para practicantes. No registra ninguna baja: eso se hace en Equipo el último día.
   async function decidirContinuidad(personaId: string, continua: boolean) {
+    setDecidiendo(true);
     // Deshacer NO es decidir «renovar»: eso prepararía un contrato (0638).
     const { error } = continua
       ? await supabase.rpc("fn_renovacion_deshacer", { p_persona: personaId })
@@ -2702,6 +2700,7 @@ export default function ContratosPage() {
       avisar("ok", continua ? "Vuelve a «Para atender»." : "Sale de «Para atender». La ves en «Al día» hasta su último día.");
       await renovaciones.recargar();
     }
+    setDecidiendo(false);
   }
 
   // UN SOLO SITIO DONDE SE VE UN CONTRATO: el visor de "Ver / imprimir".
