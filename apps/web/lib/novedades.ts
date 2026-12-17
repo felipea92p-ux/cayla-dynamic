@@ -115,6 +115,15 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-17-elegir-el-rango-en-el-contrato",
+    fecha: "2026-12-17",
+    titulo: "Puedes elegir el rango en el contrato",
+    queMejoro:
+      "Si una integrante pasa a otro rango cuando empieza su contrato, elígelo en Contratos, en el paso de vigencia. " +
+      "El sueldo propuesto sigue ese rango y su ficha no cambia.",
+    audiencia: "do",
+  },
+  {
     id: "2026-12-17-el-contrato-propone-el-sueldo-de-su-fecha-de-inicio",
     fecha: "2026-12-17",
     titulo: "El contrato propone el sueldo de su fecha de inicio",
