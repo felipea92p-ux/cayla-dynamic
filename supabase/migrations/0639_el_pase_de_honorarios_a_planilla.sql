@@ -57,8 +57,9 @@
 --     pegado desde Windows: 4489 caracteres, 88 de ellos `\r`, uno por línea.
 --     El bloque 0 lo comprueba y se niega si producción tiene otra versión.
 --   · Y una segunda, `fn_set_tipo_vinculo`: deja de aceptar el cambio de
---     honorarios a planilla (lo manda al pase). Los demás cambios de vínculo
---     no se tocan. MD5 DE PARTIDA (cuerpo de la 0504, 2624 caracteres), medido
+--     honorarios a planilla, y el de honorarios a preselección, que llegaba a
+--     lo mismo en dos pasos (los manda al pase). Los demás cambios de vínculo
+--     no se tocan: de honorarios a practicante sigue permitido. MD5 DE PARTIDA (cuerpo de la 0504, 2624 caracteres), medido
 --     en PRODUCCIÓN el 2026-12-17 (coincide con el repositorio):
 --       tal cual        da6490ac5d12722e38fcba0a2d47dea9
 --       sin comentarios 9788a588a0087e372c0f9322310c3ed9
@@ -842,9 +843,20 @@ begin
   -- planilla calcula cada periodo ENTERO con el vínculo de hoy: cambiarlo a
   -- mitad de un mes reescribe como planilla lo que se trabajó —y a veces ya se
   -- pagó— por honorarios. Se pasa con fecha, por el pase (`fn_pase_a_planilla_*`),
-  -- que además cierra la locación. Los demás cambios siguen por aquí.
-  if v_antes = 'rxh' and p_tipo = 'planilla' then
-    raise exception 'De honorarios a planilla se pasa con fecha, para no dejar un mes pagado a medias: en Contratos › Recibo por honorarios, abre a la persona y elige «Pasa a planilla».';
+  -- que además cierra la locación.
+  --
+  -- Y tampoco por preselección: preselección → planilla es el camino normal de
+  -- quien estuvo a prueba, así que honorarios → preselección → planilla hacía en
+  -- dos pasos lo mismo que se cierra aquí (reproducido el 2026-12-17: planilla a
+  -- mitad de mes, la locación firmada viva y sin pase). Preselección es para
+  -- quien todavía no trabaja en CAYLA, y quien cobra por honorarios ya trabaja.
+  -- En producción nunca se usó (medido ese día: desde honorarios solo se pasó a
+  -- practicante, tres veces). Los demás cambios siguen por aquí.
+  if v_antes = 'rxh' and p_tipo in ('planilla', 'prueba') then
+    raise exception '%', case p_tipo
+      when 'planilla' then 'De honorarios a planilla se pasa con fecha, para no dejar un mes pagado a medias: en Contratos › Recibo por honorarios, abre a la persona y elige «Pasa a planilla».'
+      else 'De honorarios a preselección no se pasa: quien cobra por honorarios ya trabaja en CAYLA. Para que entre a planilla, en Contratos › Recibo por honorarios, abre a la persona y elige «Pasa a planilla».'
+    end;
   end if;
   -- ⇧⇧⇧ FIN CAMBIO 0639 ⇧⇧⇧
 

@@ -22,13 +22,14 @@
 -- (g) que quien tiene un pase programado entre al tablero de contratos de
 --     trabajo —para generarle y firmarle el suyo antes del pase— sin que su
 --     fecha de término por honorarios lo haga pasar por riesgo del art. 77, y
--- (h) que Equipo ya no pueda pasar a nadie de honorarios a planilla de golpe
---     (`fn_set_tipo_vinculo` se niega), sin tocar los demás cambios de vínculo.
+-- (h) que Equipo ya no pueda pasar a nadie de honorarios a planilla de golpe,
+--     ni a preselección (que de ahí pasa a planilla en un segundo paso), sin
+--     tocar los demás cambios de vínculo.
 -- Las fechas se arman desde `fn_hoy_lima()`. Los periodos duran 31 días para
 -- que dos nunca terminen en el mismo mes (`periodos_etiqueta_unica`).
 -- ============================================================================
 begin;
-select plan(75);
+select plan(78);
 
 -- La regla es sobre periodos: los de esta prueba no pueden convivir con otros.
 delete from periodos_planilla;
@@ -203,10 +204,21 @@ select throws_ok(
   'P0001',
   'De honorarios a planilla se pasa con fecha, para no dejar un mes pagado a medias: en Contratos › Recibo por honorarios, abre a la persona y elige «Pasa a planilla».',
   'DEBE BLOQUEAR: Equipo ya no pasa a nadie de honorarios a planilla de golpe');
+select throws_ok(
+  $$ select fn_set_tipo_vinculo('00000000-0000-0000-0000-00000639c002', 'prueba') $$,
+  'P0001',
+  'De honorarios a preselección no se pasa: quien cobra por honorarios ya trabaja en CAYLA. Para que entre a planilla, en Contratos › Recibo por honorarios, abre a la persona y elige «Pasa a planilla».',
+  'DEBE BLOQUEAR: tampoco por preselección, que de ahí pasa a planilla en un segundo paso');
 select lives_ok(
   $$ select fn_set_tipo_vinculo('00000000-0000-0000-0000-00000639d001', 'rxh') $$,
   'los demás cambios siguen: de planilla a honorarios');
+select lives_ok(
+  $$ select fn_set_tipo_vinculo('00000000-0000-0000-0000-00000639c005', 'practicante') $$,
+  'y de honorarios a practicante, que sí se usa');
 reset role;
+select is((select tipo_vinculo from personas where id = '00000000-0000-0000-0000-00000639c005'), 'practicante',
+  'la practicante quedó como practicante');
+update personas set tipo_vinculo = 'rxh', practicante_modalidad = null where id = '00000000-0000-0000-0000-00000639c005';
 select is((select tipo_vinculo from personas where id = '00000000-0000-0000-0000-00000639c002'), 'rxh',
   'y la persona a la que se le negó sigue por honorarios');
 -- DePlanilla vuelve a como estaba, para lo que sigue.

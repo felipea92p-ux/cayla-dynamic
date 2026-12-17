@@ -1676,7 +1676,10 @@ export default function EquipoPage() {
             <option value="planilla" disabled={vinculoGuardado === "rxh"}>
               Planilla — contrato de trabajo{vinculoGuardado === "rxh" ? " (se pasa desde Contratos)" : ""}
             </option>
-            <option value="prueba">Preselección — días de preselección, aún sin contrato</option>
+            {/* Ni a preselección: de ahí pasa a planilla en un segundo paso, que es lo mismo de arriba (0639). */}
+            <option value="prueba" disabled={vinculoGuardado === "rxh"}>
+              Preselección — días de preselección, aún sin contrato{vinculoGuardado === "rxh" ? " (no aplica: ya trabaja por honorarios)" : ""}
+            </option>
             <option value="rxh">Recibo por honorarios</option>
             <option value="practicante">Practicante — modalidad formativa (Ley 28518)</option>
             <option value="no_trabajador">No trabajador — accionista sin servicios</option>

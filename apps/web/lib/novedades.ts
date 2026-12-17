@@ -123,7 +123,7 @@ export const NOVEDADES: readonly Novedad[] = [
       "Cuando ese día llega y lo anterior ya está pagado, el sistema termina su contrato de locación y cambia su " +
       "vínculo solo. Su fecha de ingreso no cambia.\n\n" +
       "Desde que programas el pase puedes generar su contrato de trabajo, para que lo firme antes.\n\n" +
-      "En Equipo ya no se cambia de honorarios a planilla: la ficha te lleva a este paso.",
+      "En Equipo ya no se cambia de honorarios a planilla, ni a preselección: la ficha te lleva a este paso.",
     audiencia: "do",
   },
   {
