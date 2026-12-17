@@ -490,7 +490,8 @@ with repo(numero, nombre, nunca) as (values
     (632, 'el_acceso_se_puede_reenviar_cada_diez_minutos', false),
     (633, 'la_renovacion_de_contratos_se_prepara_sola', false),
     (635, 'la_escala_salarial_con_fecha', false),
-    (636, 'el_tiempo_de_servicios_cuenta_el_ultimo_dia', false)
+    (636, 'el_tiempo_de_servicios_cuenta_el_ultimo_dia', false),
+    (637, 'la_cts_del_semestre_sin_depositar_no_se_pierde_al_cesar', false)
 ),
 diff as (
   -- `falta` NO incluye las que nunca se van a aplicar: esas se explican aparte
@@ -960,19 +961,21 @@ plata(etiqueta, funcion, estado, orden) as (
   union all
   select 'PLATA', 'fn_cts_trunca', coalesce((
            select string_agg(case md5(p.prosrc)
-             when '62edcd69debfe33261d41759192555c2' then '✓   al día (0278)'
-             when 'fd1da0c43ac790d5cdf2cd6bad558d74' then '✓   al día (0278, pegada sin comentarios)'
-             when '266c1d58012054006288458c8720c263' then '✓   al día (0278, pegada desde Windows)'
-             when '7eca562787ba1b1be0071e9c5d2757ba' then '✓   al día (0278, desde Windows y sin comentarios)'
-             when 'cf3045b08f1ee8665fb8ceedbfdc267f' then '✗   0278 con los acentos rotos — vuelve a pegarla'
-             when '84e6226144339fef7eb1bee079f7de5b' then '❌  se quedó en la 0196 — la vigente es la 0278'
-             when 'b30b95baecb6fe5685a4fe144ee1aafa' then '❌  se quedó en la 0196 — la vigente es la 0278'
-             when '1538ac9dfbc59d71f6e48260a3df410b' then '❌  se quedó en la 0163 — la vigente es la 0278'
-             when 'ed66f489563979fe8503b06834de68b8' then '❌  se quedó en la 0163 — la vigente es la 0278'
-             when '33a6b796c2bc91e496d591d0337900f1' then '❌  se quedó en la 0129 — la vigente es la 0278'
-             when 'e22724f77efe97b401ceb56f19af2334' then '❌  se quedó en la 0129 — la vigente es la 0278'
-             when 'cec45b4dde4d3f6e7e5abc45a076ab5e' then '❌  se quedó en la 0087 — la vigente es la 0278'
-             when 'd2ef429a227c3eefa9eb9106a138c9af' then '❌  se quedó en la 0087 — la vigente es la 0278'
+             when 'b46043adf1424bf163b9d4d72bff04bc' then '✓   al día (0637)'
+             when 'c3f7258a99842a10dfbe145d8f6e09ec' then '✓   al día (0637, pegada sin comentarios)'
+             when 'bdb4449a080a6336c3d7a89f91c441a4' then '✓   al día (0637, pegada desde Windows)'
+             when '7b3af25b3d8c2c35295b5d39dcaf33f4' then '✓   al día (0637, desde Windows y sin comentarios)'
+             when 'e147b03351a93396ae9009747bcd21bd' then '✗   0637 con los acentos rotos — vuelve a pegarla'
+             when '62edcd69debfe33261d41759192555c2' then '❌  se quedó en la 0278 — la vigente es la 0637'
+             when 'fd1da0c43ac790d5cdf2cd6bad558d74' then '❌  se quedó en la 0278 — la vigente es la 0637'
+             when '84e6226144339fef7eb1bee079f7de5b' then '❌  se quedó en la 0196 — la vigente es la 0637'
+             when 'b30b95baecb6fe5685a4fe144ee1aafa' then '❌  se quedó en la 0196 — la vigente es la 0637'
+             when '1538ac9dfbc59d71f6e48260a3df410b' then '❌  se quedó en la 0163 — la vigente es la 0637'
+             when 'ed66f489563979fe8503b06834de68b8' then '❌  se quedó en la 0163 — la vigente es la 0637'
+             when '33a6b796c2bc91e496d591d0337900f1' then '❌  se quedó en la 0129 — la vigente es la 0637'
+             when 'e22724f77efe97b401ceb56f19af2334' then '❌  se quedó en la 0129 — la vigente es la 0637'
+             when 'cec45b4dde4d3f6e7e5abc45a076ab5e' then '❌  se quedó en la 0087 — la vigente es la 0637'
+             when 'd2ef429a227c3eefa9eb9106a138c9af' then '❌  se quedó en la 0087 — la vigente es la 0637'
              else '⚠   md5 sin catalogar: ' || left(md5(p.prosrc), 8) || ' — mídela con ./scripts/donde-vive.sh fn_cts_trunca'
            end, ' · ')
            from pg_proc p join pg_namespace n on n.oid = p.pronamespace

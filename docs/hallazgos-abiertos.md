@@ -89,7 +89,8 @@ se confirmó el mecanismo razonando sobre el SQL vigente.
 - ~~**Los récords vacacionales ya ganados y no gozados no se pagan nunca.**~~ ✅ **CERRADO por la 0283** (2026-08-22: `fn_vacaciones_truncas` cuenta TODA la vida y paga los récords completos sin gozar). Del récord VENCIDO solo avisa, no lo indemniza: eso sigue abierto (ver «vacaciones vencidas» abajo). Lo que sigue describe el defecto anterior:
   `fn_vacaciones_truncas` arranca en el último aniversario. S/2,243 medidos en un
   caso de tres años. Emparentado con [V1](#v1--la-trunca-de-vacaciones-cobra-dos-veces-los-mismos-días).
-- **La CTS de un semestre cerrado y no depositado desaparece al cesar.**
+- ~~**La CTS de un semestre cerrado y no depositado desaparece al cesar.**~~ ✅ **CERRADO por la 0637** (2026-12-17; confirmar en
+  `que_falta_pegar.sql` que ya se pegó). Reproducido ese día; no le había pasado a nadie. Lo que sigue describe el defecto:
   S/406.25 por semestre perdido. Población determinista: quien cese entre el 1 y
   el 15 de mayo o de noviembre.
 - ~~**`fn_remuneracion_computable` mete descuentos y la propia gratificación**~~ ✅ **CERRADO por la 0278** (2026-08-22: ni los descuentos ni los beneficios inflan la liquidación; un bono genuino en 3 o más meses del semestre sigue entrando, art. 16 del D.S. 001-97-TR). Lo que sigue describe el defecto anterior — mete descuentos y la propia gratificación al
