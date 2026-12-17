@@ -13,6 +13,8 @@ más pasan a 1,300; aurora, oráculo, archicayla y honorarios sin cambio. No toc
 falta el decreto del segundo tramo. La migración se niega antes del 01/01/2027. **Pasos, en orden:** en enero, pegar la 0634
 antes de calcular la planilla y recién entonces fusionar su PR (lleva los montos nuevos de `rangos.ts`). Pendiente a mano:
 el sueldo por defecto de practicantes en `/admin/parametros` (sigue en 1,230). Ensayada en local con personas inventadas.
+Corregida el mismo día: un cambio de rango que empieza justo el 01/01/2027 ya no la detiene (hay dos registrados: pasan a
+Support); se reemplaza con el monto 2027 de su rango. Solo la detiene un cambio posterior al 01/01.
 
 ## 2026-12-02 — El terminal se recupera solo si se borran los datos del navegador · sin SQL · rama `claude/terminal-copia-cerrada-74d86a`
 

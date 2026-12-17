@@ -27,8 +27,11 @@
 --
 -- QUÉ ASUME
 --   · Nadie a quien se le sube tiene sueldo fijo, base_provision propia, base
---     declarada sin confirmar ni un tramo programado desde el 01/01. Si alguno
---     lo tiene, se detiene sin tocar nada.
+--     declarada sin confirmar ni un cambio de sueldo programado DESPUÉS del
+--     01/01. Si alguno lo tiene, se detiene sin tocar nada.
+--   · Un tramo que empieza justo el 01/01 (un cambio de rango que rige con el
+--     año, como los dos pasos a Support registrados el 2026-12-17) no la
+--     detiene: ese tramo se reemplaza con el monto 2027 de SU rango.
 --
 -- CÓMO SE REVIERTE
 --   Un sueldo ya pagado no se baja (art. 30 inc. b, D.S. 003-97-TR). Antes del
@@ -62,7 +65,7 @@ begin
          p.sueldo_fijo as sfijo,
          x.monto,
          exists (select 1 from asignaciones_salario f
-                  where f.persona_id = p.id and f.vigente_desde >= c_desde) as programado
+                  where f.persona_id = p.id and f.vigente_desde > c_desde) as programado
     from personas p
     join asignaciones_salario a on a.persona_id = p.id and a.vigente_hasta is null
     cross join lateral (
@@ -84,7 +87,7 @@ begin
       raise exception '0634 · esta migración se pega desde el 01/01/2027. No se toca nada.';
     end if;
     if exists (select 1 from t0634 where programado) then
-      raise exception '0634 · hay un integrante con un cambio de sueldo ya registrado desde el 01/01/2027; subirlo lo borraría. No se toca nada.';
+      raise exception '0634 · hay un integrante con un cambio de sueldo ya registrado después del 01/01/2027; subirlo lo borraría. No se toca nada.';
     end if;
     if exists (select 1 from t0634 where bp is not null or sfijo is true) then
       raise exception '0634 · hay un integrante con sueldo fijo o base de provisión propia: se decide a mano. No se toca nada.';
