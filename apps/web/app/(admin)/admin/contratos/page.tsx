@@ -34,6 +34,7 @@ import { abrirArchivoFirmado } from "@/lib/abrir-archivo-firmado";
 import { useToast } from "@/components/toast";
 import { PanelPrueba } from "@/components/pruebas/panel-prueba";
 import { ContratosHonorarios, useLocacionesTablero } from "@/components/contratos/honorarios";
+import { usePasesAPlanilla } from "@/components/contratos/pasar-a-planilla";
 import { porAtenderRenovaciones, RenovacionesDO, useRenovaciones } from "@/components/contratos/renovaciones-do";
 import { PlazoEnMeses } from "@/components/contratos/plazo-en-meses";
 import {
@@ -553,6 +554,8 @@ export default function ContratosPage() {
   // Quien cobra por honorarios no entra al tablero de arriba (0491): firma una locación de servicios, no un
   // contrato de trabajo. Su tablero es otro (0610) y vive en su propia pestaña; se lee aquí para el número rojo.
   const honorarios = useLocacionesTablero(supabase);
+  // Los pases de honorarios a planilla (0639).
+  const pases = usePasesAPlanilla(supabase);
   // Renovaciones que se preparan solas (0633): lo que vence en 60 días, y por qué alguna no se pudo armar.
   const renovaciones = useRenovaciones(supabase, puede);
   const [decidiendo, setDecidiendo] = useState(false);
@@ -3799,7 +3802,7 @@ export default function ContratosPage() {
                     }}
                   />
                 ) : filtroEstado === "honorarios" ? (
-                  <ContratosHonorarios supabase={supabase} tablero={honorarios} firmante={{ ...firmante, tieneFirma: firmaUrl !== null }} />
+                  <ContratosHonorarios supabase={supabase} tablero={honorarios} pases={pases} firmante={{ ...firmante, tieneFirma: firmaUrl !== null }} />
                 ) : filasVista.length === 0 ? (
                   <EstadoVacio accion={(busca || filtroSede || filtroTipo || bandaElegida !== null)
                     ? <Boton variante="secundario" tamano="sm" onClick={limpiarFiltros}>Limpiar filtros</Boton>

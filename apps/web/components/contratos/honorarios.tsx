@@ -57,7 +57,9 @@ import {
   type DatosLocacion,
   type PeriodicidadHonorarios,
 } from "@/lib/admin/locacion-texto";
+import { paseDe, type FilaPase } from "@/lib/admin/pase-a-planilla";
 import { DocumentoLocacion } from "./documento-locacion";
+import { FormPasarAPlanilla, PaseProgramado, PasesDeLaPestana, type PasesAPlanilla } from "./pasar-a-planilla";
 
 /**
  * El tablero de las personas por honorarios. Vive fuera de la pestaña porque la
@@ -97,10 +99,13 @@ export interface FirmanteCayla {
 export function ContratosHonorarios({
   supabase,
   tablero,
+  pases,
   firmante,
 }: {
   supabase: ClienteCayla;
   tablero: ReturnType<typeof useLocacionesTablero>;
+  /** Los pases a planilla (0639): quién deja de cobrar por honorarios, desde cuándo y en qué está. */
+  pases: PasesAPlanilla;
   firmante: FirmanteCayla;
 }) {
   const [banda, setBanda] = useState<BandaLocacion | null>(null);
@@ -133,6 +138,18 @@ export function ContratosHonorarios({
 
       {!fallo && filas.length === 0 && (
         <EstadoVacio>Nadie del equipo cobra hoy por recibo por honorarios.</EstadoVacio>
+      )}
+
+      {!fallo && (
+        <PasesDeLaPestana
+          pases={pases}
+          alAbrir={(personaId, el) => {
+            const f = filas.find((x) => x.persona_id === personaId);
+            if (!f) return;
+            filaQueAbrio.current = el;
+            setAbierta(f);
+          }}
+        />
       )}
 
       {!fallo && filas.length > 0 && (
@@ -187,7 +204,8 @@ export function ContratosHonorarios({
             supabase={supabase}
             fila={abierta}
             firmante={firmante}
-            alCambiar={() => void tablero.recargar()}
+            pase={paseDe(pases.filas, abierta.persona_id)}
+            alCambiar={() => { void tablero.recargar(); void pases.recargar(); }}
             alOcupar={setOcupado}
           />
         )}
@@ -234,11 +252,13 @@ function FilaPersona({ f, alAbrir }: { f: FilaTableroLocacion; alAbrir: (el: HTM
 
 /** Todos los contratos de una persona: los que valen primero, los anulados al final. */
 function Historial({
-  supabase, fila, firmante, alCambiar, alOcupar,
+  supabase, fila, firmante, pase, alCambiar, alOcupar,
 }: {
   supabase: ClienteCayla;
   fila: FilaTableroLocacion;
   firmante: FirmanteCayla;
+  /** Su pase a planilla programado, si lo tiene (0639). */
+  pase: FilaPase | null;
   /** Avisa que se registró algo, para que el tablero se ponga al día. */
   alCambiar: () => void;
   alOcupar: (ocupado: boolean) => void;
@@ -249,7 +269,10 @@ function Historial({
   const [cargando, setCargando] = useState(true);
   // Quien no tiene ningún contrato llega aquí a generarlo: el formulario ya está abierto. La otra vía, registrar
   // el escaneo de uno firmado en papel (0610), sigue a un clic.
-  const [modo, setModo] = useState<"generar" | "registrar" | null>(fila.estado === "sin_contrato" ? "generar" : null);
+  const [modo, setModo] = useState<"generar" | "registrar" | "pasar" | null>(
+    // Sin contrato, lo más probable es que haya que generarlo. Con un pase a planilla ya programado, no se asume.
+    fila.estado === "sin_contrato" && !pase ? "generar" : null,
+  );
   // Un contrato generado se lee aquí mismo, en el panel.
   const [viendo, setViendo] = useState<ContratoLocacion | null>(null);
   // El que se está viendo se generó antes de aprobar el texto: dice «No firmar» y la persona no lo puede firmar.
@@ -315,6 +338,24 @@ function Historial({
     <div className="space-y-4">
       {error && <BannerAviso enLinea role="alert">{error}</BannerAviso>}
 
+      {pase && (
+        <PaseProgramado
+          supabase={supabase}
+          pase={pase}
+          alOcupar={alOcupar}
+          alCambiar={(texto) => { avisar("ok", texto); alCambiar(); }}
+        />
+      )}
+
+      {/* El panel de quien no tiene contrato nace en «generar»: sin esta línea, la salida hacia planilla quedaría
+          escondida detrás de «Cancelar». */}
+      {!yaNoEsRxh && !pase && (modo === "generar" || modo === "registrar") && (
+        <p className="text-sm text-taupe">
+          ¿Deja de cobrar por honorarios?{" "}
+          <Boton variante="enlace" className="text-sm" onClick={() => setModo("pasar")}>Pasa a planilla</Boton>
+        </p>
+      )}
+
       {/* Quien ya no cobra por honorarios no recibe contratos nuevos aquí (la base tampoco lo deja): lo que falta es
           cerrar el que quedó abierto. */}
       {yaNoEsRxh ? (quedaAbierta && (
@@ -341,10 +382,21 @@ function Historial({
           alOcupar={alOcupar}
           alRegistrar={() => alListo("Contrato registrado.")}
         />
+      ) : modo === "pasar" ? (
+        <FormPasarAPlanilla
+          supabase={supabase}
+          personaId={fila.persona_id}
+          persona={fila.persona}
+          alCancelar={() => setModo(null)}
+          alOcupar={alOcupar}
+          alProgramar={alListo}
+        />
       ) : (
         <div className="flex flex-wrap gap-2">
           <Boton variante="primario" onClick={() => setModo("generar")}>Generar contrato</Boton>
           <Boton variante="secundario" onClick={() => setModo("registrar")}>Registrar uno firmado en papel</Boton>
+          {/* Con un pase ya programado no se ofrece otro: la base tampoco lo deja. */}
+          {!pase && <Boton variante="secundario" onClick={() => setModo("pasar")}>Pasa a planilla</Boton>}
         </div>
       )}
 
