@@ -31,3 +31,20 @@ describe("racimoDeVencimientos", () => {
   });
   it("sin fechas, nada", () => expect(racimoDeVencimientos([null, null])).toBeNull());
 });
+
+describe("quien no continúa", () => {
+  const fila = (estado: string, dias_restantes: number) => ({ estado, fecha_fin_contrato: "2026-12-31", dias_restantes, no_continua: true });
+
+  it("sale de «Para atender» hasta su último día inclusive", () => {
+    for (const estado of ["por_vencer", "sin_firmar", "tramite_pendiente", "sin_contrato"]) {
+      expect(bandaDe(fila(estado, 14))).toBe("al_dia");
+      expect(bandaDe(fila(estado, 0))).toBe("al_dia");
+    }
+  });
+
+  it("vuelve a pedir atención si la fecha pasó y sigue activa", () => {
+    expect(bandaDe(fila("vencido", -1))).toBe("paso");
+    expect(bandaDe(fila("desnaturalizado", -1))).toBe("paso");
+    expect(bandaDe(fila("sin_firmar", -1))).toBe("firma");
+  });
+});

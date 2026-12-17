@@ -23,7 +23,17 @@ export const TEXTO_BANDA: Record<Banda, { titulo: string; ayuda: string }> = {
   al_dia: { titulo: "Al día", ayuda: "Vigentes, sin vencimiento y los firmados en papel antes del generador." },
 };
 
-export function bandaDe(f: { estado: string; fecha_fin_contrato: string | null }): Banda {
+export function bandaDe(f: {
+  estado: string;
+  fecha_fin_contrato: string | null;
+  dias_restantes?: number | null;
+  /** DO decidió «no renovar» ESA fecha de fin (0633). */
+  no_continua?: boolean;
+}): Banda {
+  // Ya se sabe que se va: no hay nada que decidir hasta su último día. Pasada la fecha, si sigue activa,
+  // vuelve a la banda que le toque: nadie debe quedar escondido trabajando sin contrato (art. 77).
+  const seVa = f.no_continua === true && (f.dias_restantes ?? -1) >= 0;
+  if (seVa && f.estado !== "desnaturalizado" && f.estado !== "vencido") return "al_dia";
   switch (f.estado) {
     case "desnaturalizado":
     case "vencido":

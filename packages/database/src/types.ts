@@ -11268,6 +11268,10 @@ export type Database = {
         Args: { p_decision: string | null; p_meses?: number | null; p_persona: string | null }
         Returns: undefined
       }
+      fn_renovacion_deshacer: {
+        Args: { p_persona: string | null }
+        Returns: undefined
+      }
       fn_renovacion_proponer: {
         Args: { p_motivo: string | null; p_persona: string | null; p_propone: boolean | null }
         Returns: undefined

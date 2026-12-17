@@ -115,6 +115,16 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-17-quien-no-continua-sale-de-para-atender",
+    fecha: "2026-12-17",
+    titulo: "Quien no continúa deja de pedir renovación",
+    queMejoro:
+      "En Contratos, toca «No continúa» en la fila de quien se va al terminar su contrato o convenio. Sale de " +
+      "«Para atender» y queda en «Al día» hasta su último día. Si cambia la decisión, «Sí continúa» la devuelve.\n\n" +
+      "La baja se sigue registrando en Equipo. Si la fecha pasa y sigue activa, vuelve a aparecer.",
+    audiencia: "do",
+  },
+  {
     id: "2026-12-17-plazo-del-contrato-en-meses",
     fecha: "2026-12-17",
     titulo: "El plazo del contrato se elige en meses",

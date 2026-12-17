@@ -21,12 +21,16 @@ export function useRenovaciones(supabase: Supabase, activo: boolean) {
   const [filas, setFilas] = useState<FilaRenovacion[]>([]);
   const [causas, setCausas] = useState<Causa[]>([]);
   const [fallo, setFallo] = useState(false);
+  // «persona|vence» de quien no continúa, practicantes incluidos (el tablero de arriba solo trae planilla).
+  const [noContinuan, setNoContinuan] = useState<ReadonlySet<string>>(new Set());
 
   const recargar = useCallback(async () => {
-    const [t, c] = await Promise.all([
+    const [t, c, d] = await Promise.all([
       supabase.rpc("fn_renovaciones_tablero"),
       supabase.from("causas_objetivas_sede").select("sede_id, texto, confirmada_at"),
+      supabase.from("renovaciones_decision").select("persona_id, vence").eq("decision", "no_renovar"),
     ]);
+    setNoContinuan(new Set(((d.data as { persona_id: string; vence: string }[] | null) ?? []).map((x) => `${x.persona_id}|${x.vence}`)));
     setFallo(!!t.error);
     const nuevas = (t.data as FilaRenovacion[] | null) ?? [];
     setFilas(nuevas);
@@ -38,7 +42,7 @@ export function useRenovaciones(supabase: Supabase, activo: boolean) {
     if (activo) void Promise.resolve().then(recargar);
   }, [activo, recargar]);
 
-  return { filas, causas, fallo, recargar };
+  return { filas, causas, noContinuan, fallo, recargar };
 }
 
 /** Lo que espera una acción de DO: decidir o liberar. */
