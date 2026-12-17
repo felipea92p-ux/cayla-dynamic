@@ -684,3 +684,29 @@ describe("lo que el resumen dice de la movilidad es lo que paga la planilla", ()
     expect(movilidadEnResumen({ esConvenio: false, cobraMovilidad: false, tarifaDiaria: 12 })).toBe("no cobra");
   });
 });
+
+describe("remuneración de un contrato que cruza de año", () => {
+  const cambios = [{ desde: "2027-01-01", monto: 1300 }];
+
+  it("dice los dos montos y desde cuándo rige cada uno", () => {
+    const html = construirContrato(datos({ remuneracionMensual: 1230, cambiosRemuneracion: cambios }));
+    expect(html).toContain("1,230.00");
+    expect(html).toContain("hasta el 31 de diciembre de 2026");
+    expect(html).toContain("1,300.00");
+    expect(html).toContain("desde el 1 de enero de 2027");
+  });
+
+  it("sin cambios dice un solo monto", () => {
+    const html = construirContrato(datos({ remuneracionMensual: 1300 }));
+    expect(html).toContain("1,300.00");
+    expect(html).not.toContain("hasta el 31 de diciembre");
+  });
+
+  it("el convenio de prácticas también", () => {
+    const html = construirContrato(
+      datos({ tipo: "convenio_practicas", practicanteModalidad: "profesional", remuneracionMensual: 1230, cambiosRemuneracion: cambios }),
+    );
+    expect(html).toContain("desde el 1 de enero de 2027");
+    expect(html).toContain("1,300.00");
+  });
+});

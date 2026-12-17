@@ -50,6 +50,7 @@ import {
   tipoQueCorresponde,
   type DatosContrato,
 } from "@/lib/admin/contrato-texto";
+import { sueldosDelContrato, type PasoEscala, type TramoSueldo } from "@/lib/admin/sueldo-contrato";
 import { esAtencionClienta, FUNCIONES_ATENCION } from "@/lib/admin/contrato-atencion";
 
 // Generador de contratos: se elige a la persona, el sistema jala lo que ya
@@ -212,9 +213,8 @@ interface DatoPersonal {
   direccion: string | null;
   genero: string | null;
 }
-interface Salario {
+interface Salario extends TramoSueldo {
   persona_id: string;
-  salario_mensual_soles: number;
 }
 interface Parametro {
   clave: string;
@@ -507,6 +507,9 @@ export default function ContratosPage() {
   const [sedes, setSedes] = useState<Sede[]>([]);
   const [datosPersonales, setDatosPersonales] = useState<DatoPersonal[]>([]);
   const [salarios, setSalarios] = useState<Salario[]>([]);
+  // La escala con fecha (0635). `null` = no se pudo leer: sin ella no se genera,
+  // porque el monto propuesto podría ser el del año anterior.
+  const [escala, setEscala] = useState<PasoEscala[] | null>(null);
   const [movilidadTarifas, setMovilidadTarifas] = useState<Parametro[]>([]);
   const [bonoOnomastico, setBonoOnomastico] = useState<number | null>(null);
   // Piso de la subvención de un convenio de prácticas (Ley 28518, art. 45).
@@ -894,6 +897,7 @@ export default function ContratosPage() {
 
     const hoy = hoyLima();
     const peticionPruebas = supabase.rpc("fn_pruebas_abiertas");
+    const peticionEscala = supabase.from("escala_salarial_fechada").select("rango, vigente_desde, monto, desde_sueldo");
     const [ps, ss, dp, sal, params, rit, ctr, tab, cfg, fichas, firma] = await Promise.all([
       // Sin `.eq("en_planilla", true)`: una practicante también genera un
       // documento acá (su convenio, 0333) aunque `en_planilla` le salga
@@ -907,7 +911,8 @@ export default function ContratosPage() {
         .order("apellidos"),
       supabase.from("sedes").select("id, nombre, codigo, ciudad"),
       supabase.from("datos_personales").select("persona_id, nombre_dni, direccion, genero"),
-      supabase.from("asignaciones_salario").select("persona_id, salario_mensual_soles").is("vigente_hasta", null),
+      // Todos los tramos, no solo el abierto: el contrato dice el que rige en SUS fechas.
+      supabase.from("asignaciones_salario").select("persona_id, rango, salario_mensual_soles, vigente_desde, vigente_hasta"),
       // Movilidad, bono y RMV: la fila vigente HOY. Sin fila aplicable, cae a
       // null y el contrato lo dice en vez de inventar un monto — misma
       // regla que /admin/documentacion. La RMV es el piso de la subvención
@@ -954,6 +959,8 @@ export default function ContratosPage() {
     setPruebas(((await peticionPruebas).data as FilaPrueba[] | null) ?? []);
     setDatosPersonales((dp.data as DatoPersonal[]) ?? []);
     setSalarios((sal.data as Salario[]) ?? []);
+    const pasos = await peticionEscala;
+    setEscala(pasos.error ? null : (pasos.data as PasoEscala[]));
 
     // El firmante: su persona_id y cargo vienen de `configuracion`; su nombre y
     // su DNI, de la ficha de esa persona — no de un literal en este archivo.
@@ -1221,10 +1228,6 @@ export default function ContratosPage() {
       ? Number(horasConvenioEditadas)
       : null;
   const datoPersonal = persona ? (datosPersonales.find((d) => d.persona_id === persona.id) ?? null) : null;
-  const salarioVigente = persona
-    ? (salarios.find((s) => s.persona_id === persona.id)?.salario_mensual_soles ?? null)
-    : null;
-
   const sedeCod = persona?.sede_base_id ? (sedeCodigo.get(persona.sede_base_id) ?? "") : "";
   const sedeNom = persona?.sede_base_id ? (sedeNombreMap.get(persona.sede_base_id) ?? "") : "";
   // La ciudad donde se firma. Viene de la sede cuando la sede ES un local
@@ -1241,6 +1244,11 @@ export default function ContratosPage() {
   // Un indefinido no tiene causa objetiva (no es modalidad temporal) ni fecha
   // de fin — comparte todo lo demás con el contrato a plazo fijo (0347).
   const esIndefinido = tipoEfectivo === "indefinido";
+  // El sueldo sale de las fechas del documento, no de «hoy».
+  const sueldos = persona
+    ? sueldosDe(persona, horasConvenioNumero !== null, fechaInicio || hoyLima(), esIndefinido ? null : fechaFin || null)
+    : null;
+  const salarioVigente = sueldos?.alInicio ?? null;
 
   /**
    * LOS PASOS DEL STEPPER (rediseño, Fase 2). Cada tipo de documento tiene su
@@ -1352,15 +1360,28 @@ export default function ContratosPage() {
   // ── LA RENOVACIÓN QUE SE PREPARA SOLA ─────────────────────────────────────
   // Arma el texto con lo mismo que el generador manual y lo registra SIN liberar. Lo que no se puede armar se
   // dice por persona; la base vuelve a comprobar todo y no crea dos (0633).
+  function sueldosDe(p: Persona, jornadaReducida: boolean, inicio: string, fin: string | null) {
+    return sueldosDelContrato(
+      salarios.filter((s) => s.persona_id === p.id),
+      escala ?? [],
+      { practicante: p.tipo_vinculo === "practicante", enPlanilla: p.en_planilla, jornadaReducida },
+      inicio,
+      fin,
+    );
+  }
+
   async function prepararRenovaciones(filas: FilaRenovacion[]) {
-    if (preparando.current) return;
+    // Sin escala no se prepara nada: el borrador quedaría registrado con el monto viejo.
+    if (preparando.current || escala === null) return;
     preparando.current = true;
     const faltan: Record<string, string> = {};
     let hechos = 0;
     for (const f of filas.filter((x) => tocaPreparar(x, hoyLima()))) {
       const p = personas.find((x) => x.id === f.persona_id);
       const dato = datosPersonales.find((x) => x.persona_id === f.persona_id);
-      const sueldo = salarios.find((x) => x.persona_id === f.persona_id)?.salario_mensual_soles;
+      const { inicio, fin } = fechasDeRenovacion(f.vence, f.meses);
+      const sueldos = p ? sueldosDe(p, false, inicio, fin) : null;
+      const sueldo = sueldos?.alInicio;
       const sede = sedes.find((x) => x.id === f.sede_id);
       if (!firmante.nombre.trim() || !firmante.dni.trim()) {
         faltan[f.persona_id] = "sin_firmante";
@@ -1394,7 +1415,6 @@ export default function ContratosPage() {
         faltan[f.persona_id] = funciones ? "sin_causa" : "sin_funciones";
         continue;
       }
-      const { inicio, fin } = fechasDeRenovacion(f.vence, f.meses);
       const formulario: DatosFormulario = {
         ...camposIniciales(p, sede.nombre, sede.ciudad),
         causa: causa.texto,
@@ -1419,6 +1439,7 @@ export default function ContratosPage() {
         fechaFin: fin,
         fechaIngresoOriginal: p.fecha_ingreso,
         remuneracionMensual: sueldo,
+        cambiosRemuneracion: sueldos?.cambios,
         cobraMovilidad: p.cobra_movilidad,
         movilidadDiaria: tarifaDeSede(p.sede_fisica_id ?? p.sede_base_id),
         bonoOnomastico: bonoOnomastico ?? 0,
@@ -1562,6 +1583,7 @@ export default function ContratosPage() {
     datoPersonal?.nombre_dni &&
     persona.documento &&
     salarioVigente !== null &&
+    escala !== null &&
     fechaInicio &&
     (fechaFin || esIndefinido)
       ? {
@@ -1581,6 +1603,7 @@ export default function ContratosPage() {
           fechaFin,
           fechaIngresoOriginal: persona.fecha_ingreso,
           remuneracionMensual: salarioVigente,
+          cambiosRemuneracion: sueldos?.cambios,
           cobraMovilidad: persona.cobra_movilidad,
           movilidadDiaria: movilidadTarifa,
           bonoOnomastico: bonoOnomastico ?? 0,
@@ -1667,6 +1690,9 @@ export default function ContratosPage() {
   // no lo necesita: modifica un contrato que ya lo tiene, no repite anexos.
   if (persona && !esAdendum && !persona.email) {
     bloqueos.push("Carga el correo electrónico en Equipo — el Anexo III (Domicilio Electrónico) lo necesita para notificaciones válidas.");
+  }
+  if (persona && escala === null) {
+    bloqueos.push("No se pudo leer la escala salarial con fecha. Recarga la página; si sigue, falta pegar la migración 0635.");
   }
   if (persona && salarioVigente === null) {
     bloqueos.push("No tiene un sueldo vigente asignado en Equipo — sin sueldo no se puede generar el contrato.");
@@ -3387,9 +3413,10 @@ export default function ContratosPage() {
                             </dd>
                           </div>
                           <div>
-                            <dt className="font-semibold">Sueldo base vigente</dt>
+                            <dt className="font-semibold">Sueldo al inicio del documento</dt>
                             <dd className="tabular-nums">
                               {salarioVigente !== null ? `S/ ${salarioVigente.toFixed(2)}` : "sin asignación vigente"}
+                              {sueldos?.cambios.map((c) => `, y S/ ${c.monto.toFixed(2)} desde el ${formatearFecha(c.desde)}`)}
                             </dd>
                           </div>
                           <div>

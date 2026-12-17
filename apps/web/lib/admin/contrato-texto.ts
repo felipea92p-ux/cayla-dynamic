@@ -37,7 +37,7 @@
 // la LPCL (arts. 16, 22-25 y 38 del TUO del D.Leg. 728), pero tampoco tuvo
 // revisión legal de un abogado.
 
-import { EMPRESA, maximoSemanalPracticante } from "@cayla-dynamic/shared";
+import { EMPRESA, maximoSemanalPracticante, sumarDias } from "@cayla-dynamic/shared";
 import { esAtencionClienta } from "./contrato-atencion";
 
 export interface DatosContrato {
@@ -167,7 +167,10 @@ export interface DatosContrato {
   fechaIngresoOriginal: string; // ISO — para saber si ya pasó el período de prueba
 
   // Plata
+  /** El monto que rige al INICIO del documento (ver `sueldo-contrato.ts`). */
   remuneracionMensual: number;
+  /** Montos que ya se sabe que rigen después, dentro del plazo. */
+  cambiosRemuneracion?: { desde: string; monto: number }[];
 
   // Beneficios nuevos
   cobraMovilidad: boolean;
@@ -632,12 +635,26 @@ function clausulaJornada(d: DatosContrato): string {
     previa.</p>`;
 }
 
+/** «S/ X (letras) [hasta el … y de S/ Y (letras) desde el …]». */
+function montosEnElTiempo(d: DatosContrato): string {
+  const cambios = d.cambiosRemuneracion ?? [];
+  const montos = [d.remuneracionMensual, ...cambios.map((c) => c.monto)];
+  return montos
+    .map((monto, i) => {
+      const texto = `S/ ${soles(monto)} (${numeroALetras(monto)} soles)`;
+      if (cambios.length === 0) return texto;
+      const desde = i === 0 ? "" : ` desde el ${formatearFecha(cambios[i - 1].desde)}`;
+      const hasta = i === cambios.length ? "" : ` hasta el ${formatearFecha(sumarDias(cambios[i].desde, -1))}`;
+      return `${texto}${desde}${hasta}`;
+    })
+    .join(" y de ");
+}
+
 function clausulaRemuneracion(d: DatosContrato): string {
   const colaborador = etiquetaColaborador(d);
   return `
     <h3>SEXTA. REMUNERACIÓN</h3>
-    <p>La remuneración mensual base de ${colaborador} es de S/ ${soles(d.remuneracionMensual)}
-    (${numeroALetras(d.remuneracionMensual)} soles), no menor a la Remuneración
+    <p>La remuneración mensual base de ${colaborador} es de ${montosEnElTiempo(d)}, no menor a la Remuneración
     Mínima Vital vigente. Sobre esta base, LA EMPRESA abona a ${colaborador} el
     monto proporcional a las horas efectivamente laboradas en cada período, conforme
     al registro de asistencia, sujeto a los descuentos de ley.</p>
@@ -1207,8 +1224,8 @@ function documentoConvenio(d: DatosContrato): string {
     considere desnaturalizada, con las consecuencias laborales que ello implica.</p>`,
 
     `<h3>{{N}}. SUBVENCIÓN ECONÓMICA</h3>
-    <p>LA EMPRESA otorga a ${etiquetaPracticante} una subvención económica de S/ ${soles(d.remuneracionMensual)}
-    (${numeroALetras(d.remuneracionMensual)} soles) por una jornada de ${esPreprofesional ? "treinta (30)" : "cuarenta y cinco (45)"}
+    <p>LA EMPRESA otorga a ${etiquetaPracticante} una subvención económica de ${montosEnElTiempo(d)}
+    por una jornada de ${esPreprofesional ? "treinta (30)" : "cuarenta y cinco (45)"}
     horas semanales, que se paga <strong>en proporción a las horas efectivamente realizadas</strong> según el horario
     que asigne LA EMPRESA: el valor de cada hora resulta de dividir dicha subvención entre
     ${esPreprofesional ? "treinta (30)" : "cuarenta y cinco (45)"} horas por el número de semanas del período (los días
