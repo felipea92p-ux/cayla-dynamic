@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { createAdminSupabaseClient } from "@cayla-dynamic/database";
 import { AreaTexto } from "@/components/ui/area-texto";
 import { Boton } from "@/components/ui/boton";
-import { CampoSelect } from "@/components/ui/campo";
+import { PlazoEnMeses } from "@/components/contratos/plazo-en-meses";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
 import { TarjetaInfo } from "@/components/ui/tarjeta-info";
 import { useToast } from "@/components/toast";
@@ -135,11 +135,7 @@ export function RenovacionesDO({
               <div className="flex flex-wrap items-center gap-2">
                 {!f.borrador_id && (
                   <>
-                    <div className="w-32">
-                      <CampoSelect tamano="sm" aria-label={`Plazo para ${f.persona}`} value={String(plazo)} onChange={(e) => setMeses({ ...meses, [f.persona_id]: Number(e.target.value) })}>
-                        {[3, 6, 12].map((m) => (<option key={m} value={m}>{m} meses</option>))}
-                      </CampoSelect>
-                    </div>
+                    <PlazoEnMeses etiqueta={`Plazo para ${f.persona}`} valor={plazo} alElegir={(m) => setMeses({ ...meses, [f.persona_id]: m })} />
                     <Boton
                       tamano="sm"
                       disabled={ocupado}

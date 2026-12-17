@@ -49,14 +49,34 @@ const sumarDias = (iso: string, dias: number): string => {
   return d.toISOString().slice(0, 10);
 };
 
-/** Empieza al día siguiente del vencimiento y dura `meses`. Recorta a fin de mes igual que Postgres. */
-export function fechasDeRenovacion(vence: string, meses: number): { inicio: string; fin: string } {
-  const inicio = sumarDias(vence, 1);
+/** Los plazos que se ofrecen con un toque, en el formulario de contratos y en Renovaciones. */
+export const PLAZOS_EN_MESES = [3, 4, 5, 6, 12] as const;
+
+/** El plazo con que abre un contrato o una renovación (un convenio abre con 3). */
+export const PLAZO_BASE_MESES = 6;
+
+/**
+ * Último día de un plazo que empieza en `inicio`: la víspera del aniversario.
+ * Recorta a fin de mes igual que Postgres, que es quien valida la renovación.
+ */
+export function finDePlazo(inicio: string, meses: number): string {
   const d = new Date(`${inicio}T00:00:00Z`);
   const dia = d.getUTCDate();
   d.setUTCMonth(d.getUTCMonth() + meses);
   if (d.getUTCDate() !== dia) d.setUTCDate(0);
-  return { inicio, fin: sumarDias(d.toISOString().slice(0, 10), -1) };
+  return sumarDias(d.toISOString().slice(0, 10), -1);
+}
+
+/** Cuál de los plazos ofrecidos va de `inicio` a `fin`, o `null` si ninguno (otra fecha, o vacía). */
+export function plazoDe(inicio: string, fin: string): number | null {
+  if (!inicio || !fin) return null;
+  return PLAZOS_EN_MESES.find((m) => finDePlazo(inicio, m) === fin) ?? null;
+}
+
+/** Empieza al día siguiente del vencimiento y dura `meses`. */
+export function fechasDeRenovacion(vence: string, meses: number): { inicio: string; fin: string } {
+  const inicio = sumarDias(vence, 1);
+  return { inicio, fin: finDePlazo(inicio, meses) };
 }
 
 export function tocaPreparar(f: FilaRenovacion, hoy: string): boolean {
