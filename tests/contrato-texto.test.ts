@@ -710,3 +710,18 @@ describe("remuneración de un contrato que cruza de año", () => {
     expect(html).toContain("1,300.00");
   });
 });
+
+describe("beneficios no computables", () => {
+  const html = () => construirContrato(datos({ cobraMovilidad: true, movilidadDiaria: 7, bonoOnomastico: 180 })).replace(/\s+/g, " ");
+
+  it("no se nombran ni se les pone monto", () => {
+    for (const palabra of ["Movilidad:", "Asignación por educación", "Bono de onomástico", "180.00"]) {
+      expect(html()).not.toContain(palabra);
+    }
+  });
+
+  it("queda dicho que todo extra es decisión de la empresa y se puede retirar", () => {
+    expect(html()).toContain("constituye una liberalidad");
+    expect(html()).toContain("puede modificarlo o retirarlo en cualquier momento");
+  });
+});
