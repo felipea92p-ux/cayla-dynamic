@@ -462,7 +462,8 @@ describe("tipoQueCorresponde", () => {
   });
 
   it("y un contrato de renovación NO abre un período de prueba nuevo", () => {
-    const conPrueba = construirContrato(datos({ tipo: "nuevo" }));
+    // Un contrato nuevo de verdad: empieza el día en que la persona ingresa.
+    const conPrueba = construirContrato(datos({ tipo: "nuevo", fechaIngresoOriginal: "2026-08-01", fechaInicio: "2026-08-01" }));
     const sinPrueba = construirContrato(datos({ tipo: "renovacion" }));
     expect(conPrueba).toContain("sin expresión de causa");
     expect(sinPrueba).not.toContain("sin expresión de causa");
@@ -507,8 +508,34 @@ describe("período de prueba", () => {
   });
 
   it("un contrato nuevo sí abre período de prueba", () => {
-    const html = construirContrato(datos({ tipo: "nuevo" }));
+    const html = construirContrato(datos({ tipo: "nuevo", fechaIngresoOriginal: "2026-08-01", fechaInicio: "2026-08-01" }));
     expect(html).toContain("sin expresión de causa");
+    expect(html).toContain("contados a partir de la fecha");
+  });
+
+  // Quien pasa de honorarios a planilla recibe un contrato «nuevo» que empieza después de su primer día
+  // (0639). Los tres meses se cuentan desde que empezó a trabajar, no desde ese contrato.
+  it("un contrato nuevo que empieza después del primer día cuenta la prueba desde ese primer día", () => {
+    const html = construirContrato(datos({ tipo: "nuevo", fechaIngresoOriginal: "2026-11-03", fechaInicio: "2026-11-29" }));
+    expect(html).toContain("PERÍODO DE PRUEBA");
+    expect(html).toContain("3 de noviembre de 2026");
+    // Dice cuándo termina: tres meses desde su ingreso, no desde el inicio del contrato (que daría el 28 de febrero).
+    expect(html).toContain("culmina el 3 de febrero de 2027");
+    expect(html).not.toContain("contados a partir de la fecha");
+    // Sigue siendo un período de prueba: la salida sin causa vale hasta esa fecha.
+    expect(html).toContain("sin expresión de causa");
+  });
+
+  it("y si a su inicio los tres meses ya pasaron, no le abre uno nuevo", () => {
+    const html = construirContrato(datos({ tipo: "nuevo", fechaIngresoOriginal: "2026-06-01", fechaInicio: "2026-12-01" }));
+    expect(html).toContain("No aplica período de prueba");
+    expect(html).toContain("1 de junio de 2026");
+    expect(html).not.toContain("sin expresión de causa");
+  });
+
+  it("el día exacto en que se cumplen los tres meses ya no hay prueba que correr", () => {
+    const html = construirContrato(datos({ tipo: "nuevo", fechaIngresoOriginal: "2026-09-01", fechaInicio: "2026-12-01" }));
+    expect(html).toContain("No aplica período de prueba");
   });
 });
 

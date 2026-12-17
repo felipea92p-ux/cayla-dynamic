@@ -35,6 +35,7 @@ import { useToast } from "@/components/toast";
 import { PanelPrueba } from "@/components/pruebas/panel-prueba";
 import { ContratosHonorarios, useLocacionesTablero } from "@/components/contratos/honorarios";
 import { usePasesAPlanilla } from "@/components/contratos/pasar-a-planilla";
+import { contratoDelPase, paseAbierto, paseParaContrato, type FilaPase } from "@/lib/admin/pase-a-planilla";
 import { porAtenderRenovaciones, RenovacionesDO, useRenovaciones } from "@/components/contratos/renovaciones-do";
 import { PlazoEnMeses } from "@/components/contratos/plazo-en-meses";
 import {
@@ -374,7 +375,10 @@ function venceTexto(f: FilaTablero): { texto: string; alerta: boolean } {
  * que falta es traerlo acá. Si no hay ni fecha ni fila, ahí sí no se sabe de
  * ningún contrato, y eso es lo que hay que decir.
  */
-function estadoSinContrato(f: FilaTablero): { texto: string; grave: boolean } {
+function estadoSinContrato(f: FilaTablero, pasaAPlanilla = false): { texto: string; grave: boolean } {
+  // Quien todavía cobra por honorarios y tiene su pase programado (0639): la fecha de término que trae es de
+  // su locación, no de un contrato de trabajo en papel.
+  if (pasaAPlanilla) return { texto: "pasa a planilla: falta su contrato de trabajo", grave: false };
   if (f.fecha_fin_contrato === null) return { texto: "sin contrato registrado", grave: false };
   return { texto: "en papel, sin registrar acá", grave: false };
 }
@@ -512,7 +516,8 @@ export default function ContratosPage() {
   const puede = puedeGestionarContratos(rol);
 
   const [cargando, setCargando] = useState(true);
-  const [personas, setPersonas] = useState<Persona[]>([]);
+  // Todas las fichas activas; `personas` (más abajo) son las que tienen un documento que generar aquí.
+  const [personasDeAlta, setPersonasDeAlta] = useState<Persona[]>([]);
   const [sedes, setSedes] = useState<Sede[]>([]);
   const [datosPersonales, setDatosPersonales] = useState<DatoPersonal[]>([]);
   const [salarios, setSalarios] = useState<Salario[]>([]);
@@ -556,6 +561,23 @@ export default function ContratosPage() {
   const honorarios = useLocacionesTablero(supabase);
   // Los pases de honorarios a planilla (0639).
   const pases = usePasesAPlanilla(supabase);
+  // Quién tiene un documento que generar aquí: planilla y preselección (`en_planilla`), practicantes (su convenio,
+  // 0333) y quien todavía cobra por honorarios pero ya tiene su pase a planilla programado: su contrato de trabajo
+  // se genera y se firma antes de que el pase se aplique. Mismo criterio que `fn_contratos_tablero`.
+  const conPaseAbierto = useMemo(
+    () => new Set(pases.filas.filter(paseAbierto).map((p) => p.persona_id)),
+    [pases.filas],
+  );
+  const personas = useMemo(
+    () => personasDeAlta.filter((p) => p.en_planilla || p.tipo_vinculo === "practicante" || conPaseAbierto.has(p.id)),
+    [personasDeAlta, conPaseAbierto],
+  );
+  /** Con el pase programado ya se le trata como de planilla: su contrato lleva el sueldo y el rango de planilla. */
+  const esOSeraDePlanilla = (p: Persona) => p.en_planilla || conPaseAbierto.has(p.id);
+  /** Los contratos que valen de una persona (sin los anulados). */
+  const contratosVivosDe = (personaId: string) => contratos.filter((c) => c.persona_id === personaId && c.anulado_at === null);
+  /** El pase que decide cómo nace el contrato que le falta: «nuevo», desde el día del pase. `null` si no aplica. */
+  const paseQueDecide = (personaId: string) => paseParaContrato(pases.filas, personaId, contratosVivosDe(personaId));
   // Renovaciones que se preparan solas (0633): lo que vence en 60 días, y por qué alguna no se pudo armar.
   const renovaciones = useRenovaciones(supabase, puede);
   const [decidiendo, setDecidiendo] = useState(false);
@@ -974,9 +996,7 @@ export default function ContratosPage() {
       supabase.rpc("fn_firma_empresa"),
     ]);
 
-    setPersonas(
-      ((ps.data as Persona[]) ?? []).filter((p) => p.en_planilla || p.tipo_vinculo === "practicante"),
-    );
+    setPersonasDeAlta((ps.data as Persona[]) ?? []);
     setSedes((ss.data as Sede[]) ?? []);
     setPruebas(((await peticionPruebas).data as FilaPrueba[] | null) ?? []);
     setDatosPersonales((dp.data as DatoPersonal[]) ?? []);
@@ -1057,7 +1077,9 @@ export default function ContratosPage() {
     // mismo lote de `setState` que `personaId`, así que cuando este efecto corre
     // ya lo ve puesto.
     if (editando) return;
-    setTipo(tipoQueCorresponde(p.fecha_ingreso, hoyLima()));
+    // Quien pasa de honorarios a planilla estrena su relación laboral con el pase: su contrato es «nuevo»,
+    // aunque su fecha de ingreso sea anterior (decisión de Felipe, 2026-12-17).
+    setTipo(paseQueDecide(p.id) ? "nuevo" : tipoQueCorresponde(p.fecha_ingreso, hoyLima()));
     // `personas` fuera de las dependencias por la misma razón que el efecto de
     // abajo: `cargar()` la devuelve con otra referencia y repondría el tipo
     // que quien usa la pantalla acaba de elegir a mano.
@@ -1113,7 +1135,12 @@ export default function ContratosPage() {
       p.fecha_fin_contrato !== null &&
       p.tipo_vinculo !== "prueba" &&
       (tipo === "renovacion" || p.tipo_vinculo === "practicante");
-    const inicio = continuaElAnterior && p.fecha_fin_contrato ? sumarDias(p.fecha_fin_contrato, 1) : (p.fecha_ingreso || hoyLima());
+    // Y el contrato «nuevo» de quien pasa de honorarios a planilla empieza el día del pase: lo anterior fue
+    // por honorarios, y la fecha de término que trae su ficha es de esa etapa.
+    const paseDelContrato = tipo === "nuevo" ? paseQueDecide(p.id) : null;
+    const inicio = paseDelContrato
+      ? paseDelContrato.desde
+      : continuaElAnterior && p.fecha_fin_contrato ? sumarDias(p.fecha_fin_contrato, 1) : (p.fecha_ingreso || hoyLima());
     setFechaInicio(inicio);
     // La fecha de fin NO arranca vacía (regla de la casa del 2026-08-26): su
     // vacío bloquea «Generar borrador», y en Safari un valor tecleado a mano
@@ -1388,7 +1415,7 @@ export default function ContratosPage() {
     return sueldosDelContrato(
       salarios.filter((s) => s.persona_id === p.id),
       escala ?? [],
-      { practicante: p.tipo_vinculo === "practicante", enPlanilla: p.en_planilla, jornadaReducida, rangoElegido },
+      { practicante: p.tipo_vinculo === "practicante", enPlanilla: esOSeraDePlanilla(p), jornadaReducida, rangoElegido },
       inicio,
       fin,
     );
@@ -2564,7 +2591,7 @@ export default function ContratosPage() {
           const esPracticanteFila = personaFila?.tipo_vinculo === "practicante";
           const e =
             f.estado === "sin_contrato"
-              ? estadoSinContrato(f)
+              ? estadoSinContrato(f, conPaseAbierto.has(f.persona_id))
               : (ESTADO_TABLERO[f.estado] ?? { texto: f.estado, grave: false });
           // Para una practicante, `fecha_fin_contrato`/`estado` los mueve el
           // tope legal de 12 meses (0336), no lo que dice su convenio: decirlo
@@ -2587,7 +2614,11 @@ export default function ContratosPage() {
                       // por eso "Generar" sigue siendo la única acción—, pero
                       // el badge no puede mentir diciendo "Sin registrar" de
                       // dos personas en situaciones distintas.
-                      f.estado === "sin_contrato" && f.fecha_fin_contrato !== null
+                      // Y quien todavía cobra por honorarios con su pase programado (0639) no es ni lo uno
+                      // ni lo otro: está por pasar a planilla, y lo que le falta es su contrato de trabajo.
+                      f.estado === "sin_contrato" && conPaseAbierto.has(f.persona_id)
+                      ? "Pasa a planilla"
+                      : f.estado === "sin_contrato" && f.fecha_fin_contrato !== null
                       ? "En papel"
                       : (ETIQUETA_CORTA[f.estado] ?? e.texto);
           // Quien está de prueba no «está sin contrato»: está en su prueba. La fila lo dice con su
@@ -2595,7 +2626,9 @@ export default function ContratosPage() {
           const pruebaFila = personaFila && f.estado === "sin_contrato" ? pruebas.find((x) => x.persona_id === f.persona_id) : undefined;
           const tipoFila = esPracticanteFila
             ? "convenio_practicas"
-            : tipoQueCorresponde(personaFila?.fecha_ingreso, hoyLima());
+            : paseQueDecide(f.persona_id)
+              ? "nuevo"
+              : tipoQueCorresponde(personaFila?.fecha_ingreso, hoyLima());
           const contrato = f.contrato_id ? contratos.find((x) => x.id === f.contrato_id) : undefined;
           // La cuenta regresiva ("en 9 días" / "hace 6 días") ya no tiene su
           // propia columna —"Vigencia" ahora muestra la fecha exacta, no el
@@ -3082,7 +3115,7 @@ export default function ContratosPage() {
                         <option key={c} value={c} />
                       ))}
                     </datalist>
-                    {persona.en_planilla && !esConvenio && !esAdendum && (
+                    {esOSeraDePlanilla(persona) && !esConvenio && !esAdendum && (
                       <CampoSelect etiqueta="Rango de este contrato" value={rangoEditado} onChange={(e) => setRangoEditado(e.target.value)}>
                         <option value="">El de su ficha</option>
                         {RANGOS.map((r) => (
@@ -3802,7 +3835,15 @@ export default function ContratosPage() {
                     }}
                   />
                 ) : filtroEstado === "honorarios" ? (
-                  <ContratosHonorarios supabase={supabase} tablero={honorarios} pases={pases} firmante={{ ...firmante, tieneFirma: firmaUrl !== null }} />
+                  <ContratosHonorarios
+                    supabase={supabase} tablero={honorarios} pases={pases}
+                    firmante={{ ...firmante, tieneFirma: firmaUrl !== null }}
+                    contratoDeTrabajo={{
+                      de: (pase: FilaPase) => contratoDelPase(pase, contratosVivosDe(pase.persona_id)),
+                      // El generador de siempre, con la persona puesta; el tipo y la fecha de inicio los pone su pase.
+                      alGenerar: (personaId: string) => { setPersonaId(personaId); setTipo("nuevo"); irAlGenerador(); },
+                    }}
+                  />
                 ) : filasVista.length === 0 ? (
                   <EstadoVacio accion={(busca || filtroSede || filtroTipo || bandaElegida !== null)
                     ? <Boton variante="secundario" tamano="sm" onClick={limpiarFiltros}>Limpiar filtros</Boton>

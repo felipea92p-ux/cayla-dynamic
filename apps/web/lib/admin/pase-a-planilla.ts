@@ -96,6 +96,44 @@ export function paseDe<T extends Pick<FilaPase, "persona_id" | "estado">>(
   return pases.find((p) => p.persona_id === personaId && paseAbierto(p)) ?? null;
 }
 
+/** Cómo va el contrato de trabajo de quien pasa a planilla. */
+export type ContratoDelPase = "falta" | "por_firmar" | "firmado";
+
+/**
+ * El contrato de trabajo de esta etapa es el que empieza con el pase o después. Lo anterior fue por
+ * honorarios: un contrato de trabajo más viejo es de otra etapa y no cuenta. `contratos`: los de esa
+ * persona, sin los anulados.
+ */
+export function contratoDelPase(
+  pase: Pick<FilaPase, "desde">,
+  contratos: readonly { fecha_inicio: string; fecha_firma: string | null }[],
+): ContratoDelPase {
+  const suyos = contratos.filter((c) => c.fecha_inicio >= pase.desde);
+  if (suyos.length === 0) return "falta";
+  return suyos.some((c) => c.fecha_firma !== null) ? "firmado" : "por_firmar";
+}
+
+/** Lo que dice el panel del pase sobre ese contrato. */
+export function textoContratoDelPase(c: ContratoDelPase): string {
+  if (c === "falta") return "Su contrato de trabajo todavía no está generado.";
+  if (c === "por_firmar") return "Su contrato de trabajo está generado y falta firmarlo.";
+  return "Su contrato de trabajo ya está firmado.";
+}
+
+/**
+ * El pase que decide cómo nace el contrato de trabajo que falta: con él, el contrato es «nuevo» y empieza
+ * el día del pase, no el día que la persona ingresó. Vale el pase abierto y el ya aplicado (la base lo
+ * entrega catorce días). `null` si no tiene pase o si ese contrato ya existe.
+ */
+export function paseParaContrato<T extends Pick<FilaPase, "persona_id" | "estado" | "desde">>(
+  pases: readonly T[],
+  personaId: string,
+  contratos: readonly { fecha_inicio: string; fecha_firma: string | null }[],
+): T | null {
+  const pase = paseDe(pases, personaId) ?? pases.find((p) => p.persona_id === personaId) ?? null;
+  return pase && contratoDelPase(pase, contratos) === "falta" ? pase : null;
+}
+
 /** «Desde su primer día, el 03/12/2026». */
 export function tituloDeOpcion(o: Pick<OpcionDePase, "clase" | "desde">): string {
   const dia = isoADiaMesAnio(o.desde);

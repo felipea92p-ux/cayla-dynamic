@@ -48,6 +48,14 @@
 --     desde el primer día, como ya pasa con la preselección. Por eso esta
 --     migración no toca ninguna función de beneficios ni de pago.
 --   · El pase llega directo a `planilla`, no a `prueba` (ídem).
+--   · Reescribe UNA función que ya existía, `fn_contratos_tablero`, para que
+--     el contrato de trabajo se pueda generar y firmar antes de que el pase se
+--     aplique. MD5 DE PARTIDA (cuerpo de la 0491, 4401 caracteres), medido en
+--     PRODUCCIÓN el 2026-12-17:
+--       tal cual  3e13956d6d6c7d8a3667f94e5051323d
+--     Es el mismo cuerpo del repositorio (a603c05d40e74aaa409ab33866bdd484)
+--     pegado desde Windows: 4489 caracteres, 88 de ellos `\r`, uno por línea.
+--     El bloque 0 lo comprueba y se niega si producción tiene otra versión.
 --
 -- ── ESTADOS QUE NUNCA DEBEN EXISTIR (y qué los hace imposibles) ──────────────
 --
@@ -97,6 +105,7 @@
 --     fn_pase_a_planilla_revisar(uuid, date);
 --   drop table if exists pases_a_planilla;   -- solo si no se aplicó ninguno
 --   drop function if exists fn_pases_a_planilla_inmutables();
+--   Y `fn_contratos_tablero`: volver a pegar la de la 0491 (misma firma).
 --   Un pase ya aplicado no se deshace borrando: el vínculo se devuelve con
 --   `fn_set_tipo_vinculo`, que deja su propio rastro.
 --
@@ -117,6 +126,28 @@ begin
   if not exists (select 1 from information_schema.columns
                   where table_schema = 'public' and table_name = 'contratos_locacion' and column_name = 'documento_html') then
     raise exception '0639 · PARA. Falta la 0615 (contratos de locación generados). No se aplicó nada.';
+  end if;
+
+  -- Las funciones que ya existían y esta migración reescribe: tienen que ser
+  -- las del cuerpo del que se copió. Al repegar, el freno se salta solo.
+  if exists (select 1 from migraciones_aplicadas
+              where numero = 639 and nombre = 'el_pase_de_honorarios_a_planilla') then
+    raise notice '0639 ya estaba aplicada: no se comprueba el md5 de partida.';
+    return;
+  end if;
+  if not exists (
+    select 1
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace,
+           lateral (values (p.prosrc), (replace(p.prosrc, chr(13), ''))) as v(src)
+     where n.nspname = 'public' and p.proname = 'fn_contratos_tablero'
+       and (md5(v.src) = 'a603c05d40e74aaa409ab33866bdd484'
+            or md5(array_to_string(array(
+                 select regexp_replace(l, '[[:space:]]*--.*$', '')
+                 from unnest(string_to_array(v.src, chr(10))) as l
+                 where btrim(l) not like '--%'
+               ), chr(10))) = '691a66004c7f81fa6ee2757887a4dd93'))
+  then
+    raise exception E'0639 · PARA. Producción no tiene el cuerpo de fn_contratos_tablero del que se copió esta migración (0491).\nCorre ./scripts/donde-vive.sh fn_contratos_tablero y reconstrúyela desde la versión de producción. (Nada se ha modificado.)';
   end if;
 end
 $$;
@@ -542,9 +573,13 @@ begin
      and c.fecha_firma is not null and c.fecha_fin >= v_x.desde;
 
   -- 3 · La fecha de término que traía era de su etapa por honorarios. Si ya
-  -- firmó su contrato de trabajo, esa fecha la puso ese contrato y se queda.
+  -- firmó el contrato de trabajo de esta etapa (uno que llega hasta el pase o
+  -- más allá), esa fecha la puso ese contrato y se queda. Un contrato de una
+  -- etapa anterior, ya terminado, no cuenta.
   if v_p.fecha_fin_contrato is not null
-     and (fn_contrato_firmado_vigente_de(v_x.persona_id)).id is null then
+     and not exists (select 1 from contratos_generados c
+                      where c.persona_id = v_x.persona_id and c.anulado_at is null
+                        and c.fecha_firma is not null and c.fecha_fin >= v_x.desde) then
     update personas set fecha_fin_contrato = null where id = v_x.persona_id;
     insert into correcciones_auditoria
       (persona_id, campo_modificado, valor_anterior, valor_nuevo, motivo, corregido_por)
@@ -634,7 +669,118 @@ comment on function fn_pases_a_planilla_aplicar_pendientes() is
   'La tarea de la madrugada del pase a planilla (0639): aplica los pases abiertos que ya se pueden aplicar, a nombre de quien los programó. Solo la llama pg_cron.';
 
 
--- ── 12 · Quién puede llamar qué ──────────────────────────────────────────────
+-- ── 12 · El tablero de contratos deja entrar a quien tiene un pase ───────────
+-- Cuerpo de la 0491; los únicos cambios son los dos bloques marcados
+-- CAMBIO 0639. Misma firma y mismas columnas: `create or replace`.
+CREATE OR REPLACE FUNCTION public.fn_contratos_tablero()
+ RETURNS TABLE(persona_id uuid, persona text, sede text, fecha_fin_contrato date, dias_restantes integer, contrato_id uuid, tipo text, fecha_firma date, copia_entregada_at date, comunicado_mtpe_at date, copia_vence date, mtpe_vence date, dias_marcados_despues integer, estado text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  with ultimo as (
+    -- El contrato que manda por persona: el más reciente sin anular.
+    select distinct on (c.persona_id)
+           c.persona_id, c.id, c.tipo, c.fecha_firma, c.fecha_inicio,
+           c.copia_entregada_at, c.comunicado_mtpe_at
+      from contratos_generados c
+     where c.anulado_at is null
+     order by c.persona_id, c.generado_at desc,
+              c.fecha_inicio desc, c.fecha_fin desc, c.id desc
+  ),
+  -- Marcó días DESPUÉS de su fecha de fin: el riesgo del art. 77 que la 0231
+  -- ya sabe calcular y que hasta hoy no miraba ninguna pantalla.
+  desn as (select * from fn_contratos_desnaturalizados()),
+  -- La fecha que gobierna, para una practicante, nunca pasa del tope legal de
+  -- 12 meses desde que ingresó — aunque su convenio diga otra cosa o no tenga
+  -- fecha puesta (0336).
+  gobierna as (
+    select p.id as persona_id,
+           case
+             when p.tipo_vinculo <> 'practicante' then p.fecha_fin_contrato
+             when p.fecha_fin_contrato is null
+               then (p.fecha_ingreso + interval '12 months')::date
+             else least(p.fecha_fin_contrato, (p.fecha_ingreso + interval '12 months')::date)
+           end as fecha_efectiva
+      from personas p
+  )
+  select
+    p.id,
+    p.nombres || ' ' || p.apellidos,
+    coalesce(s.codigo, '—'),
+    g.fecha_efectiva,
+    (g.fecha_efectiva - fn_hoy_lima())::int,
+    u.id, u.tipo, u.fecha_firma,
+    u.copia_entregada_at, u.comunicado_mtpe_at,
+    -- Los dos plazos de la cláusula décima octava. El de la copia corre desde
+    -- el inicio de la prestación y es en días HÁBILES; se aproxima con días
+    -- calendario + 2, que es lo que puede hacer una consulta sin calendario de
+    -- feriados delante — y para avisar con tiempo basta.
+    (u.fecha_inicio + 5)::date,
+    (u.fecha_firma + 15)::date,
+    coalesce(d.dias_marcados_despues, 0),
+    case
+      when d.persona_id is not null                     then 'desnaturalizado'
+      when u.id is null                                 then 'sin_contrato'
+      when u.fecha_firma is null                        then 'sin_firmar'
+      -- Un indefinido se resuelve ACÁ, antes del chequeo genérico de
+      -- vencimiento: su fecha efectiva es SIEMPRE null (no tiene fecha de
+      -- término), así que si se dejara caer al chequeo de abajo quedaría en
+      -- 'sin_vencimiento' para siempre — un falso positivo permanente.
+      when u.tipo = 'indefinido' and u.copia_entregada_at is null then 'tramite_pendiente'
+      when u.tipo = 'indefinido'                        then 'ok'
+      when g.fecha_efectiva is null                      then 'sin_vencimiento'
+      when g.fecha_efectiva < fn_hoy_lima()               then 'vencido'
+      when g.fecha_efectiva - fn_hoy_lima() <= 60         then 'por_vencer'
+      -- ⇩⇩⇩ CAMBIO 0470 ⇩⇩⇩ ya no exige `comunicado_mtpe_at`: el Decreto
+      -- Legislativo N.° 1246 (vigente desde 2016-11-11) eliminó esa
+      -- comunicación a la Autoridad Administrativa de Trabajo tanto para
+      -- contratos sujetos a modalidad (modificó el art. 73, D.S. 003-97-TR)
+      -- como para convenios de modalidad formativa (derogó el último párrafo
+      -- del art. 46, Ley 28518). No queda ningún tipo de contrato al que
+      -- este trámite le corresponda — la columna sigue existiendo por si se
+      -- quiere anotar algo ahí, pero ya no bloquea 'ok'.
+      when u.copia_entregada_at is null                 then 'tramite_pendiente'
+      else 'ok'
+    end
+  from personas p
+  join gobierna g on g.persona_id = p.id
+  left join sedes s on s.id = p.sede_base_id
+  left join ultimo u on u.persona_id = p.id
+  -- ⇩⇩⇩ CAMBIO 0639 ⇩⇩⇩ el art. 77 es de quien tiene un vínculo laboral o
+  -- formativo, o ya firmó su contrato de trabajo. A quien entra solo por su
+  -- pase, la fecha de término que trae es de su etapa por honorarios.
+  left join desn d on d.persona_id = p.id
+                  and (p.en_planilla or p.tipo_vinculo = 'practicante' or u.fecha_firma is not null)
+  -- ⇧⇧⇧ FIN CAMBIO 0639 ⇧⇧⇧
+  where p.estado = 'activo'
+    and not p.cuenta_de_servicio   -- CAMBIO 0491: una cuenta de servicio (estación de retail) no es una persona
+    -- Una practicante también entra al tablero (0333). El guarda es
+    -- `tipo_vinculo = 'practicante'` y NO `not en_planilla`: un locador RxH no
+    -- tiene contrato ni convenio que generar y sigue fuera, igual que antes.
+    -- ⇩⇩⇩ CAMBIO 0639 ⇩⇩⇩ quien tiene un pase a planilla programado entra
+    -- también, aunque todavía cobre por honorarios: su contrato de trabajo se
+    -- genera y se firma ANTES de que el pase se aplique.
+    and (p.en_planilla or p.tipo_vinculo = 'practicante'
+         or exists (select 1 from pases_a_planilla x
+                     where x.persona_id = p.id and x.aplicado_at is null and x.cancelado_at is null))
+    -- ⇧⇧⇧ FIN CAMBIO 0639 ⇧⇧⇧
+    and fn_es_admin_o_lider() is true
+  -- Lo que urge primero: quien ya está en riesgo, y después por vencimiento.
+  order by
+    case
+      when d.persona_id is not null then 0
+      when u.id is null then 1
+      when u.fecha_firma is null then 2
+      else 3
+    end,
+    g.fecha_efectiva nulls last,
+    p.apellidos;
+$function$
+;
+
+
+-- ── 13 · Quién puede llamar qué ──────────────────────────────────────────────
 revoke all on function
   fn_pase_a_planilla_revisar(uuid, date),
   fn_pase_a_planilla_aplicar_interno(uuid, uuid, boolean),
@@ -652,7 +798,7 @@ grant execute on function
   to authenticated;
 
 
--- ── 13 · La tarea de la madrugada ────────────────────────────────────────────
+-- ── 14 · La tarea de la madrugada ────────────────────────────────────────────
 -- 10:10 UTC = 05:10 en Lima: el día en que el pase empieza, la persona ya
 -- amanece en planilla, antes de la primera marca. Se quita la anterior antes
 -- de registrarla, para que pegar esto dos veces no deje dos tareas.
@@ -660,7 +806,7 @@ select cron.unschedule(j.jobid) from cron.job j where j.jobname = 'aplicar-pases
 select cron.schedule('aplicar-pases-a-planilla', '10 10 * * *', $$select fn_pases_a_planilla_aplicar_pendientes()$$);
 
 
--- ── 14 · Registro ────────────────────────────────────────────────────────────
+-- ── 15 · Registro ────────────────────────────────────────────────────────────
 insert into migraciones_aplicadas (numero, nombre) values (639, 'el_pase_de_honorarios_a_planilla')
 on conflict (numero) do update set nombre = excluded.nombre, aplicada_at = now();
 

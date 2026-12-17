@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   bloqueoDeOpcion,
   consecuenciaDeOpcion,
+  contratoDelPase,
+  paseParaContrato,
+  textoContratoDelPase,
   cuandoSeAplica,
   ESTADO_PASE,
   paseDe,
@@ -183,5 +186,45 @@ describe("el pase abierto de una persona", () => {
     const pases = [pase({ id: "a", persona_id: "otra" }), pase({ id: "b" })];
     expect(paseDe(pases, "persona-1")?.id).toBe("b");
     expect(paseDe(pases, "nadie")).toBeNull();
+  });
+});
+
+// El contrato de trabajo se genera y se firma antes de que el pase se aplique. De esto depende con qué tipo y
+// con qué fecha de inicio nace: «nuevo», desde el día del pase.
+describe("el contrato de trabajo de quien pasa a planilla", () => {
+  const pases = [
+    { persona_id: "yud", estado: "espera_pago" as const, desde: "2026-11-29" },
+    { persona_id: "may", estado: "aplicado" as const, desde: "2026-12-03" },
+  ];
+  const firmado = { fecha_inicio: "2026-11-29", fecha_firma: "2026-12-18" };
+  const borrador = { fecha_inicio: "2026-11-29", fecha_firma: null };
+  // De una etapa anterior: empezó antes del pase.
+  const viejo = { fecha_inicio: "2024-01-01", fecha_firma: "2024-01-01" };
+
+  it("falta mientras no haya uno que empiece con el pase o después", () => {
+    expect(contratoDelPase(pases[0]!, [])).toBe("falta");
+    expect(contratoDelPase(pases[0]!, [viejo])).toBe("falta");
+  });
+
+  it("generado sin firma no es firmado", () => {
+    expect(contratoDelPase(pases[0]!, [borrador])).toBe("por_firmar");
+    expect(contratoDelPase(pases[0]!, [viejo, borrador])).toBe("por_firmar");
+    expect(contratoDelPase(pases[0]!, [borrador, firmado])).toBe("firmado");
+  });
+
+  it("cada estado se dice con una frase distinta", () => {
+    const frases = (["falta", "por_firmar", "firmado"] as const).map(textoContratoDelPase);
+    expect(new Set(frases).size).toBe(3);
+  });
+
+  it("el pase decide el contrato que falta, esté abierto o ya aplicado", () => {
+    expect(paseParaContrato(pases, "yud", [])?.desde).toBe("2026-11-29");
+    expect(paseParaContrato(pases, "may", [])?.desde).toBe("2026-12-03");
+  });
+
+  it("y deja de decidir cuando ese contrato ya existe, o si la persona no tiene pase", () => {
+    expect(paseParaContrato(pases, "yud", [borrador])).toBeNull();
+    expect(paseParaContrato(pases, "yud", [viejo])?.desde).toBe("2026-11-29");
+    expect(paseParaContrato(pases, "otra", [])).toBeNull();
   });
 });

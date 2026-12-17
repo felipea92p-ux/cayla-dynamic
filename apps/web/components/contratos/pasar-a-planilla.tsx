@@ -38,6 +38,8 @@ import {
   ESTADO_PASE,
   paseAbierto,
   situacionDelPase,
+  textoContratoDelPase,
+  type ContratoDelPase,
   tituloDeOpcion,
   type FilaPase,
   type OpcionDePase,
@@ -73,10 +75,17 @@ const diaDe = (instante: string) => isoADiaMesAnio(fechaLima(instante));
  * La sección de la pestaña: quién tiene un pase programado y en qué está, y quién pasó hace poco. Lo segundo es
  * para quien no estuvo mirando: un pase puede aplicarse solo, de madrugada.
  */
+/** El contrato de trabajo de quien pasa a planilla: cómo va, y abrir el generador con esa persona. */
+export type ContratoDeTrabajoDelPase = {
+  de: (pase: FilaPase) => ContratoDelPase;
+  alGenerar: (personaId: string) => void;
+};
+
 export function PasesDeLaPestana({
-  pases, alAbrir,
+  pases, contratoDeTrabajo, alAbrir,
 }: {
   pases: PasesAPlanilla;
+  contratoDeTrabajo: ContratoDeTrabajoDelPase;
   /** Abre el panel de esa persona. `null` si ya no está en la lista de honorarios. */
   alAbrir: ((personaId: string, el: HTMLElement) => void) | null;
 }) {
@@ -137,6 +146,14 @@ export function PasesDeLaPestana({
                   {p.aplicado_at && ` · se aplicó el ${diaDe(p.aplicado_at)}`}
                   {p.aplicado_solo && ", sola"}
                 </span>
+                <span className="block text-xs text-taupe">
+                  {textoContratoDelPase(contratoDeTrabajo.de(p))}{" "}
+                  {contratoDeTrabajo.de(p) === "falta" && (
+                    <Boton variante="enlace" className="text-xs" onClick={() => contratoDeTrabajo.alGenerar(p.persona_id)}>
+                      Generar su contrato de trabajo
+                    </Boton>
+                  )}
+                </span>
               </span>
               <Insignia variante={ESTADO_PASE.aplicado.variante} tamano="sm">{ESTADO_PASE.aplicado.texto}</Insignia>
             </li>
@@ -149,10 +166,11 @@ export function PasesDeLaPestana({
 
 /** El pase ya programado de una persona, dentro de su panel: en qué está, y cancelarlo. */
 export function PaseProgramado({
-  supabase, pase, alOcupar, alCambiar, alAplicar,
+  supabase, pase, contratoDeTrabajo, alOcupar, alCambiar, alAplicar,
 }: {
   supabase: ClienteCayla;
   pase: FilaPase;
+  contratoDeTrabajo: ContratoDeTrabajoDelPase;
   alOcupar: (ocupado: boolean) => void;
   /** Avisa que el pase cambió, con el texto para el aviso. */
   alCambiar: (texto: string) => void;
@@ -199,6 +217,17 @@ export function PaseProgramado({
       <p className="text-sm text-tinta">{situacionDelPase(pase)}</p>
       <p className="text-xs text-taupe">
         Programado por {pase.programado_por} el {diaDe(pase.programado_at)}. Su fecha de ingreso no cambia.
+      </p>
+      {/* Su contrato de trabajo se genera y se firma desde ya: empieza el día del pase. */}
+      <p className="text-sm text-tinta">
+        {textoContratoDelPase(contratoDeTrabajo.de(pase))}{" "}
+        {contratoDeTrabajo.de(pase) === "falta" ? (
+          <Boton variante="enlace" className="text-sm" onClick={() => contratoDeTrabajo.alGenerar(pase.persona_id)} disabled={guardando}>
+            Generar su contrato de trabajo
+          </Boton>
+        ) : (
+          <span className="text-taupe">Se ve en «Para atender» y en «Todos».</span>
+        )}
       </p>
       {error && <BannerAviso enLinea role="alert">{error}</BannerAviso>}
       {cancelando ? (

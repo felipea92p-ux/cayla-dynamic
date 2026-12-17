@@ -18,12 +18,15 @@
 --     abierta se cierra, la fecha de término de su etapa por honorarios se
 --     quita, queda el rastro y la fecha de ingreso NO se mueve, y
 -- (f) que aplicar se NIEGUE si entre programar y aplicar apareció un pago, y
---     que la tarea de la madrugada solo aplique los que ya se pueden aplicar.
+--     que la tarea de la madrugada solo aplique los que ya se pueden aplicar, y
+-- (g) que quien tiene un pase programado entre al tablero de contratos de
+--     trabajo —para generarle y firmarle el suyo antes del pase— sin que su
+--     fecha de término por honorarios lo haga pasar por riesgo del art. 77.
 -- Las fechas se arman desde `fn_hoy_lima()`. Los periodos duran 31 días para
 -- que dos nunca terminen en el mismo mes (`periodos_etiqueta_unica`).
 -- ============================================================================
 begin;
-select plan(67);
+select plan(71);
 
 -- La regla es sobre periodos: los de esta prueba no pueden convivir con otros.
 delete from periodos_planilla;
@@ -191,6 +194,34 @@ select is(
   null, 'desmarcado el pago, su primer día vuelve a poder elegirse: manda el último evento');
 reset role;
 
+-- ── 6b · El contrato de trabajo, antes del pase ──────────────────────────
+-- Antigua tiene su pase programado y sigue por honorarios. Su ficha trae una
+-- fecha de término de esa etapa, ya vencida, y marcó después: para el art. 77
+-- eso sería «desnaturalizado», y no lo es — no tiene contrato de trabajo.
+update personas set fecha_fin_contrato = fn_hoy_lima() - 3 where id = '00000000-0000-0000-0000-00000639c001';
+insert into marcajes (client_uuid, persona_id, sede_id, tipo, timestamp_marca) values
+  (gen_random_uuid(), '00000000-0000-0000-0000-00000639c001', '00000000-0000-0000-0000-000006390001', 'entrada',
+   ((fn_hoy_lima() - 1)::text || ' 09:00-05')::timestamptz);
+set local role authenticated;
+select results_eq(
+  $$ select persona, estado from fn_contratos_tablero() where persona in ('Antigua Rxh', 'Otra Rxh', 'DePlanilla Lab') order by persona $$,
+  $$ values ('Antigua Rxh', 'sin_contrato'), ('DePlanilla Lab', 'sin_contrato') $$,
+  'quien tiene un pase programado entra al tablero de contratos como «sin contrato»; quien sigue por honorarios sin pase, no');
+reset role;
+-- Se le genera su contrato de trabajo: pasa a «pendiente de firma».
+insert into contratos_generados (id, persona_id, tipo, cargo, sede_id, remuneracion_mensual, fecha_inicio, fecha_fin,
+                                 documento_html, generado_por) values
+  ('00000000-0000-0000-0000-000006397001', '00000000-0000-0000-0000-00000639c001', 'nuevo', 'Asesora',
+   '00000000-0000-0000-0000-000006390001', 1500, fn_hoy_lima() + 21, fn_hoy_lima() + 200, '<p>contrato</p>',
+   '00000000-0000-0000-0000-00000639a001');
+set local role authenticated;
+select results_eq(
+  $$ select estado from fn_contratos_tablero() where persona = 'Antigua Rxh' $$,
+  $$ values ('sin_firmar') $$,
+  'y con su contrato de trabajo generado, como «pendiente de firma»');
+reset role;
+update personas set fecha_fin_contrato = null where id = '00000000-0000-0000-0000-00000639c001';
+
 -- ── 7 · Aplicar: todo o nada ─────────────────────────────────────────────
 -- Otra venía por honorarios de antes, con una locación FIRMADA que llega más
 -- allá del pase y una fecha de término en su ficha. Pasa desde el inicio del
@@ -210,6 +241,12 @@ insert into contratos_locacion (id, persona_id, servicio, fecha_inicio, fecha_fi
   ('00000000-0000-0000-0000-00000639f003', '00000000-0000-0000-0000-00000639c002', 'Atención en tienda',
    fn_hoy_lima() - 5, fn_hoy_lima() + 100, '<p>Contrato</p>', 1500, 'mensual', '10700000011',
    'data:image/png;base64,AAAA', '00000000-0000-0000-0000-00000639a001', '00000000-0000-0000-0000-00000639a001');
+-- Otra tuvo hace tiempo un contrato de trabajo, ya terminado: no es de esta etapa.
+insert into contratos_generados (id, persona_id, tipo, cargo, sede_id, remuneracion_mensual, fecha_inicio, fecha_fin,
+                                 documento_html, generado_por, fecha_firma, registrado_por) values
+  ('00000000-0000-0000-0000-000006397003', '00000000-0000-0000-0000-00000639c003', 'nuevo', 'Asesora',
+   '00000000-0000-0000-0000-000006390001', 1500, fn_hoy_lima() - 400, fn_hoy_lima() - 200, '<p>viejo</p>',
+   '00000000-0000-0000-0000-00000639a001', fn_hoy_lima() - 400, '00000000-0000-0000-0000-00000639a001');
 update personas set fecha_fin_contrato = fn_hoy_lima() + 30 where id = '00000000-0000-0000-0000-00000639c003';
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000639b001","role":"authenticated"}', true);
@@ -232,7 +269,7 @@ reset role;
 select results_eq(
   $$ select tipo_vinculo, en_planilla, fecha_ingreso, fecha_fin_contrato from personas where id = '00000000-0000-0000-0000-00000639c003' $$,
   $$ values ('planilla', true, fn_hoy_lima() - 100, null::date) $$,
-  'el vínculo pasa a planilla, la fecha de ingreso NO se mueve y la fecha de término de su etapa por honorarios se quita');
+  'el vínculo pasa a planilla, la fecha de ingreso NO se mueve y la fecha de término de su etapa por honorarios se quita (un contrato de trabajo viejo, ya terminado, no la sostiene)');
 select results_eq(
   $$ select terminado_el, terminado_por, terminado_motivo from contratos_locacion where id = '00000000-0000-0000-0000-00000639f001' $$,
   $$ values (fn_hoy_lima() - 11, '00000000-0000-0000-0000-00000639a001'::uuid,
@@ -279,6 +316,14 @@ insert into pases_a_planilla (id, persona_id, desde, programado_por) values
   ('00000000-0000-0000-0000-000006399002', '00000000-0000-0000-0000-00000639c002', fn_hoy_lima() - 5, '00000000-0000-0000-0000-00000639a001'),
   ('00000000-0000-0000-0000-000006399004', '00000000-0000-0000-0000-00000639c004', fn_hoy_lima() - 5, '00000000-0000-0000-0000-00000639a001'),
   ('00000000-0000-0000-0000-000006399005', '00000000-0000-0000-0000-00000639c005', fn_hoy_lima() - 5, '00000000-0000-0000-0000-00000639a001');
+-- Boton ya firmó su contrato de trabajo, que empieza con el pase: la fecha de
+-- término de su ficha la puso ese contrato.
+insert into contratos_generados (id, persona_id, tipo, cargo, sede_id, remuneracion_mensual, fecha_inicio, fecha_fin,
+                                 documento_html, generado_por, fecha_firma, registrado_por) values
+  ('00000000-0000-0000-0000-000006397004', '00000000-0000-0000-0000-00000639c004', 'nuevo', 'Asesora',
+   '00000000-0000-0000-0000-000006390001', 1500, fn_hoy_lima() - 5, fn_hoy_lima() + 180, '<p>contrato</p>',
+   '00000000-0000-0000-0000-00000639a001', fn_hoy_lima() - 5, '00000000-0000-0000-0000-00000639a001');
+update personas set fecha_fin_contrato = fn_hoy_lima() + 180 where id = '00000000-0000-0000-0000-00000639c004';
 -- A Tarde se le marca el pago del periodo DESPUÉS de programado su pase.
 insert into planilla_pago_persona_eventos (periodo_id, persona_id, grupo, tipo, monto, creado_por) values
   ('00000000-0000-0000-0000-00000639e003', '00000000-0000-0000-0000-00000639c005', 'rxh', 'marcado', 500, '00000000-0000-0000-0000-00000639a001');
@@ -305,6 +350,11 @@ select lives_ok(
 reset role;
 select is((select tipo_vinculo from personas where id = '00000000-0000-0000-0000-00000639c004'), 'planilla',
   'y la persona queda en planilla');
+select is((select fecha_fin_contrato from personas where id = '00000000-0000-0000-0000-00000639c004'), fn_hoy_lima() + 180,
+  'si ya firmó su contrato de trabajo, la fecha de término que puso ese contrato se queda');
+select is_empty(
+  $$ select 1 from correcciones_auditoria where persona_id = '00000000-0000-0000-0000-00000639c004' and campo_modificado = 'personas.fecha_fin_contrato' $$,
+  'y no se anota un cambio que no hubo');
 select is((select tipo_vinculo from personas where id = '00000000-0000-0000-0000-00000639c005'), 'rxh',
   'la del pago marcado sigue por honorarios: no quedó a medias');
 
