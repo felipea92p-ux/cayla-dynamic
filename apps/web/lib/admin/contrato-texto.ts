@@ -668,17 +668,6 @@ function clausulaRemuneracion(d: DatosContrato): string {
 
 function clausulaBeneficios(d: DatosContrato): string {
   const colaborador = etiquetaColaborador(d);
-  const movilidad = d.cobraMovilidad
-    ? `<li><strong>Movilidad:</strong> LA EMPRESA otorga a ${colaborador} una
-       asignación diaria de movilidad conforme a la tarifa vigente para su sede
-       (S/ ${soles(d.movilidadDiaria ?? 0)} a la fecha de este contrato), sujeta a la
-       política de movilidad de la empresa y al convenio individual de ruta y
-       gasto de transporte que ${colaborador} suscribe por separado, conforme al
-       artículo 19 inciso e) del Decreto Supremo N.° 001-97-TR y al artículo 28
-       del Reglamento Interno de Trabajo.</li>`
-    : `<li><strong>Movilidad:</strong> no aplica a ${colaborador} a la fecha de
-       este contrato.</li>`;
-
   return `
     <h3>SÉPTIMA. BENEFICIOS LABORALES</h3>
     <p>El presente contrato se rige por el Régimen Laboral Especial de la Pequeña
@@ -722,18 +711,11 @@ function clausulaBeneficios(d: DatosContrato): string {
       modificatorias, así como al régimen laboral especial de la pequeña empresa
       (Decreto Supremo N.° 013-2013-PRODUCE), en las condiciones y desde el
       momento que determine la ley aplicable.</li>
-      ${movilidad}
-      <li><strong>Asignación por educación:</strong> LA EMPRESA otorga, conforme
-      a su política de asignación por educación vigente, una cobertura parcial de
-      los gastos de estudios de ${colaborador} o de sus hijos, contra la
-      presentación del comprobante correspondiente y sujeta a los topes y
-      condiciones de dicha política. No genera derecho adquirido: rige mientras
-      ${colaborador} mantenga vigente el estudio acreditado.</li>
-      <li><strong>Bono de onomástico:</strong> LA EMPRESA otorga a ${colaborador}, en el mes de su cumpleaños, un bono de S/ ${soles(d.bonoOnomastico)}
-      (monto vigente a la fecha de este contrato, conforme al artículo 19 inciso
-      g) del Decreto Supremo N.° 001-97-TR), sujeto a la política de la empresa y
-      a la constancia de entrega correspondiente.</li>
-    </ol>`;
+    </ol>
+    <p>Cualquier otro beneficio, asignación o entrega que LA EMPRESA otorgue por encima de lo que exigen la ley y el
+    presente contrato constituye una liberalidad: LA EMPRESA decide si lo otorga, en qué condiciones y por cuánto
+    tiempo, y puede modificarlo o retirarlo en cualquier momento. Su entrega, aun repetida, no genera derecho adquirido
+    ni integra la remuneración, salvo que la ley disponga lo contrario.</p>`;
 }
 
 /**

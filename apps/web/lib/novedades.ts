@@ -1,6 +1,8 @@
 import { hoyLima, puedeVerNovedad, type AudienciaNovedad } from "@cayla-dynamic/shared";
 
-// ============================================================================
+// =====================================================================    audiencia: "do",
+  },
+  {
 // Novedades del sistema — lo que mejoró en Dynamic, dicho para quien lo usa.
 // ============================================================================
 //
@@ -122,6 +124,22 @@ export const NOVEDADES: readonly Novedad[] = [
       "En Liquidaciones, el tiempo de servicios de los dos papeles incluye el último día trabajado: " +
       "del 1 de julio al 31 de diciembre son 6 meses.\n\n" +
       "Si la ficha no tiene cargo, el certificado lo avisa y no se imprime hasta que lo escribas en Equipo.",
+=======
+    id: "2026-12-17-el-contrato-ya-no-detalla-los-beneficios-extra",
+    fecha: "2026-12-17",
+    titulo: "El contrato ya no detalla los beneficios extra",
+    queMejoro:
+      "Los contratos de trabajo nuevos ya no nombran movilidad, asignación por educación ni bono de cumpleaños. " +
+      "Llevan una sola frase que dice que todo beneficio adicional lo decide la empresa.",
+    audiencia: "do",
+  },
+  {
+    id: "2026-12-17-elegir-el-rango-en-el-contrato",
+    fecha: "2026-12-17",
+    titulo: "Puedes elegir el rango en el contrato",
+    queMejoro:
+      "Si una integrante pasa a otro rango cuando empieza su contrato, elígelo en Contratos, en el paso de vigencia. " +
+      "El sueldo propuesto sigue ese rango y su ficha no cambia.",
     audiencia: "do",
   },
   {

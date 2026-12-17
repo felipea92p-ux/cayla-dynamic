@@ -50,6 +50,7 @@ import {
   tipoQueCorresponde,
   type DatosContrato,
 } from "@/lib/admin/contrato-texto";
+import { RANGOS } from "@/lib/rangos";
 import { sueldosDelContrato, type PasoEscala, type TramoSueldo } from "@/lib/admin/sueldo-contrato";
 import { esAtencionClienta, FUNCIONES_ATENCION } from "@/lib/admin/contrato-atencion";
 
@@ -161,6 +162,8 @@ type DatosFormulario = {
   // modalidad. "" = a la jornada completa de su modalidad (30h) — el mismo
   // comportamiento que tenía el sistema antes de que este campo existiera.
   horasSemanalesConvenio: string;
+  /** Rango con que se contrata, si no es el de la ficha. "" = el de la ficha. No cambia la ficha ni la planilla. */
+  rango: string;
   planCapacitacion: string;
   centroFormacionNombre: string;
   centroFormacionRuc: string;
@@ -481,6 +484,7 @@ function camposIniciales(p: Persona, sedeNombre: string, sedeCiudad: string | nu
     adendum: "",
     modalidadManual: "",
     horasSemanalesConvenio: "",
+    rango: "",
     planCapacitacion: "",
     centroFormacionNombre: "",
     centroFormacionRuc: "",
@@ -568,6 +572,7 @@ export default function ContratosPage() {
   // corrija.
   const [paso, setPaso] = useState("persona");
   const [cargoEditado, setCargoEditado] = useState("");
+  const [rangoEditado, setRangoEditado] = useState("");
   const [causaEditada, setCausaEditada] = useState("");
   const [funcionesEditadas, setFuncionesEditadas] = useState("");
   // Solo para tipo === "convenio_practicas" (0333). Desde la 0348 el
@@ -746,6 +751,7 @@ export default function ContratosPage() {
     // `datos_formulario` guardado — mismo caso que ya vive en `edicionSinFoto`,
     // a nivel de un campo en vez del objeto entero.
     setHorasConvenioEditadas(d.horasSemanalesConvenio ?? "");
+    setRangoEditado(d.rango ?? "");
     setPlanCapacitacionEditado(d.planCapacitacion);
     setCentroFormacionNombreEditado(d.centroFormacionNombre);
     setCentroFormacionRucEditado(d.centroFormacionRuc);
@@ -777,6 +783,7 @@ export default function ContratosPage() {
       adendum: adendumEditado,
       modalidadManual: modalidadManualEditada,
       horasSemanalesConvenio: horasConvenioEditadas,
+      rango: rangoEditado,
       planCapacitacion: planCapacitacionEditado,
       centroFormacionNombre: centroFormacionNombreEditado,
       centroFormacionRuc: centroFormacionRucEditado,
@@ -1191,6 +1198,7 @@ export default function ContratosPage() {
     objetivoFormativoGeneralEditado,
     supervisorAsignadoEditado,
     modalidadManualEditada,
+    rangoEditado,
     fechaInicio,
     fechaFin,
   ]);
@@ -1246,7 +1254,7 @@ export default function ContratosPage() {
   const esIndefinido = tipoEfectivo === "indefinido";
   // El sueldo sale de las fechas del documento, no de «hoy».
   const sueldos = persona
-    ? sueldosDe(persona, horasConvenioNumero !== null, fechaInicio || hoyLima(), esIndefinido ? null : fechaFin || null)
+    ? sueldosDe(persona, horasConvenioNumero !== null, fechaInicio || hoyLima(), esIndefinido ? null : fechaFin || null, rangoEditado)
     : null;
   const salarioVigente = sueldos?.alInicio ?? null;
 
@@ -1360,11 +1368,11 @@ export default function ContratosPage() {
   // ── LA RENOVACIÓN QUE SE PREPARA SOLA ─────────────────────────────────────
   // Arma el texto con lo mismo que el generador manual y lo registra SIN liberar. Lo que no se puede armar se
   // dice por persona; la base vuelve a comprobar todo y no crea dos (0633).
-  function sueldosDe(p: Persona, jornadaReducida: boolean, inicio: string, fin: string | null) {
+  function sueldosDe(p: Persona, jornadaReducida: boolean, inicio: string, fin: string | null, rangoElegido = "") {
     return sueldosDelContrato(
       salarios.filter((s) => s.persona_id === p.id),
       escala ?? [],
-      { practicante: p.tipo_vinculo === "practicante", enPlanilla: p.en_planilla, jornadaReducida },
+      { practicante: p.tipo_vinculo === "practicante", enPlanilla: p.en_planilla, jornadaReducida, rangoElegido },
       inicio,
       fin,
     );
@@ -2999,6 +3007,16 @@ export default function ContratosPage() {
                         <option key={c} value={c} />
                       ))}
                     </datalist>
+                    {persona.en_planilla && !esConvenio && !esAdendum && (
+                      <CampoSelect etiqueta="Rango de este contrato" value={rangoEditado} onChange={(e) => setRangoEditado(e.target.value)}>
+                        <option value="">El de su ficha</option>
+                        {RANGOS.map((r) => (
+                          <option key={r.codigo} value={r.codigo}>
+                            {r.label}
+                          </option>
+                        ))}
+                      </CampoSelect>
+                    )}
                     <Campo
                       etiqueta="Ciudad donde se firma"
                       list="ciudades-existentes"
