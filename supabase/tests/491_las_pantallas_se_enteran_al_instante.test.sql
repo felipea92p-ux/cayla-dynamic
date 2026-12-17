@@ -120,7 +120,8 @@ insert into decision (tabla, estado, tema) values
   ('organigrama_bloques', 'excluida', null),              -- el organigrama (0623) lo cambia DO muy de vez en cuando:
   ('organigrama_personas', 'excluida', null),             -- la pantalla relee al guardar y al volver a ella, y nadie
   ('organigrama_lineas', 'excluida', null),               -- necesita verlo moverse en vivo
-  ('organigrama_publicacion', 'excluida', null);
+  ('organigrama_publicacion', 'excluida', null),
+  ('escala_salarial_fechada', 'excluida', null);          -- solo cambia por migración (0635)
 
 -- ── 1–4. Las cuatro funciones ───────────────────────────────────────────────
 select ok(to_regprocedure('fn_tiempo_real_enviar(text)') is not null, 'existe fn_tiempo_real_enviar(text)');

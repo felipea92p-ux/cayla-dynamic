@@ -2857,6 +2857,33 @@ export type Database = {
           },
         ]
       }
+      escala_salarial_fechada: {
+        Row: {
+          created_at: string
+          desde_sueldo: number | null
+          monto: number
+          rango: string
+          sustento: string
+          vigente_desde: string
+        }
+        Insert: {
+          created_at?: string
+          desde_sueldo?: number | null
+          monto: number
+          rango: string
+          sustento: string
+          vigente_desde: string
+        }
+        Update: {
+          created_at?: string
+          desde_sueldo?: number | null
+          monto?: number
+          rango?: string
+          sustento?: string
+          vigente_desde?: string
+        }
+        Relationships: []
+      }
       etiquetas_complemento: {
         Row: {
           activa: boolean

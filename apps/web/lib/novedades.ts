@@ -115,6 +115,15 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-17-el-contrato-propone-el-sueldo-de-su-fecha-de-inicio",
+    fecha: "2026-12-17",
+    titulo: "El contrato propone el sueldo de su fecha de inicio",
+    queMejoro:
+      "En Contratos, el sueldo que se propone es el que rige cuando el contrato empieza, aunque lo redactes antes. " +
+      "Si durante el plazo cambia la escala, el documento dice los dos montos y desde cuándo rige cada uno.",
+    audiencia: "do",
+  },
+  {
     id: "2026-12-16-las-renovaciones-de-contrato-se-preparan-solas",
     fecha: "2026-12-16",
     titulo: "Las renovaciones de contrato se preparan solas",
