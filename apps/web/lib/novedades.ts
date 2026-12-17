@@ -125,6 +125,16 @@ export const NOVEDADES: readonly Novedad[] = [
     audiencia: "do",
   },
   {
+    id: "2026-12-17-el-certificado-de-trabajo-cuenta-el-ultimo-dia",
+    fecha: "2026-12-17",
+    titulo: "El certificado y la constancia de cese cuentan el último día",
+    queMejoro:
+      "En Liquidaciones, el tiempo de servicios de los dos papeles incluye el último día trabajado: " +
+      "del 1 de julio al 31 de diciembre son 6 meses.\n\n" +
+      "Si la ficha no tiene cargo, el certificado lo avisa y no se imprime hasta que lo escribas en Equipo.",
+    audiencia: "do",
+  },
+  {
     id: "2026-12-17-plazo-del-contrato-en-meses",
     fecha: "2026-12-17",
     titulo: "El plazo del contrato se elige en meses",

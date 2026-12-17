@@ -12,6 +12,7 @@ import { mensajeDeError } from "@/lib/admin/mensaje-error";
 import { generarCsv, descargarCsv } from "@/lib/admin/csv";
 import { formatSoles } from "@/lib/rangos";
 import { haySinPeriodoDelCese, type PeriodoFechas } from "@/lib/admin/liquidacion-periodo";
+import { faltaElCargoEnElPapel } from "@/lib/admin/papeles-cese";
 import {
   dondeSePaga, normalizarPeriodosAnteriores, resumenPeriodosAnteriores, type PeriodoAnterior,
 } from "@/lib/admin/liquidacion-periodos";
@@ -873,13 +874,30 @@ export default function LiquidacionesPage() {
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center gap-3 border-b border-sand bg-sand/30 px-4 py-2 print:hidden">
-                <button className="rounded bg-tinta px-4 py-2 text-sm text-crema" onClick={() => window.print()}>
+                <button
+                  className="rounded bg-tinta px-4 py-2 text-sm text-crema disabled:cursor-not-allowed disabled:opacity-40"
+                  disabled={faltaElCargoEnElPapel(modalAbierto, papelesCese)}
+                  onClick={() => window.print()}
+                >
                   Imprimir / Guardar como PDF
                 </button>
                 <button className="text-sm underline" onClick={() => setModalAbierto(null)}>
                   Cerrar
                 </button>
               </div>
+              {faltaElCargoEnElPapel(modalAbierto, papelesCese) && (
+                <BannerAviso
+                  variante="alerta"
+                  titulo="Falta el cargo en la ficha"
+                  className="m-4 mb-0 shrink-0 p-3 print:hidden"
+                >
+                  <p>
+                    El certificado diría «desempeñando el cargo de —», y por eso no se puede imprimir. Escribe el cargo en{" "}
+                    <Link href="/admin/equipo" className="underline">Equipo</Link> (si ya no aparece, está en «Ya no están»)
+                    → Editar, y vuelve a abrir este papel.
+                  </p>
+                </BannerAviso>
+              )}
               {(modalAbierto === "certificado" || modalAbierto === "constancia") && papelesCese?.sinNombreDni && (
                 <BannerAviso
                   variante="advertencia"
@@ -893,7 +911,16 @@ export default function LiquidacionesPage() {
                   </p>
                 </BannerAviso>
               )}
-              <div className="hoja overflow-y-auto p-8 text-sm leading-relaxed print:overflow-visible print:p-0">
+              {/* Con Ctrl/⌘+P el botón apagado no basta: la hoja no sale y el papel dice por qué. */}
+              {faltaElCargoEnElPapel(modalAbierto, papelesCese) && (
+                <p className="hidden print:block">Este certificado no se imprime: falta el cargo en la ficha.</p>
+              )}
+              <div
+                className={cx(
+                  "hoja overflow-y-auto p-8 text-sm leading-relaxed print:overflow-visible print:p-0",
+                  faltaElCargoEnElPapel(modalAbierto, papelesCese) && "print:hidden",
+                )}
+              >
                 {modalAbierto === "liquidacion" && detalle && <Hoja d={detalle} miFirma={miFirma} />}
                 {modalAbierto === "certificado" && papelesCese && (
                   <HojaCertificado
@@ -1698,7 +1725,7 @@ function HojaCertificado({
       <p className="mt-2 text-sm leading-relaxed">
         Que <Identidad p={p} /> prestó servicios en nuestra empresa bajo el régimen laboral de la
         actividad privada, desde el {fechaLarga(p.fecha_ingreso)} hasta el {fechaLarga(p.fecha_cese)},
-        desempeñando el cargo de <strong>{p.cargo ?? "—"}</strong>
+        desempeñando el cargo de <strong>{p.cargo?.trim() || "—"}</strong>
         {p.sede && <> en la sede {p.sede}</>}, con un tiempo de servicios de{" "}
         <strong>{tiempoDeServicio(p)}</strong>.
       </p>
