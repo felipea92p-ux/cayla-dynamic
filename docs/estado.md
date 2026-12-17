@@ -6,7 +6,7 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-12-17 — De honorarios a planilla, con fecha: el pase · migración **0639 SIN PEGAR** · prueba 523 · rama `claude/rxh-planilla-ingreso-915f9e` · **solo commits locales: Felipe lo mira antes de subir**
+## 2026-12-17 — De honorarios a planilla, con fecha: el pase · migraciones **0639 y 0640 SIN PEGAR** · pruebas 523 y 524 · rama `claude/rxh-planilla-ingreso-915f9e` · **solo commits locales: Felipe lo mira antes de subir**
 
 **De dónde sale.** Felipe preguntó cómo ingresar a planilla a quien hoy cobra por honorarios: Contratos no las dejaba generar contrato
 de trabajo porque su ficha dice honorarios, y cambiar el vínculo en Equipo era el único camino. Ese camino tiene un costo que no se ve:
@@ -26,18 +26,27 @@ mientras quede sin pagar algo de su etapa por honorarios. Al aplicarse: anula la
 anterior, limpia la fecha de término de la ficha (salvo que ya haya un contrato de trabajo firmado que llegue al pase), cambia el vínculo
 y deja rastro en `correcciones_auditoria`. Tarea `aplicar-pases-a-planilla` (05:10 de Lima). `fn_contratos_tablero` deja entrar a quien
 tiene un pase abierto, para que su contrato de trabajo se genere y se firme antes. `fn_set_tipo_vinculo` se niega a pasar de honorarios
-a planilla. En pantalla: Contratos › Recibo por honorarios (formulario, tarjeta del pase, «Aplicar ahora», «Generar su contrato de
-trabajo»), y Equipo con la opción desactivada y el enlace al panel de la persona.
+a planilla, y también a preselección (de ahí se llegaba a planilla en un segundo paso; nunca se usó en producción). En pantalla:
+Contratos › Recibo por honorarios (formulario, tarjeta del pase, «Aplicar ahora», «Generar su contrato de trabajo»), y Equipo con las
+dos opciones desactivadas y el enlace al panel de la persona.
 
-**Verificado.** pgTAP 523 (75/75) en una base aparte, con cada regla rota a propósito para ver la prueba en rojo; 422, 341, 398, 429,
+**Y la disciplina (0640).** Al cambiar el vínculo, Disciplina le contaba a la persona las tardanzas y faltas de su etapa por honorarios
+(medido con una persona inventada: tres tardanzas, «amonestación», y el memo se armaba). Una sola regla, `fn_disciplina_desde` (su
+ingreso, o el día de su pase si es posterior), y las seis funciones que cuentan tardanzas y faltas cortan ahí; ninguna de plata. Para
+tardanzas el corte en el ingreso también es nuevo: en producción no cambia ninguna cuenta (892 jornadas anteriores al ingreso de 9
+personas activas, ninguna con tardanza).
+
+**Verificado.** pgTAP 523 (78/78) y 524 (21/21) en una base aparte, cada una con su control en rojo (sin el cambio: 9 y 8 en rojo);
+75 pruebas más que tocan tardanzas, faltas, expedientes o vínculo, en verde (147 y 155 ahora llevan un ingreso explícito). Antes: 523 con cada regla rota a propósito para ver la prueba en rojo; 422, 341, 398, 429,
 430, 436, 491 y las nueve del tablero de contratos, en verde. Plata, en `begin … rollback` con una persona inventada: antes del pase su
 periodo abierto sale sin EsSalud, provisiones ni movilidad; después los trae; las otras 23 filas del periodo y el último periodo pagado
 quedan idénticos. Concurrencia: cuatro «aplicar» a la vez sobre el mismo pase dejan uno aplicado y tres «ya se aplicó»; aplicar contra
 cancelar, uno de los dos y nunca a medias. Los dos frenos de md5 de la 0639, con casos que deben pasar (tal cual, sin comentarios,
 CRLF) y que deben bloquear. Pantallas, en local con datos inventados.
 
-**Falta.** (1) Felipe lo mira en local. (2) Pegar la 0639 ANTES de fusionar, pidiendo otra vez el md5 de producción de
-`fn_contratos_tablero` y `fn_set_tipo_vinculo` en el mensaje en que se entrega (los declarados son del 2026-12-17). (3) Que el contador
+**Falta.** (1) Felipe lo mira en local. (2) Pegar la 0639 y después la 0640 ANTES de fusionar, pidiendo otra vez el md5 de
+producción de las ocho funciones que reescriben en el mensaje en que se entregan (los declarados son del 2026-12-17). Después de
+pegar, los contratos de las dos personas por honorarios que entran a planilla se generan desde el pase. (3) Que el contador
 o el abogado lea la cláusula TERCERA antes de la primera firma: vale para todo contrato «nuevo» cuyo inicio es posterior al primer día
 de la persona, no solo para el pase. (4) La fecha de la novedad es el día en que se fusione. (5) El vínculo sigue siendo un solo valor
 sin fecha: si después del pase se revierte el pago de un periodo anterior, ese periodo se recalcula con el vínculo de hoy.
