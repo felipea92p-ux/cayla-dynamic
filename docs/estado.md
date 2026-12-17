@@ -6,6 +6,14 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
+## 2026-12-17 — La escala 2027 parte de S/ 1,300 · migración 0634 · SIN PEGAR (se pega desde el 01/01/2027)
+
+Decidido por Felipe: desde el 2027-01-01 colibrí **1,300** · cayla **1,315** · support **1,330**; practicantes que cobran 1,230 o
+más pasan a 1,300; aurora, oráculo, archicayla y honorarios sin cambio. No toca la RMV (1,230) ni la asignación familiar (123):
+falta el decreto del segundo tramo. La migración se niega antes del 01/01/2027. **Pasos, en orden:** en enero, pegar la 0634
+antes de calcular la planilla y recién entonces fusionar su PR (lleva los montos nuevos de `rangos.ts`). Pendiente a mano:
+el sueldo por defecto de practicantes en `/admin/parametros` (sigue en 1,230). Ensayada en local con personas inventadas.
+
 ## 2026-12-02 — El terminal se recupera solo si se borran los datos del navegador · sin SQL · rama `claude/terminal-copia-cerrada-74d86a`
 
 **Qué pasó.** En la Mac de Trujillo se borraron los datos de Chrome con el terminal abierto (~15:23). Chrome cerró la conexión a

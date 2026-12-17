@@ -167,13 +167,13 @@ select is(
 select is(
   (select column_default from information_schema.columns
     where table_schema = 'public' and table_name = 'personas' and column_name = 'sueldo_base_legal'),
-  '1230.00',
-  'quien se cree desde hoy sin fijar su base nace en la RMV nueva y no por debajo de ella');
+  '1300.00',
+  'quien se cree sin fijar su base nace en el mínimo de la escala 2027 (0634) y no por debajo de la RMV');
 
 select is(
   (select array_agg(c.salario_declarado order by c.orden) from categorias_laborales c),
-  array[1230, 1245, 1260, 1360, 1440, 1500]::numeric(10,2)[],
-  'la Política publica la escala nueva: colibrí 1,230 · cayla 1,245 · support 1,260 (sin cambio) y las tres de arriba iguales');
+  array[1300, 1315, 1330, 1360, 1440, 1500]::numeric(10,2)[],
+  'la Política publica la escala 2027 (0634): colibrí 1,300 · cayla 1,315 · support 1,330 y las tres de arriba iguales');
 
 select is(
   (select nombre from migraciones_aplicadas where numero = 501),
