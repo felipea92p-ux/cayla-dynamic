@@ -539,6 +539,61 @@ describe("período de prueba", () => {
   });
 });
 
+// La SEGUNDA de un contrato de atención a la clienta avisa «el plazo no excede el periodo de prueba» cuando el
+// contrato termina antes que la prueba. Tiene que medirla desde el MISMO día que la TERCERA. El 2026-12-17 no lo
+// hacía: a quien pasó de honorarios a planilla el 01/01/2027 con un contrato hasta el 31/03, la TERCERA le decía
+// que la prueba terminaba el 03/02 (contada desde su ingreso) y la SEGUNDA, contándola desde el 01/01, que el
+// contrato no la excedía. Las dos cláusulas en el mismo papel, diciendo lo contrario.
+describe("el aviso de la SEGUNDA mide la prueba igual que la TERCERA", () => {
+  const AVISO = "no excede el periodo de prueba";
+  const atencion = { tipo: "nuevo" as const, cargo: "Atención al cliente" };
+
+  it("a quien entra con el contrato, tres meses justos no exceden la prueba", () => {
+    const html = construirContrato(
+      datos({ ...atencion, fechaIngresoOriginal: "2027-01-01", fechaInicio: "2027-01-01", fechaFin: "2027-03-31" }),
+    );
+    expect(html).toContain(AVISO);
+  });
+
+  it("a quien ya trabajaba, la prueba corre desde su ingreso: si el contrato pasa de ahí, no hay aviso", () => {
+    const html = construirContrato(
+      datos({ ...atencion, fechaIngresoOriginal: "2026-11-03", fechaInicio: "2027-01-01", fechaFin: "2027-03-31" }),
+    );
+    expect(html).toContain("culmina el 3 de febrero de 2027");
+    expect(html).not.toContain(AVISO);
+  });
+
+  it("el mismo caso con otro cargo: el que trae tildes también es de atención", () => {
+    const html = construirContrato(
+      datos({
+        ...atencion,
+        cargo: "Almacén y atención al cliente",
+        fechaIngresoOriginal: "2026-12-03",
+        fechaInicio: "2027-01-01",
+        fechaFin: "2027-03-31",
+      }),
+    );
+    expect(html).toContain("culmina el 3 de marzo de 2027");
+    expect(html).not.toContain(AVISO);
+  });
+
+  it("y si el contrato termina ANTES de que acabe la prueba contada desde el ingreso, el aviso sí va", () => {
+    const html = construirContrato(
+      datos({ ...atencion, fechaIngresoOriginal: "2026-12-03", fechaInicio: "2027-01-01", fechaFin: "2027-02-28" }),
+    );
+    expect(html).toContain("culmina el 3 de marzo de 2027");
+    expect(html).toContain(AVISO);
+  });
+
+  it("si la prueba ya pasó cuando empieza el contrato, no se avisa de una prueba que no existe", () => {
+    const html = construirContrato(
+      datos({ ...atencion, fechaIngresoOriginal: "2026-06-01", fechaInicio: "2026-12-01", fechaFin: "2027-02-28" }),
+    );
+    expect(html).toContain("No aplica período de prueba");
+    expect(html).not.toContain(AVISO);
+  });
+});
+
 describe("finDelPeriodoDePrueba", () => {
   it("suma tres meses de calendario, no noventa días", () => {
     expect(finDelPeriodoDePrueba("2026-01-15")).toBe("2026-04-15");
