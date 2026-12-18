@@ -203,7 +203,36 @@ export interface DatosContrato {
 
   /** Solo en una renovación que se prepara desde el contrato que vence: se cita en la cláusula SEGUNDA. */
   contratoAnterior?: { fecha: string; vence: string } | null;
+
+  /**
+   * La variante «jornada de 37 horas» (2026-12). Ausente o `null` = el contrato
+   * de siempre, palabra por palabra. Presente = las cláusulas QUINTA, SEXTA y
+   * SÉPTIMA se sustituyen por las `clausulasJornada37` (ver ahí), con la
+   * remuneración que trae `remuneracionMensual` — el monto sale del dato que
+   * se eligió en el formulario, nunca de un número escrito en este archivo.
+   * Solo la leen el contrato de trabajo a plazo fijo y el indefinido: un
+   * adendum y un convenio no tienen estas cláusulas.
+   */
+  jornada37?: Jornada37 | null;
 }
+
+/** Cómo se reparten las 37 horas: 6 × 6 h 10 min, 5 × 7 h 24 min, o cualquiera de las dos según la semana. */
+export type DistribucionJornada37 = "seis" | "cinco" | "seis_o_cinco";
+
+export interface Jornada37 {
+  distribucion: DistribucionJornada37;
+  /** ISO. Desde cuándo rigen la remuneración y la renuncia a la movilidad y la educación; los días anteriores del contrato se pagan como antes. */
+  rigeDesde: string;
+}
+
+export const HORAS_SEMANALES_JORNADA_37 = 37;
+
+/** Lo que se ofrece en el selector del formulario. El texto largo del papel vive en `clausulasJornada37`. */
+export const DISTRIBUCIONES_JORNADA_37: { valor: DistribucionJornada37; etiqueta: string }[] = [
+  { valor: "seis", etiqueta: "6 días de 6 h 10 min" },
+  { valor: "cinco", etiqueta: "5 días de 7 h 24 min" },
+  { valor: "seis_o_cinco", etiqueta: "6 o 5 días, según la semana" },
+];
 
 /**
  * Activos principales conocidos por sede, como PUNTO DE PARTIDA editable en
@@ -716,6 +745,146 @@ function clausulaBeneficios(d: DatosContrato): string {
     presente contrato constituye una liberalidad: LA EMPRESA decide si lo otorga, en qué condiciones y por cuánto
     tiempo, y puede modificarlo o retirarlo en cualquier momento. Su entrega, aun repetida, no genera derecho adquirido
     ni integra la remuneración, salvo que la ley disponga lo contrario.</p>`;
+}
+
+// ── LA VARIANTE «JORNADA DE 37 HORAS» ─────────────────────────────────────────
+//
+// Las once cláusulas que las colaboradoras de la renovación de 2027 firman EN
+// LUGAR de la jornada (QUINTA), la remuneración (SEXTA) y los beneficios
+// (SÉPTIMA) del contrato de siempre. Las redactó Felipe; acá solo se
+// adaptaron tres cosas y se dice cuáles para que quien las revise las vea:
+//   · «la trabajadora» → el término definido del contrato (LA COLABORADORA /
+//     EL COLABORADOR) y «CAYLA» → LA EMPRESA, que es como el resto del
+//     documento se llama a las partes.
+//   · Los dos corchetes de la cláusula de jornada se resuelven: el primero
+//     con el selector del formulario; el segundo («días, hora de entrada y de
+//     salida») con una frase que dice QUIÉN y POR QUÉ MEDIO fija el horario,
+//     porque el horario no es fijo, se coordina cada semana. Esa frase es la
+//     única redacción nueva.
+//   · Los dos montos con fecha («Desde el 1 de enero de 2027», los días
+//     anteriores) salen de `rigeDesde`, no de un literal.
+//
+// NUMERACIÓN. El contrato cita sus cláusulas por número (el Anexo II remite a
+// «la Cláusula Décima Primera»), así que la variante NO agrega ni quita
+// cláusulas: las once viven adentro de QUINTA, SEXTA y SÉPTIMA como 5.1 … 7.2,
+// agrupadas por tema. Los epígrafes son los de Felipe, tal cual.
+//
+// MOVILIDAD Y EDUCACIÓN. El contrato normal NO las nombra (decisión de Felipe:
+// la 0252 dejó de detallar los beneficios no computables). Esta variante sí,
+// y solo en 6.2, porque ahí lo que se firma es una renuncia expresa y
+// voluntaria, y una renuncia tiene que estar por escrito para valer.
+//
+// Sin revisión de un abogado ni del contador, como el resto de este archivo.
+
+/** «seis (6) días de seis horas y diez minutos (6 h 10 min)» — 6 × 6 h 10 min = 37 h exactas. */
+const SEIS_DIAS_37 = "seis (6) días de seis horas y diez minutos (6 h 10 min)";
+/** «cinco (5) días de siete horas y veinticuatro minutos (7 h 24 min)» — 5 × 7 h 24 min = 37 h exactas. */
+const CINCO_DIAS_37 = "cinco (5) días de siete horas y veinticuatro minutos (7 h 24 min)";
+
+function repartoJornada37(distribucion: DistribucionJornada37): string {
+  if (distribucion === "seis") return SEIS_DIAS_37;
+  if (distribucion === "cinco") return CINCO_DIAS_37;
+  return `${SEIS_DIAS_37} o ${CINCO_DIAS_37}, según la semana que comunique LA EMPRESA`;
+}
+
+/**
+ * Desde cuándo rige la variante cuando nadie lo elige: el primer día de mes en
+ * o después del inicio del contrato. Un contrato que empieza el 29 de diciembre
+ * rige desde el 1 de enero (los tres días de diciembre se pagan como antes), y
+ * uno que empieza un día 1 rige desde ese mismo día. Es un valor de partida
+ * visible y editable en el formulario, no una regla del contrato.
+ */
+export function fechaDeRegimen37PorDefecto(fechaInicio: string): string {
+  const [y, m, d] = fechaInicio.split("-").map(Number);
+  if (d === 1) return fechaInicio;
+  const siguiente = m === 12 ? { y: y + 1, m: 1 } : { y, m: m + 1 };
+  return `${siguiente.y}-${String(siguiente.m).padStart(2, "0")}-01`;
+}
+
+/**
+ * Lo que la pantalla le dice a quien eligió una remuneración para la jornada de
+ * 37 horas que no se puede imprimir; `null` si está bien. Misma comprobación
+ * que la cláusula 6.1 promete por escrito («nunca será menor que la
+ * remuneración mínima vital vigente»), contra la RMV que ya lee el generador.
+ * Sin RMV publicada NO se deja pasar: no se puede cumplir lo que no se puede
+ * comprobar.
+ */
+export function problemaConLaRemuneracion37(monto: number | null, rmv: number | null): string | null {
+  if (monto === null || !Number.isFinite(monto) || monto <= 0) {
+    return "Escribe el monto mensual de la jornada de 37 horas.";
+  }
+  if (rmv === null) {
+    return "No hay remuneración mínima vital publicada en el sistema: sin ella no se puede comprobar el monto. Publícala antes de generar el contrato.";
+  }
+  if (monto < rmv) {
+    return `El monto (S/ ${monto.toFixed(2)}) está por debajo de la remuneración mínima vital vigente (S/ ${rmv.toFixed(2)}).`;
+  }
+  return null;
+}
+
+/** «Los días 29, 30 y 31 de diciembre de 2026 se pagan…» — los días del contrato que quedan antes de que rija la variante. */
+function diasConLasCondicionesAnteriores(inicio: string, rigeDesde: string): string {
+  const ultimo = sumarDias(rigeDesde, -1);
+  if (inicio > ultimo) return "";
+  if (inicio === ultimo) return `El día ${formatearFecha(ultimo)} se paga con las condiciones anteriores.`;
+  const mismoMes = inicio.slice(0, 7) === ultimo.slice(0, 7);
+  const dias = Number(ultimo.slice(8, 10)) - Number(inicio.slice(8, 10)) + 1;
+  if (mismoMes && dias <= 10) {
+    const lista = Array.from({ length: dias }, (_, i) => String(Number(inicio.slice(8, 10)) + i));
+    const todos = `${lista.slice(0, -1).join(", ")} y ${lista[lista.length - 1]}`;
+    return `Los días ${todos} ${formatearFecha(ultimo).replace(/^\d+ /, "")} se pagan con las condiciones anteriores.`;
+  }
+  return `Los días del ${formatearFecha(inicio)} al ${formatearFecha(ultimo)} se pagan con las condiciones anteriores.`;
+}
+
+function clausulasJornada37(d: DatosContrato, j: Jornada37): string {
+  const c = etiquetaColaborador(d);
+  const desde = formatearFecha(j.rigeDesde);
+  const anteriores = diasConLasCondicionesAnteriores(d.fechaInicio, j.rigeDesde);
+  const monto = `S/ ${soles(d.remuneracionMensual)} (${numeroALetras(d.remuneracionMensual)} soles)`;
+  return `
+    <h3>QUINTA. JORNADA LABORAL, HORARIOS Y REGISTRO DE ASISTENCIA</h3>
+    <p><strong>5.1 Jornada.</strong> ${c} cumple una jornada de treinta y siete (37) horas semanales,
+    repartidas en ${repartoJornada37(j.distribucion)}. El horario semanal —los días de trabajo y la hora de entrada y
+    de salida de cada uno— lo comunica LA EMPRESA a ${c} por escrito, a través del cuadro de turnos que LA EMPRESA
+    publica en su sistema de gestión del personal o por otro medio escrito, con anticipación razonable, y siempre
+    respetando las treinta y siete (37) horas semanales y la distribución pactada en esta cláusula. El refrigerio,
+    cuando corresponde, no es menor de 45 minutos y no cuenta como jornada.</p>
+    <p><strong>5.2 Horas adicionales.</strong> ${c} no realiza trabajo en sobretiempo: ingresa y se retira a las horas
+    fijadas en su horario. Solo ante una necesidad excepcional, con autorización escrita previa de LA EMPRESA y
+    aceptación voluntaria de ${c}, puede exceder su jornada; ese tiempo se paga con los recargos de ley o se
+    compensa con descanso por acuerdo escrito.</p>
+    <p><strong>5.3 Día adicional y cambio de día.</strong> ${c} no labora en días que no figuran en su horario. Las
+    partes pueden acordar por escrito, antes, cambiar un día por otro de la misma semana, sin pago adicional y sin
+    superar las 37 horas. Si trabaja en un feriado o en su descanso semanal y no recibe otro descanso a cambio, se le
+    paga ese trabajo con una sobretasa del 100 %, además del descanso remunerado. Cualquier otro trabajo fuera de su
+    horario, sin cambio acordado, se paga como horas adicionales.</p>
+    <p><strong>5.4 Permisos.</strong> ${c} los pide por escrito. Antes del permiso, ambas partes acuerdan por escrito si
+    las horas se descuentan o se recuperan, y cuándo. Las horas recuperadas no son sobretiempo.</p>
+    <p><strong>5.5 Registro.</strong> ${c} registra su entrada y salida, y recibe cada mes el detalle de sus horas
+    adicionales.</p>
+
+    <h3>SEXTA. REMUNERACIÓN</h3>
+    <p><strong>6.1 Remuneración.</strong> Desde el ${desde}, ${c} recibe ${monto} brutos al mes por la jornada
+    indicada. Este monto nunca será menor que la remuneración mínima vital vigente.</p>
+    <p><strong>6.2 Sin movilidad, educación ni otros incentivos.</strong> Desde el ${desde}, LA EMPRESA no paga a
+    ${c} asignación de movilidad, incentivo de educación ni ningún otro incentivo o asignación no computable, sea por
+    día, mensual o por otro periodo. Ambas partes lo acuerdan de forma expresa y voluntaria, porque para la jornada de
+    treinta y siete (37) horas el pago se fija en la remuneración indicada, y deja de regir todo pacto o práctica
+    anterior sobre esos conceptos. Quedan a salvo los beneficios que la ley obliga a pagar, la asignación familiar
+    según este contrato, las liberalidades ocasionales y los derechos generados antes de esa fecha.</p>
+    <p><strong>6.3 Horas no trabajadas.</strong> Las inasistencias, tardanzas, salidas anticipadas y permisos se
+    descuentan en proporción al tiempo no trabajado. No se descuentan las vacaciones, los feriados, los descansos
+    médicos que por ley paga el empleador, las licencias con goce, las horas que LA EMPRESA deje de programar ni las
+    horas recuperadas según la cláusula de permisos.</p>
+    <p><strong>6.4 Vigencia.</strong> Estas condiciones rigen desde el ${desde}.${anteriores ? ` ${anteriores}` : ""}</p>
+
+    <h3>SÉPTIMA. BENEFICIOS LABORALES</h3>
+    <p><strong>7.1 Lo que se mantiene.</strong> ${c} conserva los beneficios legales del régimen de la pequeña empresa
+    y el pago de las horas adicionales según este contrato. LA EMPRESA le otorga además, de forma voluntaria, la
+    asignación familiar cuando corresponde, en las mismas condiciones que al resto del personal.</p>
+    <p><strong>7.2 Liberalidades.</strong> LA EMPRESA puede entregar bonos o atenciones ocasionales por liberalidad. No
+    forman parte de la remuneración, no son exigibles y entregarlos una vez no obliga a repetirlos.</p>`;
 }
 
 /**
@@ -1533,9 +1702,13 @@ export function construirContrato(datosSinEscapar: DatosContrato): string {
     <p>Las funciones específicas se encuentran detalladas en el ANEXO I — Funciones del Cargo, el cual forma parte
     integrante del presente contrato.</p>
 
-    ${clausulaJornada(d)}
+    ${
+      d.jornada37
+        ? clausulasJornada37(d, d.jornada37)
+        : `${clausulaJornada(d)}
     ${clausulaRemuneracion(d)}
-    ${clausulaBeneficios(d)}
+    ${clausulaBeneficios(d)}`
+    }
 
     ${clausulasConductaEImagen(d)}
 

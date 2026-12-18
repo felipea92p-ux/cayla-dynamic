@@ -115,6 +115,16 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-18-contrato-de-37-horas",
+    fecha: "2026-12-18",
+    titulo: "Contratos: jornada de 37 horas",
+    queMejoro:
+      "En Contratos, en el paso de vigencia, hay una casilla «Jornada de 37 horas». Al marcarla eliges cómo se reparten las horas, " +
+      "el monto mensual y desde qué fecha rige, y el contrato sale con las cláusulas de esa jornada. " +
+      "El horario de cada semana no se escribe en el contrato: lo comunica la empresa por escrito.",
+    audiencia: "do",
+  },
+  {
     id: "2026-12-18-el-dashboard-solo-avisa-lo-que-falta-decidir",
     fecha: "2026-12-18",
     titulo: "El dashboard solo avisa los contratos sin decidir",
