@@ -12,21 +12,34 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 por S/ 1,300 brutos al mes**, sin movilidad, sin incentivo de educación, sin otros incentivos y sin sobretiempo salvo autorización escrita
 previa. Lo no trabajado sin justificar se descuenta (≈ S/ 50 por un día de 6 h 10 min); vacaciones, feriados, descanso médico, licencias
 pagadas y horas que CAYLA no programó no se descuentan. Los nombres no se guardan aquí (datos personales); el contrato va aparte.
+**Rige desde el 1 de enero de 2027**: el periodo 29-dic → 28-ene se calcula entero con el pacto (ver «Lo que Felipe tiene que hacer», paso 6).
 
 **Qué se construyó.**
 - **0641** — `jornadas_pactadas` (horas por semana + «rige desde» + motivo + quién), `fn_set_jornada_pactada` (la única puerta: DO/admin, con
-  rastro en `correcciones_auditoria`, y se niega sobre un periodo ya pagado) y las dos funciones internas que leen el horario
-  (`fn_horas_programadas_dia`, `fn_jornada_pactada_en`). No toca ninguna función de planilla.
+  rastro en `correcciones_auditoria`; se niega sobre un periodo ya pagado —por periodo o por GRUPO— y a quien no sea `planilla`), las funciones
+  internas que leen el horario (`fn_horas_programadas_dia`, `fn_jornada_pactada_en`) y **`horas_autorizadas` + `fn_autorizar_horas`**: las horas
+  que DO acuerda por escrito fuera del horario (recuperar una hora que faltó, o un día adicional; tope 48 h en la semana). No toca planilla.
 - **0642** — reescribe `fn_planilla_calcular_nucleo` y `fn_feriado_devengado_nucleo`. Con pacto, el sueldo se divide entre **todas las
-  horas que Turnos le programó en el periodo** (no entre 6.5 × días) y cada día paga lo MENOR entre lo marcado y lo programado; lo marcado
-  de más se informa en `horas_sobre_tope` y DO decide. Sin pacto, o sin horario cargado, todo es idéntico a la 0627 (lo comprueba la 526).
-- **Pantallas** — en *Disponibilidad* cada tarjeta muestra la jornada pactada con «Pactarla / Cambiar» (solo DO); *Planilla* avisa
-  (`jornada_pactada_sin_horario`, `jornada_pactada_no_cuadra`) cuando no hay horario o el cargado no suma lo pactado.
+  horas que Turnos le programó en el periodo** (no entre 6.5 × días) y cada día paga lo MENOR entre lo marcado y lo programado; las horas
+  autorizadas cuentan como programadas ese día y se pagan a su hora. Vacaciones, descanso médico y licencias valen lo que le tocaba ESE día
+  × su hora, y un feriado dentro de ellas se paga una sola vez. Quien cesa a mitad de periodo conserva el divisor del periodo entero.
+  Sin pacto, o sin horario cargado, todo es idéntico a la 0627.
+- **Pantallas** — en *Disponibilidad*, la tarjeta de quien tiene pacto lleva la etiqueta «Jornada pactada 37 h», con «Pactarla / Cambiar» y
+  **«Autorizar horas»** (solo DO); *Planilla* avisa (`jornada_pactada_sin_horario`, `jornada_pactada_no_cuadra`) cuando no hay horario o el
+  cargado no suma lo pactado.
+
+**Revisión independiente (2026-12-18).** Cuatro agentes sin contexto atacaron las dos migraciones contra una base desechable. Encontraron **ocho
+fallos reales de plata y cuatro de guardianes**, todos corregidos y con prueba: el cese a mitad de periodo cobraba 1,300 (se medían 700 de más);
+vacaciones al promedio de lo marcado (un día parcial arrastraba todo); feriado dentro de vacaciones o descanso médico pagado dos veces (1,350);
+horario cargado tarde o con huecos pagaba 1,300 por 19 días; vacaciones contadas con una cascada distinta a la del divisor; una salida vacía
+(`"s":""`) tiraba la planilla de TODOS; el candado de «periodo pagado» ignoraba el pago por grupo; la preselección aceptaba pacto. Y se comprobó
+que **quien no tiene pacto cobra igual, campo por campo**: 87 personas inventadas, 579 salidas (núcleo, feriado, provisiones, costos, simulación,
+liquidaciones), cero diferencias más allá de las claves nuevas del JSON.
 
 **Cifras medidas (Postgres desechable, periodo de 31 días, 6 días × 6 h 10 min).** Cumple todo: 1,300.00 · falta un día: 1,250.00 ·
-30 min tarde: 1,295.97 · una semana de vacaciones: 1,300.00 · feriado no trabajado: sueldo 1,250 + feriado 50 = 1,300 · feriado trabajado:
-1,300 + 100.03. Quien no tiene pacto: 1,034.97, centavo por centavo igual que antes. pgTAP 525 (29) y 526 (25) en verde; la suite completa
-local no cambia respecto al control (122, 290 y 487 no corren en esta base; 386 falla igual sin el cambio).
+30 min tarde: 1,295.97 · una semana de vacaciones: 1,300.00 (con feriado dentro también) · feriado no trabajado: sueldo 1,250 + feriado 50 = 1,300 ·
+feriado trabajado: 1,300 + 100.03 · cesa a mitad del periodo: 8 días × 50 = 400 · recupera con autorización lo que faltó: 1,300. Quien no tiene
+pacto: 1,034.97, centavo por centavo igual que antes. pgTAP 525 (50) y 526 (32) en verde; la suite completa local no cambia respecto al control.
 
 **Lo que Felipe tiene que hacer, en este orden.**
 1. Antes del cierre de enero: pegar 0641 y 0642 (`./scripts/dame-el-sql.sh 641` y `642`; **antes de fusionar**, y re-pedir a producción el md5
@@ -35,12 +48,21 @@ local no cambia respecto al control (122, 290 y 487 no corren en esta base; 386 
 3. Cargar su horario de enero para que sume **37 h por semana**: hoy suman 39, 38.75 y 48. Si no suma, la planilla lo avisa pero cobra con el número equivocado.
 4. Quitar movilidad (`cobra_movilidad`) y cerrar la asignación de educación de las tres, también tras diciembre.
 5. NO usar el generador de contratos para ellas: imprime 48 h. Las cláusulas de 37 h están redactadas aparte.
+6. **Los 3 días de diciembre.** El periodo 29-dic → 28-ene lo rige el pacto entero, así que 29, 30 y 31 de diciembre ya no llevan movilidad ni
+   educación. La cláusula 11 del contrato dice que esos tres días se pagan con las condiciones anteriores: DO los paga a mano con un bono en el
+   cierre de enero (movilidad y educación de esos tres días).
+7. Horas recuperadas o día extra: se autorizan **antes**, desde Disponibilidad → «Autorizar horas». Sin eso, lo que marque fuera de su horario se informa y no se paga.
 
-**Límite que se aceptó.** Un día trabajado que NO estaba programado no se paga solo en el pago base: se informa y recibe únicamente el recargo
-legal automático (descanso semanal o feriado). Si DO lo autorizó por escrito, agrega esas horas con un bono.
+**Límites que se aceptaron, por escrito.**
+- Un día trabajado que NO estaba programado no se paga solo en el pago base: se informa, y recibe únicamente el recargo legal automático
+  (descanso semanal o feriado) a su hora. Si DO lo autorizó antes, se paga completo.
+- **Pendiente antes de la gratificación de julio de 2027:** `fn_provisiones` (pantalla Provisiones) y `fn_grati_cts_periodo` (la propuesta de julio
+  y diciembre) no leen el pacto por completo: proponen unos S/ 122 menos de gratificación por semestre que lo que provisiona la planilla.
+  La planilla de cada mes sí es correcta; es la propuesta semestral la que hay que corregir antes de pagarla.
+- Redondeo: las marcas guardan 2 decimales; con horarios que redondean hacia abajo puede faltar hasta S/ 0.72 al mes. Con 6 h 10 min × 6 da 1,300.00 exacto.
+- Quien no tiene horario cargado al empezar el periodo (o solo turnos sueltos) se paga como siempre y la fila lo dice.
 
-**Sin ver todavía.** Las pantallas pasaron typecheck, lint y vitest, pero no se han mirado en el navegador con datos de ejemplo: falta ese paso
-antes de subir. La boleta no cambió: sigue diciendo «6.5 h» en su pie.
+**Sin ver todavía.** La boleta no cambió: sigue diciendo «6.5 h» en su pie.
 
 ---
 

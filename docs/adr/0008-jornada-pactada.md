@@ -1,6 +1,6 @@
 # ADR 0008 — La jornada pactada: un sueldo fijo por las horas que le tocaban
 
-**Fecha:** 2026-12-18. **Estado:** construido en local, sin pegar ni subir. **Decide:** Felipe (37 h por S/ 1,300).
+**Fecha:** 2026-12-18. **Estado:** construido en local y revisado por cuatro agentes independientes, sin pegar ni subir. **Decide:** Felipe (37 h por S/ 1,300).
 
 ## El problema
 
@@ -18,6 +18,13 @@ una jornada de 37 h ese divisor las dejaba cobrando menos de lo acordado aunque 
 - **El feriado** acredita lo que le tocaba ese día × su hora; si cae en un día que no le tocaba, no suma nada.
 - **Sin pacto, o con pacto pero sin horario cargado, el cálculo es idéntico al anterior**, y la fila lo marca.
 
+- **Con pacto, lo que le tocaba ESE día vale lo mismo en todo**: el divisor, el tope del día, las vacaciones, el descanso médico, las licencias
+  y el feriado salen de `fn_horas_programadas_dia`. La revisión independiente midió que usar dos cascadas distintas pagaba ±S/ 50 por día.
+- **El pacto exige horario**: sin ningún horario vigente al empezar el periodo no hay divisor fiable y se paga como siempre. Después del
+  cese (que cierra el horario) o en un hueco, rige el último horario que hubo, para no encoger el divisor y pagar el sueldo entero.
+- **Un tipo de contratación nuevo («planilla 37 h») se descartó** (Felipe lo propuso; se le explicó): la tabla `jornadas_pactadas` ya limita
+  el cálculo a esas personas, y un tipo nuevo obligaría a tocar pestañas de planilla, cierre y contratos.
+
 ## Lo que se descartó, y lo que cuesta
 
 | Alternativa | Por qué no |
@@ -34,7 +41,10 @@ una jornada de 37 h ese divisor las dejaba cobrando menos de lo acordado aunque 
 - El horario cargado no suma lo pactado (hoy suman 39, 38.75 y 48 en vez de 37): el sueldo se divide entre el número equivocado. La
   planilla lo avisa (`jornada_pactada_no_cuadra`) pero no lo corrige.
 - Cambia `esperadoDelDia` en TypeScript y no `fn_horas_programadas_dia` en SQL: los dos tienen que decir lo mismo (la 525 compara casos).
-- Alguien trabaja un día que no estaba programado y espera que se le pague: solo recibe el recargo legal automático; las horas las agrega DO.
+- Alguien trabaja un día que no estaba programado y espera que se le pague: solo recibe el recargo legal automático; la hora base la paga
+  DO si la autorizó ANTES con `fn_autorizar_horas` (recuperación o día adicional, tope 48 h semanales).
+- Alguien necesita un trato distinto al de la `planilla` (preselección, practicante, honorarios, sueldo fijo): no reciben pacto, a propósito.
+- Se paga la gratificación de julio de 2027 con la propuesta de `fn_grati_cts_periodo`: todavía no lee el pacto (unos S/ 122 menos por semestre).
 
 ## Cómo se revierte
 
