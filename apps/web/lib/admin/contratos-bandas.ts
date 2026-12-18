@@ -58,3 +58,37 @@ export function racimoDeVencimientos(fechas: readonly (string | null)[], minimo 
   const mejor = [...m.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0];
   return mejor && mejor[1] >= minimo ? { fecha: mejor[0], cuantos: mejor[1] } : null;
 }
+
+/**
+ * Lo que vence, visto desde el dashboard: ¿falta decidir algo, o ya se decidió? (Felipe, 2026-12-18)
+ *
+ * La tarjeta «Contratos a plazo fijo» leía solo la fecha de fin (0144) y no sabía de «No continúa» ni de las
+ * renovaciones ya preparadas: el 31 de diciembre sonaban 17 alarmas cuando siete ya no seguían y varias ya
+ * tenían su contrato nuevo. Un aviso que suena por lo ya resuelto se aprende a ignorar.
+ *
+ *   · «no_continua»: DO decidió «No renovar» ESA fecha de fin (0633: la decisión es por persona y vencimiento).
+ *   · «renueva»: ya existe un contrato vivo que empieza después del vencimiento. Mientras esté en esta tarjeta le
+ *     falta la FIRMA: firmarlo mueve `fecha_fin_contrato` (0430) y la persona sale de la consulta. Por eso no es
+ *     alarma pero tampoco «todo bien»: se cuenta aparte, como trabajo pendiente.
+ *   · «Renovar» decidido SIN contrato que siga (el borrador no se pudo preparar, o se anuló) sigue «por_decidir»:
+ *     la decisión sola no evita el art. 77; hace falta el contrato. Revisión adversarial del 2026-12-18.
+ *   · Pasada la fecha con la persona todavía de alta vuelve a «por_decidir», decida lo que se haya decidido:
+ *     el art. 77 corre solo (mismo criterio que `bandaDe`).
+ */
+export type Continuidad = "por_decidir" | "renueva" | "no_continua";
+
+export function continuidadDe(
+  c: { persona_id: string; fecha_fin_contrato: string; dias_restantes: number },
+  datos: {
+    /** «persona|vence» → decisión de `renovaciones_decision`. */
+    decisiones: ReadonlyMap<string, "renovar" | "no_renovar">;
+    /** Contratos vivos (sin anular) que todavía no empezaron. */
+    siguientes: readonly { persona_id: string; fecha_inicio: string }[];
+  },
+): Continuidad {
+  if (c.dias_restantes < 0) return "por_decidir";
+  const decision = datos.decisiones.get(`${c.persona_id}|${c.fecha_fin_contrato}`);
+  if (decision === "no_renovar") return "no_continua";
+  const sigue = datos.siguientes.some((s) => s.persona_id === c.persona_id && s.fecha_inicio > c.fecha_fin_contrato);
+  return sigue ? "renueva" : "por_decidir";
+}
