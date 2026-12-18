@@ -115,6 +115,16 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-18-el-dashboard-solo-avisa-lo-que-falta-decidir",
+    fecha: "2026-12-18",
+    titulo: "El dashboard solo avisa los contratos sin decidir",
+    queMejoro:
+      "En el Dashboard, «Contratos a plazo fijo» ya no muestra en la lista a quien marcaste «No continúa» ni a quien " +
+      "ya tiene su contrato nuevo preparado. Los cuenta en una línea: «Ya decidido: tantos renuevan · tantos no continúan».\n\n" +
+      "Quien renueva sigue contado como firma pendiente hasta que firme. Si una fecha pasa y la persona sigue activa, vuelve a aparecer.",
+    audiencia: "do",
+  },
+  {
     id: "2026-12-17-de-honorarios-a-planilla-con-fecha",
     fecha: "2026-12-17",
     titulo: "De honorarios a planilla, con fecha y en un solo paso",

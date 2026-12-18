@@ -54,6 +54,7 @@ import { usePendientesBandeja } from "./use-pendientes-bandeja";
 import { useCasosResumen } from "./use-casos-resumen";
 import { useRefrescoLento } from "./use-refresco-lento";
 import { useAlDia } from "@/lib/tiempo-real";
+import { continuidadDe, type Continuidad } from "@/lib/admin/contratos-bandas";
 
 // Con el vidrio: pocas palabras, y «3 en pausa» no se parte en dos renglones. Apagado, todo sigue diciendo lo de hoy.
 const CON_VIDRIO = interruptoresVidrio().panel;
@@ -430,7 +431,13 @@ export default function DashboardPage() {
   const [error, setError] = useState<string | null>(null);
   const [discTard, setDiscTard] = useState<TardRow[]>([]);
   const [discFaltas, setDiscFaltas] = useState<FaltaRow[]>([]);
-  const [contratos, setContratos] = useState<ContratoRow[]>([]);
+  const [contratosTodos, setContratosTodos] = useState<ContratoRow[]>([]);
+  // Lo ya decidido de cada vencimiento (0633) y los contratos que empiezan después: con esto la tarjeta separa
+  // lo que falta decidir de lo que ya está resuelto (`continuidadDe`).
+  const [contratosDecididos, setContratosDecididos] = useState<{
+    decisiones: ReadonlyMap<string, "renovar" | "no_renovar">;
+    siguientes: { persona_id: string; fecha_inicio: string }[];
+  }>({ decisiones: new Map(), siguientes: [] });
   // El semáforo de "Contratos a plazo fijo" no contestó. Igual que
   // `discNoRespondio` de Disciplina: el artículo 77 convierte un contrato en
   // indefinido con solo que la persona siga trabajando después de la fecha, y
@@ -584,12 +591,34 @@ export default function DashboardPage() {
       // Y el que se pasa no se pasa a medias: el artículo 77 del D.S. 003-97-TR
       // convierte el contrato en indefinido SOLO, sin que nadie lo decida, por
       // el hecho de que la persona siga trabajando después de la fecha.
-      const { data, error } = await sb.rpc("fn_contratos_por_vencer", { p_dias: 90 });
+      const [{ data, error }, dec, sig] = await Promise.all([
+        sb.rpc("fn_contratos_por_vencer", { p_dias: 90 }),
+        sb.from("renovaciones_decision").select("persona_id, vence, decision").not("decision", "is", null),
+        sb.from("contratos_generados").select("persona_id, fecha_inicio").is("anulado_at", null).gt("fecha_inicio", hoyLima()),
+      ]);
       setContratosNoRespondio(Boolean(error));
-      setContratos(Array.isArray(data) ? (data as ContratoRow[]) : []);
+      setContratosTodos(Array.isArray(data) ? (data as ContratoRow[]) : []);
+      // Si estas dos no contestan, todo queda «por decidir»: la tarjeta grita de más, nunca calla de más.
+      const filasDec = (dec.data ?? []) as { persona_id: string; vence: string; decision: "renovar" | "no_renovar" }[];
+      setContratosDecididos({
+        decisiones: new Map(filasDec.map((d) => [`${d.persona_id}|${d.vence}`, d.decision])),
+        siguientes: (sig.data ?? []) as { persona_id: string; fecha_inicio: string }[],
+      });
     })();
   }, []);
   useRefrescoLento(cargarContratos);
+  const continuidad = useMemo(
+    () => new Map<string, Continuidad>(contratosTodos.map((c) => [c.persona_id, continuidadDe(c, contratosDecididos)])),
+    [contratosTodos, contratosDecididos],
+  );
+  // Lo que pide atención: vencidos y lo que todavía no tiene decisión (o la tiene sin contrato que la cumpla).
+  // Lo decidido se cuenta aparte, en una línea: «renueva» todavía espera su firma, «no continúa» ya no pide nada.
+  const contratos = useMemo(
+    () => contratosTodos.filter((c) => continuidad.get(c.persona_id) === "por_decidir"),
+    [contratosTodos, continuidad],
+  );
+  const contratosRenuevan = contratosTodos.filter((c) => continuidad.get(c.persona_id) === "renueva").length;
+  const contratosNoContinuan = contratosTodos.filter((c) => continuidad.get(c.persona_id) === "no_continua").length;
 
   const cargar = useCallback(async () => {
     const supabase = createAdminSupabaseClient();
@@ -1409,7 +1438,7 @@ export default function DashboardPage() {
                 <div className="grid grid-cols-3 gap-2">
                   <Cifra tamano="sm" etiqueta="Equipo que marca asistencia" valor={filas.length} />
                   <Cifra tamano="sm" etiqueta="Ausentes hoy" valor={ausentesHoy} />
-                  <Cifra tamano="sm" etiqueta="Contratos por vencer" valor={contratos.length} tono={contratos.length > 0 ? "advertencia" : undefined} />
+                  <Cifra tamano="sm" etiqueta="Contratos sin resolver" valor={contratos.length} tono={contratos.length > 0 ? "advertencia" : undefined} />
                 </div>
                 <p className="mt-3 text-xs text-taupe">Cuenta a quien marca asistencia: no incluye recibos por honorarios ni sueldo fijo.</p>
               </TarjetaInfo>
@@ -1972,7 +2001,7 @@ export default function DashboardPage() {
                 planilla y en provisiones— y desde la 0162 tampoco en el tablero de
                 Documentación. Sin esta franja, la fecha anotada en Equipo solo sirve
                 si alguien se acuerda de ir a buscarla. */}
-            {(contratosNoRespondio || contratos.length > 0) && panelVisible("contratos") && (
+            {(contratosNoRespondio || contratosTodos.length > 0) && panelVisible("contratos") && (
               <PanelColapsable {...panelProps("contratos", "Contratos a plazo fijo", "se actualiza cada 5 min")}>
               {(() => {
               // Igual que Disciplina: si la RPC no contestó, la franja NO se
@@ -1991,7 +2020,24 @@ export default function DashboardPage() {
               }
               const vencidos = contratos.filter((c) => c.ya_vencio);
               const porVencer = contratos.filter((c) => !c.ya_vencio);
-              if (!vencidos.length && !porVencer.length) return null;
+              const decididos = contratosRenuevan + contratosNoContinuan;
+              if (!vencidos.length && !porVencer.length && !decididos) return null;
+              // Lo ya decidido no es alarma: una línea, sin nombres. Quién renueva y qué le falta firmar está en Contratos.
+              const lineaDecididos = decididos > 0 && (
+                <p className="border-t border-sand/60 py-2 text-sm first:border-t-0">
+                  <span className="text-taupe">Ya decidido: </span>
+                  {contratosRenuevan > 0 && (
+                    <>
+                      {contratosRenuevan} renueva{contratosRenuevan === 1 ? "" : "n"}{" "}
+                      <span className="text-taupe">(falta su firma antes de la fecha)</span>
+                    </>
+                  )}
+                  {contratosRenuevan > 0 && contratosNoContinuan > 0 && " · "}
+                  {contratosNoContinuan > 0 && <>{contratosNoContinuan} no continúa{contratosNoContinuan === 1 ? "" : "n"}</>}
+                  <span className="text-taupe">. Las firmas se siguen en </span>
+                  <Link href="/admin/contratos" className="text-rojo-profundo hover:underline">Contratos</Link>.
+                </p>
+              );
               const enCuantos = (dias: number) =>
                 dias <= 0 ? "vence hoy" : dias === 1 ? "vence mañana" : `vence en ${dias} días`;
               // ¿Muchos caen el MISMO día? Veinte líneas seguidas con la misma fecha
@@ -2016,17 +2062,18 @@ export default function DashboardPage() {
                 <TarjetaInfo className="relative overflow-hidden pl-6 sm:pl-7">
                   {/* Rojo si alguien ya pasó su fecha (el art. 77 ya corrió);
                       ámbar si solo se acerca. */}
-                  <Franja tono={vencidos.length > 0 ? "alerta" : "advertencia"} />
+                  <Franja tono={vencidos.length > 0 ? "alerta" : porVencer.length > 0 || contratosRenuevan > 0 ? "advertencia" : "positivo"} />
                   <div className="mb-2 flex items-center justify-between gap-3 text-xs text-taupe">
                     <span>
                       {vencidos.length > 0 && <>{vencidos.length} ya venci{vencidos.length === 1 ? "ó" : "eron"}{porVencer.length > 0 ? " · " : ""}</>}
-                      {porVencer.length > 0 && <>{porVencer.length} por vencer</>}
+                      {porVencer.length > 0 && <>{porVencer.length} sin resolver</>}
+                      {!vencidos.length && !porVencer.length && (contratosRenuevan > 0 ? <>Todo decidido · faltan firmas</> : <>Nada pendiente</>)}
                     </span>
-                    <Link href="/admin/equipo" className="font-medium text-rojo-profundo hover:underline">Ver equipo →</Link>
+                    <Link href="/admin/contratos" className="font-medium text-rojo-profundo hover:underline">Ver contratos →</Link>
                   </div>
                   {hayRacimo && (
                     <BannerAviso enLinea variante="alerta" className="mb-2">
-                      <strong>{cuantos} contratos vencen el mismo día</strong> ({fechaCorta(fechaRacimo)}): {cuantos} decisiones,
+                      <strong>{cuantos} contratos vencen el mismo día sin resolver</strong> ({fechaCorta(fechaRacimo)}): {cuantos} decisiones,
                       redacciones y firmas la misma semana. Pasada la fecha con la persona todavía trabajando,
                       el <strong>art. 77</strong> lo vuelve indefinido solo.
                     </BannerAviso>
@@ -2057,10 +2104,11 @@ export default function DashboardPage() {
                       </div>
                     </div>
                   ))}
+                  {lineaDecididos}
                   <p className="border-t border-sand/60 pt-2 text-xs text-taupe">
                     {vencidos.length > 0
                       ? "Mientras siga de alta sigue marcando, sigue cobrando y sigue acumulando gratificación, CTS y vacaciones. Anotar la fecha no da de baja a nadie: eso se decide y se registra a mano."
-                      : "La fecha es lo previsto, no un hecho. Un contrato puede renovarse: esto solo avisa antes de que llegue el día."}
+                      : "Avisa con 90 días lo que vence sin resolver: sin decisión, o con «Renovar» decidido pero sin contrato nuevo. En Contratos se decide desde 60 días antes («No continúa» en la fila, o Renovaciones). Pasada la fecha, quien siga de alta vuelve a aparecer aquí."}
                   </p>
                 </TarjetaInfo>
               );
