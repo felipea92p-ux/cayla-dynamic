@@ -36,6 +36,7 @@ const BLOQUEOS: Record<string, string> = {
   sin_cargo: "Falta el cargo en su ficha.",
   sin_firmante: "Falta configurar quién firma por CAYLA.",
   sin_funciones: "No hay funciones: genera este primer contrato a mano.",
+  jornada_37: "Tiene jornada de 37 horas: prepárale el contrato a mano, eligiendo el monto y el reparto.",
 };
 
 export function textoBloqueo(codigo: string | null): string {

@@ -29,6 +29,8 @@ describe("renovaciones", () => {
 
   it("dice por qué no, también con un código nuevo", () => {
     expect(textoBloqueo("sin_causa")).toContain("causa objetiva");
+    // Quien firmó la jornada de 37 horas no se renueva sola con las 48 horas de siempre.
+    expect(textoBloqueo("jornada_37")).toContain("37 horas");
     expect(textoBloqueo("otro")).toBe("No se puede preparar.");
     expect(textoBloqueo(null)).toBe("");
   });

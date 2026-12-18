@@ -19,7 +19,7 @@ import { TarjetaInfo } from "@/components/ui/tarjeta-info";
 import { bandaDe, ORDEN_BANDAS, racimoDeVencimientos, TEXTO_BANDA, type Banda } from "@/lib/admin/contratos-bandas";
 import { sobretituloDeHoy } from "@/lib/admin/sobretitulo";
 import { interruptoresVidrio } from "@/lib/vidrio";
-import { Campo, CampoSelect } from "@/components/ui/campo";
+import { Campo, CampoCasilla, CampoSelect } from "@/components/ui/campo";
 import { Modal } from "@/components/ui/modal";
 import { BotonIcono } from "@/components/ui/boton-icono";
 import { Insignia } from "@/components/ui/insignia";
@@ -43,12 +43,17 @@ import {
   construirContrato,
   formatearFecha,
   ACTIVOS_PRINCIPALES_POR_SEDE,
+  DISTRIBUCIONES_JORNADA_37,
   FUNCIONES_PLACEHOLDER,
+  HORAS_SEMANALES_JORNADA_37,
   MARCADOR_FIRMA_EMPRESA,
   MARCADOR_FIRMA_PERSONA,
+  fechaDeRegimen37PorDefecto,
   movilidadEnResumen,
+  problemaConLaRemuneracion37,
   tipoQueCorresponde,
   type DatosContrato,
+  type DistribucionJornada37,
 } from "@/lib/admin/contrato-texto";
 import { RANGOS } from "@/lib/rangos";
 import { sueldosDelContrato, type PasoEscala, type TramoSueldo } from "@/lib/admin/sueldo-contrato";
@@ -165,6 +170,13 @@ type DatosFormulario = {
   horasSemanalesConvenio: string;
   /** Rango con que se contrata, si no es el de la ficha. "" = el de la ficha. No cambia la ficha ni la planilla. */
   rango: string;
+  // La variante «jornada de 37 horas». Un borrador de antes de estos cuatro campos no los trae (se leen con `??`).
+  // `jornada37Remuneracion` es el monto que se imprime: no sale de la escala salarial ni de la ficha, sale de acá.
+  // `jornada37RigeDesde` "" = el valor de partida (`fechaDeRegimen37PorDefecto`).
+  jornada37Activa: boolean;
+  jornada37Distribucion: string;
+  jornada37Remuneracion: string;
+  jornada37RigeDesde: string;
   planCapacitacion: string;
   centroFormacionNombre: string;
   centroFormacionRuc: string;
@@ -479,6 +491,10 @@ function camposIniciales(p: Persona, sedeCiudad: string | null): DatosFormulario
     modalidadManual: "",
     horasSemanalesConvenio: "",
     rango: "",
+    jornada37Activa: false,
+    jornada37Distribucion: "",
+    jornada37Remuneracion: "",
+    jornada37RigeDesde: "",
     planCapacitacion: "",
     centroFormacionNombre: "",
     centroFormacionRuc: "",
@@ -567,6 +583,13 @@ export default function ContratosPage() {
   const [paso, setPaso] = useState("persona");
   const [cargoEditado, setCargoEditado] = useState("");
   const [rangoEditado, setRangoEditado] = useState("");
+  // La variante «jornada de 37 horas» (solo contrato de trabajo). La distribución y el monto NACEN VACÍOS a
+  // propósito y bloquean «Generar borrador» con su mensaje: un contrato no puede salir con 6 días o con un
+  // sueldo que nadie eligió. La fecha desde la que rige sí nace con valor (ver `rige37`).
+  const [jornada37Activa, setJornada37Activa] = useState(false);
+  const [distribucion37Editada, setDistribucion37Editada] = useState<DistribucionJornada37 | "">("");
+  const [remuneracion37Editada, setRemuneracion37Editada] = useState("");
+  const [rige37Editada, setRige37Editada] = useState("");
   const [causaEditada, setCausaEditada] = useState("");
   const [funcionesEditadas, setFuncionesEditadas] = useState("");
   // Solo para tipo === "convenio_practicas" (0333). Desde la 0348 el
@@ -746,6 +769,14 @@ export default function ContratosPage() {
     // a nivel de un campo en vez del objeto entero.
     setHorasConvenioEditadas(d.horasSemanalesConvenio ?? "");
     setRangoEditado(d.rango ?? "");
+    setJornada37Activa(d.jornada37Activa ?? false);
+    setDistribucion37Editada(
+      d.jornada37Distribucion === "seis" || d.jornada37Distribucion === "cinco" || d.jornada37Distribucion === "seis_o_cinco"
+        ? d.jornada37Distribucion
+        : "",
+    );
+    setRemuneracion37Editada(d.jornada37Remuneracion ?? "");
+    setRige37Editada(d.jornada37RigeDesde ?? "");
     setPlanCapacitacionEditado(d.planCapacitacion);
     setCentroFormacionNombreEditado(d.centroFormacionNombre);
     setCentroFormacionRucEditado(d.centroFormacionRuc);
@@ -778,6 +809,10 @@ export default function ContratosPage() {
       modalidadManual: modalidadManualEditada,
       horasSemanalesConvenio: horasConvenioEditadas,
       rango: rangoEditado,
+      jornada37Activa,
+      jornada37Distribucion: distribucion37Editada,
+      jornada37Remuneracion: remuneracion37Editada,
+      jornada37RigeDesde: rige37Editada,
       planCapacitacion: planCapacitacionEditado,
       centroFormacionNombre: centroFormacionNombreEditado,
       centroFormacionRuc: centroFormacionRucEditado,
@@ -1192,6 +1227,10 @@ export default function ContratosPage() {
     supervisorAsignadoEditado,
     modalidadManualEditada,
     rangoEditado,
+    jornada37Activa,
+    distribucion37Editada,
+    remuneracion37Editada,
+    rige37Editada,
     fechaInicio,
     fechaFin,
   ]);
@@ -1250,6 +1289,19 @@ export default function ContratosPage() {
     ? sueldosDe(persona, horasConvenioNumero !== null, fechaInicio || hoyLima(), esIndefinido ? null : fechaFin || null, rangoEditado)
     : null;
   const salarioVigente = sueldos?.alInicio ?? null;
+  // LA VARIANTE «JORNADA DE 37 HORAS». Solo el contrato de trabajo la tiene: un adendum y un convenio no
+  // llevan estas cláusulas. Con ella, el monto que se imprime es el que se eligió en el formulario —ya no el
+  // de la escala— y no hay cambios de escala que listar: la cláusula 6.1 fija UN monto desde `rige37`.
+  const aplicaJornada37 = !esAdendum && !esConvenio;
+  const jornada37Vigente = aplicaJornada37 && jornada37Activa;
+  const remuneracion37Numero =
+    remuneracion37Editada.trim() !== "" && Number.isFinite(Number(remuneracion37Editada)) && Number(remuneracion37Editada) > 0
+      ? Number(remuneracion37Editada)
+      : null;
+  // Lo que se muestra y lo que se manda son el MISMO valor (regla de la casa para las fechas): la fecha de
+  // partida se deriva, no se copia al estado, así que nunca puede verse una y mandarse otra.
+  const rige37 = rige37Editada || (fechaInicio ? fechaDeRegimen37PorDefecto(fechaInicio) : "");
+  const remuneracionDelDocumento = jornada37Vigente ? remuneracion37Numero : salarioVigente;
 
   /**
    * LOS PASOS DEL STEPPER (rediseño, Fase 2). Cada tipo de documento tiene su
@@ -1406,6 +1458,12 @@ export default function ContratosPage() {
       ]);
       const previo = previos?.[0];
       const guardado = previo?.datos_formulario as Partial<DatosFormulario> | null | undefined;
+      // Quien firmó la jornada de 37 horas no se renueva sola: el borrador saldría con la escala y las 48 horas,
+      // y la renovación le quitaría en silencio lo que pactó. Se prepara a mano, eligiendo monto y reparto.
+      if (guardado?.jornada37Activa) {
+        faltan[f.persona_id] = "jornada_37";
+        continue;
+      }
       const funciones =
         guardado?.funciones && guardado.funciones !== FUNCIONES_PLACEHOLDER
           ? guardado.funciones
@@ -1583,8 +1641,8 @@ export default function ContratosPage() {
     persona &&
     datoPersonal?.nombre_dni &&
     persona.documento &&
-    salarioVigente !== null &&
-    escala !== null &&
+    remuneracionDelDocumento !== null &&
+    (jornada37Vigente ? distribucion37Editada !== "" && rige37 !== "" : escala !== null) &&
     fechaInicio &&
     (fechaFin || esIndefinido)
       ? {
@@ -1603,8 +1661,9 @@ export default function ContratosPage() {
           fechaInicio,
           fechaFin,
           fechaIngresoOriginal: persona.fecha_ingreso,
-          remuneracionMensual: salarioVigente,
-          cambiosRemuneracion: sueldos?.cambios,
+          remuneracionMensual: remuneracionDelDocumento,
+          cambiosRemuneracion: jornada37Vigente ? undefined : sueldos?.cambios,
+          jornada37: jornada37Vigente && distribucion37Editada !== "" ? { distribucion: distribucion37Editada, rigeDesde: rige37 } : null,
           cobraMovilidad: persona.cobra_movilidad,
           movilidadDiaria: movilidadTarifa,
           bonoOnomastico: bonoOnomastico ?? 0,
@@ -1692,11 +1751,28 @@ export default function ContratosPage() {
   if (persona && !esAdendum && !persona.email) {
     bloqueos.push("Carga el correo electrónico en Equipo — el Anexo III (Domicilio Electrónico) lo necesita para notificaciones válidas.");
   }
-  if (persona && escala === null) {
+  // Con la jornada de 37 horas el monto no sale de la escala ni de la ficha: ninguno de estos dos aplica.
+  if (persona && !jornada37Vigente && escala === null) {
     bloqueos.push("No se pudo leer la escala salarial con fecha. Recarga la página; si sigue, falta pegar la migración 0635.");
   }
-  if (persona && salarioVigente === null) {
+  if (persona && !jornada37Vigente && salarioVigente === null) {
     bloqueos.push("No tiene un sueldo vigente asignado en Equipo — sin sueldo no se puede generar el contrato.");
+  }
+  // La jornada de 37 horas: lo que el formulario tiene que decir para que el papel salga completo. La
+  // distribución y el monto nacen vacíos a propósito (ver su estado); la RMV es la misma que el papel
+  // promete en la cláusula 6.1 («nunca será menor»).
+  if (persona && jornada37Vigente) {
+    if (distribucion37Editada === "") {
+      bloqueos.push("Elige cómo se reparten las 37 horas: 6 días, 5 días o 6 o 5 según la semana.");
+    }
+    const problemaMonto = problemaConLaRemuneracion37(remuneracion37Numero, rmvVigente);
+    if (problemaMonto) bloqueos.push(problemaMonto);
+    if (fechaInicio && rige37 < fechaInicio) {
+      bloqueos.push("La fecha desde la que rige la jornada de 37 horas no puede ser anterior al inicio del contrato.");
+    }
+    if (!esIndefinido && fechaFin && rige37 > fechaFin) {
+      bloqueos.push("La fecha desde la que rige la jornada de 37 horas es posterior al fin del contrato: nunca llegaría a aplicarse.");
+    }
   }
   if (persona && !fechaInicio) {
     bloqueos.push("Elige la fecha de inicio.");
@@ -1738,10 +1814,12 @@ export default function ContratosPage() {
   // porque no imprime ningún monto: la practicante cobra movilidad (0397) y el
   // bono de onomástico (0518/0520), pero su convenio solo los nombra como
   // beneficios voluntarios, sin cifra («Beneficios adicionales voluntarios»).
-  if (persona && !esAdendum && !esConvenio && persona.cobra_movilidad && movilidadTarifa === null) {
+  // Con la jornada de 37 horas el papel dice que NO hay movilidad ni bono: no hay monto que imprimir, y
+  // exigir una tarifa publicada bloquearía un contrato que no la usa.
+  if (persona && !esAdendum && !esConvenio && !jornada37Vigente && persona.cobra_movilidad && movilidadTarifa === null) {
     bloqueos.push("No hay tarifa de movilidad vigente para su sede: publícala antes de generar el contrato.");
   }
-  if (persona && !esAdendum && !esConvenio && !(bonoOnomastico && bonoOnomastico > 0)) {
+  if (persona && !esAdendum && !esConvenio && !jornada37Vigente && !(bonoOnomastico && bonoOnomastico > 0)) {
     bloqueos.push("No hay monto vigente del bono de onomástico: publícalo antes de generar el contrato.");
   }
   // Las dos exclusiones de pago que el texto no sabe describir todavía. El
@@ -1927,6 +2005,8 @@ export default function ContratosPage() {
       // su tope de modalidad (auditoría 2026-09-14, hallazgo #1) — y solo
       // cuando de verdad se pactó menos: `null` sigue significando "a su
       // jornada completa", igual que antes de este campo.
+      // La jornada de 37 horas NO se escribe aquí: `horas_semanales` solo se llena en los convenios (0584) y
+      // quien la leyera como «es un convenio» se confundiría. La variante vive en `p_datos_formulario`.
       p_horas_semanales: esConvenio ? horasConvenioNumero : null,
       p_documento_html: html,
       // La foto de lo tecleado, para poder reabrir este borrador y corregirlo
@@ -2999,7 +3079,7 @@ export default function ContratosPage() {
                         <option key={c} value={c} />
                       ))}
                     </datalist>
-                    {persona.en_planilla && !esConvenio && !esAdendum && (
+                    {persona.en_planilla && !esConvenio && !esAdendum && !jornada37Activa && (
                       <CampoSelect etiqueta="Rango de este contrato" value={rangoEditado} onChange={(e) => setRangoEditado(e.target.value)}>
                         <option value="">El de su ficha</option>
                         {RANGOS.map((r) => (
@@ -3008,6 +3088,64 @@ export default function ContratosPage() {
                           </option>
                         ))}
                       </CampoSelect>
+                    )}
+                    {/* LA VARIANTE «JORNADA DE 37 HORAS». Cambia las cláusulas QUINTA, SEXTA y SÉPTIMA por las once de
+                        Felipe (ver `clausulasJornada37`) y fija el sueldo con el monto de acá, no con la escala. El
+                        horario no se pide: se coordina cada semana, y el papel lo dice. */}
+                    {aplicaJornada37 && (
+                      <div className="flex flex-col gap-3 rounded-lg border border-sand p-3">
+                        <CampoCasilla
+                          etiqueta={`Jornada de ${HORAS_SEMANALES_JORNADA_37} horas, con remuneración fija y sin movilidad ni educación`}
+                          checked={jornada37Activa}
+                          onChange={(e) => setJornada37Activa(e.target.checked)}
+                        />
+                        {jornada37Activa && (
+                          <>
+                            <div className="grid gap-3 sm:grid-cols-2">
+                              <CampoSelect
+                                etiqueta="Cómo se reparten las 37 horas"
+                                value={distribucion37Editada}
+                                onChange={(e) => setDistribucion37Editada(e.target.value as DistribucionJornada37 | "")}
+                              >
+                                <option value="">Elige…</option>
+                                {DISTRIBUCIONES_JORNADA_37.map((o) => (
+                                  <option key={o.valor} value={o.valor}>
+                                    {o.etiqueta}
+                                  </option>
+                                ))}
+                              </CampoSelect>
+                              <Campo
+                                etiqueta="Remuneración mensual bruta (S/)"
+                                type="number"
+                                inputMode="decimal"
+                                min={0}
+                                step="0.01"
+                                placeholder="Se compara con la RMV vigente"
+                                value={remuneracion37Editada}
+                                onChange={(e) => setRemuneracion37Editada(e.target.value)}
+                              />
+                            </div>
+                            <Campo
+                              etiqueta="Rigen estas condiciones desde"
+                              type="date"
+                              value={rige37}
+                              min={fechaInicio || undefined}
+                              max={(!esIndefinido && fechaFin) || undefined}
+                              onChange={(e) => setRige37Editada(e.target.value)}
+                            />
+                            <span className="-mt-2 block text-xs text-taupe">
+                              Los días del contrato anteriores a esa fecha se pagan con las condiciones de antes. El horario de
+                              cada semana no se escribe aquí: el contrato dice que lo comunica la empresa por escrito.
+                            </span>
+                            {persona.cobra_movilidad && (
+                              <BannerAviso enLinea variante="advertencia" titulo="Su ficha cobra movilidad.">
+                                El contrato dirá que desde esa fecha no la cobra. La planilla seguirá pagándola hasta que se apague en
+                                Equipo: este contrato no cambia la ficha.
+                              </BannerAviso>
+                            )}
+                          </>
+                        )}
+                      </div>
                     )}
                     <Campo
                       etiqueta="Ciudad donde se firma"
@@ -3423,10 +3561,19 @@ export default function ContratosPage() {
                             </dd>
                           </div>
                           <div>
-                            <dt className="font-semibold">Sueldo al inicio del documento</dt>
+                            <dt className="font-semibold">
+                              {jornada37Vigente ? "Remuneración de la jornada de 37 horas" : "Sueldo al inicio del documento"}
+                            </dt>
                             <dd className="tabular-nums">
-                              {salarioVigente !== null ? `S/ ${salarioVigente.toFixed(2)}` : "sin asignación vigente"}
-                              {sueldos?.cambios.map((c) => `, y S/ ${c.monto.toFixed(2)} desde el ${formatearFecha(c.desde)}`)}
+                              {jornada37Vigente
+                                ? remuneracion37Numero !== null
+                                  ? `S/ ${remuneracion37Numero.toFixed(2)} desde el ${rige37 ? formatearFecha(rige37) : "—"}`
+                                  : "falta el monto"
+                                : salarioVigente !== null
+                                  ? `S/ ${salarioVigente.toFixed(2)}`
+                                  : "sin asignación vigente"}
+                              {!jornada37Vigente &&
+                                sueldos?.cambios.map((c) => `, y S/ ${c.monto.toFixed(2)} desde el ${formatearFecha(c.desde)}`)}
                             </dd>
                           </div>
                           <div>
@@ -3439,17 +3586,24 @@ export default function ContratosPage() {
                                       ? `hasta ${max} horas semanales (art. 44)`
                                       : "falta elegir la modalidad";
                                   })()
-                                : "48 horas semanales (el máximo legal — ver cláusula QUINTA)"}
+                                : jornada37Vigente
+                                  ? `${HORAS_SEMANALES_JORNADA_37} horas semanales — ${
+                                      DISTRIBUCIONES_JORNADA_37.find((o) => o.valor === distribucion37Editada)?.etiqueta ??
+                                      "falta elegir cómo se reparten"
+                                    } (ver cláusula QUINTA)`
+                                  : "48 horas semanales (el máximo legal — ver cláusula QUINTA)"}
                             </dd>
                           </div>
                           <div>
                             <dt className="font-semibold">Movilidad</dt>
                             <dd className="tabular-nums">
-                              {movilidadEnResumen({
-                                esConvenio,
-                                cobraMovilidad: persona.cobra_movilidad,
-                                tarifaDiaria: movilidadTarifa,
-                              })}
+                              {jornada37Vigente
+                                ? "no cobra — la renuncia consta en la cláusula SEXTA (6.2)"
+                                : movilidadEnResumen({
+                                    esConvenio,
+                                    cobraMovilidad: persona.cobra_movilidad,
+                                    tarifaDiaria: movilidadTarifa,
+                                  })}
                             </dd>
                           </div>
                           <div>
