@@ -244,6 +244,9 @@ export type CodigoHallazgo =
   | "sin_regimen_pension"
   | "retencion_4ta_sin_configurar"
   | "desglose_no_cuadra"
+  | "jornada_pactada_sin_horario"
+  | "jornada_pactada_no_cuadra"
+  | "horas_sin_autorizar"
   | "ceso_en_periodo";
 
 export interface Hallazgo {
@@ -330,6 +333,32 @@ export function hallazgosDePersona(
       codigo: "retencion_4ta_sin_configurar", severidad: "revisar",
       texto: "Su recibo pasa de S/ 1,500 y no tiene configurada la retención de 4ta",
       resolverEn: { etiqueta: "Equipo", href: "/admin/equipo" },
+    });
+  }
+  // La jornada pactada (0642) divide el sueldo entre las horas que Turnos le cargó. Si su horario no suma lo
+  // pactado, la división sale con el número equivocado y la persona cobra de más o de menos sin que nada falle.
+  if (f.jornada_pactada_sin_horario) {
+    h.push({
+      codigo: "jornada_pactada_sin_horario", severidad: "revisar",
+      texto: `Tiene jornada pactada de ${f.jornada_pactada_horas} h por semana pero ningún horario cargado: se le pagó como a todos`,
+      resolverEn: { etiqueta: "Horarios", href: "/admin/horarios" },
+    });
+  }
+  if (f.jornada_pactada_horas != null && f.horas_semana_cargadas != null
+      && Math.abs(f.horas_semana_cargadas - f.jornada_pactada_horas) > 0.25) {
+    h.push({
+      codigo: "jornada_pactada_no_cuadra", severidad: "revisar",
+      texto: `Su horario suma ${f.horas_semana_cargadas} h por semana y su pacto dice ${f.jornada_pactada_horas}: su sueldo se reparte entre el número equivocado`,
+      resolverEn: { etiqueta: "Horarios", href: "/admin/horarios" },
+    });
+  }
+  // Lo que marcó por encima de su horario y nadie autorizó antes NO se paga (0642). Sin este aviso, trabajo hecho y
+  // no pagado sería invisible el día de cerrar: DO decide si se acordó por escrito (entonces va como bono) o no.
+  if (f.jornada_pactada_horas != null && (f.horas_sobre_tope ?? 0) > 0.25) {
+    h.push({
+      codigo: "horas_sin_autorizar", severidad: "revisar",
+      texto: `Marcó ${f.horas_sobre_tope} h más de las que le tocaban y nadie las autorizó antes: no se le pagan. Si se acordó por escrito, agrégalas como bono`,
+      resolverEn: { etiqueta: "Planilla", href: "/admin/planilla" },
     });
   }
   const d = desgloseDe(f);

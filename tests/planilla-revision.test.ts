@@ -122,6 +122,32 @@ describe("desglose", () => {
   });
 });
 
+describe("jornada pactada (0642)", () => {
+  it("un horario que suma lo pactado no dice nada", () => {
+    const f = fila({ jornada_pactada_horas: 37, horas_semana_cargadas: 37, horas_programadas_periodo: 160.33 });
+    expect(hallazgosDePersona(f, {}).map((h) => h.codigo)).not.toContain("jornada_pactada_no_cuadra");
+  });
+
+  it("un horario de 39 h contra un pacto de 37 avisa antes de pagar", () => {
+    const f = fila({ jornada_pactada_horas: 37, horas_semana_cargadas: 39, horas_programadas_periodo: 170 });
+    const h = hallazgosDePersona(f, {}).find((x) => x.codigo === "jornada_pactada_no_cuadra");
+    expect(h?.severidad).toBe("revisar");
+    expect(h?.texto).toContain("39");
+    expect(h?.texto).toContain("37");
+  });
+
+  it("un pacto sin horario cargado también avisa", () => {
+    const f = fila({ jornada_pactada_sin_horario: true, jornada_pactada_horas: 37 });
+    expect(hallazgosDePersona(f, {}).map((h) => h.codigo)).toContain("jornada_pactada_sin_horario");
+  });
+
+  it("quien no tiene pacto no recibe ninguno de los dos", () => {
+    const codigos = hallazgosDePersona(fila(), {}).map((h) => h.codigo);
+    expect(codigos).not.toContain("jornada_pactada_no_cuadra");
+    expect(codigos).not.toContain("jornada_pactada_sin_horario");
+  });
+});
+
 describe("frenos y avisos", () => {
   const liq = { cobro_del_periodo: 400, total_liquidacion: 2000, pagada_el: "2026-09-07", fecha_cese: "2026-09-05" };
 
