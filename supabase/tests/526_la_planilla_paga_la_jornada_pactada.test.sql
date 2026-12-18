@@ -22,7 +22,7 @@
 --   6. las provisiones salen de los 1,300
 -- ============================================================================
 begin;
-select plan(25);
+select plan(32);
 
 insert into sedes (id, codigo, nombre, activa) values
   ('00000000-0000-0000-0000-000000526000', 'ZZ526', 'Sede de laboratorio', true);
@@ -39,7 +39,13 @@ insert into personas (id, nombres, apellidos, sede_base_id, rol, estado, pin_has
   ('00000000-0000-0000-0000-000000526007', 'SinHorario','Lab526', '00000000-0000-0000-0000-000000526000', 'integrante', 'activo', 'x', null, '2020-01-01', 'planilla', false),
   ('00000000-0000-0000-0000-000000526008', 'Medico',    'Lab526', '00000000-0000-0000-0000-000000526000', 'integrante', 'activo', 'x', null, '2020-01-01', 'planilla', false),
   ('00000000-0000-0000-0000-000000526009', 'FerSi',     'Lab526', '00000000-0000-0000-0000-000000526000', 'integrante', 'activo', 'x', null, '2020-01-01', 'planilla', false),
-  ('00000000-0000-0000-0000-00000052600a', 'FerNo',     'Lab526', '00000000-0000-0000-0000-000000526000', 'integrante', 'activo', 'x', null, '2020-01-01', 'planilla', false);
+  ('00000000-0000-0000-0000-00000052600a', 'FerNo',     'Lab526', '00000000-0000-0000-0000-000000526000', 'integrante', 'activo', 'x', null, '2020-01-01', 'planilla', false),
+  ('00000000-0000-0000-0000-00000052600b', 'Vac2',      'Lab526', '00000000-0000-0000-0000-000000526000', 'integrante', 'activo', 'x', null, '2020-01-01', 'planilla', false),
+  ('00000000-0000-0000-0000-00000052600c', 'Parcial',   'Lab526', '00000000-0000-0000-0000-000000526000', 'integrante', 'activo', 'x', null, '2020-01-01', 'planilla', false),
+  ('00000000-0000-0000-0000-00000052600d', 'TurnoVac',  'Lab526', '00000000-0000-0000-0000-000000526000', 'integrante', 'activo', 'x', null, '2020-01-01', 'planilla', false),
+  ('00000000-0000-0000-0000-00000052600e', 'Cesa',      'Lab526', '00000000-0000-0000-0000-000000526000', 'integrante', 'activo', 'x', null, '2020-01-01', 'planilla', false),
+  ('00000000-0000-0000-0000-00000052600f', 'Recup',     'Lab526', '00000000-0000-0000-0000-000000526000', 'integrante', 'activo', 'x', null, '2020-01-01', 'planilla', false),
+  ('00000000-0000-0000-0000-000000526010', 'MedFer',    'Lab526', '00000000-0000-0000-0000-000000526000', 'integrante', 'activo', 'x', null, '2020-01-01', 'planilla', false);
 set session_replication_role = origin;
 
 insert into asignaciones_salario (persona_id, rango, salario_mensual_soles, vigente_desde)
@@ -69,12 +75,38 @@ select p.id, d::date, 6.17, 'cerrada'
    and not (p.nombres = 'Falta'  and d::date = '2027-02-03')                       -- faltó un día
    and not (p.nombres = 'Vacas'  and d::date between '2027-02-08' and '2027-02-13') -- una semana de vacaciones
    and not (p.nombres = 'Medico' and d::date between '2027-02-15' and '2027-02-17') -- tres días de descanso médico
-   and not (p.nombres = 'FerNo'  and d::date = '2027-02-10');                      -- no trabajó el feriado
+   and not (p.nombres = 'FerNo'  and d::date = '2027-02-10')                       -- no trabajó el feriado
+   and not (p.nombres = 'Vac2'   and d::date between '2027-02-15' and '2027-02-20') -- vacaciones sin feriado dentro
+   and not (p.nombres = 'Parcial' and d::date >= '2027-02-02')                      -- vacaciones desde el 2 de febrero
+   and not (p.nombres = 'TurnoVac' and d::date between '2027-02-08' and '2027-02-13')
+   and not (p.nombres = 'Cesa'   and d::date > '2027-02-06')                        -- cesó el sábado 6 de febrero
+   and not (p.nombres = 'Recup'  and d::date = '2027-02-03')                        -- faltó un día…
+   and not (p.nombres = 'MedFer' and d::date between '2027-02-08' and '2027-02-13');
+update jornadas set horas_trabajadas = 2 where persona_id = '00000000-0000-0000-0000-00000052600c' and fecha = '2027-02-01';   -- un día parcial
 update jornadas set horas_trabajadas = 5.67 where persona_id = '00000000-0000-0000-0000-000000526003' and fecha = '2027-02-03';  -- 30 min tarde
 update jornadas set horas_trabajadas = 7.17 where persona_id = '00000000-0000-0000-0000-000000526004' and fecha = '2027-02-03';  -- una hora de más
 insert into jornadas (persona_id, fecha, horas_trabajadas, estado)
 values ('00000000-0000-0000-0000-000000526004', '2027-02-07', 6, 'cerrada');                                                     -- y un domingo que no le tocaba
 
+-- Recup: lo recuperó el domingo 7 de febrero, autorizado por escrito antes.
+insert into jornadas (persona_id, fecha, horas_trabajadas, estado) values ('00000000-0000-0000-0000-00000052600f', '2027-02-07', 6.17, 'cerrada');
+-- TurnoVac: Turnos le dio descanso el jueves 11, aunque su horario base dice que trabaja.
+insert into turnos (persona_id, fecha, hora_entrada, hora_salida, es_descanso, origen) values
+  ('00000000-0000-0000-0000-00000052600d', '2027-02-11', null, null, true, 'manual');
+-- Cesa: su horario, su salario y su ficha se cierran el 6 de febrero, como lo deja un cese.
+update horarios_asignados set vigente_hasta = '2027-02-06' where persona_id = '00000000-0000-0000-0000-00000052600e';
+update asignaciones_salario set vigente_hasta = '2027-02-06' where persona_id = '00000000-0000-0000-0000-00000052600e';
+set session_replication_role = replica;
+update personas set fecha_cese = '2027-02-06', estado = 'inactivo' where id = '00000000-0000-0000-0000-00000052600e';
+set session_replication_role = origin;
+select fn_autorizar_horas('00000000-0000-0000-0000-00000052600f', '2027-02-07', 6.17, 'recuperacion', 'recupera el 3 de febrero, acordado por escrito');
+
+insert into ausencias (persona_id, tipo, fecha_inicio, fecha_fin, motivo, registrada_por) values
+  ('00000000-0000-0000-0000-00000052600b', 'vacaciones', '2027-02-15', '2027-02-20', 'lab', '00000000-0000-0000-0000-0000005260ad'),
+  ('00000000-0000-0000-0000-00000052600c', 'vacaciones', '2027-02-02', '2027-02-28', 'lab', '00000000-0000-0000-0000-0000005260ad'),
+  ('00000000-0000-0000-0000-00000052600d', 'vacaciones', '2027-02-08', '2027-02-13', 'lab', '00000000-0000-0000-0000-0000005260ad');
+insert into ausencias (persona_id, tipo, fecha_inicio, fecha_fin, motivo, registrada_por, aprobada_por, aprobada_at) values
+  ('00000000-0000-0000-0000-000000526010', 'descanso_medico', '2027-02-08', '2027-02-13', 'lab', '00000000-0000-0000-0000-0000005260ad', '00000000-0000-0000-0000-0000005260ad', now());
 insert into ausencias (persona_id, tipo, fecha_inicio, fecha_fin, motivo, registrada_por) values
   ('00000000-0000-0000-0000-000000526005', 'vacaciones', '2027-02-08', '2027-02-13', 'lab', '00000000-0000-0000-0000-0000005260ad');
 insert into ausencias (persona_id, tipo, fecha_inicio, fecha_fin, motivo, registrada_por, aprobada_por, aprobada_at) values
@@ -101,10 +133,24 @@ select cmp_ok((pg_temp.fila('DeMas')->>'horas_sobre_tope')::numeric, '>=', 7.00:
   'Y esas horas quedan informadas para que DO decida si las autorizó');
 
 -- 3 · Lo que se paga sin trabajar
-select is((pg_temp.fila('Vacas')->>'pago_base')::numeric, 1300.00::numeric,
-  'Una semana de vacaciones: sigue cobrando sus 1,300');
-select is((pg_temp.fila('Vacas')->>'monto_vacaciones')::numeric, 300.00::numeric,
-  'Y los 6 días valen 6 × 50.00');
+select is((pg_temp.fila('Vacas')->>'total')::numeric, 1300.00::numeric,
+  'Una semana de vacaciones con un feriado dentro: sigue cobrando sus 1,300 (el feriado se paga UNA vez)');
+select is((pg_temp.fila('Vacas')->>'monto_vacaciones')::numeric, 250.00::numeric,
+  'Los 5 días de vacaciones que no son feriado valen 5 × 50.00; el sexto lo acredita el feriado');
+select is((pg_temp.fila('Vac2')->>'pago_base')::numeric, 1300.00::numeric,
+  'Una semana de vacaciones sin feriado: 1,300 y los 6 días valen 6 × 50.00');
+select is((pg_temp.fila('Vac2')->>'monto_vacaciones')::numeric, 300.00::numeric,
+  'Seis días de vacaciones, 300.00');
+select is((pg_temp.fila('Parcial')->>'total')::numeric, 1266.22::numeric,
+  'Un solo día parcial (2 h) y el resto del mes de vacaciones: solo se descuentan las 4.17 h no trabajadas, no todo el pago de vacaciones');
+select is((pg_temp.fila('TurnoVac')->>'total')::numeric, 1300.00::numeric,
+  'Si Turnos le da descanso un día de sus vacaciones, ese día no vale: el sueldo sigue siendo 1,300');
+select is((pg_temp.fila('MedFer')->>'total')::numeric, 1300.00::numeric,
+  'Un feriado dentro de un descanso médico se paga una vez: 1,300 y no 1,350');
+select is((pg_temp.fila('Cesa')->>'pago_base')::numeric, 400.00::numeric,
+  'Quien cesa a mitad de periodo cobra lo trabajado (8 días × 50.00) y no el sueldo entero');
+select ok((pg_temp.fila('Recup')->>'pago_base')::numeric between 1299.99 and 1300.05,
+  'Una hora recuperada con autorización compensa la que faltó: 1,300 (hasta 3 céntimos de redondeo)');
 select is((pg_temp.fila('Medico')->>'pago_base')::numeric, 1300.00::numeric,
   'Tres días de descanso médico pagados por CAYLA: 1,300');
 

@@ -11,7 +11,7 @@
 --      su divisor es la suma de horas que le tocaban.
 -- ============================================================================
 begin;
-select plan(29);
+select plan(50);
 
 insert into sedes (id, codigo, nombre, activa) values
   ('00000000-0000-0000-0000-000000525000', 'ZZ525', 'Sede de laboratorio', true);
@@ -26,7 +26,11 @@ insert into personas (id, nombres, apellidos, sede_base_id, rol, estado, pin_has
   ('00000000-0000-0000-0000-000000525004', 'Practi',  'Lab525', '00000000-0000-0000-0000-000000525000', 'integrante', 'activo', 'x', null, '2020-01-01', 'practicante', 'preprofesional', false),
   ('00000000-0000-0000-0000-000000525005', 'Fijo',    'Lab525', '00000000-0000-0000-0000-000000525000', 'integrante', 'activo', 'x', null, '2020-01-01', 'planilla',    null, true),
   ('00000000-0000-0000-0000-000000525006', 'Nuevo',   'Lab525', '00000000-0000-0000-0000-000000525000', 'integrante', 'activo', 'x', null, '2027-01-10', 'planilla',    null, false),
-  ('00000000-0000-0000-0000-000000525007', 'Honora',  'Lab525', '00000000-0000-0000-0000-000000525000', 'integrante', 'activo', 'x', null, '2020-01-01', 'rxh',         null, false);
+  ('00000000-0000-0000-0000-000000525007', 'Honora',  'Lab525', '00000000-0000-0000-0000-000000525000', 'integrante', 'activo', 'x', null, '2020-01-01', 'rxh',         null, false),
+  ('00000000-0000-0000-0000-000000525008', 'Presel',   'Lab525', '00000000-0000-0000-0000-000000525000', 'integrante', 'activo', 'x', null, '2020-01-01', 'prueba',      null, false),
+  ('00000000-0000-0000-0000-000000525009', 'Cerrado',  'Lab525', '00000000-0000-0000-0000-000000525000', 'integrante', 'activo', 'x', null, '2020-01-01', 'planilla',    null, false),
+  ('00000000-0000-0000-0000-00000052500a', 'Tarde',    'Lab525', '00000000-0000-0000-0000-000000525000', 'integrante', 'activo', 'x', null, '2020-01-01', 'planilla',    null, false),
+  ('00000000-0000-0000-0000-00000052500b', 'Vacio',    'Lab525', '00000000-0000-0000-0000-000000525000', 'integrante', 'activo', 'x', null, '2020-01-01', 'planilla',    null, false);
 
 -- Treinta: lunes a sábado de 07:45 a 13:55 sin refrigerio = 6 h 10 min × 6 = 37 h.
 insert into horarios_asignados (persona_id, vigente_desde, hora_entrada, hora_salida, almuerzo_min_minutos, almuerzo_max_minutos, dias_laborables, horario_por_dia)
@@ -36,6 +40,20 @@ values ('00000000-0000-0000-0000-000000525001', '2020-01-01', '07:45', '13:55', 
 -- Legacy: sin jsonb, lunes a viernes de 09:00 a 18:00 con 60 min de refrigerio = 8 h.
 insert into horarios_asignados (persona_id, vigente_desde, hora_entrada, hora_salida, almuerzo_min_minutos, almuerzo_max_minutos, dias_laborables, horario_por_dia)
 values ('00000000-0000-0000-0000-000000525002', '2020-01-01', '09:00', '18:00', 60, 60, '{1,2,3,4,5}', null);
+-- Cerrado: el mismo horario de Treinta, CERRADO el 10 de febrero (como lo deja un cese).
+insert into horarios_asignados (persona_id, vigente_desde, vigente_hasta, hora_entrada, hora_salida, almuerzo_min_minutos, almuerzo_max_minutos, dias_laborables, horario_por_dia)
+values ('00000000-0000-0000-0000-000000525009', '2020-01-01', '2027-02-10', '07:45', '13:55', 0, 0, '{1,2,3,4,5,6}',
+        '{"1":{"e":"07:45","s":"13:55","r":0},"2":{"e":"07:45","s":"13:55","r":0},"3":{"e":"07:45","s":"13:55","r":0},
+          "4":{"e":"07:45","s":"13:55","r":0},"5":{"e":"07:45","s":"13:55","r":0},"6":{"e":"07:45","s":"13:55","r":0}}'::jsonb);
+-- Tarde: le cargaron el horario recién el 10 de febrero.
+insert into horarios_asignados (persona_id, vigente_desde, hora_entrada, hora_salida, almuerzo_min_minutos, almuerzo_max_minutos, dias_laborables, horario_por_dia)
+values ('00000000-0000-0000-0000-00000052500a', '2027-02-10', '07:45', '13:55', 0, 0, '{1,2,3,4,5,6}',
+        '{"1":{"e":"07:45","s":"13:55","r":0},"2":{"e":"07:45","s":"13:55","r":0},"3":{"e":"07:45","s":"13:55","r":0},
+          "4":{"e":"07:45","s":"13:55","r":0},"5":{"e":"07:45","s":"13:55","r":0},"6":{"e":"07:45","s":"13:55","r":0}}'::jsonb);
+-- Vacio: el sábado trae una salida VACÍA, algo que el RPC del horario sí deja guardar.
+insert into horarios_asignados (persona_id, vigente_desde, hora_entrada, hora_salida, almuerzo_min_minutos, almuerzo_max_minutos, dias_laborables, horario_por_dia)
+values ('00000000-0000-0000-0000-00000052500b', '2020-01-01', '07:45', '13:55', 0, 0, '{1,2,3,4,5,6}',
+        '{"1":{"e":"07:45","s":"13:55","r":0},"6":{"e":"07:45","s":"","r":0}}'::jsonb);
 -- Tres turnos puntuales de Treinta: una mañana corta, un descanso y una noche que cruza la medianoche.
 insert into turnos (persona_id, fecha, hora_entrada, hora_salida, es_descanso, origen) values
   ('00000000-0000-0000-0000-000000525001', '2027-01-04', '08:00', '12:00', false, 'manual'),
@@ -62,6 +80,13 @@ select is(fn_horas_programadas_dia('00000000-0000-0000-0000-000000525002', '2027
 select is(fn_horas_programadas_dia('00000000-0000-0000-0000-000000525003', '2027-01-11'), 0::numeric,
   'Sin horario cargado: 0 horas (no se inventa una jornada)');
 
+select is(fn_horas_programadas_dia('00000000-0000-0000-0000-00000052500b', '2027-01-16'), 0::numeric,
+  'Una salida VACÍA es «no hay», como en TypeScript: 0 horas y no un error que tire abajo la planilla de todos');
+select is(round(fn_horas_programadas_dia('00000000-0000-0000-0000-000000525009', '2027-02-15'), 4), 6.1667::numeric,
+  'Con el horario cerrado el 10 de febrero, un día posterior sigue diciendo lo que decía el último horario');
+select is(fn_horas_programadas_dia('00000000-0000-0000-0000-00000052500a', '2027-02-01'), 0::numeric,
+  'Antes del PRIMER horario no hay nada: no se inventa uno');
+
 -- ── 2 · La puerta ───────────────────────────────────────────────────────────
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000005250fe', true);
 select throws_ok(
@@ -78,15 +103,15 @@ select throws_ok(
   null, 'La jornada pactada va de más de 0 a 48 horas por semana.', 'No más de 48 horas');
 select throws_ok(
   $$select fn_set_jornada_pactada('00000000-0000-0000-0000-000000525004', 37, '2027-01-01', 'por contrato')$$,
-  null, 'La jornada pactada es de quien está en planilla y cobra por horas: no de un practicante, un recibo por honorarios ni un sueldo fijo.',
+  null, 'La jornada pactada es de quien está en planilla y cobra por horas: no de alguien en preselección, un practicante, un recibo por honorarios ni un sueldo fijo.',
   'Un practicante tiene su propia base: no se le pacta jornada');
 select throws_ok(
   $$select fn_set_jornada_pactada('00000000-0000-0000-0000-000000525005', 37, '2027-01-01', 'por contrato')$$,
-  null, 'La jornada pactada es de quien está en planilla y cobra por horas: no de un practicante, un recibo por honorarios ni un sueldo fijo.',
+  null, 'La jornada pactada es de quien está en planilla y cobra por horas: no de alguien en preselección, un practicante, un recibo por honorarios ni un sueldo fijo.',
   'Un sueldo fijo ya cobra completo: no se le pacta jornada');
 select throws_ok(
   $$select fn_set_jornada_pactada('00000000-0000-0000-0000-000000525007', 37, '2027-01-01', 'por contrato')$$,
-  null, 'La jornada pactada es de quien está en planilla y cobra por horas: no de un practicante, un recibo por honorarios ni un sueldo fijo.',
+  null, 'La jornada pactada es de quien está en planilla y cobra por horas: no de alguien en preselección, un practicante, un recibo por honorarios ni un sueldo fijo.',
   'Un recibo por honorarios no tiene jornada');
 
 select lives_ok(
@@ -104,6 +129,12 @@ select throws_ok(
   $$select fn_set_jornada_pactada('00000000-0000-0000-0000-000000525001', 30, '2026-11-15', 'cambio tardío')$$,
   null, 'Esa fecha toca un periodo que ya se pagó. Usa una fecha posterior al último periodo pagado.',
   'No se pacta sobre un periodo ya pagado');
+
+select throws_ok(
+  $$select fn_set_jornada_pactada('00000000-0000-0000-0000-000000525008', 37, '2027-01-01', 'por contrato')$$,
+  null, 'La jornada pactada es de quien está en planilla y cobra por horas: no de alguien en preselección, un practicante, un recibo por honorarios ni un sueldo fijo.',
+  'La preselección se paga lo trabajado: no se le pacta jornada');
+
 
 -- ── 3 · ¿Tiene pacto este periodo? ──────────────────────────────────────────
 -- Periodo 2026-12-29 → 2027-01-28 (31 días): empieza martes, así que son 4 semanas
@@ -131,6 +162,18 @@ select is((select count(*)::int from fn_jornada_pactada_en('00000000-0000-0000-0
 select is((select base_periodo from fn_jornada_pactada_en('00000000-0000-0000-0000-000000525001', '2027-01-29', 31)) > 0, true,
   'El periodo siguiente, con su horario, tiene divisor');
 
+select lives_ok(
+  $$select fn_set_jornada_pactada('00000000-0000-0000-0000-000000525009', 37, '2027-01-01', 'Pacto de prueba')$$,
+  'Se le pacta a quien tiene el horario cerrado');
+select lives_ok(
+  $$select fn_set_jornada_pactada('00000000-0000-0000-0000-00000052500a', 37, '2027-01-01', 'Pacto de prueba')$$,
+  'Y a quien le cargaron el horario tarde');
+select is((select round(base_periodo, 2) from fn_jornada_pactada_en('00000000-0000-0000-0000-000000525009', '2027-01-29', 31)),
+  (select round(base_periodo, 2) from fn_jornada_pactada_en('00000000-0000-0000-0000-000000525001', '2027-01-29', 31)),
+  'Quien cesa a mitad de periodo (horario cerrado) conserva el divisor del periodo ENTERO');
+select is((select base_periodo from fn_jornada_pactada_en('00000000-0000-0000-0000-00000052500a', '2027-01-29', 31)), 0::numeric,
+  'Sin horario al empezar el periodo la fila existe pero su divisor es 0: la planilla paga como siempre y lo avisa');
+
 -- Deshacer el pacto: otra fila con horas vacías, sin borrar la historia.
 select fn_set_jornada_pactada('00000000-0000-0000-0000-000000525001', null, '2027-03-01', 'Vuelve a su jornada de siempre');
 select is((select count(*)::int from fn_jornada_pactada_en('00000000-0000-0000-0000-000000525001', '2027-03-29', 31)), 0,
@@ -138,7 +181,55 @@ select is((select count(*)::int from fn_jornada_pactada_en('00000000-0000-0000-0
 select is((select count(*)::int from fn_jornada_pactada_en('00000000-0000-0000-0000-000000525001', '2027-01-29', 31)), 1,
   'Y los periodos anteriores siguen con su pacto');
 
--- ── 4 · Las funciones internas no se llaman desde el navegador ─────────────
+-- «Pagado» es POR GRUPO: el grupo planilla ya cobró y el periodo todavía no tiene su marca de pagado.
+with p as (insert into periodos_planilla (fecha_ini, fecha_fin, estado) values ('2027-03-29', '2027-04-28', 'abierto') returning id)
+insert into periodo_grupo_pago (periodo_id, grupo, estado, pagado_at) select id, 'planilla', 'pagado', now() from p;
+select throws_ok(
+  $$select fn_set_jornada_pactada('00000000-0000-0000-0000-000000525001', 30, '2027-04-10', 'cambio tardío')$$,
+  null, 'Esa fecha toca un periodo que ya se pagó. Usa una fecha posterior al último periodo pagado.',
+  'Tampoco se pacta sobre un periodo cuyo GRUPO ya se pagó, aunque el periodo entero siga abierto');
+
+-- ── 4 · Las horas que se autorizan por escrito ──────────────────────────────
+-- Treinta tiene pacto desde el 1 de enero y hasta el 1 de marzo. Semana del 15 al 21 de febrero: 37 h programadas.
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000005250fe', true);
+select throws_ok(
+  $$select fn_autorizar_horas('00000000-0000-0000-0000-000000525001', '2027-02-17', 2, 'recuperacion', 'acordado por escrito')$$,
+  null, 'Solo Desarrollo Organizacional o un administrador autoriza horas.',
+  'Una integrante no autoriza horas');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000005250ff', true);
+select throws_ok(
+  $$select fn_autorizar_horas('00000000-0000-0000-0000-000000525002', '2027-02-17', 2, 'recuperacion', 'acordado por escrito')$$,
+  null, 'Esa persona no tiene jornada pactada ese día: sin pacto se le paga lo que marca, y esto no hace falta.',
+  'Sin pacto no hace falta autorizar nada');
+select throws_ok(
+  $$select fn_autorizar_horas('00000000-0000-0000-0000-000000525001', '2027-02-17', 13, 'recuperacion', 'acordado por escrito')$$,
+  null, 'Las horas autorizadas van de más de 0 a 12 por día.', 'No más de 12 horas en un día');
+select throws_ok(
+  $$select fn_autorizar_horas('00000000-0000-0000-0000-000000525001', '2027-02-17', 11.5, 'recuperacion', 'acordado por escrito')$$,
+  null, null, 'Con 37 programadas, 11.5 más pasan de 48 en la semana: eso es sobretiempo y no se autoriza por aquí');
+select lives_ok(
+  $$select fn_autorizar_horas('00000000-0000-0000-0000-000000525001', '2027-02-17', 2, 'recuperacion', 'acordado por escrito')$$,
+  'DO autoriza 2 horas de recuperación');
+select is((select horas from horas_autorizadas where persona_id = '00000000-0000-0000-0000-000000525001' and fecha = '2027-02-17'), 2::numeric,
+  'Quedan guardadas');
+select lives_ok(
+  $$select fn_autorizar_horas('00000000-0000-0000-0000-000000525001', '2027-02-17', 3, 'dia_adicional', 'se corrige a tres horas')$$,
+  'Autorizar de nuevo la misma fecha la sustituye');
+select is((select count(*)::int from horas_autorizadas where persona_id = '00000000-0000-0000-0000-000000525001'), 1,
+  'Sigue siendo una sola fila por persona y fecha');
+select is((select count(*)::int from correcciones_auditoria
+            where persona_id = '00000000-0000-0000-0000-000000525001' and campo_modificado = 'horas_autorizadas.horas'), 2,
+  'Y cada cambio deja rastro');
+select lives_ok(
+  $$select fn_autorizar_horas('00000000-0000-0000-0000-000000525001', '2027-02-17', null, null, 'ya no hace falta')$$,
+  'Con horas vacías se anula');
+select is((select count(*)::int from horas_autorizadas where persona_id = '00000000-0000-0000-0000-000000525001'), 0,
+  'Y no queda nada');
+select throws_ok(
+  $$select fn_autorizar_horas('00000000-0000-0000-0000-000000525009', '2027-04-10', 2, 'recuperacion', 'acordado por escrito')$$,
+  null, 'Esa fecha está en un periodo que ya se pagó.', 'No se autoriza sobre un periodo cuyo grupo ya se pagó');
+
+-- ── 5 · Las funciones internas no se llaman desde el navegador ─────────────
 select is(has_function_privilege('authenticated', 'fn_horas_programadas_dia(uuid, date)', 'execute'), false,
   'fn_horas_programadas_dia no la llama el navegador');
 select is(has_function_privilege('authenticated', 'fn_jornada_pactada_en(uuid, date, int)', 'execute'), false,

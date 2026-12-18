@@ -22,21 +22,43 @@
 --       promedio de lo que se le pagó por día trabajado (0177, 0254, 0314):
 --       con el divisor nuevo ese promedio ya es el de su jornada pactada.
 --     · Lo que marque POR ENCIMA de lo que le tocaba ese día no se paga solo:
---       queda en `horas_sobre_tope` de su fila y DO decide si lo autorizó (su
---       contrato dice que solo se pagan horas adicionales con autorización
---       escrita). Un día que no le tocaba y trabajó tampoco se paga solo.
+--       queda en `horas_sobre_tope` de su fila (su contrato dice que solo se
+--       pagan horas adicionales con autorización escrita). Un día que no le
+--       tocaba y trabajó tampoco se paga solo. LA EXCEPCIÓN: las horas que DO
+--       registró con `fn_autorizar_horas` (0641: recuperación de horas o día
+--       adicional) cuentan como programadas ESE día, y se pagan a la hora base:
+--       así una hora recuperada compensa la que se descontó.
 --     · El feriado que le tocaba trabajar y no trabajó se acredita ESE día
 --       (horas que le tocaban × valor de su hora), porque ya es parte del
 --       sueldo mensual; en su día libre no suma nada. Si lo trabaja cobra su
 --       hora, el feriado remunerado y la sobretasa del 100 %: el triple de
 --       siempre. La sobretasa usa su hora, no la de 6.5 × días.
---     · EsSalud, pensión, gratificación, CTS y vacaciones salen de ese mismo
---       pago base, así que acompañan solos: no hay otro lugar donde corregir.
+--     · Las vacaciones, el descanso médico y las licencias con goce valen lo que le
+--       tocaba ESE día × su hora (no el promedio de lo que marcó, que un día
+--       parcial arrastraba, ni el calendario base, que Turnos pisa); un feriado
+--       dentro de ellas lo acredita el feriado y no se paga dos veces.
+--     · EsSalud y pensión salen de ese mismo pago base y acompañan solos.
+--       La gratificación y la CTS DE LA PLANILLA (provisión del periodo) también.
+--       NO así por completo `fn_provisiones` (pantalla Provisiones: el periodo en
+--       curso sale del núcleo, los meses ya cerrados los rehace por horas) ni
+--       `fn_grati_cts_periodo` (la propuesta de julio y diciembre): medido con seis
+--       meses de marcas, dan lo mismo con pacto que sin pacto, unos S/ 122 menos
+--       de gratificación por semestre que lo que provisiona la planilla.
+--       PENDIENTE antes de la
+--       gratificación de julio de 2027: se anota en docs/estado.md.
 --
 --   Para todos los demás NO cambia nada, ni un céntimo: sin jornada pactada
 --   (o sin horario cargado, o con ingreso a mitad del periodo) cada línea
 --   nueva vale `coalesce(…, lo de siempre)`. Se midió contra la prueba 466
 --   (practicante) y la de planilla antes y después.
+--
+--   Lo único que cambia para TODOS es el JSON de la fila, que gana claves nuevas
+--   (nulas salvo para quien tiene pacto, y `jornada_pactada_sin_horario` = false)
+--   y por tanto también el que se congela al pagar. `dias_marcados` (el divisor
+--   del valor de un día de vacaciones o descanso médico) pasa a contar solo los
+--   días con algo pagable (`d.f > 0`): para quien no tiene pacto f vale 1 siempre,
+--   y para el practicante nunca vale 0, así que no cambia; con pacto, un día
+--   marcado que no le tocaba no diluye el valor de su día de vacaciones.
 --
 --   La fila de planilla suma cuatro datos para quien tiene pacto:
 --   `jornada_pactada_horas` (37), `horas_programadas_periodo` (lo que Turnos le
@@ -61,11 +83,24 @@
 --   · Quien trabaja un día que NO le tocaba no cobra esas horas en el pago base
 --     (se informan); sí cobra la sobretasa legal del 100 % si fue su descanso
 --     semanal o un feriado, a su hora (sueldo ÷ horas del periodo), porque esa
---     la devenga la ley y no la autorización. Las horas en sí las agrega DO si
---     las autorizó por escrito.
+--     la devenga la ley y no la autorización. Las horas en sí solo se pagan si
+--     DO las autorizó antes con `fn_autorizar_horas`.
+--   · Solo vínculo `planilla`: la preselección (`prueba`) se paga lo trabajado y
+--     no recibe pacto (0641).
 --   · La fila trae `horas_semana_cargadas`: lo que Turnos le cargó por semana
 --     (promedio de 4 semanas exactas). Si no suma lo pactado, el sueldo se divide
 --     entre el número equivocado: la planilla lo avisa antes de pagar.
+--   · Quien cesa a mitad de periodo conserva el divisor del periodo ENTERO: el
+--     cese cierra su horario, y `fn_horas_programadas_dia` sigue leyendo el
+--     último que hubo. Un horario cargado tarde (o solo turnos sueltos) no tiene
+--     divisor fiable: base 0, se paga como siempre y la fila lo avisa.
+--   · Redondeo: las marcas guardan 2 decimales y su hora vale 1,300 ÷ horas del
+--     periodo; con horarios que redondean hacia abajo puede faltar hasta S/ 0.72
+--     al mes. Con los de hoy (6 h 10 min × 6) cumpliendo da 1,300.00 exacto.
+--   · Las horas por encima de lo programado (sobretiempo al 25/35 %, descanso
+--     semanal trabajado al 100 %) cobran su RECARGO a su hora aunque la hora base
+--     no se pague sin autorización: la sobretasa la devenga la ley. DO decide si
+--     autoriza la hora base con `fn_autorizar_horas`.
 --   · Las liquidaciones llaman a este mismo núcleo: quien cesa a mitad de periodo
 --     cobra lo trabajado hasta el cese entre las horas del periodo ENTERO.
 --
@@ -90,10 +125,11 @@
 --   2026-12-18; coinciden con la 0627 y la 0626 byte por byte.
 --
 -- CÓMO SE REVIERTE
---   Sin tocar las funciones: `fn_set_jornada_pactada(<persona>, null, <fecha>,
---   '<motivo>')` devuelve a esa persona a la fórmula de siempre desde esa
---   fecha, y no hay nadie más a quien le cambie. Para volver al texto anterior
---   de las dos funciones, repegar sus cuerpos de la 0627 y la 0626.
+--   Sin tocar las funciones: desde la pantalla Disponibilidad con una sesión de
+--   DO o admin, «Deshacer el pacto» devuelve a esa persona a la fórmula de
+--   siempre desde esa fecha (la función no se puede llamar desde el SQL Editor:
+--   ver el encabezado de la 0641 para el `insert` de emergencia). Para volver al
+--   texto anterior de las dos funciones, repegar sus cuerpos de la 0627 y la 0626.
 -- ============================================================================
 
 CREATE OR REPLACE FUNCTION public.fn_feriado_devengado_nucleo(p_persona uuid, p_desde date, p_hasta date, p_dias integer, p_salario_asof date DEFAULT NULL::date)
@@ -1290,6 +1326,7 @@ begin
         'horas_programadas_periodo', case when pb.horas_programadas_periodo > 0 then round(pb.horas_programadas_periodo, 2) end,
         'horas_pactadas_periodo', case when pb.horas_programadas_periodo > 0 then round(pb.jornada_pactada_horas * v_dias / 7.0, 2) end,
         'horas_semana_cargadas', case when pb.horas_programadas_periodo > 0 then pb.horas_semana_cargadas end,
+        'horas_autorizadas_periodo', case when pb.horas_programadas_periodo > 0 then pb.horas_autorizadas_periodo end,
         'jornada_pactada_sin_horario', (pb.jornada_pactada_horas is not null and coalesce(pb.horas_programadas_periodo, 0) = 0)
       ) as fila
     from pers pe
@@ -1396,11 +1433,12 @@ begin
                        -- descanso medico y la 0262 para la maternidad; vacaciones
                        -- —que es el caso MAS probable de los tres, porque son 30
                        -- dias calendario contra un periodo de 31— se quedo sin el.
-                       + coalesce(
+                       + (case when jp.base_periodo > 0 then coalesce(vacd.hprog, 0) * coalesce(sf.salario, 0) / jp.base_periodo   -- CAMBIO 0642
+                    else coalesce(
                            hh.pago / nullif(hh.dias_marcados, 0),
                            coalesce(sf.salario, 0) / nullif(labp.dias, 0),
                            0
-                         ) * coalesce(vacd.dias, 0)
+                         ) * coalesce(vacd.dias, 0) end)
                        -- CAMBIO 0254 · los dias de descanso medico que asume CAYLA.
                        -- Van DENTRO de pago_base, igual que los de vacaciones desde
                        -- la 0177, y por la misma razon practica: chk_foto_cuadra
@@ -1416,22 +1454,24 @@ begin
                        -- cobraria cero, que es justo el defecto que esta migracion
                        -- viene a quitar. Por eso el respaldo con su tarifa de
                        -- contrato: salario del tramo entre sus dias laborables.
-                       + coalesce(
+                       + (case when jp.base_periodo > 0 then coalesce(dmd.hprog, 0) * coalesce(sf.salario, 0) / jp.base_periodo   -- CAMBIO 0642
+                    else coalesce(
                            hh.pago / nullif(hh.dias_marcados, 0),
                            coalesce(sf.salario, 0) / nullif(labp.dias, 0),
                            0
-                         ) * coalesce(dmd.dias, 0)
+                         ) * coalesce(dmd.dias, 0) end)
                        -- CAMBIO 0314 · las demas licencias con goce. Misma
                        -- tarifa y mismo respaldo que el descanso medico, y
                        -- DENTRO de pago_base por el mismo motivo que escribio
                        -- la 0254: un concepto por fuera obliga a tocar la tabla
                        -- congelada, fn_planilla_congelar y chk_foto_cuadra, y
                        -- olvidar uno de los tres aborta el cierre del equipo.
-                       + coalesce(
+                       + (case when jp.base_periodo > 0 then coalesce(lic.hprog, 0) * coalesce(sf.salario, 0) / jp.base_periodo   -- CAMBIO 0642
+                    else coalesce(
                            hh.pago / nullif(hh.dias_marcados, 0),
                            coalesce(sf.salario, 0) / nullif(labp.dias, 0),
                            0
-                         ) * coalesce(lic.dias, 0)
+                         ) * coalesce(lic.dias, 0) end)
                        -- CAMBIO 0262 · el subsidio por maternidad, DENTRO de
                        -- pago_base por el mismo argumento que la 0254 escribio
                        -- para el descanso medico: un concepto por fuera obliga a
@@ -1443,19 +1483,21 @@ begin
                   end as pago_base,
              -- Informativos, para que la boleta pueda decirlo con su nombre.
              case when pe.sueldo_fijo then 0
-                  else coalesce(
+                  else (case when jp.base_periodo > 0 then coalesce(dmd.hprog, 0) * coalesce(sf.salario, 0) / jp.base_periodo   -- CAMBIO 0642
+                    else coalesce(
                          hh.pago / nullif(hh.dias_marcados, 0),
                          coalesce(sf.salario, 0) / nullif(labp.dias, 0),
                          0
-                       ) * coalesce(dmd.dias, 0) end as monto_descanso_medico,
+                       ) * coalesce(dmd.dias, 0) end) end as monto_descanso_medico,
              coalesce(dmd.dias, 0) as dias_descanso_medico_pagados,
              -- CAMBIO 0314 · informativos. El monto YA esta en pago_base.
              case when pe.sueldo_fijo then 0
-                  else coalesce(
+                  else (case when jp.base_periodo > 0 then coalesce(lic.hprog, 0) * coalesce(sf.salario, 0) / jp.base_periodo   -- CAMBIO 0642
+                    else coalesce(
                          hh.pago / nullif(hh.dias_marcados, 0),
                          coalesce(sf.salario, 0) / nullif(labp.dias, 0),
                          0
-                       ) * coalesce(lic.dias, 0) end as monto_licencia_con_goce,
+                       ) * coalesce(lic.dias, 0) end) end as monto_licencia_con_goce,
              coalesce(lic.dias, 0) as dias_licencia_con_goce,
              -- CAMBIO 0262 · informativos. El monto YA esta en pago_base.
              case when pe.sueldo_fijo then 0
@@ -1483,11 +1525,12 @@ begin
                                     else coalesce(mat.dias, 0) end))::numeric
                          / (p_fin - p_ini + 1), 2) as piso_essalud,
              case when pe.sueldo_fijo then 0
-                  else coalesce(                       -- CAMBIO 0275
+                  else (case when jp.base_periodo > 0 then coalesce(vacd.hprog, 0) * coalesce(sf.salario, 0) / jp.base_periodo   -- CAMBIO 0642
+                    else coalesce(                       -- CAMBIO 0275
                          hh.pago / nullif(hh.dias_marcados, 0),
                          coalesce(sf.salario, 0) / nullif(labp.dias, 0),
                          0
-                       ) * coalesce(vacd.dias, 0) end as monto_vacaciones,
+                       ) * coalesce(vacd.dias, 0) end) end as monto_vacaciones,
              -- ⇩ CAMBIO 0276 ⇩ `horas_vacaciones` y `horas_descanso_medico`
              -- vivían acá y las usaba UN solo consumidor: el prorrateo del
              -- feriado. Ese se mudó a `fn_feriado_devengado`, que las calcula
@@ -1504,7 +1547,8 @@ begin
              -- CAMBIO 0642 · para la boleta y para DO: qué se pactó y cuánto se programó.
              jp.h_sem as jornada_pactada_horas,
              jp.base_periodo as horas_programadas_periodo,
-             jp.semana_cargada as horas_semana_cargadas
+             jp.semana_cargada as horas_semana_cargadas,
+             jp.autorizadas as horas_autorizadas_periodo
       from (select 1) _sf
       -- ⇩⇩⇩ CAMBIO 0573 ⇩⇩⇩ LA BASE DE HORAS DEL PRACTICANTE ES 30 H SEMANALES.
       --
@@ -1578,7 +1622,9 @@ begin
                case when jj.base_periodo > 0 then
                  (select round(sum(fn_horas_programadas_dia(pe.id, dd::date)) / 4.0, 2)
                     from generate_series(p_ini, p_ini + 27, interval '1 day') dd)
-               end as semana_cargada
+               end as semana_cargada,
+               (select coalesce(sum(ha.horas), 0) from horas_autorizadas ha
+                 where ha.persona_id = pe.id and ha.fecha between p_ini and p_ini + v_dias - 1) as autorizadas
           from fn_jornada_pactada_en(pe.id, p_ini, v_dias) jj
       ) jp on true
       -- ⇧⇧⇧ CAMBIO 0642 ⇧⇧⇧
@@ -1631,7 +1677,11 @@ begin
                    sum(case when tt.salario is not null then x.h end)
                      over (partition by date_trunc('week', x.fecha)) as h_semana,
                    -- CAMBIO 0642 · cuántas horas le tocaban ESE día (null si no tiene pacto).
-                   case when jp.base_periodo > 0 then fn_horas_programadas_dia(x.persona_id, x.fecha) end as prog
+                   case when jp.base_periodo > 0 then
+                     fn_horas_programadas_dia(x.persona_id, x.fecha)
+                     + coalesce((select ha.horas from horas_autorizadas ha
+                                  where ha.persona_id = x.persona_id and ha.fecha = x.fecha), 0)
+                   end as prog
             from horas x
             left join lateral (
               select t.salario from tramos t
@@ -1661,7 +1711,8 @@ begin
       -- La condición de «¿le tocaba?» es LA MISMA que usa el bloque `lab` y que
       -- usan las faltas (0054, 0060): horario_por_dia si existe, dias_laborables si no.
       left join lateral (
-        select count(*)::int as dias
+        select count(*)::int as dias,
+               coalesce(sum(case when jp.base_periodo > 0 then fn_horas_programadas_dia(pe.id, d.d::date) end), 0) as hprog   -- CAMBIO 0642
         from generate_series(p_ini, p_fin, interval '1 day') d
         join lateral (
           select ha.dias_laborables, ha.horario_por_dia
@@ -1690,6 +1741,10 @@ begin
                 where j.persona_id = pe.id and j.fecha = d.d::date
                   and j.horas_trabajadas is not null and j.horas_trabajadas > 0)
           and case
+                -- CAMBIO 0642 · con pacto, le tocaba lo que dice `fn_horas_programadas_dia` (el turno manda),
+                -- y un feriado no se paga aquí: lo acredita el feriado.
+                when jp.base_periodo > 0 then fn_horas_programadas_dia(pe.id, d.d::date) > 0
+                                              and not exists (select 1 from feriados fe where fe.fecha = d.d::date)
                 when hv.horario_por_dia is not null
                   then hv.horario_por_dia ? (extract(dow from d.d)::int::text)
                 else extract(dow from d.d)::int = any(hv.dias_laborables)
@@ -1723,7 +1778,8 @@ begin
       -- dia se cobraria dos veces, y el descuadre no lo caza nadie porque las dos
       -- lineas estarian "bien" cada una por su lado.
       left join lateral (
-        select count(*)::int as dias
+        select count(*)::int as dias,
+               coalesce(sum(case when jp.base_periodo > 0 then fn_horas_programadas_dia(pe.id, dm.dia) end), 0) as hprog   -- CAMBIO 0642
         from (
           select dd.d::date as dia,
                  row_number() over (partition by extract(year from dd.d)
@@ -1802,6 +1858,10 @@ begin
                 where j.persona_id = pe.id and j.fecha = dm.dia
                   and j.horas_trabajadas is not null and j.horas_trabajadas > 0)
           and case
+                -- CAMBIO 0642 · con pacto, le tocaba lo que dice `fn_horas_programadas_dia` (el turno manda),
+                -- y un feriado no se paga aquí: lo acredita el feriado.
+                when jp.base_periodo > 0 then fn_horas_programadas_dia(pe.id, dm.dia) > 0
+                                              and not exists (select 1 from feriados fe where fe.fecha = dm.dia)
                 when hv.horario_por_dia is not null
                   then hv.horario_por_dia ? (extract(dow from dm.dia)::int::text)
                 else extract(dow from dm.dia)::int = any(hv.dias_laborables)
@@ -1846,7 +1906,8 @@ begin
       -- fallecimiento o por enfermedad grave de un familiar dura lo que la ley
       -- de cada caso diga, y quien la aprueba ya decidio cuantos dias son.
       left join lateral (
-        select count(*)::int as dias
+        select count(*)::int as dias,
+               coalesce(sum(case when jp.base_periodo > 0 then fn_horas_programadas_dia(pe.id, dd.d::date) end), 0) as hprog   -- CAMBIO 0642
         from ausencias a
         join tipos_ausencia t on t.codigo = a.tipo and t.paga
         join lateral generate_series(a.fecha_inicio, a.fecha_fin,
@@ -1873,6 +1934,10 @@ begin
                 where j.persona_id = pe.id and j.fecha = dd.d::date
                   and j.horas_trabajadas is not null and j.horas_trabajadas > 0)
           and case
+                -- CAMBIO 0642 · con pacto, le tocaba lo que dice `fn_horas_programadas_dia` (el turno manda),
+                -- y un feriado no se paga aquí: lo acredita el feriado.
+                when jp.base_periodo > 0 then fn_horas_programadas_dia(pe.id, dd.d::date) > 0
+                                              and not exists (select 1 from feriados fe where fe.fecha = dd.d::date)
                 when hv.horario_por_dia is not null
                   then hv.horario_por_dia ? (extract(dow from dd.d)::int::text)
                 else extract(dow from dd.d)::int = any(hv.dias_laborables)
