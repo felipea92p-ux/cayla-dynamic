@@ -292,7 +292,108 @@ describe("jornada de 37 horas — el lenguaje del contrato", () => {
   it("las horas no trabajadas se descuentan en proporción, y no se descuentan las vacaciones ni los feriados", () => {
     const h = parrafo(construirContrato(con37()), "6.3");
     expect(h).toContain("en proporción al tiempo no trabajado");
-    expect(h).toContain("las horas recuperadas según la cláusula de permisos");
+    expect(h).toContain("las horas recuperadas según la cláusula 5.4");
+  });
+});
+
+describe("jornada de 37 horas — las remisiones apuntan a algo real", () => {
+  /** Del principio de QUINTA al principio de OCTAVA: lo único que la variante escribe. */
+  function lasTres(html: string): string {
+    return html.slice(html.indexOf("QUINTA."), html.indexOf("OCTAVA."));
+  }
+
+  it("toda «cláusula N.M» citada existe como subcláusula del papel", () => {
+    const html = construirContrato(con37());
+    const existentes = new Set(LAS_ONCE.map(([n]) => n));
+    const citadas = [...lasTres(html).matchAll(/cl[áa]usulas? (\d\.\d)(?: y (\d\.\d))?/g)].flatMap((m) => [m[1], m[2]].filter(Boolean));
+    expect(citadas.length).toBeGreaterThan(0);
+    for (const n of citadas) expect(existentes.has(n), `la cláusula ${n} no existe`).toBe(true);
+  });
+
+  it("nadie remite a «este contrato» a secas: cada remisión dice el número", () => {
+    expect(lasTres(construirContrato(con37()))).not.toContain("según este contrato");
+  });
+
+  it("las horas recuperadas remiten a los permisos (5.4), la asignación familiar a 7.1 y las horas adicionales a 5.2 y 5.3", () => {
+    const html = construirContrato(con37());
+    expect(parrafo(html, "6.3")).toContain("según la cláusula 5.4");
+    expect(parrafo(html, "6.2")).toContain("la asignación familiar según la cláusula 7.1");
+    expect(parrafo(html, "7.1")).toContain("el pago de las horas adicionales según las cláusulas 5.2 y 5.3");
+  });
+});
+
+describe("jornada de 37 horas — el descanso semanal", () => {
+  it("5.1 dice las 24 horas consecutivas, que figuran en el horario, y los feriados", () => {
+    const j = parrafo(construirContrato(con37()), "5.1");
+    expect(j).toContain(
+      "En cada semana LA COLABORADORA goza de un descanso semanal de veinticuatro (24) horas consecutivas, que figura en su horario, y de los feriados no laborables conforme a ley.",
+    );
+    expect(j).toContain("Cuando la semana es de cinco días, el cuadro de turnos indica cuál de los dos días libres es su descanso semanal.");
+  });
+
+  it("concuerda con el género", () => {
+    const j = parrafo(construirContrato(con37({ genero: "masculino" })), "5.1");
+    expect(j).toContain("En cada semana EL COLABORADOR goza de un descanso semanal");
+  });
+});
+
+describe("jornada de 37 horas — los beneficios y la forma de pago", () => {
+  /** Las siete letras del contrato normal, una por una, tal como el papel normal las imprime. */
+  function itemsDelNormal(): string[] {
+    const html = construirContrato(datos());
+    const ol = html.slice(html.indexOf('<ol type="a">'), html.indexOf("</ol>"));
+    return [...ol.matchAll(/<li>.*?<\/li>/g)].map((m) => m[0]);
+  }
+  const de71 = (html: string) => html.slice(html.indexOf("<strong>7.1 "), html.indexOf("<strong>7.2 "));
+
+  it("el contrato normal trae siete derechos (la referencia de esta prueba)", () => {
+    expect(itemsDelNormal()).toHaveLength(7);
+  });
+
+  it("7.1 trae CADA derecho del contrato normal, palabra por palabra (no una copia: el mismo texto)", () => {
+    const tramo = de71(construirContrato(con37()));
+    for (const li of itemsDelNormal()) expect(tramo).toContain(li);
+  });
+
+  it("7.1 nombra CTS, gratificaciones con la bonificación del 9 %, vacaciones, EsSalud, SPP o SNP y seguro de vida", () => {
+    const t = de71(construirContrato(con37()));
+    expect(t).toContain("Compensación por Tiempo de Servicios (CTS)");
+    expect(t).toContain("Gratificaciones legales");
+    expect(t).toContain("nueve por ciento (9%) de cada gratificación");
+    expect(t).toContain("Vacaciones:");
+    expect(t).toContain("Afiliación a EsSalud");
+    expect(t).toContain("Sistema Privado de Pensiones (SPP)");
+    expect(t).toContain("Sistema Nacional de Pensiones (SNP)");
+    expect(t).toContain("Seguro de Vida");
+  });
+
+  it("7.1 sigue sin nombrar movilidad, educación ni cumpleaños", () => {
+    const t = de71(construirContrato(con37()));
+    expect(t).not.toMatch(/movilidad/i);
+    expect(t).not.toMatch(/educaci[oó]n/i);
+    expect(t).not.toMatch(/cumplea[ñn]os|onom[aá]stic/i);
+  });
+
+  it("la asignación familiar tiene su definición completa y sigue siendo voluntaria, en las mismas condiciones que al resto", () => {
+    const t = de71(construirContrato(con37()));
+    expect(t).toContain("diez por ciento (10%) de la Remuneración Mínima Vital vigente");
+    expect(t).toContain("hijos menores de dieciocho (18) años, o mayores con discapacidad");
+    expect(t).toContain("partida de nacimiento");
+    expect(t).toContain("sin efecto retroactivo");
+    expect(t).toContain("de forma voluntaria");
+    expect(t).toContain("en las mismas condiciones que al resto del personal");
+  });
+
+  it("6.1 trae la forma y el plazo de pago del contrato normal, con los descuentos de ley", () => {
+    const p = parrafo(construirContrato(con37()), "6.1");
+    expect(p).toContain(
+      "El pago se realizará mediante depósito bancario dentro de los primeros cinco (05) días hábiles del mes siguiente al período laborado, sujeto a los descuentos de ley.",
+    );
+  });
+
+  it("la frase de pago es la MISMA del contrato normal (una sola fuente)", () => {
+    const normal = construirContrato(datos());
+    expect(normal).toContain("El pago se realizará mediante depósito bancario dentro de los primeros cinco (05) días hábiles del mes siguiente al período laborado.");
   });
 });
 

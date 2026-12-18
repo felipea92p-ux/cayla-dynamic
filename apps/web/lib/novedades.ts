@@ -119,9 +119,10 @@ export const NOVEDADES: readonly Novedad[] = [
     fecha: "2026-12-18",
     titulo: "Contratos: jornada de 37 horas",
     queMejoro:
-      "En Contratos, en el paso de vigencia, hay una casilla «Jornada de 37 horas». Al marcarla eliges cómo se reparten las horas, " +
-      "el monto mensual y desde qué fecha rige, y el contrato sale con las cláusulas de esa jornada. " +
-      "El horario de cada semana no se escribe en el contrato: lo comunica la empresa por escrito.",
+      "En Contratos, en el paso de vigencia, hay una casilla «Jornada de 37 horas, con remuneración fija y sin movilidad ni educación». " +
+      "Al marcarla eliges el reparto de las horas, el monto mensual y desde qué fecha rige. " +
+      "El horario de cada semana no va en el contrato: lo comunica la empresa por escrito. " +
+      "Movilidad, educación y bono de cumpleaños se apagan en la ficha después de que la persona firme.",
     audiencia: "do",
   },
   {
