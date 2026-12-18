@@ -115,6 +115,18 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-17-de-honorarios-a-planilla-con-fecha",
+    fecha: "2026-12-17",
+    titulo: "De honorarios a planilla, con fecha y en un solo paso",
+    queMejoro:
+      "En Contratos › Recibo por honorarios, abre a la persona y toca «Pasa a planilla». Eliges desde qué día. " +
+      "Cuando ese día llega y lo anterior ya está pagado, el sistema termina su contrato de locación y cambia su " +
+      "vínculo solo. Su fecha de ingreso no cambia.\n\n" +
+      "Desde que programas el pase puedes generar su contrato de trabajo, para que lo firme antes.\n\n" +
+      "En Equipo ya no se cambia de honorarios a planilla, ni a preselección: la ficha te lleva a este paso.",
+    audiencia: "do",
+  },
+  {
     id: "2026-12-17-quien-no-continua-sale-de-para-atender",
     fecha: "2026-12-17",
     titulo: "Quien no continúa deja de pedir renovación",

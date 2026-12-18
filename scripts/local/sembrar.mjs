@@ -81,6 +81,9 @@ const PERSONAS = [
 
   // Vínculos que se pagan distinto y que algunas pantallas tratan aparte.
   { n: "Bruno", a: "Rojas Prado", s: "CCO", cargo: "Consultor por recibos", vinculo: "rxh", sinHorario: true, sueldo: 2500, rango: "support" },
+  // Una de tienda que entró por honorarios dentro del periodo abierto, con horario y marcas: es el caso de «Pasa a planilla» desde su primer día
+  // (0639). Bruno no sirve para verlo: ingresó antes de los periodos ya pagados, y solo puede pasar desde el inicio de un periodo.
+  { n: "Paula", a: "Rivas Montes", s: "TRU", cargo: "Atención a la clienta", vinculo: "rxh", sueldo: 1500, rango: "colibri", ingreso: -10 },
   { n: "Camila", a: "Pérez Luna", s: "TRU", cargo: "Practicante", vinculo: "practicante", modalidad: "preprofesional", sueldo: 1100, rango: "colibri" },
   { n: "Gina", a: "Soto Vera", s: "AQP", cargo: "Asesora en preselección", vinculo: "prueba", sueldo: 1500, rango: "colibri", ingreso: -12 },
 

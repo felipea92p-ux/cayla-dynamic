@@ -780,6 +780,37 @@ function clausulaPeriodoPrueba(d: DatosContrato): string {
     durante la vigencia del presente contrato conforme al artículo 79 del TUO del
     Decreto Legislativo N.° 728.</p>`;
   }
+  // UN CONTRATO NUEVO PARA QUIEN YA VENÍA TRABAJANDO.
+  //
+  // Quien pasa de honorarios a planilla —o quien firma unos días después de su
+  // primer día— recibe un contrato «nuevo» que empieza DESPUÉS de la fecha en
+  // que ingresó. Contar los tres meses «desde el inicio del presente contrato»
+  // le alargaría la prueba por escrito: el artículo 10 la cuenta desde que la
+  // persona empezó a trabajar. Se cuenta desde su primer día (decisión de
+  // Felipe, 2026-12-17: la fecha de ingreso no se mueve con el pase a planilla).
+  // Si a la fecha de inicio los tres meses ya pasaron, el contrato lo dice.
+  if (d.fechaIngresoOriginal && d.fechaIngresoOriginal < d.fechaInicio) {
+    const fin = finDelPeriodoDePrueba(d.fechaIngresoOriginal);
+    if (fin > d.fechaInicio) {
+      return `
+    <h3>TERCERA. PERÍODO DE PRUEBA</h3>
+    <p>El período de prueba de tres (3) meses previsto en el artículo 10 del TUO
+    del Decreto Legislativo N.° 728 se computa desde el
+    ${formatearFecha(d.fechaIngresoOriginal)}, fecha en que ${colaborador} empezó
+    a prestar servicios para LA EMPRESA, y culmina el ${formatearFecha(fin)}.
+    Hasta esa fecha, cualquiera de las partes podrá resolver el contrato
+    sin expresión de causa y sin derecho a indemnización. Superado el período
+    de prueba, ${colaborador} gozará de estabilidad laboral durante la vigencia
+    del contrato conforme al artículo 79 del mismo cuerpo legal.</p>`;
+    }
+    return `
+    <h3>TERCERA. PERÍODO DE PRUEBA</h3>
+    <p>No aplica período de prueba: ${colaborador} presta servicios para LA
+    EMPRESA desde el ${formatearFecha(d.fechaIngresoOriginal)}, por lo que los
+    tres (3) meses previstos en el artículo 10 del TUO del Decreto Legislativo
+    N.° 728 ya transcurrieron, y goza de estabilidad laboral durante la vigencia
+    del presente contrato conforme al artículo 79 del mismo cuerpo legal.</p>`;
+  }
   return `
     <h3>TERCERA. PERÍODO DE PRUEBA</h3>
     <p>El período de prueba es de tres (3) meses, contados a partir de la fecha

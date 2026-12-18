@@ -1343,6 +1343,10 @@ export default function EquipoPage() {
   // fila en vez de estirarla a todas. Se vio en el celular: el panel entero
   // desbordaba 388px en una pantalla de 375, cortando "Cargo (…No cambia
   // ningún permiso)" contra el borde.
+  // El vínculo que la persona tiene HOY en la base, no el que se está eligiendo en el formulario: de él depende
+  // qué cambios ofrece el desplegable (de honorarios a planilla se pasa con fecha, desde Contratos — 0639).
+  const vinculoGuardado = editandoId ? (personas.find((p) => p.id === editandoId)?.tipo_vinculo ?? null) : null;
+
   const formulario = (modo: "alta" | "edicion") => (
     <div className="grid grid-cols-1 gap-4">
       {/* Estos dos campos son el NOMBRE CORTO, no el nombre legal: «Elida» y
@@ -1667,8 +1671,15 @@ export default function EquipoPage() {
             disabled={modo === "edicion" && !funcionesOk}
             className="rounded-lg border border-sand bg-papel px-3 py-2 disabled:opacity-50"
           >
-            <option value="planilla">Planilla — contrato de trabajo</option>
-            <option value="prueba">Preselección — días de preselección, aún sin contrato</option>
+            {/* De honorarios a planilla no se pasa desde aquí (0639): la planilla calcula el periodo entero con
+                el vínculo de hoy, y el cambio de golpe dejaría un mes pagado a medias. Se pasa con fecha. */}
+            <option value="planilla" disabled={vinculoGuardado === "rxh"}>
+              Planilla — contrato de trabajo{vinculoGuardado === "rxh" ? " (se pasa desde Contratos)" : ""}
+            </option>
+            {/* Ni a preselección: de ahí pasa a planilla en un segundo paso, que es lo mismo de arriba (0639). */}
+            <option value="prueba" disabled={vinculoGuardado === "rxh"}>
+              Preselección — días de preselección, aún sin contrato{vinculoGuardado === "rxh" ? " (no aplica: ya trabaja por honorarios)" : ""}
+            </option>
             <option value="rxh">Recibo por honorarios</option>
             <option value="practicante">Practicante — modalidad formativa (Ley 28518)</option>
             <option value="no_trabajador">No trabajador — accionista sin servicios</option>
@@ -1684,6 +1695,15 @@ export default function EquipoPage() {
                     ? "Convenio de prácticas (Ley 28518): no es relación laboral. Cobra sus horas y SÍ genera EsSalud, pero NO acumula gratificación, CTS, vacaciones ni AFP, y tampoco se le mide disciplina. Jornada máxima 30h/semana (preprofesional) u 48h/semana (profesional) — el sistema todavía no la hace cumplir sola, revísala al armar su horario."
                     : "Ni asistencia ni beneficios."}
           </span>
+          {vinculoGuardado === "rxh" && editandoId && (
+            <span className="text-xs text-tinta">
+              ¿Pasa a planilla? Se hace con fecha, para no dejar un mes pagado a medias:{" "}
+              <Link href={`/admin/contratos?persona=${editandoId}`} className="font-medium underline underline-offset-2">
+                Contratos › Recibo por honorarios › «Pasa a planilla»
+              </Link>
+              . Ahí también se termina su contrato de locación.
+            </span>
+          )}
         </label>
       )}
       {/* ── LA MODALIDAD DE LA PRACTICANTE (0324) ───────────────────────────

@@ -10838,6 +10838,54 @@ export type Database = {
           valor_min: number
         }[]
       }
+      fn_pase_a_planilla_aplicar: {
+        Args: { p_id: string | null }
+        Returns: undefined
+      }
+      fn_pase_a_planilla_cancelar: {
+        Args: { p_id: string | null; p_motivo: string | null }
+        Returns: undefined
+      }
+      fn_pase_a_planilla_opciones: {
+        Args: { p_persona_id: string | null }
+        Returns: {
+          aplicable_hoy: boolean
+          choca_fin: string
+          choca_ini: string
+          clase: string
+          desde: string
+          falta_fecha: boolean
+          imposible: string
+          periodo_fin: string
+          periodo_ini: string
+          por_pagar: Json
+        }[]
+      }
+      fn_pase_a_planilla_programar: {
+        Args: { p_desde: string | null; p_persona_id: string | null }
+        Returns: Json
+      }
+      fn_pases_a_planilla_tablero: {
+        Args: never
+        Returns: {
+          aplicado_at: string
+          aplicado_solo: boolean
+          choca_fin: string
+          choca_ini: string
+          clase: string
+          desde: string
+          estado: string
+          falta_fecha: boolean
+          id: string
+          imposible: string
+          persona: string
+          persona_id: string
+          por_pagar: Json
+          programado_at: string
+          programado_por: string
+          sede: string
+        }[]
+      }
       fn_pedir_revision: {
         Args: { p_comentario: string | null; p_fecha: string | null }
         Returns: undefined

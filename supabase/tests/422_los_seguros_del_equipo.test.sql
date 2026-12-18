@@ -1094,9 +1094,11 @@ select is(
   (select row(de_tipo, a_tipo, origen)::text from seguros_cambios where persona_id = '00000000-0000-0000-0000-00000528a024'),
   row('essalud', null::text, 'vinculo')::text,
   'planilla → preselección saca a Mara de EsSalud: deja el cambio «EsSalud → ninguno» (0561)');
-select lives_ok(
-  $$ select fn_set_tipo_vinculo('00000000-0000-0000-0000-00000528a025', 'planilla') $$,
-  'y pasa a Nico de honorarios a planilla');
+-- Desde la 0639, `fn_set_tipo_vinculo` se niega a pasar a alguien de honorarios a planilla: eso va por el
+-- pase (`fn_pase_a_planilla_*`), que escribe esta misma columna. El disparador escucha la columna, no a
+-- quien la escribe, así que aquí se escribe como la escribe el pase (su propia prueba es la 523).
+update personas set tipo_vinculo = 'planilla' where id = '00000000-0000-0000-0000-00000528a025';
+select pass('y Nico pasa de honorarios a planilla');
 select is(
   (select row(de_tipo, a_tipo, origen)::text from seguros_cambios where persona_id = '00000000-0000-0000-0000-00000528a025'),
   row(null::text, 'essalud', 'vinculo')::text,

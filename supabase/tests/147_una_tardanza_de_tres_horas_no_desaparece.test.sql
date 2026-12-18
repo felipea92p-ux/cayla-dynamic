@@ -37,9 +37,13 @@ values ('00000000-0000-0000-0000-00000000e101', 'TarAdmin', 'Laboratorio',
         '00000000-0000-0000-0000-00000000e109');
 set session_replication_role = origin;
 
-insert into personas (id, nombres, apellidos, sede_base_id, pin_hash, tipo_vinculo)
+-- Con fecha de ingreso explícita y anterior a sus tardanzas: desde la 0640 los
+-- días se cuentan desde que a la persona se le mide disciplina, que es su
+-- ingreso (o su pase a planilla). Sin ella la columna tomaba «hoy» y las
+-- tardanzas de la prueba quedaban antes de su ingreso.
+insert into personas (id, nombres, apellidos, sede_base_id, pin_hash, tipo_vinculo, fecha_ingreso)
 values ('00000000-0000-0000-0000-00000000e102', 'TarPersona', 'Laboratorio',
-        '00000000-0000-0000-0000-00000000e100', 'test-hash', 'planilla');
+        '00000000-0000-0000-0000-00000000e100', 'test-hash', 'planilla', '2020-01-01');
 
 -- El terminal necesita dueño desde la 0202: `terminal_activo_con_dueno` prohíbe
 -- que uno ACTIVO tenga `auth_user_id` nulo, y este montaje se escribió cuando esa
