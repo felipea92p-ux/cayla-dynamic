@@ -12,7 +12,7 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 por S/ 1,300 brutos al mes**, sin movilidad, sin incentivo de educación, sin otros incentivos y sin sobretiempo salvo autorización escrita
 previa. Lo no trabajado sin justificar se descuenta (≈ S/ 50 por un día de 6 h 10 min); vacaciones, feriados, descanso médico, licencias
 pagadas y horas que CAYLA no programó no se descuentan. Los nombres no se guardan aquí (datos personales); el contrato va aparte.
-**Rige desde el 1 de enero de 2027**: el periodo 29-dic → 28-ene se calcula entero con el pacto (ver «Lo que Felipe tiene que hacer», paso 6).
+**Rige desde el 1 de enero de 2027**: el primer periodo de 2027 se calcula entero con el pacto. El de diciembre de 2026 va del 29-nov al 31-dic (medido en producción el 2026-12-18) y lo rige el pacto vigente al 31-dic, o sea ninguno: los días 29 al 31 de diciembre se pagan solos con las condiciones anteriores, sin bono a mano.
 
 **Qué se construyó.**
 - **0641** — `jornadas_pactadas` (horas por semana + «rige desde» + motivo + quién), `fn_set_jornada_pactada` (la única puerta: DO/admin, con
@@ -39,7 +39,7 @@ liquidaciones), cero diferencias más allá de las claves nuevas del JSON.
 **Segunda revisión independiente (2026-12-18, tras las correcciones).** Dos agentes más, sin contexto, atacaron lo ya corregido. Corregido y con prueba:
 las vacaciones, el descanso médico y las licencias se pagan **al sueldo de cada día**, no al del cierre (una subida de 1,300 a 1,500 pagaba 46.15 de más
 sobre vacaciones tomadas antes); un **hueco entre dos horarios** de alguien que sigue activa ya no se descuenta (3 días sin horario restaban 150), y
-solo después del cese rige el último horario; `fn_autorizar_horas` exige el pacto **del periodo** (los 29 al 31 de diciembre ya se pueden autorizar), fecha
+solo después del cese rige el último horario; `fn_autorizar_horas` exige el pacto **del periodo** (el periodo de diciembre no tiene pacto, así que antes de enero no se puede autorizar nada), fecha
 **previa** (no pasada, no a más de 90 días, no anterior al ingreso), cualquier cambio de horas, tipo o motivo deja rastro con lo anterior completo, y el
 tope de 48 h acepta el caso exacto; y `jornadas_pactadas` y `horas_autorizadas` **solo se escriben por su función** (trigger guardián como la 0296:
 `service_role` saltaba el tope y el rastro). pgTAP 525 (63) y 526 (34) en verde; sin pacto, cero diferencias otra vez (579 salidas; solo cambian las
@@ -48,7 +48,7 @@ cinco personas con pacto y la clave nueva del JSON).
 marcado (decisión de la 0286, «un día marcado no paga también como ausencia»); (b) la sobretasa del feriado y del séptimo día se paga sobre todas las horas
 marcadas aunque no estén autorizadas, y la hora base de las no autorizadas no se paga (queda en `horas_sobre_tope`, y desde el cf19a292 la pantalla de Planilla avisa «Horas marcadas de más sin autorizar»);
 (c) un descanso médico pasado el tope de 20 días sigue acreditando el feriado entero (ya ocurría sin pacto); (d) el primer periodo con pacto se paga como
-siempre si el horario nuevo empieza dentro del periodo: cargar el horario de enero con fecha **29 de diciembre**; (e) un horario con entrada igual a salida
+siempre si el horario nuevo empieza dentro del periodo: cargar el horario de enero con fecha = el **primer día del periodo de enero** (1-ene-2027 si se crea desde ahí); (e) un horario con entrada igual a salida
 cuenta 24 h ese día (igual que en TypeScript); (f) `fn_feriados_laborados` y `fn_proyeccion_planilla` siguen con 6.5 × días y no coinciden con lo que
 paga la planilla a quien tiene pacto; (g) gratificación y CTS (ver arriba).
 
@@ -61,12 +61,10 @@ pacto: 1,034.97, centavo por centavo igual que antes. pgTAP 525 y 526 en verde; 
 1. Antes del cierre de enero: pegar 0641 y 0642 (`./scripts/dame-el-sql.sh 641` y `642`; **antes de fusionar**, y re-pedir a producción el md5
    de las dos funciones justo antes: al 2026-12-18 `fn_planilla_calcular_nucleo` = `db8403030e17ee2ded36e9579008e542`, `fn_feriado_devengado_nucleo` = `3da304eb822e1b182e1a8bf01a121bc9`).
 2. Pactar la jornada de cada una con «Pactarla» (desde el 2027-01-01) — **después de cerrar la planilla de diciembre**.
-3. Cargar su horario de enero para que sume **37 h por semana**: hoy suman 39, 38.75 y 48. Si no suma, la planilla lo avisa pero cobra con el número equivocado.
+3. Crear el periodo de enero desde el 1-ene y cargar su horario con esa misma fecha para que sume **37 h por semana**: hoy suman 39, 38.75 y 48. Si no suma, la planilla lo avisa pero cobra con el número equivocado.
 4. Quitar movilidad (`cobra_movilidad`) y cerrar la asignación de educación de las tres, también tras diciembre.
 5. NO usar el generador de contratos para ellas: imprime 48 h. Las cláusulas de 37 h están redactadas aparte.
-6. **Los 3 días de diciembre.** El periodo 29-dic → 28-ene lo rige el pacto entero, así que 29, 30 y 31 de diciembre ya no llevan movilidad ni
-   educación. La cláusula 11 del contrato dice que esos tres días se pagan con las condiciones anteriores: DO los paga a mano con un bono en el
-   cierre de enero (movilidad y educación de esos tres días).
+6. **Los 3 días de diciembre no necesitan nada**: el periodo de diciembre (29-nov → 31-dic) no lo rige el pacto, así que 29, 30 y 31 llevan movilidad y educación como siempre. (Este paso decía antes que DO pagara un bono a mano; era un error: se había supuesto un periodo 29-dic → 28-ene.)
 7. Horas recuperadas o día extra: se autorizan **antes**, desde Disponibilidad → «Autorizar horas». Sin eso, lo que marque fuera de su horario se informa y no se paga.
 
 **Límites que se aceptaron, por escrito.**

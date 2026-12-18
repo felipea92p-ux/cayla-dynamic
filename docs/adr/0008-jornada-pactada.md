@@ -24,7 +24,7 @@ una jornada de 37 h ese divisor las dejaba cobrando menos de lo acordado aunque 
   cese (que cierra el horario) rige el último horario que hubo, para no encoger el divisor y pagar el sueldo entero. Un hueco entre dos
   horarios de alguien que sigue activa NO se rellena: sin horario no le tocaba nada y nadie podía marcar, así que no se le descuenta.
 - **Vacaciones, descanso médico y licencias se pagan al sueldo de cada día**, no al del cierre (segunda revisión: una subida a mitad de periodo
-  pagaba 46.15 de más). **El pacto del periodo** es el vigente al día en que termina, así que se pueden autorizar horas del 29 al 31 de diciembre.
+  pagaba 46.15 de más). **El pacto del periodo** es el vigente al día en que termina, así que solo se pueden autorizar horas en periodos que ya rige un pacto (desde enero de 2027).
 - **Las horas autorizadas se piden antes** (fecha no pasada, no a más de 90 días, no anterior al ingreso), todo cambio deja rastro con lo anterior
   completo, y las dos tablas solo se escriben por su función (trigger guardián, molde de la 0296).
 - **Un tipo de contratación nuevo («planilla 37 h») se descartó** (Felipe lo propuso; se le explicó): la tabla `jornadas_pactadas` ya limita
@@ -49,7 +49,7 @@ una jornada de 37 h ese divisor las dejaba cobrando menos de lo acordado aunque 
 - Alguien trabaja un día que no estaba programado y espera que se le pague: solo recibe el recargo legal automático; la hora base la paga
   DO si la autorizó ANTES con `fn_autorizar_horas` (recuperación o día adicional, tope 48 h semanales).
 - Alguien necesita un trato distinto al de la `planilla` (preselección, practicante, honorarios, sueldo fijo): no reciben pacto, a propósito.
-- El horario nuevo de enero se carga con fecha posterior al 29 de diciembre: el primer periodo con pacto se paga como siempre y la fila lo avisa.
+- El horario nuevo de enero se carga con fecha posterior al primer día del periodo de enero: el primer periodo con pacto se paga como siempre y la fila lo avisa. (El periodo de diciembre de 2026 es 29-nov → 31-dic: no lo rige el pacto y no hay bono a mano.)
 - DO espera ver las horas marcadas de más: `horas_sobre_tope` viaja en la fila y Planilla lo avisa, pero la sobretasa de feriado y de
   séptimo día sí se paga sobre ellas (decisión documentada en la 0642). Un día de vacaciones con horas marcadas paga solo lo marcado (0286).
 - Se paga la gratificación de julio de 2027 con la propuesta de `fn_grati_cts_periodo`: todavía no lee el pacto (unos S/ 122 menos por semestre).
