@@ -1433,7 +1433,7 @@ begin
                        -- descanso medico y la 0262 para la maternidad; vacaciones
                        -- —que es el caso MAS probable de los tres, porque son 30
                        -- dias calendario contra un periodo de 31— se quedo sin el.
-                       + (case when jp.base_periodo > 0 then coalesce(vacd.hprog, 0) * coalesce(sf.salario, 0) / jp.base_periodo   -- CAMBIO 0642
+                       + (case when jp.base_periodo > 0 then coalesce(vacd.hpago, 0) / jp.base_periodo   -- CAMBIO 0642 · horas del día × sueldo DEL DÍA
                     else coalesce(
                            hh.pago / nullif(hh.dias_marcados, 0),
                            coalesce(sf.salario, 0) / nullif(labp.dias, 0),
@@ -1454,7 +1454,7 @@ begin
                        -- cobraria cero, que es justo el defecto que esta migracion
                        -- viene a quitar. Por eso el respaldo con su tarifa de
                        -- contrato: salario del tramo entre sus dias laborables.
-                       + (case when jp.base_periodo > 0 then coalesce(dmd.hprog, 0) * coalesce(sf.salario, 0) / jp.base_periodo   -- CAMBIO 0642
+                       + (case when jp.base_periodo > 0 then coalesce(dmd.hpago, 0) / jp.base_periodo   -- CAMBIO 0642 · horas del día × sueldo DEL DÍA
                     else coalesce(
                            hh.pago / nullif(hh.dias_marcados, 0),
                            coalesce(sf.salario, 0) / nullif(labp.dias, 0),
@@ -1466,7 +1466,7 @@ begin
                        -- la 0254: un concepto por fuera obliga a tocar la tabla
                        -- congelada, fn_planilla_congelar y chk_foto_cuadra, y
                        -- olvidar uno de los tres aborta el cierre del equipo.
-                       + (case when jp.base_periodo > 0 then coalesce(lic.hprog, 0) * coalesce(sf.salario, 0) / jp.base_periodo   -- CAMBIO 0642
+                       + (case when jp.base_periodo > 0 then coalesce(lic.hpago, 0) / jp.base_periodo   -- CAMBIO 0642 · horas del día × sueldo DEL DÍA
                     else coalesce(
                            hh.pago / nullif(hh.dias_marcados, 0),
                            coalesce(sf.salario, 0) / nullif(labp.dias, 0),
@@ -1483,7 +1483,7 @@ begin
                   end as pago_base,
              -- Informativos, para que la boleta pueda decirlo con su nombre.
              case when pe.sueldo_fijo then 0
-                  else (case when jp.base_periodo > 0 then coalesce(dmd.hprog, 0) * coalesce(sf.salario, 0) / jp.base_periodo   -- CAMBIO 0642
+                  else (case when jp.base_periodo > 0 then coalesce(dmd.hpago, 0) / jp.base_periodo   -- CAMBIO 0642 · horas del día × sueldo DEL DÍA
                     else coalesce(
                          hh.pago / nullif(hh.dias_marcados, 0),
                          coalesce(sf.salario, 0) / nullif(labp.dias, 0),
@@ -1492,7 +1492,7 @@ begin
              coalesce(dmd.dias, 0) as dias_descanso_medico_pagados,
              -- CAMBIO 0314 · informativos. El monto YA esta en pago_base.
              case when pe.sueldo_fijo then 0
-                  else (case when jp.base_periodo > 0 then coalesce(lic.hprog, 0) * coalesce(sf.salario, 0) / jp.base_periodo   -- CAMBIO 0642
+                  else (case when jp.base_periodo > 0 then coalesce(lic.hpago, 0) / jp.base_periodo   -- CAMBIO 0642 · horas del día × sueldo DEL DÍA
                     else coalesce(
                          hh.pago / nullif(hh.dias_marcados, 0),
                          coalesce(sf.salario, 0) / nullif(labp.dias, 0),
@@ -1525,7 +1525,7 @@ begin
                                     else coalesce(mat.dias, 0) end))::numeric
                          / (p_fin - p_ini + 1), 2) as piso_essalud,
              case when pe.sueldo_fijo then 0
-                  else (case when jp.base_periodo > 0 then coalesce(vacd.hprog, 0) * coalesce(sf.salario, 0) / jp.base_periodo   -- CAMBIO 0642
+                  else (case when jp.base_periodo > 0 then coalesce(vacd.hpago, 0) / jp.base_periodo   -- CAMBIO 0642 · horas del día × sueldo DEL DÍA
                     else coalesce(                       -- CAMBIO 0275
                          hh.pago / nullif(hh.dias_marcados, 0),
                          coalesce(sf.salario, 0) / nullif(labp.dias, 0),
@@ -1712,7 +1712,9 @@ begin
       -- usan las faltas (0054, 0060): horario_por_dia si existe, dias_laborables si no.
       left join lateral (
         select count(*)::int as dias,
-               coalesce(sum(case when jp.base_periodo > 0 then fn_horas_programadas_dia(pe.id, d.d::date) end), 0) as hprog   -- CAMBIO 0642
+               coalesce(sum(case when jp.base_periodo > 0 then fn_horas_programadas_dia(pe.id, d.d::date)
+                          * coalesce((select t.salario from tramos t where t.persona_id = pe.id
+                                       and d.d::date between t.t_ini and t.t_fin order by t.t_ini desc limit 1), 0) end), 0) as hpago   -- CAMBIO 0642
         from generate_series(p_ini, p_fin, interval '1 day') d
         join lateral (
           select ha.dias_laborables, ha.horario_por_dia
@@ -1779,7 +1781,9 @@ begin
       -- lineas estarian "bien" cada una por su lado.
       left join lateral (
         select count(*)::int as dias,
-               coalesce(sum(case when jp.base_periodo > 0 then fn_horas_programadas_dia(pe.id, dm.dia) end), 0) as hprog   -- CAMBIO 0642
+               coalesce(sum(case when jp.base_periodo > 0 then fn_horas_programadas_dia(pe.id, dm.dia)
+                          * coalesce((select t.salario from tramos t where t.persona_id = pe.id
+                                       and dm.dia between t.t_ini and t.t_fin order by t.t_ini desc limit 1), 0) end), 0) as hpago   -- CAMBIO 0642
         from (
           select dd.d::date as dia,
                  row_number() over (partition by extract(year from dd.d)
@@ -1907,7 +1911,9 @@ begin
       -- de cada caso diga, y quien la aprueba ya decidio cuantos dias son.
       left join lateral (
         select count(*)::int as dias,
-               coalesce(sum(case when jp.base_periodo > 0 then fn_horas_programadas_dia(pe.id, dd.d::date) end), 0) as hprog   -- CAMBIO 0642
+               coalesce(sum(case when jp.base_periodo > 0 then fn_horas_programadas_dia(pe.id, dd.d::date)
+                          * coalesce((select t.salario from tramos t where t.persona_id = pe.id
+                                       and dd.d::date between t.t_ini and t.t_fin order by t.t_ini desc limit 1), 0) end), 0) as hpago   -- CAMBIO 0642
         from ausencias a
         join tipos_ausencia t on t.codigo = a.tipo and t.paga
         join lateral generate_series(a.fecha_inicio, a.fecha_fin,

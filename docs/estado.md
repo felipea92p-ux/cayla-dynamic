@@ -36,10 +36,26 @@ horario cargado tarde o con huecos pagaba 1,300 por 19 días; vacaciones contada
 que **quien no tiene pacto cobra igual, campo por campo**: 87 personas inventadas, 579 salidas (núcleo, feriado, provisiones, costos, simulación,
 liquidaciones), cero diferencias más allá de las claves nuevas del JSON.
 
+**Segunda revisión independiente (2026-12-18, tras las correcciones).** Dos agentes más, sin contexto, atacaron lo ya corregido. Corregido y con prueba:
+las vacaciones, el descanso médico y las licencias se pagan **al sueldo de cada día**, no al del cierre (una subida de 1,300 a 1,500 pagaba 46.15 de más
+sobre vacaciones tomadas antes); un **hueco entre dos horarios** de alguien que sigue activa ya no se descuenta (3 días sin horario restaban 150), y
+solo después del cese rige el último horario; `fn_autorizar_horas` exige el pacto **del periodo** (los 29 al 31 de diciembre ya se pueden autorizar), fecha
+**previa** (no pasada, no a más de 90 días, no anterior al ingreso), cualquier cambio de horas, tipo o motivo deja rastro con lo anterior completo, y el
+tope de 48 h acepta el caso exacto; y `jornadas_pactadas` y `horas_autorizadas` **solo se escriben por su función** (trigger guardián como la 0296:
+`service_role` saltaba el tope y el rastro). pgTAP 525 (63) y 526 (34) en verde; sin pacto, cero diferencias otra vez (579 salidas; solo cambian las
+cinco personas con pacto y la clave nueva del JSON).
+**Límites aceptados, dichos para que nadie los descubra en el cierre:** (a) un día de vacaciones en que la persona marca algunas horas paga solo lo
+marcado (decisión de la 0286, «un día marcado no paga también como ausencia»); (b) la sobretasa del feriado y del séptimo día se paga sobre todas las horas
+marcadas aunque no estén autorizadas, y la hora base de las no autorizadas no se paga (queda en `horas_sobre_tope`, que **ninguna pantalla muestra todavía**);
+(c) un descanso médico pasado el tope de 20 días sigue acreditando el feriado entero (ya ocurría sin pacto); (d) el primer periodo con pacto se paga como
+siempre si el horario nuevo empieza dentro del periodo: cargar el horario de enero con fecha **29 de diciembre**; (e) un horario con entrada igual a salida
+cuenta 24 h ese día (igual que en TypeScript); (f) `fn_feriados_laborados` y `fn_proyeccion_planilla` siguen con 6.5 × días y no coinciden con lo que
+paga la planilla a quien tiene pacto; (g) gratificación y CTS (ver arriba).
+
 **Cifras medidas (Postgres desechable, periodo de 31 días, 6 días × 6 h 10 min).** Cumple todo: 1,300.00 · falta un día: 1,250.00 ·
 30 min tarde: 1,295.97 · una semana de vacaciones: 1,300.00 (con feriado dentro también) · feriado no trabajado: sueldo 1,250 + feriado 50 = 1,300 ·
 feriado trabajado: 1,300 + 100.03 · cesa a mitad del periodo: 8 días × 50 = 400 · recupera con autorización lo que faltó: 1,300. Quien no tiene
-pacto: 1,034.97, centavo por centavo igual que antes. pgTAP 525 (50) y 526 (32) en verde; la suite completa local no cambia respecto al control.
+pacto: 1,034.97, centavo por centavo igual que antes. pgTAP 525 y 526 en verde; la suite completa local no cambia respecto al control.
 
 **Lo que Felipe tiene que hacer, en este orden.**
 1. Antes del cierre de enero: pegar 0641 y 0642 (`./scripts/dame-el-sql.sh 641` y `642`; **antes de fusionar**, y re-pedir a producción el md5

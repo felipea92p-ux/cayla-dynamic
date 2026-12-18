@@ -22,7 +22,7 @@
 --   6. las provisiones salen de los 1,300
 -- ============================================================================
 begin;
-select plan(32);
+select plan(34);
 
 insert into sedes (id, codigo, nombre, activa) values
   ('00000000-0000-0000-0000-000000526000', 'ZZ526', 'Sede de laboratorio', true);
@@ -45,7 +45,9 @@ insert into personas (id, nombres, apellidos, sede_base_id, rol, estado, pin_has
   ('00000000-0000-0000-0000-00000052600d', 'TurnoVac',  'Lab526', '00000000-0000-0000-0000-000000526000', 'integrante', 'activo', 'x', null, '2020-01-01', 'planilla', false),
   ('00000000-0000-0000-0000-00000052600e', 'Cesa',      'Lab526', '00000000-0000-0000-0000-000000526000', 'integrante', 'activo', 'x', null, '2020-01-01', 'planilla', false),
   ('00000000-0000-0000-0000-00000052600f', 'Recup',     'Lab526', '00000000-0000-0000-0000-000000526000', 'integrante', 'activo', 'x', null, '2020-01-01', 'planilla', false),
-  ('00000000-0000-0000-0000-000000526010', 'MedFer',    'Lab526', '00000000-0000-0000-0000-000000526000', 'integrante', 'activo', 'x', null, '2020-01-01', 'planilla', false);
+  ('00000000-0000-0000-0000-000000526010', 'MedFer',    'Lab526', '00000000-0000-0000-0000-000000526000', 'integrante', 'activo', 'x', null, '2020-01-01', 'planilla', false),
+  ('00000000-0000-0000-0000-000000526011', 'Alza',       'Lab526', '00000000-0000-0000-0000-000000526000', 'integrante', 'activo', 'x', null, '2020-01-01', 'planilla', false),
+  ('00000000-0000-0000-0000-000000526012', 'Hueco',      'Lab526', '00000000-0000-0000-0000-000000526000', 'integrante', 'activo', 'x', null, '2020-01-01', 'planilla', false);
 set session_replication_role = origin;
 
 insert into asignaciones_salario (persona_id, rango, salario_mensual_soles, vigente_desde)
@@ -81,7 +83,9 @@ select p.id, d::date, 6.17, 'cerrada'
    and not (p.nombres = 'TurnoVac' and d::date between '2027-02-08' and '2027-02-13')
    and not (p.nombres = 'Cesa'   and d::date > '2027-02-06')                        -- cesó el sábado 6 de febrero
    and not (p.nombres = 'Recup'  and d::date = '2027-02-03')                        -- faltó un día…
-   and not (p.nombres = 'MedFer' and d::date between '2027-02-08' and '2027-02-13');
+   and not (p.nombres = 'MedFer' and d::date between '2027-02-08' and '2027-02-13')
+   and not (p.nombres = 'Alza'   and d::date between '2027-02-01' and '2027-02-06')  -- vacaciones ANTES de que suba el sueldo
+   and not (p.nombres = 'Hueco'  and d::date between '2027-02-11' and '2027-02-13'); -- tres días sin horario (nadie podía marcarlos)
 update jornadas set horas_trabajadas = 2 where persona_id = '00000000-0000-0000-0000-00000052600c' and fecha = '2027-02-01';   -- un día parcial
 update jornadas set horas_trabajadas = 5.67 where persona_id = '00000000-0000-0000-0000-000000526003' and fecha = '2027-02-03';  -- 30 min tarde
 update jornadas set horas_trabajadas = 7.17 where persona_id = '00000000-0000-0000-0000-000000526004' and fecha = '2027-02-03';  -- una hora de más
@@ -104,7 +108,18 @@ set session_replication_role = origin;
 insert into horas_autorizadas (persona_id, fecha, horas, tipo, motivo)
 values ('00000000-0000-0000-0000-00000052600f', '2027-02-07', 6.17, 'recuperacion', 'recupera el 3 de febrero, acordado por escrito');
 
+-- Alza: su sueldo sube de 1,300 a 1,500 el 15 de febrero y sus vacaciones (1 al 6) son ANTES de la subida.
+update asignaciones_salario set vigente_hasta = '2027-02-14' where persona_id = '00000000-0000-0000-0000-000000526011';
+insert into asignaciones_salario (persona_id, rango, salario_mensual_soles, vigente_desde)
+values ('00000000-0000-0000-0000-000000526011', 'colibri', 1500, '2027-02-15');
+-- Hueco: su primer horario se cerró el 10 de febrero y el siguiente empieza el 15.
+update horarios_asignados set vigente_hasta = '2027-02-10' where persona_id = '00000000-0000-0000-0000-000000526012';
+insert into horarios_asignados (persona_id, vigente_desde, hora_entrada, hora_salida, almuerzo_min_minutos, almuerzo_max_minutos, dias_laborables, horario_por_dia)
+values ('00000000-0000-0000-0000-000000526012', '2027-02-15', '07:45', '13:55', 0, 0, '{1,2,3,4,5,6}',
+        '{"1":{"e":"07:45","s":"13:55","r":0},"2":{"e":"07:45","s":"13:55","r":0},"3":{"e":"07:45","s":"13:55","r":0},
+          "4":{"e":"07:45","s":"13:55","r":0},"5":{"e":"07:45","s":"13:55","r":0},"6":{"e":"07:45","s":"13:55","r":0}}'::jsonb);
 insert into ausencias (persona_id, tipo, fecha_inicio, fecha_fin, motivo, registrada_por) values
+  ('00000000-0000-0000-0000-000000526011', 'vacaciones', '2027-02-01', '2027-02-06', 'lab', '00000000-0000-0000-0000-0000005260ad'),
   ('00000000-0000-0000-0000-00000052600b', 'vacaciones', '2027-02-15', '2027-02-20', 'lab', '00000000-0000-0000-0000-0000005260ad'),
   ('00000000-0000-0000-0000-00000052600c', 'vacaciones', '2027-02-02', '2027-02-28', 'lab', '00000000-0000-0000-0000-0000005260ad'),
   ('00000000-0000-0000-0000-00000052600d', 'vacaciones', '2027-02-08', '2027-02-13', 'lab', '00000000-0000-0000-0000-0000005260ad');
@@ -198,6 +213,15 @@ select is((pg_temp.fila('FerNo')->>'provision_gratificacion')::numeric, 108.33::
   'La gratificación se provisiona sobre los 1,300 (8.333 %)');
 select is((pg_temp.fila('FerNo')->>'provision_cts')::numeric, 54.17::numeric,
   'La CTS también (4.167 %)');
+
+-- 7 · Lo que halló la segunda revisión
+-- Vacaciones tomadas ANTES de que suba el sueldo se pagan al sueldo de esos días, no al del cierre: 6 días × 1,300 ÷ 26
+-- = 300.00; los 8 días trabajados antes de la subida a 1,300 (400.00) y los 12 de después a 1,500 ÷ 26 (692.31).
+select ok(abs((pg_temp.fila('Alza')->>'pago_base')::numeric - 1392.31) <= 0.02,
+  'Vacaciones antes de una subida de sueldo: se pagan al sueldo de esos días (1,392.31, no 1,438.46)');
+-- Un hueco entre dos horarios: ahí no le tocaba nada y nadie podía marcar, así que no se le descuenta.
+select is((pg_temp.fila('Hueco')->>'pago_base')::numeric, 1300.00::numeric,
+  'Un hueco entre dos horarios no se descuenta como falta: sigue cobrando sus 1,300');
 
 select * from finish();
 rollback;

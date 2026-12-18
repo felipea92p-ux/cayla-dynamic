@@ -43,11 +43,15 @@
 --   · «Ya se pagó» se mira POR GRUPO (periodo_grupo_pago), no solo por la marca del
 --     periodo entero: el grupo de la persona puede estar pagado y congelado con el
 --     periodo todavía abierto.
---   · «Qué le tocaba» un día sin horario vigente (un hueco, o después del cese, que
---     cierra el horario) es lo que decía el último que hubo; así el divisor es el
---     periodo ENTERO y quien cesa a mitad de mes cobra lo trabajado hasta el cese
---     entre el mes completo. Si no hay NINGÚN horario al empezar el periodo, o solo
---     turnos sueltos, no hay divisor fiable: base 0 y la planilla paga como siempre.
+--   · «Qué le tocaba» DESPUÉS DEL CESE (que cierra el horario) es lo que decía el último
+--     horario que hubo; así el divisor es el periodo ENTERO y quien cesa a mitad de
+--     mes cobra lo trabajado hasta el cese entre el mes completo. Un hueco entre dos
+--     horarios de alguien que sigue activa no se rellena: sin horario no le tocaba
+--     nada (igual que en la pantalla y en las faltas) y no se la descuenta por eso.
+--     Si no hay NINGÚN horario vigente al EMPEZAR el periodo, o solo turnos sueltos, no
+--     hay divisor fiable: base 0 y la planilla paga como siempre. Por eso el horario de
+--     enero se carga con fecha del primer día del periodo (29 de diciembre), no del
+--     día del pacto.
 --   · Quien entró a mitad del periodo no entra: su divisor tendría días sin
 --     horario. Esa persona se paga como siempre hasta el periodo siguiente.
 --   · Las horas autorizadas (`fn_autorizar_horas`) se piden ANTES de que ocurran: no se
@@ -239,14 +243,21 @@ begin
      and (ha.vigente_hasta is null or ha.vigente_hasta >= p_fecha)
    order by ha.vigente_desde desc limit 1;
   if not found then
-    -- Un hueco o un horario CERRADO (el cese lo cierra en la fecha de cese): rige el último que hubo. Así
-    -- el divisor del sueldo es el periodo entero, y quien cesa a mitad de mes cobra lo trabajado hasta el
-    -- cese entre las horas del mes completo, no el mes completo. Antes del PRIMER horario no hay nada.
+    -- Después del CESE el horario se cierra (fn_cese_aplicar): rige el último que hubo, para que el divisor sea el
+    -- periodo ENTERO y quien cesa a mitad de mes cobre lo trabajado hasta el cese entre el mes completo.
+    -- Un hueco de una persona que sigue activa NO se rellena: sin horario no le tocaba nada, igual que en la pantalla,
+    -- en las faltas y en TypeScript (`horarioVigente`). Rellenarlo la descontaría por días que nadie le programó.
+    if not exists (select 1 from personas pe where pe.id = p_persona and pe.fecha_cese is not null and p_fecha > pe.fecha_cese) then
+      return 0;
+    end if;
     select ha.horario_por_dia, ha.hora_entrada, ha.hora_salida, ha.dias_laborables, ha.almuerzo_min_minutos
       into v_h
       from horarios_asignados ha
      where ha.persona_id = p_persona and ha.vigente_desde <= p_fecha
      order by ha.vigente_desde desc limit 1;
+    if not found then
+      return 0;
+    end if;
   end if;
 
   v_dia := case when v_h.horario_por_dia is not null then v_h.horario_por_dia -> v_dow end;

@@ -11,7 +11,7 @@
 --      su divisor es la suma de horas que le tocaban.
 -- ============================================================================
 begin;
-select plan(62);
+select plan(63);
 
 insert into sedes (id, codigo, nombre, activa) values
   ('00000000-0000-0000-0000-000000525000', 'ZZ525', 'Sede de laboratorio', true);
@@ -33,6 +33,10 @@ insert into personas (id, nombres, apellidos, sede_base_id, rol, estado, pin_has
   ('00000000-0000-0000-0000-00000052500b', 'Vacio',    'Lab525', '00000000-0000-0000-0000-000000525000', 'integrante', 'activo', 'x', null, '2020-01-01', 'planilla',    null, false);
 
 -- Treinta: lunes a sábado de 07:45 a 13:55 sin refrigerio = 6 h 10 min × 6 = 37 h.
+-- «Cerrado» cesó el 10 de febrero: el cese es lo que cierra su horario (fn_cese_aplicar).
+update personas set fecha_cese = '2027-02-10', estado = 'inactivo' where id = '00000000-0000-0000-0000-000000525009';
+insert into jornadas_pactadas (persona_id, horas_semana, vigente_desde, motivo)
+values ('00000000-0000-0000-0000-000000525009', 37, '2027-01-01', 'Pacto de prueba, cargado antes de su cese');
 insert into horarios_asignados (persona_id, vigente_desde, hora_entrada, hora_salida, almuerzo_min_minutos, almuerzo_max_minutos, dias_laborables, horario_por_dia)
 values ('00000000-0000-0000-0000-000000525001', '2020-01-01', '07:45', '13:55', 0, 0, '{1,2,3,4,5,6}',
         '{"1":{"e":"07:45","s":"13:55","r":0},"2":{"e":"07:45","s":"13:55","r":0},"3":{"e":"07:45","s":"13:55","r":0},
@@ -83,7 +87,9 @@ select is(fn_horas_programadas_dia('00000000-0000-0000-0000-000000525003', '2027
 select is(fn_horas_programadas_dia('00000000-0000-0000-0000-00000052500b', '2027-01-16'), 0::numeric,
   'Una salida VACÍA es «no hay», como en TypeScript: 0 horas y no un error que tire abajo la planilla de todos');
 select is(round(fn_horas_programadas_dia('00000000-0000-0000-0000-000000525009', '2027-02-15'), 4), 6.1667::numeric,
-  'Con el horario cerrado el 10 de febrero, un día posterior sigue diciendo lo que decía el último horario');
+  'Quien cesó el 10 de febrero: un día posterior sigue diciendo lo que decía el último horario (el divisor es el periodo entero)');
+select is(fn_horas_programadas_dia('00000000-0000-0000-0000-00000052500a', '2027-02-09'), 0::numeric,
+  'Un hueco de alguien que SIGUE activa no se rellena: sin horario no le tocaba nada, igual que en la pantalla y en las faltas');
 select is(fn_horas_programadas_dia('00000000-0000-0000-0000-00000052500a', '2027-02-01'), 0::numeric,
   'Antes del PRIMER horario no hay nada: no se inventa uno');
 
@@ -162,9 +168,8 @@ select is((select count(*)::int from fn_jornada_pactada_en('00000000-0000-0000-0
 select is((select base_periodo from fn_jornada_pactada_en('00000000-0000-0000-0000-000000525001', '2027-01-29', 31)) > 0, true,
   'El periodo siguiente, con su horario, tiene divisor');
 
-select lives_ok(
-  $$select fn_set_jornada_pactada('00000000-0000-0000-0000-000000525009', 37, '2027-01-01', 'Pacto de prueba')$$,
-  'Se le pacta a quien tiene el horario cerrado');
+select is((select count(*)::int from jornadas_pactadas where persona_id = '00000000-0000-0000-0000-000000525009'), 1,
+  'Quien cesó tiene su pacto (se cargó antes del cese)');
 select lives_ok(
   $$select fn_set_jornada_pactada('00000000-0000-0000-0000-00000052500a', 37, '2027-01-01', 'Pacto de prueba')$$,
   'Y a quien le cargaron el horario tarde');
