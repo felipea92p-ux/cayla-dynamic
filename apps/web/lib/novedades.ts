@@ -122,7 +122,7 @@ export const NOVEDADES: readonly Novedad[] = [
       "En Contratos, en el paso de vigencia, hay una casilla «Jornada de 37 horas, con remuneración fija y sin movilidad ni educación». " +
       "Al marcarla eliges el reparto de las horas, el monto mensual y desde qué fecha rige. " +
       "El horario de cada semana no va en el contrato: lo comunica la empresa por escrito. " +
-      "Movilidad, educación y bono de cumpleaños se apagan en la ficha después de que la persona firme.",
+      "El formulario trae un aviso con lo que hay que revisar en la ficha de la persona antes y después de la firma.",
     audiencia: "do",
   },
   {

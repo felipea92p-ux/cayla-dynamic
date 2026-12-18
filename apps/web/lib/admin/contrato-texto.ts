@@ -875,8 +875,7 @@ function clausulasJornada37(d: DatosContrato, j: Jornada37): string {
     respetando las treinta y siete (37) horas semanales y la distribución pactada en esta cláusula. El refrigerio,
     cuando corresponde, no es menor de 45 minutos y no cuenta como jornada. En cada semana ${c} goza de un descanso
     semanal de veinticuatro (24) horas consecutivas, que figura en su horario, y de los feriados no laborables conforme
-    a ley. Cuando la semana es de cinco días, el cuadro de turnos indica cuál de los dos días libres es su descanso
-    semanal.</p>
+    a ley.${j.distribucion === "seis" ? "" : " Cuando la semana es de cinco días, el cuadro de turnos indica cuál de los dos días libres es su descanso semanal."}</p>
     <p><strong>5.2 Horas adicionales.</strong> ${c} no realiza trabajo en sobretiempo: ingresa y se retira a las horas
     fijadas en su horario. Solo ante una necesidad excepcional, con autorización escrita previa de LA EMPRESA y
     aceptación voluntaria de ${c}, puede exceder su jornada; ese tiempo se paga con los recargos de ley o se
@@ -911,8 +910,8 @@ function clausulasJornada37(d: DatosContrato, j: Jornada37): string {
     <p><strong>7.1 Lo que se mantiene.</strong> ${c} conserva los beneficios legales del régimen de la pequeña empresa
     y el pago de las horas adicionales según las cláusulas 5.2 y 5.3. ${textoRegimenMype(d)}</p>
     ${listaDeDerechosLegales(d)}
-    <p>LA EMPRESA le otorga además, de forma voluntaria, la asignación familiar cuando corresponde, en las mismas
-    condiciones que al resto del personal y con el alcance y la acreditación que se detallan en esta cláusula.</p>
+    <p>La asignación familiar se otorga de forma voluntaria, cuando corresponde, en las mismas condiciones que al
+    resto del personal y con el alcance y la acreditación que se detallan en esta cláusula.</p>
     <p><strong>7.2 Liberalidades.</strong> LA EMPRESA puede entregar bonos o atenciones ocasionales por liberalidad. No
     forman parte de la remuneración, no son exigibles y entregarlos una vez no obliga a repetirlos.</p>`;
 }
