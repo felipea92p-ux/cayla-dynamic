@@ -808,3 +808,39 @@ describe("beneficios no computables", () => {
     expect(html()).toContain("puede modificarlo o retirarlo en cualquier momento");
   });
 });
+
+// LA MODALIDAD NO SE NOMBRA (2026-12-18). El título, el subtítulo y la PRIMERA
+// decían «inicio o incremento de actividad (art. 57)» mientras la causa de las
+// renovaciones 2027 dice que la empresa reduce su personal: el papel se
+// desmentía solo. El art. 72 pide duración y causa, no el nombre de la
+// modalidad. Si alguien vuelve a escribir el art. 57 en la plantilla, esto falla.
+describe("contrato a plazo fijo: no nombra una modalidad que la causa desmiente", () => {
+  const plano = (d: DatosContrato) => construirContrato(d).replace(/\s+/g, " ");
+  const plazoFijo: Partial<DatosContrato>[] = [
+    { tipo: "nuevo" },
+    { tipo: "renovacion" },
+    { tipo: "renovacion", jornada37: { distribucion: "seis_o_cinco", rigeDesde: "2027-01-01" } },
+  ];
+
+  it.each(plazoFijo)("tipo %o: sin art. 57 ni «incremento», con art. 72", (cambios) => {
+    const html = plano(datos(cambios));
+    expect(html).not.toMatch(/inicio o incremento|incremento de actividad|art(\.|ículo) 57\b/i);
+    expect(html).toContain("<h1>CONTRATO DE TRABAJO SUJETO A MODALIDAD</h1>");
+    expect(html).toContain("Título II, Art. 72");
+    expect(html).toContain("conforme a su artículo 72, su duración y su causa objetiva.");
+    expect(html).toContain("PRIMERA. NATURALEZA, PLAZO Y CAUSA OBJETIVA");
+    expect(html).toContain("es de duración determinada y no genera estabilidad laboral indefinida");
+  });
+
+  it("no repite «determinante de la contratación» cuando la causa ya lo dice", () => {
+    const causa = "La causa objetiva determinante de la contratación es la siguiente: algo.";
+    const html = plano(datos({ tipo: "renovacion", causaObjetivaTexto: causa }));
+    expect(html.match(/determinante de la contratación/g)).toHaveLength(1);
+  });
+
+  it("el indefinido conserva su título y no dice «sujeto a modalidad»", () => {
+    const html = plano(datos({ tipo: "indefinido" }));
+    expect(html).toContain("<h1>CONTRATO DE TRABAJO A PLAZO INDETERMINADO</h1>");
+    expect(html).not.toMatch(/sujeto a modalidad/i);
+  });
+});

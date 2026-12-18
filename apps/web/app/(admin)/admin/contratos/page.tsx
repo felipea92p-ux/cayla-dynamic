@@ -1996,8 +1996,9 @@ export default function ContratosPage() {
   if (persona && !ciudadFinal) {
     bloqueos.push("Escribe la ciudad donde se firma el contrato.");
   }
-  // EL TOPE DE LA MODALIDAD. El contrato se emite siempre bajo el art. 57 del
-  // TUO del D. Leg. 728 —«inicio o incremento de actividad»—, y esa modalidad
+  // EL TOPE DE LA MODALIDAD. Desde el 2026-12-18 el contrato no nombra
+  // modalidad («sujeto a modalidad», art. 72 — ver `contrato-texto.ts`), pero
+  // si alguien lo encuadrara en una, la de inicio o incremento (art. 57)
   // tiene un máximo de TRES años; el art. 74 pone cinco al conjunto de
   // contratos sujetos a modalidad con el mismo empleador. Pasado el tope, el
   // art. 77 desnaturaliza el vínculo a indefinido POR LEY, sin que nadie lo
@@ -2012,7 +2013,7 @@ export default function ContratosPage() {
     if (anios > 5) {
       avisos.push(`Al terminar este contrato acumularía ${anios.toFixed(1)} años a plazo fijo, sobre el tope de CINCO del artículo 74. El vínculo quedaría desnaturalizado a indefinido por el artículo 77.`);
     } else if (anios > 3) {
-      avisos.push(`Al terminar este contrato acumularía ${anios.toFixed(1)} años bajo la modalidad del artículo 57, cuyo máximo es de TRES. Conviene cambiar de modalidad o pasar a indefinido.`);
+      avisos.push(`Al terminar este contrato acumularía ${anios.toFixed(1)} años a plazo fijo. El contrato no nombra modalidad, pero si se le encuadrara en una, la de inicio o incremento tiene un tope de TRES años y la de reconversión de DOS. Revísalo con el contador antes de firmar.`);
     }
   }
   // El tope del convenio (12 meses continuos, Ley 28518 art. 30 y ss.) tiene
