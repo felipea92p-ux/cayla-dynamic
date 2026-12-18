@@ -259,6 +259,15 @@ export interface Fila {
   retencion_4ta_modo?: string | null;
   retencion_4ta_constancia_hasta?: string | null;
   retencion_4ta_sin_configurar?: boolean;
+  // La jornada pactada (0641/0642). Solo vienen con valor para quien la tiene Y tiene horario cargado:
+  // `jornada_pactada_horas` es lo del contrato (37), `horas_programadas_periodo` lo que Turnos le cargó
+  // en el periodo entero, `horas_semana_cargadas` lo mismo por semana, y `jornada_pactada_sin_horario`
+  // avisa que tiene pacto pero no horario (se le pagó como siempre).
+  jornada_pactada_horas?: number | null;
+  horas_programadas_periodo?: number | null;
+  horas_pactadas_periodo?: number | null;
+  horas_semana_cargadas?: number | null;
+  jornada_pactada_sin_horario?: boolean;
   total: number; // ya incluye + asignación + movilidad + sobretiempo − pensión + bonos − descuentos − retención de 4ta
 }
 export interface FactoresProvision {

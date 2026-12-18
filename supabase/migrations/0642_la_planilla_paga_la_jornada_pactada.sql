@@ -63,6 +63,9 @@
 --     semanal o un feriado, a su hora (sueldo ÷ horas del periodo), porque esa
 --     la devenga la ley y no la autorización. Las horas en sí las agrega DO si
 --     las autorizó por escrito.
+--   · La fila trae `horas_semana_cargadas`: lo que Turnos le cargó por semana
+--     (promedio de 4 semanas exactas). Si no suma lo pactado, el sueldo se divide
+--     entre el número equivocado: la planilla lo avisa antes de pagar.
 --   · Las liquidaciones llaman a este mismo núcleo: quien cesa a mitad de periodo
 --     cobra lo trabajado hasta el cese entre las horas del periodo ENTERO.
 --
@@ -1286,6 +1289,7 @@ begin
         'jornada_pactada_horas', case when pb.horas_programadas_periodo > 0 then pb.jornada_pactada_horas end,
         'horas_programadas_periodo', case when pb.horas_programadas_periodo > 0 then round(pb.horas_programadas_periodo, 2) end,
         'horas_pactadas_periodo', case when pb.horas_programadas_periodo > 0 then round(pb.jornada_pactada_horas * v_dias / 7.0, 2) end,
+        'horas_semana_cargadas', case when pb.horas_programadas_periodo > 0 then pb.horas_semana_cargadas end,
         'jornada_pactada_sin_horario', (pb.jornada_pactada_horas is not null and coalesce(pb.horas_programadas_periodo, 0) = 0)
       ) as fila
     from pers pe
@@ -1499,7 +1503,8 @@ begin
              hh.horas_sobre_tope,
              -- CAMBIO 0642 · para la boleta y para DO: qué se pactó y cuánto se programó.
              jp.h_sem as jornada_pactada_horas,
-             jp.base_periodo as horas_programadas_periodo
+             jp.base_periodo as horas_programadas_periodo,
+             jp.semana_cargada as horas_semana_cargadas
       from (select 1) _sf
       -- ⇩⇩⇩ CAMBIO 0573 ⇩⇩⇩ LA BASE DE HORAS DEL PRACTICANTE ES 30 H SEMANALES.
       --
@@ -1566,7 +1571,14 @@ begin
       -- cargado (base 0), `jp.base_periodo` no es mayor que 0 y todo sigue EXACTAMENTE
       -- igual que en la 0627: cada cambio de abajo es `coalesce(…, lo de siempre)`.
       left join lateral (
-        select jj.horas_semana as h_sem, jj.base_periodo
+        select jj.horas_semana as h_sem, jj.base_periodo,
+               -- Lo que Turnos le cargó por semana, promediado en 4 semanas exactas (28 días
+               -- contienen cuatro de cada día): es lo que se compara con lo pactado, y no
+               -- depende de cuántos días extra tenga el periodo.
+               case when jj.base_periodo > 0 then
+                 (select round(sum(fn_horas_programadas_dia(pe.id, dd::date)) / 4.0, 2)
+                    from generate_series(p_ini, p_ini + 27, interval '1 day') dd)
+               end as semana_cargada
           from fn_jornada_pactada_en(pe.id, p_ini, v_dias) jj
       ) jp on true
       -- ⇧⇧⇧ CAMBIO 0642 ⇧⇧⇧

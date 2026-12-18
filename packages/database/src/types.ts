@@ -3864,6 +3864,65 @@ export type Database = {
           },
         ]
       }
+      jornadas_pactadas: {
+        Row: {
+          asignado_por: string | null
+          created_at: string
+          horas_semana: number | null
+          id: string
+          motivo: string
+          persona_id: string
+          vigente_desde: string
+        }
+        Insert: {
+          asignado_por?: string | null
+          created_at?: string
+          horas_semana?: number | null
+          id?: string
+          motivo: string
+          persona_id: string
+          vigente_desde: string
+        }
+        Update: {
+          asignado_por?: string | null
+          created_at?: string
+          horas_semana?: number | null
+          id?: string
+          motivo?: string
+          persona_id?: string
+          vigente_desde?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "jornadas_pactadas_asignado_por_fkey"
+            columns: ["asignado_por"]
+            isOneToOne: false
+            referencedRelation: "personas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jornadas_pactadas_asignado_por_fkey"
+            columns: ["asignado_por"]
+            isOneToOne: false
+            referencedRelation: "terminal_roster"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jornadas_pactadas_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "personas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jornadas_pactadas_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "terminal_roster"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lecturas_memo: {
         Row: {
           abierto_at: string
@@ -12261,6 +12320,26 @@ export type Database = {
           abre: string
           cierra: string
           dia: number
+        }[]
+      }
+      fn_set_jornada_pactada: {
+        Args: {
+          p_desde: string
+          p_horas: number | null
+          p_motivo: string
+          p_persona_id: string
+        }
+        Returns: undefined
+      }
+      fn_horas_programadas_dia: {
+        Args: { p_fecha: string; p_persona: string }
+        Returns: number
+      }
+      fn_jornada_pactada_en: {
+        Args: { p_dias: number; p_ini: string; p_persona: string }
+        Returns: {
+          base_periodo: number
+          horas_semana: number
         }[]
       }
       fn_set_jornada: {

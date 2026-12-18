@@ -22,7 +22,7 @@
 --   6. las provisiones salen de los 1,300
 -- ============================================================================
 begin;
-select plan(23);
+select plan(25);
 
 insert into sedes (id, codigo, nombre, activa) values
   ('00000000-0000-0000-0000-000000526000', 'ZZ526', 'Sede de laboratorio', true);
@@ -139,6 +139,11 @@ select is((pg_temp.fila('Cumple')->>'horas_programadas_periodo')::numeric, 160.3
   'Lo que Turnos le cargó en el periodo: 26 días × 6 h 10 min');
 select is((pg_temp.fila('Cumple')->>'horas_pactadas_periodo')::numeric, 163.86::numeric,
   'Y lo que dice el contrato para 31 días: 37 × 31 ÷ 7; la diferencia es el calendario, no un error');
+select is((pg_temp.fila('Cumple')->>'horas_semana_cargadas')::numeric, 37.00::numeric,
+  'Lo que Turnos le cargó por semana suma lo pactado: 6 días × 6 h 10 min = 37 h');
+select is(pg_temp.fila('SinPacto')->'horas_semana_cargadas', 'null'::jsonb,
+  'Y quien no tiene pacto no trae ese dato');
+
 -- (FerNo: su sueldo más su feriado acreditado suman 1,300; quien trabaja el feriado provisiona también el feriado.)
 select is((pg_temp.fila('FerNo')->>'provision_gratificacion')::numeric, 108.33::numeric,
   'La gratificación se provisiona sobre los 1,300 (8.333 %)');
