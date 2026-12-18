@@ -32,6 +32,7 @@ const TITULO: Record<CodigoHallazgo, string> = {
   desglose_no_cuadra: "Desglose que no suma el total",
   jornada_pactada_sin_horario: "Jornada pactada sin horario cargado",
   jornada_pactada_no_cuadra: "Horario que no suma la jornada pactada",
+  horas_sin_autorizar: "Horas marcadas de más sin autorizar",
   ceso_en_periodo: "Cesaron o están inactivas",
 };
 
