@@ -15,10 +15,20 @@
 //   · Remuneración: la vigente real de cada persona — no se baja nada.
 //
 // QUÉ NO SE TOCÓ a propósito (son decisiones legales, no defectos técnicos):
-//   · La modalidad y causa objetiva (art. 57, D.Leg. 728) se mantienen tal
-//     como las tenía el contrato modelo — cambiarlas es una decisión legal,
-//     no una corrección de datos. Se deja `causaObjetivaTexto` editable para
-//     que se revise caso por caso (p. ej. Central no es tienda).
+//   · La causa objetiva se deja editable (`causaObjetivaTexto`) para que se
+//     revise caso por caso (p. ej. Central no es tienda).
+//
+// LA MODALIDAD YA NO SE NOMBRA (decisión de Felipe, 2026-12-18). El contrato
+// modelo decía «inicio o incremento de actividad (art. 57)» en el título, el
+// subtítulo y la PRIMERA, y eso contradecía la causa de las renovaciones 2027
+// («LA EMPRESA reorganiza su plantilla y reduce su personal»): el papel se
+// desmentía solo. Ahora dice «sujeto a modalidad», al amparo del Título II y
+// del art. 72, que exige consignar la duración y la causa objetiva, pero NO
+// el nombre de la modalidad (verificado contra el TUO publicado en El Peruano).
+// No se eligió otra: la reconversión (art. 59) y el innominado (art. 82)
+// también afirmaban algo que la causa no sostiene. Lo que esto NO resuelve: el
+// código del T-Registro lo elige el contador, y la causa tiene que poder
+// sostenerse por sí misma.
 //   · El período de prueba NO se repite en una renovación: quien ya lo pasó
 //     en su contrato original no vuelve a empezar de cero.
 //
@@ -1072,10 +1082,9 @@ function clausulaNaturalezaYPlazo(d: DatosContrato): string {
     Legislativo N.° 728.</p>`;
   }
   return `
-    <h3>PRIMERA. NATURALEZA, MODALIDAD Y CAUSA OBJETIVA</h3>
-    <p>El presente contrato se celebra bajo la modalidad de Contrato Temporal por Inicio o Incremento de Actividad,
-    conforme al artículo 57 del Texto Único Ordenado del Decreto Legislativo N.° 728, aprobado por Decreto Supremo
-    N.° 003-97-TR.</p>
+    <h3>PRIMERA. NATURALEZA Y CAUSA OBJETIVA</h3>
+    <p>El presente es un contrato de trabajo sujeto a modalidad, a plazo fijo. Se celebra al amparo del Título II del Texto Único Ordenado del Decreto Legislativo N.° 728, aprobado por Decreto Supremo N.°
+    003-97-TR, y consigna en forma expresa, conforme a su artículo 72, su duración y su causa objetiva.</p>
     <p>${d.causaObjetivaTexto}</p>
     <p>El vínculo laboral generado por el presente contrato es de duración determinada y no genera estabilidad
     laboral indefinida.</p>
@@ -1688,7 +1697,7 @@ export function construirContrato(datosSinEscapar: DatosContrato): string {
   const esIndefinido = d.tipo === "indefinido";
   const titulo = esIndefinido
     ? "CONTRATO DE TRABAJO A PLAZO INDETERMINADO"
-    : "CONTRATO DE TRABAJO SUJETO A MODALIDAD TEMPORAL POR INICIO O INCREMENTO DE ACTIVIDAD";
+    : "CONTRATO DE TRABAJO SUJETO A MODALIDAD";
 
   return `
   <article class="contrato">
@@ -1699,7 +1708,7 @@ export function construirContrato(datosSinEscapar: DatosContrato): string {
       ${
         esIndefinido
           ? ""
-          : `<p class="norma">(TUO del Decreto Legislativo N.° 728 — Ley de Productividad y Competitividad Laboral, Art. 57)</p>`
+          : `<p class="norma">(TUO del Decreto Legislativo N.° 728 — Ley de Productividad y Competitividad Laboral, Título II, Art. 72)</p>`
       }
       <p class="norma">Régimen Laboral Especial de la Pequeña Empresa — Texto Único Ordenado de la Ley de Impulso al
       Desarrollo Productivo y al Crecimiento Empresarial (Ley MYPE), aprobado por Decreto Supremo N.° 013-2013-PRODUCE,
@@ -1707,7 +1716,7 @@ export function construirContrato(datosSinEscapar: DatosContrato): string {
     </header>
 
     <p>En ${enLaCiudadDe(d)}, al ${formatearFecha(d.fechaInicio)}, se celebra el presente Contrato de Trabajo
-    ${esIndefinido ? "a Plazo Indeterminado" : "Sujeto a Modalidad Temporal"} entre:</p>
+    ${esIndefinido ? "a Plazo Indeterminado" : "Sujeto a Modalidad"} entre:</p>
 
     <h3>I. DATOS DEL EMPLEADOR</h3>
     <p>${EMPRESA.nombre}, identificada con R.U.C. N.° ${EMPRESA.ruc}, con domicilio legal en
