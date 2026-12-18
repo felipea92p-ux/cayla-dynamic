@@ -53,6 +53,7 @@ import {
 import { RANGOS } from "@/lib/rangos";
 import { sueldosDelContrato, type PasoEscala, type TramoSueldo } from "@/lib/admin/sueldo-contrato";
 import { esAtencionClienta, FUNCIONES_ATENCION } from "@/lib/admin/contrato-atencion";
+import { CAUSA_OBJETIVA_POR_DEFECTO } from "@/lib/admin/contrato-causa";
 
 // Generador de contratos: se elige a la persona, el sistema jala lo que ya
 // sabe de ella (DNI, sueldo vigente, horario, sede) y arma el contrato
@@ -462,22 +463,15 @@ function FilaContrato({ v }: {
   );
 }
 
-function camposIniciales(p: Persona, sedeNombre: string, sedeCiudad: string | null): DatosFormulario {
+function camposIniciales(p: Persona, sedeCiudad: string | null): DatosFormulario {
   return {
     cargo: p.cargo ?? "",
     // Prellenada de verdad, no solo como placeholder (pedido de Felipe,
     // 2026-09-07): Central no tiene ciudad propia y se queda vacía a
     // propósito — su gente puede estar en cualquiera, así que se elige a mano.
     ciudad: sedeCiudad ?? "",
-    causa:
-      `La causa objetiva determinante de la contratación es la siguiente: LA EMPRESA opera la sede ` +
-      `${sedeNombre}, que ha experimentado un crecimiento sostenido de su actividad y de atención al ` +
-      `público. El volumen actual de operaciones no puede ser absorbido en su totalidad por el personal ` +
-      `permanente ya registrado en planillas de LA EMPRESA. En consecuencia, la contratación bajo ` +
-      `modalidad temporal resulta necesaria y proporcional a la naturaleza de esta etapa de expansión y ` +
-      `consolidación operativa, en los términos del artículo 57 del TUO del Decreto Legislativo N.° 728. ` +
-      `[REVISAR antes de imprimir — en especial si la sede es Central, que no es tienda y puede necesitar ` +
-      `otra causa objetiva.]`,
+    // Texto aprobado por Felipe; ver por qué en `contrato-causa.ts` (el anterior afirmaba un crecimiento que no existe).
+    causa: CAUSA_OBJETIVA_POR_DEFECTO,
     funciones: esAtencionClienta(p.cargo ?? "") ? FUNCIONES_ATENCION : FUNCIONES_PLACEHOLDER,
     activosLibre: "",
     sinActivosAdicionales: false,
@@ -1077,7 +1071,6 @@ export default function ContratosPage() {
     aplicarCampos(
       camposIniciales(
         p,
-        p.sede_base_id ? (sedeNombreMap.get(p.sede_base_id) ?? "") : "",
         p.sede_base_id ? (sedeCiudadMap.get(p.sede_base_id) ?? null) : null,
       ),
     )
@@ -1424,7 +1417,7 @@ export default function ContratosPage() {
         continue;
       }
       const formulario: DatosFormulario = {
-        ...camposIniciales(p, sede.nombre, sede.ciudad),
+        ...camposIniciales(p, sede.ciudad),
         causa: causa.texto,
         funciones,
         activosLibre: guardado?.activosLibre ?? "",
@@ -2024,7 +2017,6 @@ export default function ContratosPage() {
       foto ??
         camposIniciales(
           p,
-          p.sede_base_id ? (sedeNombreMap.get(p.sede_base_id) ?? "") : "",
           p.sede_base_id ? (sedeCiudadMap.get(p.sede_base_id) ?? null) : null,
         ),
     );
