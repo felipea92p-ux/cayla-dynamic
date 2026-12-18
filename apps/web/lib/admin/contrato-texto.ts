@@ -679,6 +679,15 @@ function montosEnElTiempo(d: DatosContrato): string {
     .join(" y de ");
 }
 
+/**
+ * Cómo y cuándo se paga: la frase de la cláusula SEXTA, sin el punto final. La
+ * leen el contrato de siempre y la variante de 37 horas (6.1), así que el plazo
+ * no puede decir dos cosas en dos papeles. Los saltos de línea de adentro son
+ * los del texto de siempre: el contrato normal no cambia ni un byte.
+ */
+const PAGO_POR_DEPOSITO = `El pago se realizará mediante depósito bancario dentro de los primeros
+    cinco (05) días hábiles del mes siguiente al período laborado`;
+
 function clausulaRemuneracion(d: DatosContrato): string {
   const colaborador = etiquetaColaborador(d);
   return `
@@ -687,24 +696,32 @@ function clausulaRemuneracion(d: DatosContrato): string {
     Mínima Vital vigente. Sobre esta base, LA EMPRESA abona a ${colaborador} el
     monto proporcional a las horas efectivamente laboradas en cada período, conforme
     al registro de asistencia, sujeto a los descuentos de ley.</p>
-    <p>El pago se realizará mediante depósito bancario dentro de los primeros
-    cinco (05) días hábiles del mes siguiente al período laborado.</p>
+    <p>${PAGO_POR_DEPOSITO}.</p>
     <p>Los bonos o incentivos variables tendrán carácter discrecional y no
     constituirán derecho adquirido ni remuneración computable, salvo que por su
     naturaleza, habitualidad y condiciones sean calificados como tales por la
     ley.</p>`;
 }
 
-function clausulaBeneficios(d: DatosContrato): string {
+/** La frase que abre la lista de derechos: bajo qué régimen se rige el contrato. */
+function textoRegimenMype(d: DatosContrato): string {
   const colaborador = etiquetaColaborador(d);
-  return `
-    <h3>SÉPTIMA. BENEFICIOS LABORALES</h3>
-    <p>El presente contrato se rige por el Régimen Laboral Especial de la Pequeña
+  return `El presente contrato se rige por el Régimen Laboral Especial de la Pequeña
     Empresa, conforme al Texto Único Ordenado de la Ley de Impulso al Desarrollo
     Productivo y al Crecimiento Empresarial (Ley MYPE), aprobado por Decreto
     Supremo N.° 013-2013-PRODUCE, y su Reglamento aprobado por Decreto Supremo
-    N.° 008-2008-TR, correspondiendo a ${colaborador} los siguientes derechos:</p>
-    <ol type="a">
+    N.° 008-2008-TR, correspondiendo a ${colaborador} los siguientes derechos:`;
+}
+
+/**
+ * Los siete derechos de la cláusula SÉPTIMA (CTS, gratificaciones y su 9 %, vacaciones,
+ * EsSalud, pensión, asignación familiar, seguro de vida), como la lista del papel. La leen el
+ * contrato de siempre y la variante de 37 horas (7.1): lo que la ley y la mejora voluntaria de
+ * la asignación familiar dicen, se dice una sola vez. Los saltos de línea son los de siempre.
+ */
+function listaDeDerechosLegales(d: DatosContrato): string {
+  const colaborador = etiquetaColaborador(d);
+  return `<ol type="a">
       <li><strong>Compensación por Tiempo de Servicios (CTS):</strong> Equivalente
       a quince (15) remuneraciones diarias por cada año completo de servicios, con
       un tope de noventa (90) remuneraciones diarias, depositada en los plazos
@@ -740,7 +757,14 @@ function clausulaBeneficios(d: DatosContrato): string {
       modificatorias, así como al régimen laboral especial de la pequeña empresa
       (Decreto Supremo N.° 013-2013-PRODUCE), en las condiciones y desde el
       momento que determine la ley aplicable.</li>
-    </ol>
+    </ol>`;
+}
+
+function clausulaBeneficios(d: DatosContrato): string {
+  return `
+    <h3>SÉPTIMA. BENEFICIOS LABORALES</h3>
+    <p>${textoRegimenMype(d)}</p>
+    ${listaDeDerechosLegales(d)}
     <p>Cualquier otro beneficio, asignación o entrega que LA EMPRESA otorgue por encima de lo que exigen la ley y el
     presente contrato constituye una liberalidad: LA EMPRESA decide si lo otorga, en qué condiciones y por cuánto
     tiempo, y puede modificarlo o retirarlo en cualquier momento. Su entrega, aun repetida, no genera derecho adquirido
@@ -849,7 +873,10 @@ function clausulasJornada37(d: DatosContrato, j: Jornada37): string {
     de salida de cada uno— lo comunica LA EMPRESA a ${c} por escrito, a través del cuadro de turnos que LA EMPRESA
     publica en su sistema de gestión del personal o por otro medio escrito, con anticipación razonable, y siempre
     respetando las treinta y siete (37) horas semanales y la distribución pactada en esta cláusula. El refrigerio,
-    cuando corresponde, no es menor de 45 minutos y no cuenta como jornada.</p>
+    cuando corresponde, no es menor de 45 minutos y no cuenta como jornada. En cada semana ${c} goza de un descanso
+    semanal de veinticuatro (24) horas consecutivas, que figura en su horario, y de los feriados no laborables conforme
+    a ley. Cuando la semana es de cinco días, el cuadro de turnos indica cuál de los dos días libres es su descanso
+    semanal.</p>
     <p><strong>5.2 Horas adicionales.</strong> ${c} no realiza trabajo en sobretiempo: ingresa y se retira a las horas
     fijadas en su horario. Solo ante una necesidad excepcional, con autorización escrita previa de LA EMPRESA y
     aceptación voluntaria de ${c}, puede exceder su jornada; ese tiempo se paga con los recargos de ley o se
@@ -866,23 +893,26 @@ function clausulasJornada37(d: DatosContrato, j: Jornada37): string {
 
     <h3>SEXTA. REMUNERACIÓN</h3>
     <p><strong>6.1 Remuneración.</strong> Desde el ${desde}, ${c} recibe ${monto} brutos al mes por la jornada
-    indicada. Este monto nunca será menor que la remuneración mínima vital vigente.</p>
+    indicada. Este monto nunca será menor que la remuneración mínima vital vigente. ${PAGO_POR_DEPOSITO}, sujeto a los
+    descuentos de ley.</p>
     <p><strong>6.2 Sin movilidad, educación ni otros incentivos.</strong> Desde el ${desde}, LA EMPRESA no paga a
     ${c} asignación de movilidad, incentivo de educación ni ningún otro incentivo o asignación no computable, sea por
     día, mensual o por otro periodo. Ambas partes lo acuerdan de forma expresa y voluntaria, porque para la jornada de
     treinta y siete (37) horas el pago se fija en la remuneración indicada, y deja de regir todo pacto o práctica
     anterior sobre esos conceptos. Quedan a salvo los beneficios que la ley obliga a pagar, la asignación familiar
-    según este contrato, las liberalidades ocasionales y los derechos generados antes de esa fecha.</p>
+    según la cláusula 7.1, las liberalidades ocasionales y los derechos generados antes de esa fecha.</p>
     <p><strong>6.3 Horas no trabajadas.</strong> Las inasistencias, tardanzas, salidas anticipadas y permisos se
     descuentan en proporción al tiempo no trabajado. No se descuentan las vacaciones, los feriados, los descansos
     médicos que por ley paga el empleador, las licencias con goce, las horas que LA EMPRESA deje de programar ni las
-    horas recuperadas según la cláusula de permisos.</p>
+    horas recuperadas según la cláusula 5.4.</p>
     <p><strong>6.4 Vigencia.</strong> Estas condiciones rigen desde el ${desde}.${anteriores ? ` ${anteriores}` : ""}</p>
 
     <h3>SÉPTIMA. BENEFICIOS LABORALES</h3>
     <p><strong>7.1 Lo que se mantiene.</strong> ${c} conserva los beneficios legales del régimen de la pequeña empresa
-    y el pago de las horas adicionales según este contrato. LA EMPRESA le otorga además, de forma voluntaria, la
-    asignación familiar cuando corresponde, en las mismas condiciones que al resto del personal.</p>
+    y el pago de las horas adicionales según las cláusulas 5.2 y 5.3. ${textoRegimenMype(d)}</p>
+    ${listaDeDerechosLegales(d)}
+    <p>LA EMPRESA le otorga además, de forma voluntaria, la asignación familiar cuando corresponde, en las mismas
+    condiciones que al resto del personal y con el alcance y la acreditación que se detallan en esta cláusula.</p>
     <p><strong>7.2 Liberalidades.</strong> LA EMPRESA puede entregar bonos o atenciones ocasionales por liberalidad. No
     forman parte de la remuneración, no son exigibles y entregarlos una vez no obliga a repetirlos.</p>`;
 }

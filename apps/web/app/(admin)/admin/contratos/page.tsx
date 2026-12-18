@@ -47,6 +47,7 @@ import {
   tocaPreparar,
   type FilaRenovacion,
 } from "@/lib/admin/renovaciones";
+import { AVISO_FICHA_37, ETIQUETA_CASILLA_JORNADA_37, avisoRenovacionA37 } from "@/lib/admin/jornada-37-avisos";
 import { cuantasParaAtender } from "@/lib/admin/locaciones";
 import { etiquetaDePrueba, nombreDe as nombreDePrueba, puedeHacerContrato, textoDelDia, type FilaPrueba } from "@/lib/admin/pruebas";
 import { hoyLima, maximoSemanalPracticante, puedeEstamparFirmaDeEmpresa, puedeGestionarContratos, sumarDias } from "@cayla-dynamic/shared";
@@ -794,6 +795,9 @@ export default function ContratosPage() {
   // `traerDelAnteriorSiHay`). Solo para mostrar el aviso — no participa en
   // ninguna validación.
   const [prellenoAnterior, setPrellenoAnterior] = useState<{ tipo: string; generado_at: string } | null>(null);
+  // ¿El contrato anterior de esta persona era de 37 horas? Solo alimenta el aviso de la casilla en una
+  // renovación a mano (`avisoRenovacionA37`): NO marca la casilla, que la decide quien prepara el papel.
+  const [anteriorEra37, setAnteriorEra37] = useState(false);
 
   const { avisar } = useToast();
 
@@ -1139,6 +1143,7 @@ export default function ContratosPage() {
     // empieza.
     setPaso("persona");
     setPrellenoAnterior(null);
+    setAnteriorEra37(false);
     // Acá NO se cierra el visor, y hace falta decir por qué: hasta el
     // 2026-09-08 sí lo hacía, por precaución. Era precaución muerta —mientras
     // el visor está abierto, su scrim tapa el desplegable de persona, así que
@@ -1208,6 +1213,7 @@ export default function ContratosPage() {
     void traerDelAnteriorSiHay(p.id, tipoParaBuscar).then((anterior) => {
       if (cancelado || !anterior?.datos_formulario) return;
       const d = anterior.datos_formulario;
+      setAnteriorEra37(d.jornada37Activa === true);
       if (tipoParaBuscar === "convenio_practicas") {
         // La modalidad decide la jornada y el piso de la subvención (art. 44/45
         // Ley 28518) — sin traerla, el resto de campos se prellenaba pero el
@@ -1365,6 +1371,9 @@ export default function ContratosPage() {
   // partida se deriva, no se copia al estado, así que nunca puede verse una y mandarse otra.
   const rige37 = rige37Editada || (fechaInicio ? fechaDeRegimen37PorDefecto(fechaInicio) : "");
   const remuneracionDelDocumento = jornada37Vigente ? remuneracion37Numero : salarioVigente;
+  // Renovación a mano de quien firmó la jornada de 37 horas, con la casilla sin marcar: el papel saldría
+  // normal, con 48 horas. Solo se avisa; marcarla es decisión de quien prepara el contrato.
+  const avisoDeLaCasilla = avisoRenovacionA37({ tipo, anteriorEra37, marcadaAhora: jornada37Activa });
 
   /**
    * LOS PASOS DEL STEPPER (rediseño, Fase 2). Cada tipo de documento tiene su
@@ -3227,8 +3236,13 @@ export default function ContratosPage() {
                         horario no se pide: se coordina cada semana, y el papel lo dice. */}
                     {aplicaJornada37 && (
                       <div className="flex flex-col gap-3 rounded-lg border border-sand p-3">
+                        {avisoDeLaCasilla && (
+                          <BannerAviso enLinea variante="advertencia">
+                            {avisoDeLaCasilla}
+                          </BannerAviso>
+                        )}
                         <CampoCasilla
-                          etiqueta={`Jornada de ${HORAS_SEMANALES_JORNADA_37} horas, con remuneración fija y sin movilidad ni educación`}
+                          etiqueta={ETIQUETA_CASILLA_JORNADA_37}
                           checked={jornada37Activa}
                           onChange={(e) => setJornada37Activa(e.target.checked)}
                         />
@@ -3270,12 +3284,9 @@ export default function ContratosPage() {
                               Los días del contrato anteriores a esa fecha se pagan con las condiciones de antes. El horario de
                               cada semana no se escribe aquí: el contrato dice que lo comunica la empresa por escrito.
                             </span>
-                            {persona.cobra_movilidad && (
-                              <BannerAviso enLinea variante="advertencia" titulo="Su ficha cobra movilidad.">
-                                El contrato dirá que desde esa fecha no la cobra. La planilla seguirá pagándola hasta que se apague en
-                                Equipo: este contrato no cambia la ficha.
-                              </BannerAviso>
-                            )}
+                            <BannerAviso enLinea variante="advertencia" titulo={AVISO_FICHA_37.titulo}>
+                              {AVISO_FICHA_37.texto}
+                            </BannerAviso>
                           </>
                         )}
                       </div>
