@@ -789,14 +789,15 @@ function clausulaPeriodoPrueba(d: DatosContrato): string {
   // persona empezó a trabajar. Se cuenta desde su primer día (decisión de
   // Felipe, 2026-12-17: la fecha de ingreso no se mueve con el pase a planilla).
   // Si a la fecha de inicio los tres meses ya pasaron, el contrato lo dice.
-  if (d.fechaIngresoOriginal && d.fechaIngresoOriginal < d.fechaInicio) {
-    const fin = finDelPeriodoDePrueba(d.fechaIngresoOriginal);
+  const inicio = inicioDeLaPrueba(d);
+  if (inicio < d.fechaInicio) {
+    const fin = finDelPeriodoDePrueba(inicio);
     if (fin > d.fechaInicio) {
       return `
     <h3>TERCERA. PERÍODO DE PRUEBA</h3>
     <p>El período de prueba de tres (3) meses previsto en el artículo 10 del TUO
     del Decreto Legislativo N.° 728 se computa desde el
-    ${formatearFecha(d.fechaIngresoOriginal)}, fecha en que ${colaborador} empezó
+    ${formatearFecha(inicio)}, fecha en que ${colaborador} empezó
     a prestar servicios para LA EMPRESA, y culmina el ${formatearFecha(fin)}.
     Hasta esa fecha, cualquiera de las partes podrá resolver el contrato
     sin expresión de causa y sin derecho a indemnización. Superado el período
@@ -806,7 +807,7 @@ function clausulaPeriodoPrueba(d: DatosContrato): string {
     return `
     <h3>TERCERA. PERÍODO DE PRUEBA</h3>
     <p>No aplica período de prueba: ${colaborador} presta servicios para LA
-    EMPRESA desde el ${formatearFecha(d.fechaIngresoOriginal)}, por lo que los
+    EMPRESA desde el ${formatearFecha(inicio)}, por lo que los
     tres (3) meses previstos en el artículo 10 del TUO del Decreto Legislativo
     N.° 728 ya transcurrieron, y goza de estabilidad laboral durante la vigencia
     del presente contrato conforme al artículo 79 del mismo cuerpo legal.</p>`;
@@ -819,6 +820,20 @@ function clausulaPeriodoPrueba(d: DatosContrato): string {
     indemnización. Superado el período de prueba, ${colaborador} gozará de
     estabilidad laboral durante la vigencia del contrato conforme al artículo 79
     del TUO del Decreto Legislativo N.° 728.</p>`;
+}
+
+/**
+ * Desde qué día corren los tres meses de prueba de un contrato «nuevo»: el
+ * primer día de trabajo, si fue antes de este contrato (quien pasó de
+ * honorarios a planilla), y si no, el inicio del contrato.
+ *
+ * Existe para que la TERCERA y el aviso de la SEGUNDA hagan la misma cuenta.
+ * El 2026-12-17 la SEGUNDA contaba desde el inicio del contrato y la TERCERA
+ * desde el ingreso, y un mismo papel decía las dos cosas: «la prueba culmina
+ * el 3 de febrero» y «el plazo [hasta el 31 de marzo] no excede la prueba».
+ */
+function inicioDeLaPrueba(d: DatosContrato): string {
+  return d.fechaIngresoOriginal && d.fechaIngresoOriginal < d.fechaInicio ? d.fechaIngresoOriginal : d.fechaInicio;
 }
 
 /**
@@ -881,7 +896,7 @@ function clausulaAvisoDePlazo(d: DatosContrato): string {
     <p>El presente documento renueva el contrato de fecha ${formatearFecha(d.contratoAnterior.fecha)}, con vencimiento
     el ${formatearFecha(d.contratoAnterior.vence)}, y se suscribe antes de dicho vencimiento.</p>`;
   }
-  if (d.tipo === "nuevo" && esAtencionClienta(d.cargo) && d.fechaFin < finDelPeriodoDePrueba(d.fechaInicio)) {
+  if (d.tipo === "nuevo" && esAtencionClienta(d.cargo) && d.fechaFin < finDelPeriodoDePrueba(inicioDeLaPrueba(d))) {
     texto += `
     <p>El plazo del presente contrato no excede el periodo de prueba: de continuar la relación, la renovación debe
     firmarse antes de su vencimiento. LA EMPRESA comunicará por escrito, antes de esa fecha, su decisión de renovar o no.</p>`;
