@@ -789,14 +789,15 @@ function clausulaPeriodoPrueba(d: DatosContrato): string {
   // persona empezó a trabajar. Se cuenta desde su primer día (decisión de
   // Felipe, 2026-12-17: la fecha de ingreso no se mueve con el pase a planilla).
   // Si a la fecha de inicio los tres meses ya pasaron, el contrato lo dice.
-  if (inicioDeLaPrueba(d) < d.fechaInicio) {
-    const fin = finDelPeriodoDePrueba(d.fechaIngresoOriginal);
+  const inicio = inicioDeLaPrueba(d);
+  if (inicio < d.fechaInicio) {
+    const fin = finDelPeriodoDePrueba(inicio);
     if (fin > d.fechaInicio) {
       return `
     <h3>TERCERA. PERÍODO DE PRUEBA</h3>
     <p>El período de prueba de tres (3) meses previsto en el artículo 10 del TUO
     del Decreto Legislativo N.° 728 se computa desde el
-    ${formatearFecha(d.fechaIngresoOriginal)}, fecha en que ${colaborador} empezó
+    ${formatearFecha(inicio)}, fecha en que ${colaborador} empezó
     a prestar servicios para LA EMPRESA, y culmina el ${formatearFecha(fin)}.
     Hasta esa fecha, cualquiera de las partes podrá resolver el contrato
     sin expresión de causa y sin derecho a indemnización. Superado el período
@@ -806,7 +807,7 @@ function clausulaPeriodoPrueba(d: DatosContrato): string {
     return `
     <h3>TERCERA. PERÍODO DE PRUEBA</h3>
     <p>No aplica período de prueba: ${colaborador} presta servicios para LA
-    EMPRESA desde el ${formatearFecha(d.fechaIngresoOriginal)}, por lo que los
+    EMPRESA desde el ${formatearFecha(inicio)}, por lo que los
     tres (3) meses previstos en el artículo 10 del TUO del Decreto Legislativo
     N.° 728 ya transcurrieron, y goza de estabilidad laboral durante la vigencia
     del presente contrato conforme al artículo 79 del mismo cuerpo legal.</p>`;

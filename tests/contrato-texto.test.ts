@@ -564,17 +564,18 @@ describe("el aviso de la SEGUNDA mide la prueba igual que la TERCERA", () => {
   });
 
   it("el mismo caso con otro cargo: el que trae tildes también es de atención", () => {
-    const html = construirContrato(
-      datos({
-        ...atencion,
-        cargo: "Almacén y atención al cliente",
-        fechaIngresoOriginal: "2026-12-03",
-        fechaInicio: "2027-01-01",
-        fechaFin: "2027-03-31",
-      }),
-    );
+    const almacen = {
+      ...atencion,
+      cargo: "Almacén y atención al cliente",
+      fechaIngresoOriginal: "2026-12-03",
+      fechaInicio: "2027-01-01",
+    };
+    const html = construirContrato(datos({ ...almacen, fechaFin: "2027-03-31" }));
     expect(html).toContain("culmina el 3 de marzo de 2027");
     expect(html).not.toContain(AVISO);
+    // El control con el MISMO cargo: si termina antes del 3 de marzo, el aviso sale. Sin esto, la prueba de
+    // arriba también pasaría con un cargo que no se reconoce como de atención (el aviso no saldría nunca).
+    expect(construirContrato(datos({ ...almacen, fechaFin: "2027-02-28" }))).toContain(AVISO);
   });
 
   it("y si el contrato termina ANTES de que acabe la prueba contada desde el ingreso, el aviso sí va", () => {
