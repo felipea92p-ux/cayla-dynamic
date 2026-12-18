@@ -328,7 +328,21 @@ describe("jornada de 37 horas — el descanso semanal", () => {
     expect(j).toContain(
       "En cada semana LA COLABORADORA goza de un descanso semanal de veinticuatro (24) horas consecutivas, que figura en su horario, y de los feriados no laborables conforme a ley.",
     );
-    expect(j).toContain("Cuando la semana es de cinco días, el cuadro de turnos indica cuál de los dos días libres es su descanso semanal.");
+    expect(parrafo(construirContrato(con37({ jornada37: { ...J37, distribucion: "cinco" } })), "5.1")).toContain(
+      "Cuando la semana es de cinco días, el cuadro de turnos indica cuál de los dos días libres es su descanso semanal.",
+    );
+  });
+
+  it("con reparto de seis días no habla de semanas de cinco días ni de dos días libres", () => {
+    const j = parrafo(construirContrato(con37({ jornada37: { ...J37, distribucion: "seis" } })), "5.1");
+    expect(j).toContain("descanso semanal de veinticuatro (24) horas consecutivas");
+    expect(j).not.toContain("semana es de cinco días");
+    expect(j).not.toContain("dos días libres");
+  });
+
+  it("7.1 no repite la asignación familiar con un «además»", () => {
+    const j = parrafo(construirContrato(con37()), "7.1");
+    expect(j).not.toContain("le otorga además");
   });
 
   it("concuerda con el género", () => {
