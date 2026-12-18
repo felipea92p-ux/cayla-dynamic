@@ -1,0 +1,301 @@
+-- ============================================================================
+-- 0641 — La jornada pactada, con su fecha
+-- ============================================================================
+--
+-- QUÉ PROMETE
+--   Que Dynamic pueda saber, con fecha y con rastro, que una integrante de
+--   planilla tiene PACTADA una jornada menor a la de siempre (hoy: 37 horas
+--   semanales por S/ 1,300 en tres personas de Tienda TRU desde el 2027-01-01),
+--   y que esa verdad se pueda preguntar desde un solo sitio. Esta migración NO
+--   mueve plata: la planilla todavía no la lee (eso es la 0642, aparte, para
+--   que cada una se pueda leer, probar y pegar por su cuenta).
+--
+--   Cuatro piezas:
+--     1. `jornadas_pactadas`: una fila por cada vez que se pacta o se deshace
+--        una jornada. Nunca se pisa; la vigente es la más reciente que ya empezó.
+--     2. `fn_set_jornada_pactada`: la ÚNICA puerta para escribirla. Solo DO o
+--        admin, con motivo y rastro en correcciones_auditoria.
+--     3. `fn_horas_programadas_dia(persona, fecha)`: cuántas horas le tocaban a
+--        esa persona ese día. Es la cascada de siempre (turno del día → horario
+--        por día → resumen legacy) escrita en SQL, porque hasta hoy solo existía
+--        en TypeScript (`apps/web/lib/admin/jornada-esperada.ts`).
+--     4. `fn_jornada_pactada_en(persona, desde, días)`: si esa persona tiene
+--        jornada pactada en ese periodo, y cuántas horas le tocaban en total.
+--        Es lo que la 0642 le va a preguntar a la planilla y al feriado: una sola
+--        respuesta para los dos, que no se pueda escribir dos veces.
+--
+-- QUÉ ASUME
+--   · Quien tiene jornada pactada cobra un sueldo mensual FIJO por esas horas
+--     (S/ 1,300), y se le resta lo que no trabajó sin justificar. Cómo se resta
+--     es de la 0642; aquí solo se guarda el pacto.
+--   · Un periodo entero se rige por la jornada vigente a su CIERRE (la misma
+--     lógica con que gratificación y CTS usan el sueldo del cierre, 0338). Por
+--     eso un pacto «desde el 1 de enero» rige el periodo 29-dic → 28-ene entero.
+--   · Solo planilla (`en_planilla`), no `sueldo_fijo` (ese ya cobra completo y no
+--     se le resta nada) y no practicante (tiene su propia base, 0573-0577).
+--   · Quien entró a mitad del periodo no entra: su divisor tendría días sin
+--     horario. Esa persona se paga como siempre hasta el periodo siguiente.
+--   · `personas.jornada_semanal_horas` (0584) NO es esto. Esa es la referencia
+--     de «Tu semana» y de disponibilidad, no tiene fecha, y la 0584 dice con
+--     todas sus letras que no entra a planilla. Un número sin fecha que
+--     reescribe periodos ya pagados es el accidente de `tasa_afp`.
+--
+-- DECIDÍ: una tabla propia con fecha de inicio y sin fecha de fin.
+-- DESCARTÉ: una columna nueva en `asignaciones_salario`. Mezcla dos cosas que
+--   cambian por separado (el sueldo y las horas), obliga a tocar `fn_set_salario`,
+--   el cese y la reactivación, y toca una tabla que la planilla lee a cada rato.
+--   Y descarté `fecha de fin`: con solo «desde» dos pactos nunca se solapan —el
+--   estado imposible no se puede escribir—; deshacer un pacto es otra fila con
+--   horas vacías.
+-- SE ROMPE SI: DO carga el pacto de 37 h pero deja en Turnos un horario que suma
+--   39 h. La 0642 divide por lo PROGRAMADO, así que la persona cobraría sus
+--   S/ 1,300 por 39 h (cumpliendo 37, le descontaría 2). Por eso la 0642 deja
+--   dicho en la fila de planilla cuántas horas se pactaron y cuántas se
+--   programaron.
+--
+-- CÓMO SE REVIERTE
+--   No hay nada que deshacer en la planilla, porque esta migración no la toca.
+--   Para dejar a alguien sin pacto: `select fn_set_jornada_pactada(<persona>,
+--   null, <fecha>, '<motivo>')`. Para quitar todo: `drop function
+--   fn_jornada_pactada_en(uuid,date,int); drop function
+--   fn_horas_programadas_dia(uuid,date); drop function
+--   fn_set_jornada_pactada(uuid,numeric,date,text); drop table
+--   jornadas_pactadas;` —solo mientras la 0642 no esté pegada.
+-- ============================================================================
+
+-- ── 1 · La tabla ─────────────────────────────────────────────────────────────
+create table if not exists jornadas_pactadas (
+  id            uuid primary key default gen_random_uuid(),
+  persona_id    uuid not null references personas(id),
+  -- null = «sin pacto desde esta fecha»: deshace el anterior.
+  horas_semana  numeric(5,2) check (horas_semana is null or (horas_semana > 0 and horas_semana <= 48)),
+  vigente_desde date not null,
+  motivo        text not null check (length(btrim(motivo)) >= 5),
+  asignado_por  uuid references personas(id),
+  created_at    timestamptz not null default now(),
+  -- Una sola fila por persona y fecha: dos pactos el mismo día no pueden existir.
+  constraint jornadas_pactadas_una_por_dia unique (persona_id, vigente_desde)
+);
+
+comment on table jornadas_pactadas is
+  'Jornada semanal PACTADA por contrato con una integrante de planilla (p. ej. 37 h por S/ 1,300). Una fila por cada cambio; la vigente es la más reciente que ya empezó, y horas_semana null la deshace. Solo se escribe con fn_set_jornada_pactada. La planilla la lee desde la 0642. 0641.';
+
+alter table jornadas_pactadas enable row level security;
+
+drop policy if exists jornadas_pactadas_select_admin_lider on jornadas_pactadas;
+create policy jornadas_pactadas_select_admin_lider on jornadas_pactadas
+  for select to authenticated using (fn_es_admin_o_lider() is true);
+
+drop policy if exists jornadas_pactadas_select_propia on jornadas_pactadas;
+create policy jornadas_pactadas_select_propia on jornadas_pactadas
+  for select to authenticated using (persona_id = fn_persona_actual_id());
+
+revoke all on jornadas_pactadas from anon, authenticated, public;
+grant select on jornadas_pactadas to authenticated;
+
+-- ── 2 · La puerta ────────────────────────────────────────────────────────────
+create or replace function fn_set_jornada_pactada(p_persona_id uuid, p_horas numeric, p_desde date, p_motivo text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_quien   uuid;
+  v_antes   numeric;
+  v_p       record;
+begin
+  if fn_es_admin_o_lider() is not true then
+    raise exception 'Solo Desarrollo Organizacional o un administrador fija la jornada pactada.';
+  end if;
+  if p_motivo is null or length(btrim(p_motivo)) < 5 then
+    raise exception 'Escribe el motivo del cambio (al menos 5 caracteres).';
+  end if;
+  if p_desde is null then
+    raise exception 'Di desde qué fecha rige.';
+  end if;
+  if p_horas is not null and (p_horas <= 0 or p_horas > 48) then
+    raise exception 'La jornada pactada va de más de 0 a 48 horas por semana.';
+  end if;
+
+  select id, estado, en_planilla, sueldo_fijo, tipo_vinculo into v_p from personas where id = p_persona_id;
+  if not found then
+    raise exception 'Persona inválida.';
+  end if;
+  if p_horas is not null then
+    if v_p.estado = 'inactivo' then
+      raise exception 'Esa persona ya no está activa.';
+    end if;
+    if v_p.en_planilla is not true or v_p.tipo_vinculo = 'practicante' or v_p.sueldo_fijo is true then
+      raise exception 'La jornada pactada es de quien está en planilla y cobra por horas: no de un practicante, un recibo por honorarios ni un sueldo fijo.';
+    end if;
+  end if;
+
+  -- Un pacto con efecto sobre un periodo ya pagado reescribiría lo cobrado.
+  if exists (select 1 from periodos_planilla pp
+              where pp.pagado_at is not null and pp.fecha_fin >= p_desde) then
+    raise exception 'Esa fecha toca un periodo que ya se pagó. Usa una fecha posterior al último periodo pagado.';
+  end if;
+
+  v_quien := fn_persona_actual_id();
+  if v_quien is null then
+    raise exception 'No puedo identificar quién hace el cambio, así que no puedo auditarlo.';
+  end if;
+
+  select jp.horas_semana into v_antes
+    from jornadas_pactadas jp
+   where jp.persona_id = p_persona_id and jp.vigente_desde <= p_desde
+   order by jp.vigente_desde desc limit 1;
+
+  insert into jornadas_pactadas (persona_id, horas_semana, vigente_desde, motivo, asignado_por)
+  values (p_persona_id, p_horas, p_desde, btrim(p_motivo), v_quien)
+  on conflict (persona_id, vigente_desde)
+  do update set horas_semana = excluded.horas_semana, motivo = excluded.motivo,
+                asignado_por = excluded.asignado_por, created_at = now();
+
+  insert into correcciones_auditoria (persona_id, campo_modificado, valor_anterior, valor_nuevo, motivo, corregido_por)
+  values (p_persona_id, 'jornadas_pactadas.horas_semana', v_antes::text, p_horas::text,
+          btrim(p_motivo) || ' — Rige desde ' || to_char(p_desde, 'DD/MM/YYYY') || '.', v_quien);
+end;
+$$;
+
+comment on function fn_set_jornada_pactada(uuid, numeric, date, text) is
+  'Pacta (o deshace, con horas null) la jornada semanal de una integrante de planilla desde una fecha. Solo DO o admin, con motivo y rastro; no se puede fijar sobre un periodo ya pagado. 0641.';
+
+revoke all on function fn_set_jornada_pactada(uuid, numeric, date, text) from public, anon;
+grant execute on function fn_set_jornada_pactada(uuid, numeric, date, text) to authenticated;
+
+-- ── 3 · Cuántas horas le tocaban ese día ─────────────────────────────────────
+-- Espejo de esperadoDelDia (apps/web/lib/admin/jornada-esperada.ts), que es la
+-- cascada canónica: el turno puntual del día manda; si no hay turno, el horario
+-- base por día (un día AUSENTE del jsonb es descanso, y eso es una respuesta);
+-- y solo si el horario no tiene jsonb, el resumen legacy con sus días
+-- laborables. El refrigerio es el del día en el horario base, y si el día no lo
+-- dice, el resumen del tramo. Si la salida no es posterior a la entrada se
+-- asume que cruza la medianoche. Sin horario cargado: 0 (y es una respuesta
+-- distinta de «descanso» para quien la lee, porque la 0642 avisa).
+create or replace function fn_horas_programadas_dia(p_persona uuid, p_fecha date)
+returns numeric
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_h     record;
+  v_t     record;
+  v_dow   text := extract(dow from p_fecha)::int::text;   -- 0 = domingo … 6 = sábado
+  v_dia   jsonb;
+  v_e     time;
+  v_s     time;
+  v_r     int;
+  v_min   int;
+begin
+  select ha.horario_por_dia, ha.hora_entrada, ha.hora_salida, ha.dias_laborables, ha.almuerzo_min_minutos
+    into v_h
+    from horarios_asignados ha
+   where ha.persona_id = p_persona
+     and ha.vigente_desde <= p_fecha
+     and (ha.vigente_hasta is null or ha.vigente_hasta >= p_fecha)
+   order by ha.vigente_desde desc limit 1;
+
+  v_dia := case when v_h.horario_por_dia is not null then v_h.horario_por_dia -> v_dow end;
+  v_r   := coalesce((v_dia ->> 'r')::int, v_h.almuerzo_min_minutos, 0);
+
+  -- 1 · El turno del día manda.
+  select t.hora_entrada, t.hora_salida, t.es_descanso into v_t
+    from turnos t where t.persona_id = p_persona and t.fecha = p_fecha;
+  if found then
+    if v_t.es_descanso then return 0; end if;
+    if v_t.hora_entrada is not null then
+      v_e := v_t.hora_entrada;
+      v_s := coalesce(v_t.hora_salida, (v_dia ->> 's')::time, v_h.hora_salida);
+      if v_s is null then return 0; end if;
+    end if;
+  end if;
+
+  if v_e is null then
+    if v_h is null or (v_h.horario_por_dia is null and v_h.hora_entrada is null) then
+      return 0;                                           -- sin horario: no se sabe
+    end if;
+    -- 2 · El horario base por día. Un día ausente es descanso.
+    if v_h.horario_por_dia is not null then
+      if v_dia is null or (v_dia ->> 'e') is null then return 0; end if;
+      v_e := (v_dia ->> 'e')::time;
+      v_s := (v_dia ->> 's')::time;
+    else
+      -- 3 · El resumen legacy.
+      if v_h.dias_laborables is null or not (v_dow::int = any (v_h.dias_laborables)) then return 0; end if;
+      v_e := v_h.hora_entrada;
+      v_s := v_h.hora_salida;
+    end if;
+    if v_s is null then return 0; end if;
+  end if;
+
+  v_min := (extract(epoch from (v_s - v_e)) / 60)::int;
+  if v_min <= 0 then v_min := v_min + 24 * 60; end if;
+  return greatest(0, (v_min - greatest(0, v_r))::numeric / 60.0);
+end;
+$$;
+
+comment on function fn_horas_programadas_dia(uuid, date) is
+  'Horas que le tocaban a una persona un día (ya sin refrigerio): turno del día → horario por día → resumen legacy. Espejo SQL de esperadoDelDia (jornada-esperada.ts); si cambia una, cambia la otra. 0 si descansa o si no hay horario. Interna: solo la llaman la planilla y el feriado. 0641.';
+
+-- ── 4 · ¿Tiene jornada pactada este periodo, y de cuántas horas en total? ───
+-- Devuelve UNA fila si la persona tiene un pacto vigente al cierre del periodo y
+-- cumple las condiciones de arriba; ninguna si no. `base_periodo` es la suma de
+-- las horas que le tocaban cada día del periodo ENTERO: es el divisor del
+-- sueldo. Si es 0 (no hay horario cargado) la 0642 no aplica el pacto y avisa.
+create or replace function fn_jornada_pactada_en(p_persona uuid, p_ini date, p_dias int)
+returns table (horas_semana numeric, base_periodo numeric)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select jp.horas_semana,
+         (select coalesce(sum(fn_horas_programadas_dia(p_persona, g::date)), 0)
+            from generate_series(p_ini, p_ini + p_dias - 1, interval '1 day') g) as base_periodo
+    from personas pe
+    cross join lateral (
+      select j.horas_semana
+        from jornadas_pactadas j
+       where j.persona_id = pe.id and j.vigente_desde <= (p_ini + p_dias - 1)
+       order by j.vigente_desde desc limit 1
+    ) jp
+   where pe.id = p_persona
+     and jp.horas_semana is not null
+     and pe.en_planilla is true
+     and pe.sueldo_fijo is not true
+     and pe.tipo_vinculo is distinct from 'practicante'
+     and pe.fecha_ingreso <= p_ini;
+$$;
+
+comment on function fn_jornada_pactada_en(uuid, date, int) is
+  'Si la persona tiene jornada pactada en el periodo que empieza en p_ini y dura p_dias: sus horas semanales pactadas y la suma de horas que le tocaban en el periodo entero. Ninguna fila si no aplica. Interna: la 0642 la usa desde la planilla y desde el feriado. 0641.';
+
+-- Internas: ni la API ni el navegador las llaman. Misma defensa que el núcleo de
+-- planilla (0269): revoke + la lista que lee una prueba.
+revoke all on function fn_horas_programadas_dia(uuid, date) from public, anon, authenticated;
+revoke all on function fn_jornada_pactada_en(uuid, date, int) from public, anon, authenticated;
+
+insert into funciones_nunca_para_authenticated (funcion, motivo) values
+  ('fn_horas_programadas_dia', 'Revela el horario de cualquier persona. Solo la llaman la planilla y el feriado, que ya verificaron quién es.'),
+  ('fn_jornada_pactada_en',    'Revela la jornada pactada de cualquier persona. Solo la llaman la planilla y el feriado, que ya verificaron quién es.')
+on conflict (funcion) do nothing;
+
+insert into migraciones_aplicadas (numero, nombre)
+values (641, 'la_jornada_pactada_con_su_fecha')
+on conflict (numero) do update set nombre = excluded.nombre, aplicada_at = now();
+
+notify pgrst, 'reload schema';
+
+-- ── COMPROBACIÓN ────────────────────────────────────────────────────────────
+-- Una fila. Lo que tiene que decir:
+--   tabla = true · filas = 0 · internas_cerradas = true · registro = '641 la_jornada_pactada_con_su_fecha'
+select
+  to_regclass('public.jornadas_pactadas') is not null as tabla,
+  (select count(*) from jornadas_pactadas) as filas,
+  not has_function_privilege('authenticated', 'fn_horas_programadas_dia(uuid, date)', 'execute')
+    and not has_function_privilege('authenticated', 'fn_jornada_pactada_en(uuid, date, int)', 'execute') as internas_cerradas,
+  (select numero || ' ' || nombre from migraciones_aplicadas where numero = 641) as registro;
