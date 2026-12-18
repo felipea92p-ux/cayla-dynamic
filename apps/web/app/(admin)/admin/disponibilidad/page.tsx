@@ -15,7 +15,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createAdminSupabaseClient } from "@cayla-dynamic/database";
-import { esRolIntegrante, primeroDeMesLima, puedeFijarJornada, puedeVerDisponibilidadEquipo, puedeVerTodasLasSedes, sumarMeses } from "@cayla-dynamic/shared";
+import { esRolIntegrante, hoyLima, primeroDeMesLima, puedeFijarJornada, puedeVerDisponibilidadEquipo, puedeVerTodasLasSedes, sumarDias, sumarMeses } from "@cayla-dynamic/shared";
 import { usePersonaActual } from "@/lib/admin/use-rol";
 import { Cargando } from "@/components/cargando";
 import { CabeceraPagina } from "@/components/ui/cabecera-pagina";
@@ -51,6 +51,13 @@ interface Persona {
 interface Pacto {
   horas: number | null;   // null = el pacto se deshizo desde `desde`
   desde: string;
+}
+
+// Las horas que DO autorizó por escrito fuera del horario de esa persona (0641): se pagan a su hora base.
+interface Autorizada {
+  fecha: string;
+  horas: number;
+  tipo: "recuperacion" | "dia_adicional";
 }
 
 interface Disp {
@@ -91,6 +98,8 @@ export default function DisponibilidadDelEquipo() {
   const [jornadaDe, setJornadaDe] = useState<Persona | null>(null);
   const [pactoDe, setPactoDe] = useState<Persona | null>(null);
   const [pactos, setPactos] = useState<Record<string, Pacto>>({});
+  const [autorizadasDe, setAutorizadasDe] = useState<Persona | null>(null);
+  const [autorizadas, setAutorizadas] = useState<Record<string, Autorizada[]>>({});
 
   const esDO = puedeFijarJornada(yo?.rol);
   const sedeElegida = sedeId ?? yo?.sedeBaseId ?? null;
@@ -112,7 +121,7 @@ export default function DisponibilidadDelEquipo() {
         .eq("sede_base_id", sedeElegida).eq("estado", "activo").eq("cuenta_de_servicio", false)
         .order("nombres");
       const ids = ((ps as Persona[] | null) ?? []).map((p) => p.id);
-      const [{ data: ds, error: e2 }, { data: ven }, { data: pc }] = await Promise.all([
+      const [{ data: ds, error: e2 }, { data: ven }, { data: pc }, { data: au }] = await Promise.all([
         ids.length
           ? supabase.from("disponibilidades")
               .select("id, persona_id, tipo, motivo, nota, vigente_desde, vigente_hasta, estado, horario_fijo, creada_at, respuesta, disponibilidad_bloques(dia_semana, fecha, desde, hasta, estado)")
@@ -124,6 +133,11 @@ export default function DisponibilidadDelEquipo() {
         ids.length
           ? supabase.from("jornadas_pactadas").select("persona_id, horas_semana, vigente_desde")
               .in("persona_id", ids).order("vigente_desde", { ascending: true })
+          : Promise.resolve({ data: [], error: null }),
+        // Solo DO las ve, y solo las de los últimos 45 días en adelante: lo anterior ya está pagado.
+        esDO
+          ? supabase.from("horas_autorizadas").select("persona_id, fecha, horas, tipo")
+              .in("persona_id", ids).gte("fecha", sumarDias(hoyLima(), -45)).order("fecha", { ascending: true })
           : Promise.resolve({ data: [], error: null }),
       ]);
       if (!vivo) return;
@@ -141,9 +155,14 @@ export default function DisponibilidadDelEquipo() {
         mapa[f.persona_id] = { horas: f.horas_semana, desde: f.vigente_desde };
       }
       setPactos(mapa);
+      const horasAut: Record<string, Autorizada[]> = {};
+      for (const f of (au as ({ persona_id: string } & Autorizada)[] | null) ?? []) {
+        (horasAut[f.persona_id] ??= []).push({ fecha: f.fecha, horas: f.horas, tipo: f.tipo });
+      }
+      setAutorizadas(horasAut);
     })();
     return () => { vivo = false; };
-  }, [supabase, sedeElegida, recarga]);
+  }, [supabase, sedeElegida, recarga, esDO]);
 
   if (!yo) return <Cargando />;
   if (!puedeVerDisponibilidadEquipo(yo.rol)) {
@@ -204,6 +223,7 @@ export default function DisponibilidadDelEquipo() {
                 onCambio={recargar}
                 onRegistrar={() => setRegistrando(p)}
                 onJornada={() => setJornadaDe(p)} pacto={pactos[p.id]} onPacto={() => setPactoDe(p)}
+                autorizadas={autorizadas[p.id] ?? []} onAutorizar={() => setAutorizadasDe(p)}
                 avisar={toast.avisar}
               />
             ))}
@@ -218,6 +238,10 @@ export default function DisponibilidadDelEquipo() {
         <ModalJornada persona={jornadaDe} supabase={supabase}
           onCerrar={() => setJornadaDe(null)} onListo={() => { setJornadaDe(null); recargar(); }} avisar={toast.avisar} />
       )}
+      {autorizadasDe && (
+        <ModalAutorizar persona={autorizadasDe} existentes={autorizadas[autorizadasDe.id] ?? []} supabase={supabase}
+          onCerrar={() => setAutorizadasDe(null)} onListo={() => { setAutorizadasDe(null); recargar(); }} avisar={toast.avisar} />
+      )}
       {pactoDe && (
         <ModalPacto persona={pactoDe} pacto={pactos[pactoDe.id]} supabase={supabase}
           onCerrar={() => setPactoDe(null)} onListo={() => { setPactoDe(null); recargar(); }} avisar={toast.avisar} />
@@ -231,11 +255,11 @@ type Avisar = (tipo: "ok" | "error", texto: string) => void;
 type Cliente = ReturnType<typeof createAdminSupabaseClient>;
 
 function FilaPersona({
-  persona, disps, ventana, puedeResolver, esDO, supabase, onCambio, onRegistrar, onJornada, pacto, onPacto, avisar,
+  persona, disps, ventana, puedeResolver, esDO, supabase, onCambio, onRegistrar, onJornada, pacto, onPacto, autorizadas, onAutorizar, avisar,
 }: {
   persona: Persona; disps: Disp[]; ventana: Ventana[]; puedeResolver: boolean; esDO: boolean;
   supabase: Cliente; onCambio: () => void; onRegistrar: () => void; onJornada: () => void;
-  pacto: Pacto | undefined; onPacto: () => void; avisar: Avisar;
+  pacto: Pacto | undefined; onPacto: () => void; autorizadas: Autorizada[]; onAutorizar: () => void; avisar: Avisar;
 }) {
   const [respuesta, setRespuesta] = useState("");
   const [fijo, setFijo] = useState(false);
@@ -264,6 +288,7 @@ function FilaPersona({
   return (
     <TarjetaInfo como="li" titulo={`${persona.nombres} ${persona.apellidos}`}
       accion={pendiente ? <Insignia variante="informativo">Por aprobar</Insignia>
+        : esDO && pacto && pacto.horas !== null && pacto.desde <= hoyLima() ? <Insignia variante="informativo">Jornada pactada {pacto.horas} h</Insignia>
         : vigente?.horario_fijo ? <Insignia>Horario fijo</Insignia> : undefined}>
       <div className="flex flex-col gap-3 text-sm">
         <p className="text-taupe">
@@ -278,6 +303,21 @@ function FilaPersona({
               : pacto ? `sin pacto desde el ${diaMes(pacto.desde)}` : "sin pacto"}
             <Boton variante="enlace" className="ml-2" onClick={onPacto}>{pacto ? "Cambiar" : "Pactarla"}</Boton>
           </p>
+        )}
+        {esDO && pacto && pacto.horas !== null && (
+          <div className="text-taupe">
+            <p>
+              Horas autorizadas por escrito (recuperación o día extra):{" "}
+              {autorizadas.length === 0 && "ninguna"}
+              <Boton variante="enlace" className="ml-2" onClick={onAutorizar}>Autorizar horas</Boton>
+            </p>
+            {autorizadas.map((a) => (
+              <p key={a.fecha}>
+                <strong className="text-tinta">{a.horas} h</strong> el {diaMes(a.fecha)}:{" "}
+                {a.tipo === "recuperacion" ? "recupera horas" : "día adicional"}
+              </p>
+            ))}
+          </div>
         )}
 
         <div>
@@ -458,6 +498,64 @@ function ModalPacto({
         <Campo etiqueta="Rige desde" type="date" value={desde} min={primeroDeMesLima()}
           onChange={(e) => e.target.value && setDesde(e.target.value)} />
         <p className="text-xs text-taupe">Un periodo se paga con el pacto que rige al día en que termina. No se puede fijar sobre un periodo ya pagado.</p>
+        <AreaTexto etiqueta="Motivo" value={motivo} rows={2} onChange={(e) => setMotivo(e.target.value)} />
+        <Boton variante="primario" className="self-start" cargando={enviando}
+          disabled={!valida || motivo.trim().length < 5} onClick={() => void guardar()}>Guardar</Boton>
+      </div>
+    </Modal>
+  );
+}
+
+// Horas que DO acuerda por escrito con una persona de jornada pactada (0641): recuperar una hora que faltó, o un día
+// adicional. Es lo único que se le paga fuera de su horario; sin esto, lo que marque de más se informa y no se paga.
+// La fecha nace con hoy —lo más probable— y la función rechaza lo que pase de 48 h en la semana o caiga en un periodo pagado.
+function ModalAutorizar({
+  persona, existentes, supabase, onCerrar, onListo, avisar,
+}: { persona: Persona; existentes: Autorizada[]; supabase: Cliente; onCerrar: () => void; onListo: () => void; avisar: Avisar }) {
+  const [fecha, setFecha] = useState(() => hoyLima());
+  const [horas, setHoras] = useState("");
+  const [tipo, setTipo] = useState<"recuperacion" | "dia_adicional">("recuperacion");
+  const [anular, setAnular] = useState(false);
+  const [motivo, setMotivo] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const n = Number(horas.replace(",", "."));
+  const hayEseDia = existentes.some((e) => e.fecha === fecha);
+  const valida = anular ? hayEseDia : Number.isFinite(n) && n > 0 && n <= 12;
+  const guardar = async () => {
+    setEnviando(true);
+    const { error } = await supabase.rpc("fn_autorizar_horas", {
+      p_persona_id: persona.id, p_fecha: fecha, p_horas: anular ? null : n,
+      p_tipo: anular ? null : tipo, p_motivo: motivo.trim(),
+    });
+    setEnviando(false);
+    if (error) return avisar("error", mensajeDeError(error));
+    avisar("ok", anular ? "Autorización anulada." : "Horas autorizadas: se le pagarán a su hora.");
+    onListo();
+  };
+  return (
+    <Modal abierto onCerrar={onCerrar} titulo={`Autorizar horas de ${persona.nombres}`} ancho="sm" bloqueado={enviando}>
+      <div className="flex flex-col gap-3">
+        <BannerAviso variante="informativo">
+          Autoriza solo lo que acordaste por escrito con ella, y antes de que ocurra. Esas horas se le pagan a su hora normal.
+          Sin autorización, lo que marque fuera de su horario no se paga.
+        </BannerAviso>
+        <Campo etiqueta="Día" type="date" value={fecha} onChange={(e) => e.target.value && setFecha(e.target.value)} />
+        {hayEseDia && (
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" checked={anular} onChange={(e) => setAnular(e.target.checked)} className="mt-1 accent-tinta" />
+            <span>Ya hay horas autorizadas ese día: anularlas.</span>
+          </label>
+        )}
+        {!anular && (
+          <>
+            <Campo etiqueta="Horas ese día" inputMode="decimal" value={horas} onChange={(e) => setHoras(e.target.value)}
+              error={horas === "" || valida ? undefined : "De más de 0 a 12."} />
+            <CampoSelect etiqueta="Qué es" value={tipo} onChange={(e) => setTipo(e.target.value as "recuperacion" | "dia_adicional")}>
+              <option value="recuperacion">Recupera horas que faltó</option>
+              <option value="dia_adicional">Día adicional que ella aceptó</option>
+            </CampoSelect>
+          </>
+        )}
         <AreaTexto etiqueta="Motivo" value={motivo} rows={2} onChange={(e) => setMotivo(e.target.value)} />
         <Boton variante="primario" className="self-start" cargando={enviando}
           disabled={!valida || motivo.trim().length < 5} onClick={() => void guardar()}>Guardar</Boton>

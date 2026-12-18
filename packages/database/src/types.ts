@@ -3864,6 +3864,47 @@ export type Database = {
           },
         ]
       }
+      horas_autorizadas: {
+        Row: {
+          asignado_por: string | null
+          created_at: string
+          fecha: string
+          horas: number
+          id: string
+          motivo: string
+          persona_id: string
+          tipo: string
+        }
+        Insert: {
+          asignado_por?: string | null
+          created_at?: string
+          fecha: string
+          horas: number
+          id?: string
+          motivo: string
+          persona_id: string
+          tipo: string
+        }
+        Update: {
+          asignado_por?: string | null
+          created_at?: string
+          fecha?: string
+          horas?: number
+          id?: string
+          motivo?: string
+          persona_id?: string
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "horas_autorizadas_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "personas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       jornadas_pactadas: {
         Row: {
           asignado_por: string | null
@@ -12321,6 +12362,16 @@ export type Database = {
           cierra: string
           dia: number
         }[]
+      }
+      fn_autorizar_horas: {
+        Args: {
+          p_fecha: string
+          p_horas: number | null
+          p_motivo: string
+          p_persona_id: string
+          p_tipo: string | null
+        }
+        Returns: undefined
       }
       fn_set_jornada_pactada: {
         Args: {

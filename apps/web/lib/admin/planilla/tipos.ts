@@ -267,6 +267,7 @@ export interface Fila {
   horas_programadas_periodo?: number | null;
   horas_pactadas_periodo?: number | null;
   horas_semana_cargadas?: number | null;
+  horas_autorizadas_periodo?: number | null;   // las que DO autorizó por escrito (0641), pagadas a su hora
   jornada_pactada_sin_horario?: boolean;
   total: number; // ya incluye + asignación + movilidad + sobretiempo − pensión + bonos − descuentos − retención de 4ta
 }

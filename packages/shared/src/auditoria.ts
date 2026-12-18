@@ -55,6 +55,7 @@ const PREFIJOS: readonly (readonly [string, TemaAuditoria])[] = [
   ["asignaciones_regimen_pension.", "persona"],
   // La jornada pactada (0641): decide cuánto se le paga a la persona, así que es un dato suyo.
   ["jornadas_pactadas.", "persona"],
+  ["horas_autorizadas.", "persona"],
   ["turnos.", "horario"],
   ["horarios_asignados", "horario"],
   ["horarios.", "horario"],
@@ -117,6 +118,7 @@ const ROTULOS: Record<string, string> = {
   horarios_asignados: "Horario cambiado",
   "personas.jornada_semanal_horas": "Jornada cambiada",
   "jornadas_pactadas.horas_semana": "Jornada pactada cambiada",
+  "horas_autorizadas.horas": "Horas autorizadas por escrito",
   organos_titulo_x: "Nombramiento para investigar el Título X",
   cambio_ubicacion: "Cambio de tienda / almacén anulado",
   "pruebas.resultado": "Preselección de tres días cerrada",
