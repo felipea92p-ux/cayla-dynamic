@@ -1082,9 +1082,8 @@ function clausulaNaturalezaYPlazo(d: DatosContrato): string {
     Legislativo N.° 728.</p>`;
   }
   return `
-    <h3>PRIMERA. NATURALEZA, PLAZO Y CAUSA OBJETIVA</h3>
-    <p>El presente contrato de trabajo es sujeto a modalidad y de duración determinada (a plazo fijo). Se celebra al
-    amparo del Título II del Texto Único Ordenado del Decreto Legislativo N.° 728, aprobado por Decreto Supremo N.°
+    <h3>PRIMERA. NATURALEZA Y CAUSA OBJETIVA</h3>
+    <p>El presente es un contrato de trabajo sujeto a modalidad, a plazo fijo. Se celebra al amparo del Título II del Texto Único Ordenado del Decreto Legislativo N.° 728, aprobado por Decreto Supremo N.°
     003-97-TR, y consigna en forma expresa, conforme a su artículo 72, su duración y su causa objetiva.</p>
     <p>${d.causaObjetivaTexto}</p>
     <p>El vínculo laboral generado por el presente contrato es de duración determinada y no genera estabilidad

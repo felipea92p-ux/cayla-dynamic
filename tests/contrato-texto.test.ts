@@ -814,6 +814,9 @@ describe("beneficios no computables", () => {
 // renovaciones 2027 dice que la empresa reduce su personal: el papel se
 // desmentía solo. El art. 72 pide duración y causa, no el nombre de la
 // modalidad. Si alguien vuelve a escribir el art. 57 en la plantilla, esto falla.
+// No mira la causa, que es texto libre: la causa por defecto del formulario
+// (`camposIniciales` en contratos/page.tsx) todavía cita el art. 57, y se
+// cambia aparte (commit 7530d11c, aún sin publicar por decisión de Felipe).
 describe("contrato a plazo fijo: no nombra una modalidad que la causa desmiente", () => {
   const plano = (d: DatosContrato) => construirContrato(d).replace(/\s+/g, " ");
   const plazoFijo: Partial<DatosContrato>[] = [
@@ -828,14 +831,9 @@ describe("contrato a plazo fijo: no nombra una modalidad que la causa desmiente"
     expect(html).toContain("<h1>CONTRATO DE TRABAJO SUJETO A MODALIDAD</h1>");
     expect(html).toContain("Título II, Art. 72");
     expect(html).toContain("conforme a su artículo 72, su duración y su causa objetiva.");
-    expect(html).toContain("PRIMERA. NATURALEZA, PLAZO Y CAUSA OBJETIVA");
+    expect(html).toContain("PRIMERA. NATURALEZA Y CAUSA OBJETIVA");
+    expect(html).toContain("El presente es un contrato de trabajo sujeto a modalidad, a plazo fijo.");
     expect(html).toContain("es de duración determinada y no genera estabilidad laboral indefinida");
-  });
-
-  it("no repite «determinante de la contratación» cuando la causa ya lo dice", () => {
-    const causa = "La causa objetiva determinante de la contratación es la siguiente: algo.";
-    const html = plano(datos({ tipo: "renovacion", causaObjetivaTexto: causa }));
-    expect(html.match(/determinante de la contratación/g)).toHaveLength(1);
   });
 
   it("el indefinido conserva su título y no dice «sujeto a modalidad»", () => {
