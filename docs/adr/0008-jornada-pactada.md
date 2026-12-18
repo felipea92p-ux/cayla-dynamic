@@ -50,7 +50,7 @@ una jornada de 37 h ese divisor las dejaba cobrando menos de lo acordado aunque 
   DO si la autorizó ANTES con `fn_autorizar_horas` (recuperación o día adicional, tope 48 h semanales).
 - Alguien necesita un trato distinto al de la `planilla` (preselección, practicante, honorarios, sueldo fijo): no reciben pacto, a propósito.
 - El horario nuevo de enero se carga con fecha posterior al 29 de diciembre: el primer periodo con pacto se paga como siempre y la fila lo avisa.
-- DO espera ver las horas marcadas de más: `horas_sobre_tope` viaja en la fila pero ninguna pantalla lo muestra todavía, y la sobretasa de feriado y de
+- DO espera ver las horas marcadas de más: `horas_sobre_tope` viaja en la fila y Planilla lo avisa, pero la sobretasa de feriado y de
   séptimo día sí se paga sobre ellas (decisión documentada en la 0642). Un día de vacaciones con horas marcadas paga solo lo marcado (0286).
 - Se paga la gratificación de julio de 2027 con la propuesta de `fn_grati_cts_periodo`: todavía no lee el pacto (unos S/ 122 menos por semestre).
 

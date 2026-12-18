@@ -46,7 +46,7 @@ tope de 48 h acepta el caso exacto; y `jornadas_pactadas` y `horas_autorizadas` 
 cinco personas con pacto y la clave nueva del JSON).
 **Límites aceptados, dichos para que nadie los descubra en el cierre:** (a) un día de vacaciones en que la persona marca algunas horas paga solo lo
 marcado (decisión de la 0286, «un día marcado no paga también como ausencia»); (b) la sobretasa del feriado y del séptimo día se paga sobre todas las horas
-marcadas aunque no estén autorizadas, y la hora base de las no autorizadas no se paga (queda en `horas_sobre_tope`, que **ninguna pantalla muestra todavía**);
+marcadas aunque no estén autorizadas, y la hora base de las no autorizadas no se paga (queda en `horas_sobre_tope`, y desde el cf19a292 la pantalla de Planilla avisa «Horas marcadas de más sin autorizar»);
 (c) un descanso médico pasado el tope de 20 días sigue acreditando el feriado entero (ya ocurría sin pacto); (d) el primer periodo con pacto se paga como
 siempre si el horario nuevo empieza dentro del periodo: cargar el horario de enero con fecha **29 de diciembre**; (e) un horario con entrada igual a salida
 cuenta 24 h ese día (igual que en TypeScript); (f) `fn_feriados_laborados` y `fn_proyeccion_planilla` siguen con 6.5 × días y no coinciden con lo que
