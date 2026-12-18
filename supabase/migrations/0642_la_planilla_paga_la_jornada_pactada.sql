@@ -94,6 +94,10 @@
 --     cese cierra su horario, y `fn_horas_programadas_dia` sigue leyendo el
 --     último que hubo. Un horario cargado tarde (o solo turnos sueltos) no tiene
 --     divisor fiable: base 0, se paga como siempre y la fila lo avisa.
+--   · Vacaciones, descanso médico y licencias valen, cada día, lo que le tocaba ESE
+--     día × el sueldo vigente ESE día (no el del cierre): una subida a mitad de
+--     periodo no cambia lo ya tomado. Un hueco entre dos horarios de alguien que sigue
+--     activa no se rellena ni se descuenta (sin horario no le tocaba nada).
 --   · Redondeo: las marcas guardan 2 decimales y su hora vale 1,300 ÷ horas del
 --     periodo; con horarios que redondean hacia abajo puede faltar hasta S/ 0.72
 --     al mes. Con los de hoy (6 h 10 min × 6) cumpliendo da 1,300.00 exacto.
