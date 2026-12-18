@@ -539,7 +539,8 @@ function ModalAutorizar({
           Autoriza solo lo que acordaste por escrito con ella, y antes de que ocurra. Esas horas se le pagan a su hora normal.
           Sin autorización, lo que marque fuera de su horario no se paga.
         </BannerAviso>
-        <Campo etiqueta="Día" type="date" value={fecha} onChange={(e) => e.target.value && setFecha(e.target.value)} />
+        <Campo etiqueta="Día" type="date" value={fecha} min={hoyLima()} max={sumarDias(hoyLima(), 90)}
+          onChange={(e) => e.target.value && setFecha(e.target.value)} />
         {hayEseDia && (
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" checked={anular} onChange={(e) => setAnular(e.target.checked)} className="mt-1 accent-tinta" />

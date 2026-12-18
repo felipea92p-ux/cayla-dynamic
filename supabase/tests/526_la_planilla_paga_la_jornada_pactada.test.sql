@@ -99,7 +99,10 @@ update asignaciones_salario set vigente_hasta = '2027-02-06' where persona_id = 
 set session_replication_role = replica;
 update personas set fecha_cese = '2027-02-06', estado = 'inactivo' where id = '00000000-0000-0000-0000-00000052600e';
 set session_replication_role = origin;
-select fn_autorizar_horas('00000000-0000-0000-0000-00000052600f', '2027-02-07', 6.17, 'recuperacion', 'recupera el 3 de febrero, acordado por escrito');
+-- La función no acepta fechas pasadas (la autorización es previa) y este periodo es de 2027: se escribe la fila como
+-- lo haría ella, desde una sesión de dueño de la base. Que la función la escribe igual lo prueba la 525.
+insert into horas_autorizadas (persona_id, fecha, horas, tipo, motivo)
+values ('00000000-0000-0000-0000-00000052600f', '2027-02-07', 6.17, 'recuperacion', 'recupera el 3 de febrero, acordado por escrito');
 
 insert into ausencias (persona_id, tipo, fecha_inicio, fecha_fin, motivo, registrada_por) values
   ('00000000-0000-0000-0000-00000052600b', 'vacaciones', '2027-02-15', '2027-02-20', 'lab', '00000000-0000-0000-0000-0000005260ad'),

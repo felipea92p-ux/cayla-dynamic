@@ -50,6 +50,18 @@
 --     turnos sueltos, no hay divisor fiable: base 0 y la planilla paga como siempre.
 --   · Quien entró a mitad del periodo no entra: su divisor tendría días sin
 --     horario. Esa persona se paga como siempre hasta el periodo siguiente.
+--   · Las horas autorizadas (`fn_autorizar_horas`) se piden ANTES de que ocurran: no se
+--     acepta una fecha pasada ni a más de 90 días, ni anterior al ingreso. «Pacto
+--     vigente» se mira como la planilla: el que rige el periodo (29 → 28) que
+--     contiene esa fecha, así que el 30 de diciembre cuenta con un pacto «desde el 1 de
+--     enero». Cualquier cambio —horas, tipo o motivo— deja rastro con lo anterior
+--     completo, y `created_at` no se pisa: es la marca de cuándo se autorizó.
+--   · Las dos tablas solo se escriben por sus funciones: un trigger rechaza todo
+--     lo que no venga de un dueño de la base (como `fn_set_rol`, 0296). `service_role`
+--     conserva el permiso de tabla, y sin el trigger saltaba el tope de 48 h y el rastro.
+--   · Un horario con entrada = salida cuenta 24 h ese día, igual que en TypeScript:
+--     es una captura equivocada, no una regla, y mueve plata con pacto. Se revisa en
+--     Turnos, no aquí.
 --   · `personas.jornada_semanal_horas` (0584) NO es esto. Esa es la referencia
 --     de «Tu semana» y de disponibilidad, no tiene fecha, y la 0584 dice con
 --     todas sus letras que no entra a planilla. Un número sin fecha que
@@ -373,6 +385,11 @@ declare
   v_sem    date;
   v_prog   numeric;
   v_aut    numeric;
+  v_fin    date;
+  v_tipo_antes text;
+  v_mot_antes  text;
+  v_ing    date;
+  v_hoy    date := (now() at time zone 'America/Lima')::date;
 begin
   if fn_es_admin_o_lider() is not true then
     raise exception 'Solo Desarrollo Organizacional o un administrador autoriza horas.';
@@ -380,10 +397,17 @@ begin
   if p_motivo is null or length(btrim(p_motivo)) < 5 then
     raise exception 'Escribe el motivo, con lo que se acordó por escrito (al menos 5 caracteres).';
   end if;
-  if p_fecha is null then
+  if p_fecha is null or p_fecha in ('infinity', '-infinity') then
     raise exception 'Di para qué fecha son las horas.';
   end if;
+  p_horas := round(p_horas, 2);   -- la tabla guarda 2 decimales: el rastro y la tope hablan de lo MISMO
   if p_horas is not null then
+    if p_fecha < v_hoy then
+      raise exception 'Las horas se autorizan antes de que ocurran: esa fecha ya pasó. Si hay que pagar algo de un día pasado, DO lo agrega como bono.';
+    end if;
+    if p_fecha > v_hoy + 90 then
+      raise exception 'Esa fecha está a más de 90 días: revisa el año.';
+    end if;
     if p_horas <= 0 or p_horas > 12 then
       raise exception 'Las horas autorizadas van de más de 0 a 12 por día.';
     end if;
@@ -392,7 +416,7 @@ begin
     end if;
   end if;
 
-  select id, estado, tipo_vinculo into v_p from personas where id = p_persona_id;
+  select id, estado, tipo_vinculo, fecha_ingreso into v_p from personas where id = p_persona_id;
   if not found then
     raise exception 'Persona inválida.';
   end if;
@@ -403,11 +427,18 @@ begin
     if v_p.estado = 'inactivo' then
       raise exception 'Esa persona ya no está activa.';
     end if;
-    -- Solo quien tiene pacto vigente ESE día: la más reciente que ya empezó, con horas.
+    if v_p.fecha_ingreso is not null and p_fecha < v_p.fecha_ingreso then
+      raise exception 'Esa fecha es anterior a su ingreso.';
+    end if;
+    -- Solo quien tiene pacto en el periodo que contiene ese día. La planilla rige el periodo ENTERO por el pacto
+    -- vigente al día en que TERMINA (29 → 28), así que el 30 de diciembre cuenta con un pacto «desde el 1 de enero».
+    v_fin := case when extract(day from p_fecha) <= 28
+                  then date_trunc('month', p_fecha)::date + 27
+                  else (date_trunc('month', p_fecha) + interval '1 month')::date + 27 end;
     if coalesce((select j.horas_semana from jornadas_pactadas j
-                  where j.persona_id = p_persona_id and j.vigente_desde <= p_fecha
+                  where j.persona_id = p_persona_id and j.vigente_desde <= v_fin
                   order by j.vigente_desde desc limit 1), 0) <= 0 then
-      raise exception 'Esa persona no tiene jornada pactada ese día: sin pacto se le paga lo que marca, y esto no hace falta.';
+      raise exception 'Esa persona no tiene jornada pactada en ese periodo: sin pacto se le paga lo que marca, y esto no hace falta.';
     end if;
   end if;
 
@@ -428,7 +459,7 @@ begin
       into v_prog from generate_series(0, 6) g;
     select coalesce(sum(a.horas), 0) into v_aut from horas_autorizadas a
      where a.persona_id = p_persona_id and a.fecha between v_sem and v_sem + 6 and a.fecha <> p_fecha;
-    if v_prog + v_aut + p_horas > 48 then
+    if round(v_prog, 2) + v_aut + p_horas > 48 then
       raise exception 'Con estas horas esa semana pasaría de 48 h (% programadas + % ya autorizadas + % nuevas). Pasadas las 48 h es sobretiempo y no se autoriza por aquí.',
         round(v_prog, 2), round(v_aut, 2), p_horas;
     end if;
@@ -439,7 +470,8 @@ begin
     raise exception 'No puedo identificar quién hace el cambio, así que no puedo auditarlo.';
   end if;
 
-  select a.horas into v_antes from horas_autorizadas a where a.persona_id = p_persona_id and a.fecha = p_fecha;
+  select a.horas, a.tipo, a.motivo into v_antes, v_tipo_antes, v_mot_antes
+    from horas_autorizadas a where a.persona_id = p_persona_id and a.fecha = p_fecha;
 
   if p_horas is null then
     delete from horas_autorizadas where persona_id = p_persona_id and fecha = p_fecha;
@@ -447,15 +479,19 @@ begin
     insert into horas_autorizadas (persona_id, fecha, horas, tipo, motivo, asignado_por)
     values (p_persona_id, p_fecha, p_horas, p_tipo, btrim(p_motivo), v_quien)
     on conflict (persona_id, fecha)
+    -- created_at NO se pisa: es la única marca de cuándo se autorizó por primera vez (la autorización es previa).
     do update set horas = excluded.horas, tipo = excluded.tipo, motivo = excluded.motivo,
-                  asignado_por = excluded.asignado_por, created_at = now();
+                  asignado_por = excluded.asignado_por;
   end if;
 
-  if v_antes is distinct from p_horas then
+  -- Cualquier cambio deja rastro —horas, tipo o motivo—, con lo anterior completo: el motivo guarda lo acordado por escrito.
+  if v_antes is distinct from p_horas or v_tipo_antes is distinct from p_tipo or v_mot_antes is distinct from btrim(p_motivo) then
     insert into correcciones_auditoria (persona_id, campo_modificado, valor_anterior, valor_nuevo, motivo, corregido_por)
-    values (p_persona_id, 'horas_autorizadas.horas', v_antes::text, p_horas::text,
+    values (p_persona_id, 'horas_autorizadas.horas',
+            case when v_antes is null then null else v_antes::text || ' h (' || v_tipo_antes || '): ' || v_mot_antes end,
+            case when p_horas is null then null else p_horas::text || ' h (' || p_tipo || ')' end,
             btrim(p_motivo) || ' — Para el ' || to_char(p_fecha, 'DD/MM/YYYY') ||
-            case when p_horas is null then ' (anulada).' else ' (' || p_tipo || ').' end, v_quien);
+            case when p_horas is null then ' (anulada).' else '.' end, v_quien);
   end if;
 end;
 $$;
@@ -465,6 +501,41 @@ comment on function fn_autorizar_horas(uuid, date, numeric, text, text) is
 
 revoke all on function fn_autorizar_horas(uuid, date, numeric, text, text) from public, anon;
 grant execute on function fn_autorizar_horas(uuid, date, numeric, text, text) to authenticated;
+
+-- Las dos tablas de la jornada se escriben SOLO por sus funciones (molde de 0261/0295/0342): un trigger rechaza
+-- cualquier escritura que no venga de un dueño de la base. Sin esto, service_role (que conserva INSERT en ambas)
+-- saltaba el tope de 48 h, la exigencia de pacto, el periodo pagado y el rastro, y la planilla lo pagaba (medido).
+-- `current_user` distingue «lo hizo una función interna» (SECURITY DEFINER, dueña postgres) de «lo hizo un cliente por la
+-- API». El SQL Editor corre como postgres y pasa: es la salida de emergencia que documenta el encabezado.
+create or replace function fn_bloquear_escritura_directa_jornada()
+returns trigger
+language plpgsql
+as $$
+begin
+  if current_user <> 'postgres' then
+    raise exception 'La escritura directa en % no está permitida: se cambia con fn_set_jornada_pactada o fn_autorizar_horas, que dejan rastro y respetan los topes.', tg_table_name;
+  end if;
+  return coalesce(new, old);
+end;
+$$;
+
+drop trigger if exists trg_jornadas_pactadas_solo_por_funcion on jornadas_pactadas;
+create trigger trg_jornadas_pactadas_solo_por_funcion
+  before insert or update or delete on jornadas_pactadas
+  for each row execute function fn_bloquear_escritura_directa_jornada();
+drop trigger if exists trg_jornadas_pactadas_sin_truncate on jornadas_pactadas;
+create trigger trg_jornadas_pactadas_sin_truncate
+  before truncate on jornadas_pactadas
+  for each statement execute function fn_bloquear_escritura_directa_jornada();
+
+drop trigger if exists trg_horas_autorizadas_solo_por_funcion on horas_autorizadas;
+create trigger trg_horas_autorizadas_solo_por_funcion
+  before insert or update or delete on horas_autorizadas
+  for each row execute function fn_bloquear_escritura_directa_jornada();
+drop trigger if exists trg_horas_autorizadas_sin_truncate on horas_autorizadas;
+create trigger trg_horas_autorizadas_sin_truncate
+  before truncate on horas_autorizadas
+  for each statement execute function fn_bloquear_escritura_directa_jornada();
 
 -- Internas: ni la API ni el navegador las llaman. Misma defensa que el núcleo de
 -- planilla (0269): revoke + la lista que lee una prueba.

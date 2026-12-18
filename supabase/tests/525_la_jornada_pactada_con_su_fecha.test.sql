@@ -11,7 +11,7 @@
 --      su divisor es la suma de horas que le tocaban.
 -- ============================================================================
 begin;
-select plan(50);
+select plan(62);
 
 insert into sedes (id, codigo, nombre, activa) values
   ('00000000-0000-0000-0000-000000525000', 'ZZ525', 'Sede de laboratorio', true);
@@ -181,53 +181,123 @@ select is((select count(*)::int from fn_jornada_pactada_en('00000000-0000-0000-0
 select is((select count(*)::int from fn_jornada_pactada_en('00000000-0000-0000-0000-000000525001', '2027-01-29', 31)), 1,
   'Y los periodos anteriores siguen con su pacto');
 
--- «Pagado» es POR GRUPO: el grupo planilla ya cobró y el periodo todavía no tiene su marca de pagado.
-with p as (insert into periodos_planilla (fecha_ini, fecha_fin, estado) values ('2027-03-29', '2027-04-28', 'abierto') returning id)
-insert into periodo_grupo_pago (periodo_id, grupo, estado, pagado_at) select id, 'planilla', 'pagado', now() from p;
-select throws_ok(
-  $$select fn_set_jornada_pactada('00000000-0000-0000-0000-000000525001', 30, '2027-04-10', 'cambio tardío')$$,
-  null, 'Esa fecha toca un periodo que ya se pagó. Usa una fecha posterior al último periodo pagado.',
-  'Tampoco se pacta sobre un periodo cuyo GRUPO ya se pagó, aunque el periodo entero siga abierto');
-
 -- ── 4 · Las horas que se autorizan por escrito ──────────────────────────────
--- Treinta tiene pacto desde el 1 de enero y hasta el 1 de marzo. Semana del 15 al 21 de febrero: 37 h programadas.
+-- Todas las fechas son relativas a HOY (en Lima): la función no acepta fechas pasadas, así que una fecha fija
+-- haría envejecer esta prueba. «Auto» tiene pacto desde el ÚLTIMO día del periodo de hoy+10: la fecha cae antes
+-- de que el pacto empiece, y aun así la planilla la rige (el periodo se rige por el pacto al cierre).
+create function pg_temp.hoy() returns date language sql as $$ select (now() at time zone 'America/Lima')::date $$;
+create function pg_temp.fin_periodo(d date) returns date language sql as $$
+  select case when extract(day from d) <= 28 then date_trunc('month', d)::date + 27
+              else (date_trunc('month', d) + interval '1 month')::date + 27 end $$;
+
+set session_replication_role = replica;
+insert into personas (id, nombres, apellidos, sede_base_id, rol, estado, pin_hash, auth_user_id, fecha_ingreso, tipo_vinculo, practicante_modalidad, sueldo_fijo) values
+  ('00000000-0000-0000-0000-00000052500c', 'Auto',    'Lab525', '00000000-0000-0000-0000-000000525000', 'integrante', 'activo', 'x', null, '2020-01-01', 'planilla', null, false),
+  ('00000000-0000-0000-0000-00000052500d', 'Futuro',  'Lab525', '00000000-0000-0000-0000-000000525000', 'integrante', 'activo', 'x', null, pg_temp.hoy() + 40, 'planilla', null, false);
+insert into horarios_asignados (persona_id, vigente_desde, hora_entrada, hora_salida, almuerzo_min_minutos, almuerzo_max_minutos, dias_laborables, horario_por_dia)
+select x, '2020-01-01', '07:45', '13:55', 0, 0, '{1,2,3,4,5,6}',
+       '{"1":{"e":"07:45","s":"13:55","r":0},"2":{"e":"07:45","s":"13:55","r":0},"3":{"e":"07:45","s":"13:55","r":0},
+         "4":{"e":"07:45","s":"13:55","r":0},"5":{"e":"07:45","s":"13:55","r":0},"6":{"e":"07:45","s":"13:55","r":0}}'::jsonb
+  from unnest(array['00000000-0000-0000-0000-00000052500c'::uuid, '00000000-0000-0000-0000-00000052500d'::uuid]) x;
+insert into jornadas_pactadas (persona_id, horas_semana, vigente_desde, motivo) values
+  ('00000000-0000-0000-0000-00000052500c', 37, pg_temp.fin_periodo(pg_temp.hoy() + 10), 'Pacto de prueba que empieza al cierre del periodo'),
+  ('00000000-0000-0000-0000-00000052500d', 37, '2020-01-01', 'Pacto de prueba');
+set session_replication_role = origin;
+
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000005250fe', true);
 select throws_ok(
-  $$select fn_autorizar_horas('00000000-0000-0000-0000-000000525001', '2027-02-17', 2, 'recuperacion', 'acordado por escrito')$$,
+  $$select fn_autorizar_horas('00000000-0000-0000-0000-00000052500c', pg_temp.hoy() + 10, 2, 'recuperacion', 'acordado por escrito')$$,
   null, 'Solo Desarrollo Organizacional o un administrador autoriza horas.',
   'Una integrante no autoriza horas');
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000005250ff', true);
 select throws_ok(
-  $$select fn_autorizar_horas('00000000-0000-0000-0000-000000525002', '2027-02-17', 2, 'recuperacion', 'acordado por escrito')$$,
-  null, 'Esa persona no tiene jornada pactada ese día: sin pacto se le paga lo que marca, y esto no hace falta.',
+  $$select fn_autorizar_horas('00000000-0000-0000-0000-000000525002', pg_temp.hoy() + 10, 2, 'recuperacion', 'acordado por escrito')$$,
+  null, 'Esa persona no tiene jornada pactada en ese periodo: sin pacto se le paga lo que marca, y esto no hace falta.',
   'Sin pacto no hace falta autorizar nada');
 select throws_ok(
-  $$select fn_autorizar_horas('00000000-0000-0000-0000-000000525001', '2027-02-17', 13, 'recuperacion', 'acordado por escrito')$$,
+  $$select fn_autorizar_horas('00000000-0000-0000-0000-00000052500c', pg_temp.hoy() + 10, 13, 'recuperacion', 'acordado por escrito')$$,
   null, 'Las horas autorizadas van de más de 0 a 12 por día.', 'No más de 12 horas en un día');
 select throws_ok(
-  $$select fn_autorizar_horas('00000000-0000-0000-0000-000000525001', '2027-02-17', 11.5, 'recuperacion', 'acordado por escrito')$$,
-  null, null, 'Con 37 programadas, 11.5 más pasan de 48 en la semana: eso es sobretiempo y no se autoriza por aquí');
-select lives_ok(
-  $$select fn_autorizar_horas('00000000-0000-0000-0000-000000525001', '2027-02-17', 2, 'recuperacion', 'acordado por escrito')$$,
-  'DO autoriza 2 horas de recuperación');
-select is((select horas from horas_autorizadas where persona_id = '00000000-0000-0000-0000-000000525001' and fecha = '2027-02-17'), 2::numeric,
-  'Quedan guardadas');
-select lives_ok(
-  $$select fn_autorizar_horas('00000000-0000-0000-0000-000000525001', '2027-02-17', 3, 'dia_adicional', 'se corrige a tres horas')$$,
-  'Autorizar de nuevo la misma fecha la sustituye');
-select is((select count(*)::int from horas_autorizadas where persona_id = '00000000-0000-0000-0000-000000525001'), 1,
-  'Sigue siendo una sola fila por persona y fecha');
-select is((select count(*)::int from correcciones_auditoria
-            where persona_id = '00000000-0000-0000-0000-000000525001' and campo_modificado = 'horas_autorizadas.horas'), 2,
-  'Y cada cambio deja rastro');
-select lives_ok(
-  $$select fn_autorizar_horas('00000000-0000-0000-0000-000000525001', '2027-02-17', null, null, 'ya no hace falta')$$,
-  'Con horas vacías se anula');
-select is((select count(*)::int from horas_autorizadas where persona_id = '00000000-0000-0000-0000-000000525001'), 0,
-  'Y no queda nada');
+  $$select fn_autorizar_horas('00000000-0000-0000-0000-00000052500c', pg_temp.hoy() + 10, 0.004, 'recuperacion', 'acordado por escrito')$$,
+  null, 'Las horas autorizadas van de más de 0 a 12 por día.', 'Una fracción que la tabla redondearía a cero no se autoriza');
 select throws_ok(
-  $$select fn_autorizar_horas('00000000-0000-0000-0000-000000525009', '2027-04-10', 2, 'recuperacion', 'acordado por escrito')$$,
-  null, 'Esa fecha está en un periodo que ya se pagó.', 'No se autoriza sobre un periodo cuyo grupo ya se pagó');
+  $$select fn_autorizar_horas('00000000-0000-0000-0000-00000052500c', pg_temp.hoy() - 1, 2, 'recuperacion', 'acordado por escrito')$$,
+  null, 'Las horas se autorizan antes de que ocurran: esa fecha ya pasó. Si hay que pagar algo de un día pasado, DO lo agrega como bono.',
+  'Se autoriza ANTES: una fecha pasada se rechaza');
+select throws_ok(
+  $$select fn_autorizar_horas('00000000-0000-0000-0000-00000052500c', pg_temp.hoy() + 91, 2, 'recuperacion', 'acordado por escrito')$$,
+  null, 'Esa fecha está a más de 90 días: revisa el año.', 'Un año mal tipeado no se guarda en silencio');
+select throws_ok(
+  $$select fn_autorizar_horas('00000000-0000-0000-0000-00000052500c', 'infinity', 2, 'recuperacion', 'acordado por escrito')$$,
+  null, 'Di para qué fecha son las horas.', 'Ni una fecha infinita');
+select throws_ok(
+  $$select fn_autorizar_horas('00000000-0000-0000-0000-00000052500d', pg_temp.hoy() + 10, 2, 'recuperacion', 'acordado por escrito')$$,
+  null, 'Esa fecha es anterior a su ingreso.', 'Tampoco antes de que la persona ingrese');
+select throws_ok(
+  $$select fn_autorizar_horas('00000000-0000-0000-0000-00000052500c', pg_temp.hoy() + 10, 11.01, 'recuperacion', 'acordado por escrito')$$,
+  null, null, 'Con 37 programadas, 11.01 más pasan de 48 en la semana: eso es sobretiempo y no se autoriza por aquí');
+select lives_ok(
+  $$select fn_autorizar_horas('00000000-0000-0000-0000-00000052500c', pg_temp.hoy() + 10, 11, 'recuperacion', 'acordado por escrito')$$,
+  'Y 11 horas dan justo 48: se aceptan (el redondeo de 6 h 10 min × 6 no las rechaza)');
+select is((select horas from horas_autorizadas where persona_id = '00000000-0000-0000-0000-00000052500c' and fecha = pg_temp.hoy() + 10), 11::numeric,
+  'Quedan guardadas, en un periodo cuyo pacto empieza DESPUÉS de esa fecha');
+
+create temp table _creada as
+  select created_at from horas_autorizadas where persona_id = '00000000-0000-0000-0000-00000052500c' and fecha = pg_temp.hoy() + 10;
+select lives_ok(
+  $$select fn_autorizar_horas('00000000-0000-0000-0000-00000052500c', pg_temp.hoy() + 10, 2, 'recuperacion', 'acordado por escrito')$$,
+  'DO la corrige a 2 horas');
+select lives_ok(
+  $$select fn_autorizar_horas('00000000-0000-0000-0000-00000052500c', pg_temp.hoy() + 10, 2, 'dia_adicional', 'cambia a día adicional, acordado por escrito')$$,
+  'Cambia solo el tipo y el motivo, con las mismas horas');
+select is((select count(*)::int from correcciones_auditoria
+            where persona_id = '00000000-0000-0000-0000-00000052500c' and campo_modificado = 'horas_autorizadas.horas'), 3,
+  'Cada cambio deja rastro, también el de tipo y motivo con las mismas horas');
+select lives_ok(
+  $$select fn_autorizar_horas('00000000-0000-0000-0000-00000052500c', pg_temp.hoy() + 10, 2, 'dia_adicional', 'cambia a día adicional, acordado por escrito')$$,
+  'Repetir lo mismo no cambia nada');
+select is((select count(*)::int from correcciones_auditoria
+            where persona_id = '00000000-0000-0000-0000-00000052500c' and campo_modificado = 'horas_autorizadas.horas'), 3,
+  'Y no genera un rastro falso');
+select is((select valor_anterior from correcciones_auditoria
+            where persona_id = '00000000-0000-0000-0000-00000052500c' and campo_modificado = 'horas_autorizadas.horas'
+            and valor_nuevo = '2.00 h (dia_adicional)' limit 1), '2.00 h (recuperacion): acordado por escrito',
+  'El rastro guarda lo anterior completo: horas, tipo y el motivo acordado');
+select is((select h.created_at from horas_autorizadas h where h.persona_id = '00000000-0000-0000-0000-00000052500c' and h.fecha = pg_temp.hoy() + 10),
+  (select created_at from _creada), 'created_at no se pisa: sigue diciendo cuándo se autorizó por primera vez');
+
+-- Solo por la función: un cliente de la API no escribe las tablas aunque tenga permiso de tabla.
+set local role service_role;
+select throws_ok(
+  $$insert into horas_autorizadas (persona_id, fecha, horas, tipo, motivo) values ('00000000-0000-0000-0000-00000052500c', (now() at time zone 'America/Lima')::date + 11, 12, 'dia_adicional', 'directo sin tope')$$,
+  null, 'La escritura directa en horas_autorizadas no está permitida: se cambia con fn_set_jornada_pactada o fn_autorizar_horas, que dejan rastro y respetan los topes.',
+  'Un insert directo a las horas autorizadas se rechaza');
+select throws_ok(
+  $$update horas_autorizadas set horas = 12 where persona_id = '00000000-0000-0000-0000-00000052500c'$$,
+  null, 'La escritura directa en horas_autorizadas no está permitida: se cambia con fn_set_jornada_pactada o fn_autorizar_horas, que dejan rastro y respetan los topes.',
+  'Ni un update');
+select throws_ok(
+  $$insert into jornadas_pactadas (persona_id, horas_semana, vigente_desde, motivo) values ('00000000-0000-0000-0000-000000525002', 37, (now() at time zone 'America/Lima')::date, 'directo sin guardián')$$,
+  null, 'La escritura directa en jornadas_pactadas no está permitida: se cambia con fn_set_jornada_pactada o fn_autorizar_horas, que dejan rastro y respetan los topes.',
+  'Lo mismo con la jornada pactada');
+reset role;
+
+select lives_ok(
+  $$select fn_autorizar_horas('00000000-0000-0000-0000-00000052500c', pg_temp.hoy() + 10, null, null, 'ya no hace falta')$$,
+  'Con horas vacías se anula');
+select is((select count(*)::int from horas_autorizadas where persona_id = '00000000-0000-0000-0000-00000052500c'), 0,
+  'Y no queda nada');
+
+-- «Pagado» es POR GRUPO: el grupo planilla ya cobró y el periodo todavía no tiene su marca de pagado.
+with p as (insert into periodos_planilla (fecha_ini, fecha_fin, estado) values (pg_temp.hoy(), pg_temp.hoy() + 30, 'abierto') returning id)
+insert into periodo_grupo_pago (periodo_id, grupo, estado, pagado_at) select id, 'planilla', 'pagado', now() from p;
+select throws_ok(
+  $$select fn_set_jornada_pactada('00000000-0000-0000-0000-000000525001', 30, pg_temp.hoy() + 10, 'cambio tardío')$$,
+  null, 'Esa fecha toca un periodo que ya se pagó. Usa una fecha posterior al último periodo pagado.',
+  'Tampoco se pacta sobre un periodo cuyo GRUPO ya se pagó, aunque el periodo entero siga abierto');
+select throws_ok(
+  $$select fn_autorizar_horas('00000000-0000-0000-0000-00000052500c', pg_temp.hoy() + 10, 2, 'recuperacion', 'acordado por escrito')$$,
+  null, 'Esa fecha está en un periodo que ya se pagó.', 'Ni se autorizan horas sobre un periodo cuyo grupo ya se pagó');
 
 -- ── 5 · Las funciones internas no se llaman desde el navegador ─────────────
 select is(has_function_privilege('authenticated', 'fn_horas_programadas_dia(uuid, date)', 'execute'), false,
