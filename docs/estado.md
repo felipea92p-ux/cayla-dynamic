@@ -6,6 +6,44 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
+## 2026-12-18 — Jornada pactada: 37 h por S/ 1,300, y la planilla descuenta solo lo no trabajado · migraciones **0641 y 0642 SIN PEGAR** · pruebas 525 y 526 · rama `claude/gallant-edison-5b1570` · **solo commits locales: Felipe lo mira antes de subir**
+
+**De dónde sale.** Tres integrantes de Tienda TRU pasan en 2027 a una jornada menor. Felipe decidió (2026-12-18): **37 horas por semana
+por S/ 1,300 brutos al mes**, sin movilidad, sin incentivo de educación, sin otros incentivos y sin sobretiempo salvo autorización escrita
+previa. Lo no trabajado sin justificar se descuenta (≈ S/ 50 por un día de 6 h 10 min); vacaciones, feriados, descanso médico, licencias
+pagadas y horas que CAYLA no programó no se descuentan. Los nombres no se guardan aquí (datos personales); el contrato va aparte.
+
+**Qué se construyó.**
+- **0641** — `jornadas_pactadas` (horas por semana + «rige desde» + motivo + quién), `fn_set_jornada_pactada` (la única puerta: DO/admin, con
+  rastro en `correcciones_auditoria`, y se niega sobre un periodo ya pagado) y las dos funciones internas que leen el horario
+  (`fn_horas_programadas_dia`, `fn_jornada_pactada_en`). No toca ninguna función de planilla.
+- **0642** — reescribe `fn_planilla_calcular_nucleo` y `fn_feriado_devengado_nucleo`. Con pacto, el sueldo se divide entre **todas las
+  horas que Turnos le programó en el periodo** (no entre 6.5 × días) y cada día paga lo MENOR entre lo marcado y lo programado; lo marcado
+  de más se informa en `horas_sobre_tope` y DO decide. Sin pacto, o sin horario cargado, todo es idéntico a la 0627 (lo comprueba la 526).
+- **Pantallas** — en *Disponibilidad* cada tarjeta muestra la jornada pactada con «Pactarla / Cambiar» (solo DO); *Planilla* avisa
+  (`jornada_pactada_sin_horario`, `jornada_pactada_no_cuadra`) cuando no hay horario o el cargado no suma lo pactado.
+
+**Cifras medidas (Postgres desechable, periodo de 31 días, 6 días × 6 h 10 min).** Cumple todo: 1,300.00 · falta un día: 1,250.00 ·
+30 min tarde: 1,295.97 · una semana de vacaciones: 1,300.00 · feriado no trabajado: sueldo 1,250 + feriado 50 = 1,300 · feriado trabajado:
+1,300 + 100.03. Quien no tiene pacto: 1,034.97, centavo por centavo igual que antes. pgTAP 525 (29) y 526 (25) en verde; la suite completa
+local no cambia respecto al control (122, 290 y 487 no corren en esta base; 386 falla igual sin el cambio).
+
+**Lo que Felipe tiene que hacer, en este orden.**
+1. Antes del cierre de enero: pegar 0641 y 0642 (`./scripts/dame-el-sql.sh 641` y `642`; **antes de fusionar**, y re-pedir a producción el md5
+   de las dos funciones justo antes: al 2026-12-18 `fn_planilla_calcular_nucleo` = `db8403030e17ee2ded36e9579008e542`, `fn_feriado_devengado_nucleo` = `3da304eb822e1b182e1a8bf01a121bc9`).
+2. Pactar la jornada de cada una con «Pactarla» (desde el 2027-01-01) — **después de cerrar la planilla de diciembre**.
+3. Cargar su horario de enero para que sume **37 h por semana**: hoy suman 39, 38.75 y 48. Si no suma, la planilla lo avisa pero cobra con el número equivocado.
+4. Quitar movilidad (`cobra_movilidad`) y cerrar la asignación de educación de las tres, también tras diciembre.
+5. NO usar el generador de contratos para ellas: imprime 48 h. Las cláusulas de 37 h están redactadas aparte.
+
+**Límite que se aceptó.** Un día trabajado que NO estaba programado no se paga solo en el pago base: se informa y recibe únicamente el recargo
+legal automático (descanso semanal o feriado). Si DO lo autorizó por escrito, agrega esas horas con un bono.
+
+**Sin ver todavía.** Las pantallas pasaron typecheck, lint y vitest, pero no se han mirado en el navegador con datos de ejemplo: falta ese paso
+antes de subir. La boleta no cambió: sigue diciendo «6.5 h» en su pie.
+
+---
+
 ## 2026-12-17 — De honorarios a planilla, con fecha: el pase · migraciones **0639 y 0640 SIN PEGAR** · pruebas 523 y 524 · rama `claude/rxh-planilla-ingreso-915f9e` · **solo commits locales: Felipe lo mira antes de subir**
 
 **De dónde sale.** Felipe preguntó cómo ingresar a planilla a quien hoy cobra por honorarios: Contratos no las dejaba generar contrato
