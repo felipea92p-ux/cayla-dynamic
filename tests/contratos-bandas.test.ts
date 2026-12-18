@@ -68,10 +68,15 @@ describe("continuidadDe (dashboard: qué falta decidir de lo que vence)", () => 
     const decisiones = new Map([["p1|2026-06-30", "no_renovar" as const]]);
     expect(continuidadDe(c(13), { ...sinNada, decisiones })).toBe("por_decidir");
   });
-  it("«Renovar» decidido, o un contrato que empieza después del vencimiento: renueva", () => {
-    const decisiones = new Map([[`p1|${vence}`, "renovar" as const]]);
-    expect(continuidadDe(c(13), { ...sinNada, decisiones })).toBe("renueva");
+  it("un contrato vivo que empieza después del vencimiento: renueva", () => {
     expect(continuidadDe(c(13), { ...sinNada, siguientes: [{ persona_id: "p1", fecha_inicio: "2027-01-01" }] })).toBe("renueva");
+  });
+  it("«Renovar» decidido SIN contrato que siga no basta: sigue pendiente (borrador bloqueado o anulado)", () => {
+    const decisiones = new Map([[`p1|${vence}`, "renovar" as const]]);
+    expect(continuidadDe(c(13), { ...sinNada, decisiones })).toBe("por_decidir");
+    expect(
+      continuidadDe(c(13), { decisiones, siguientes: [{ persona_id: "p1", fecha_inicio: "2027-01-01" }] }),
+    ).toBe("renueva");
   });
   it("un contrato que empezó ANTES del vencimiento es el que vence, no uno que sigue", () => {
     expect(continuidadDe(c(13), { ...sinNada, siguientes: [{ persona_id: "p1", fecha_inicio: "2026-07-01" }] })).toBe("por_decidir");

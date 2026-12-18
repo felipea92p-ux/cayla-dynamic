@@ -119,9 +119,9 @@ export const NOVEDADES: readonly Novedad[] = [
     fecha: "2026-12-18",
     titulo: "El dashboard solo avisa los contratos sin decidir",
     queMejoro:
-      "En el Dashboard, «Contratos a plazo fijo» ya no muestra a quien marcaste «No continúa» ni a quien ya tiene " +
-      "su renovación preparada. Los cuenta en una línea: «Ya decidido: tantos renuevan · tantos no continúan».\n\n" +
-      "Lo que falte firmar lo sigue pidiendo Contratos. Si una fecha pasa y la persona sigue activa, vuelve a aparecer.",
+      "En el Dashboard, «Contratos a plazo fijo» ya no muestra en la lista a quien marcaste «No continúa» ni a quien " +
+      "ya tiene su contrato nuevo preparado. Los cuenta en una línea: «Ya decidido: tantos renuevan · tantos no continúan».\n\n" +
+      "Quien renueva sigue contado como firma pendiente hasta que firme. Si una fecha pasa y la persona sigue activa, vuelve a aparecer.",
     audiencia: "do",
   },
   {

@@ -611,7 +611,8 @@ export default function DashboardPage() {
     () => new Map<string, Continuidad>(contratosTodos.map((c) => [c.persona_id, continuidadDe(c, contratosDecididos)])),
     [contratosTodos, contratosDecididos],
   );
-  // Lo que pide atención: vencidos y lo que todavía no tiene decisión. Lo decidido se cuenta aparte, en una línea.
+  // Lo que pide atención: vencidos y lo que todavía no tiene decisión (o la tiene sin contrato que la cumpla).
+  // Lo decidido se cuenta aparte, en una línea: «renueva» todavía espera su firma, «no continúa» ya no pide nada.
   const contratos = useMemo(
     () => contratosTodos.filter((c) => continuidad.get(c.persona_id) === "por_decidir"),
     [contratosTodos, continuidad],
@@ -1437,7 +1438,7 @@ export default function DashboardPage() {
                 <div className="grid grid-cols-3 gap-2">
                   <Cifra tamano="sm" etiqueta="Equipo que marca asistencia" valor={filas.length} />
                   <Cifra tamano="sm" etiqueta="Ausentes hoy" valor={ausentesHoy} />
-                  <Cifra tamano="sm" etiqueta="Contratos por decidir" valor={contratos.length} tono={contratos.length > 0 ? "advertencia" : undefined} />
+                  <Cifra tamano="sm" etiqueta="Contratos sin resolver" valor={contratos.length} tono={contratos.length > 0 ? "advertencia" : undefined} />
                 </div>
                 <p className="mt-3 text-xs text-taupe">Cuenta a quien marca asistencia: no incluye recibos por honorarios ni sueldo fijo.</p>
               </TarjetaInfo>
@@ -2025,10 +2026,15 @@ export default function DashboardPage() {
               const lineaDecididos = decididos > 0 && (
                 <p className="border-t border-sand/60 py-2 text-sm first:border-t-0">
                   <span className="text-taupe">Ya decidido: </span>
-                  {contratosRenuevan > 0 && <>{contratosRenuevan} renueva{contratosRenuevan === 1 ? "" : "n"}</>}
+                  {contratosRenuevan > 0 && (
+                    <>
+                      {contratosRenuevan} renueva{contratosRenuevan === 1 ? "" : "n"}{" "}
+                      <span className="text-taupe">(falta su firma antes de la fecha)</span>
+                    </>
+                  )}
                   {contratosRenuevan > 0 && contratosNoContinuan > 0 && " · "}
                   {contratosNoContinuan > 0 && <>{contratosNoContinuan} no continúa{contratosNoContinuan === 1 ? "" : "n"}</>}
-                  <span className="text-taupe">. Lo que falte firmar lo pide </span>
+                  <span className="text-taupe">. Las firmas se siguen en </span>
                   <Link href="/admin/contratos" className="text-rojo-profundo hover:underline">Contratos</Link>.
                 </p>
               );
@@ -2056,18 +2062,18 @@ export default function DashboardPage() {
                 <TarjetaInfo className="relative overflow-hidden pl-6 sm:pl-7">
                   {/* Rojo si alguien ya pasó su fecha (el art. 77 ya corrió);
                       ámbar si solo se acerca. */}
-                  <Franja tono={vencidos.length > 0 ? "alerta" : porVencer.length > 0 ? "advertencia" : "positivo"} />
+                  <Franja tono={vencidos.length > 0 ? "alerta" : porVencer.length > 0 || contratosRenuevan > 0 ? "advertencia" : "positivo"} />
                   <div className="mb-2 flex items-center justify-between gap-3 text-xs text-taupe">
                     <span>
                       {vencidos.length > 0 && <>{vencidos.length} ya venci{vencidos.length === 1 ? "ó" : "eron"}{porVencer.length > 0 ? " · " : ""}</>}
-                      {porVencer.length > 0 && <>{porVencer.length} por decidir</>}
-                      {!vencidos.length && !porVencer.length && <>Nada por decidir</>}
+                      {porVencer.length > 0 && <>{porVencer.length} sin resolver</>}
+                      {!vencidos.length && !porVencer.length && (contratosRenuevan > 0 ? <>Todo decidido · faltan firmas</> : <>Nada pendiente</>)}
                     </span>
                     <Link href="/admin/contratos" className="font-medium text-rojo-profundo hover:underline">Ver contratos →</Link>
                   </div>
                   {hayRacimo && (
                     <BannerAviso enLinea variante="alerta" className="mb-2">
-                      <strong>{cuantos} contratos vencen el mismo día sin decisión</strong> ({fechaCorta(fechaRacimo)}): {cuantos} decisiones,
+                      <strong>{cuantos} contratos vencen el mismo día sin resolver</strong> ({fechaCorta(fechaRacimo)}): {cuantos} decisiones,
                       redacciones y firmas la misma semana. Pasada la fecha con la persona todavía trabajando,
                       el <strong>art. 77</strong> lo vuelve indefinido solo.
                     </BannerAviso>
@@ -2102,7 +2108,7 @@ export default function DashboardPage() {
                   <p className="border-t border-sand/60 pt-2 text-xs text-taupe">
                     {vencidos.length > 0
                       ? "Mientras siga de alta sigue marcando, sigue cobrando y sigue acumulando gratificación, CTS y vacaciones. Anotar la fecha no da de baja a nadie: eso se decide y se registra a mano."
-                      : "Solo avisa lo que vence sin decisión. Se decide en Contratos con «No continúa» o «Renovar»; pasada la fecha, quien siga de alta vuelve a aparecer aquí."}
+                      : "Avisa con 90 días lo que vence sin resolver: sin decisión, o con «Renovar» decidido pero sin contrato nuevo. En Contratos se decide desde 60 días antes («No continúa» en la fila, o Renovaciones). Pasada la fecha, quien siga de alta vuelve a aparecer aquí."}
                   </p>
                 </TarjetaInfo>
               );

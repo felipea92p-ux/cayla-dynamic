@@ -67,8 +67,11 @@ export function racimoDeVencimientos(fechas: readonly (string | null)[], minimo 
  * tenían su contrato nuevo. Un aviso que suena por lo ya resuelto se aprende a ignorar.
  *
  *   · «no_continua»: DO decidió «No renovar» ESA fecha de fin (0633: la decisión es por persona y vencimiento).
- *   · «renueva»: decidió «Renovar», o ya existe un contrato vivo que empieza después del vencimiento.
- *     Lo que le falte (firma, copia) lo pide Contratos, no esta tarjeta.
+ *   · «renueva»: ya existe un contrato vivo que empieza después del vencimiento. Mientras esté en esta tarjeta le
+ *     falta la FIRMA: firmarlo mueve `fecha_fin_contrato` (0430) y la persona sale de la consulta. Por eso no es
+ *     alarma pero tampoco «todo bien»: se cuenta aparte, como trabajo pendiente.
+ *   · «Renovar» decidido SIN contrato que siga (el borrador no se pudo preparar, o se anuló) sigue «por_decidir»:
+ *     la decisión sola no evita el art. 77; hace falta el contrato. Revisión adversarial del 2026-12-18.
  *   · Pasada la fecha con la persona todavía de alta vuelve a «por_decidir», decida lo que se haya decidido:
  *     el art. 77 corre solo (mismo criterio que `bandaDe`).
  */
@@ -86,7 +89,6 @@ export function continuidadDe(
   if (c.dias_restantes < 0) return "por_decidir";
   const decision = datos.decisiones.get(`${c.persona_id}|${c.fecha_fin_contrato}`);
   if (decision === "no_renovar") return "no_continua";
-  if (decision === "renovar") return "renueva";
   const sigue = datos.siguientes.some((s) => s.persona_id === c.persona_id && s.fecha_inicio > c.fecha_fin_contrato);
   return sigue ? "renueva" : "por_decidir";
 }
