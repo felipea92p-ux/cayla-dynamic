@@ -652,7 +652,8 @@ function clausulaJornada(d: DatosContrato): string {
     acuerdo a sus requerimientos operativos, pudiendo variar los turnos, los
     horarios de ingreso y salida, el día de descanso, y la distribución de horas a
     lo largo de la semana, dentro del máximo establecido en el párrafo anterior. LA
-    EMPRESA comunicará el cuadro de turnos con anticipación razonable.</p>
+    EMPRESA comunicará el cuadro de turnos con una anticipación no menor de siete (7)
+    días calendario, conforme al artículo 10 del Reglamento Interno de Trabajo.</p>
     <p>El día de descanso semanal es igualmente rotativo y podrá corresponder a
     cualquier día de la semana según la programación establecida por LA EMPRESA
     conforme a sus necesidades operativas, de acuerdo al artículo 2 del Decreto
@@ -767,7 +768,9 @@ function listaDeDerechosLegales(d: DatosContrato): string {
       modificatorias, así como al régimen laboral especial de la pequeña empresa
       (Decreto Supremo N.° 013-2013-PRODUCE), en las condiciones y desde el
       momento que determine la ley aplicable.</li>
-    </ol>`;
+    </ol>
+    <p>Las fracciones de año se reconocen en forma proporcional y, al término del vínculo, se pagan los beneficios
+    truncos que correspondan conforme a ley.</p>`;
 }
 
 function clausulaBeneficios(d: DatosContrato): string {
@@ -807,6 +810,10 @@ function clausulaBeneficios(d: DatosContrato): string {
 // la 0252 dejó de detallar los beneficios no computables). Esta variante sí,
 // y solo en 6.2, porque ahí lo que se firma es una renuncia expresa y
 // voluntaria, y una renuncia tiene que estar por escrito para valer.
+//
+// AJUSTES DEL 2026-12-19, tras revisar los borradores contra el Reglamento y con el sí de Felipe: un día puede variar
+// hasta 1 hora si la semana suma 37 (para poder armar turnos), el refrigerio es de todos los días, la emergencia se
+// acredita después, y la autorización previa no condiciona el pago de lo trabajado (14.5 del Reglamento).
 //
 // Sin revisión de un abogado ni del contador, como el resto de este archivo.
 
@@ -881,22 +888,27 @@ function clausulasJornada37(d: DatosContrato, j: Jornada37): string {
     <p><strong>5.1 Jornada.</strong> ${c} cumple una jornada de treinta y siete (37) horas semanales,
     repartidas en ${repartoJornada37(j.distribucion)}. El horario semanal —los días de trabajo y la hora de entrada y
     de salida de cada uno— lo comunica LA EMPRESA a ${c} por escrito, a través del cuadro de turnos que LA EMPRESA
-    publica en su sistema de gestión del personal o por otro medio escrito, con anticipación razonable, y siempre
-    respetando las treinta y siete (37) horas semanales y la distribución pactada en esta cláusula. El refrigerio,
-    cuando corresponde, no es menor de 45 minutos y no cuenta como jornada. En cada semana ${c} goza de un descanso
+    publica en su sistema de gestión del personal o por otro medio escrito, con una anticipación no menor de siete (7)
+    días calendario, y siempre respetando las treinta y siete (37) horas semanales y la distribución pactada en esta
+    cláusula. La duración de un día puede variar hasta en una (1) hora, siempre que conste en el cuadro de turnos y que la
+    semana sume treinta y siete (37) horas. Cada día de trabajo incluye un refrigerio, que figura en su horario, no es
+    menor de 45 minutos y no cuenta como jornada. En cada semana ${c} goza de un descanso
     semanal de veinticuatro (24) horas consecutivas, que figura en su horario, y de los feriados no laborables conforme
     a ley.${j.distribucion === "seis" ? "" : " Cuando la semana es de cinco días, el cuadro de turnos indica cuál de los dos días libres es su descanso semanal."}</p>
     <p><strong>5.2 Horas adicionales.</strong> ${c} no realiza trabajo en sobretiempo: ingresa y se retira a las horas
     fijadas en su horario. Solo ante una necesidad excepcional, con autorización escrita previa de LA EMPRESA y
     aceptación voluntaria de ${c}, puede exceder su jornada; ese tiempo se paga con los recargos de ley o se
-    compensa con descanso por acuerdo escrito.</p>
+    compensa con descanso por acuerdo escrito. La autorización ordena cuándo se puede trabajar más, pero no condiciona
+    el pago del tiempo adicional efectivamente trabajado.</p>
     <p><strong>5.3 Día adicional y cambio de día.</strong> ${c} no labora en días que no figuran en su horario. Las
     partes pueden acordar por escrito, antes, cambiar un día por otro de la misma semana, sin pago adicional y sin
     superar las 37 horas. Si trabaja en un feriado o en su descanso semanal y no recibe otro descanso a cambio, se le
     paga ese trabajo con una sobretasa del 100 %, además del descanso remunerado. Cualquier otro trabajo fuera de su
     horario, sin cambio acordado, se paga como horas adicionales.</p>
     <p><strong>5.4 Permisos.</strong> ${c} los pide por escrito. Antes del permiso, ambas partes acuerdan por escrito si
-    las horas se descuentan o se recuperan, y cuándo. Las horas recuperadas no son sobretiempo.</p>
+    las horas se descuentan o se recuperan, y cuándo. Las horas recuperadas no son sobretiempo. En una
+    emergencia médica propia o de un familiar directo, o ante la citación de una autoridad, basta con avisar lo antes
+    posible y acreditarlo dentro de las 48 horas siguientes; el acuerdo se firma después.</p>
     <p><strong>5.5 Registro.</strong> ${c} registra su entrada y salida, y recibe cada mes el detalle de sus horas
     adicionales.</p>
 
@@ -912,7 +924,8 @@ function clausulasJornada37(d: DatosContrato, j: Jornada37): string {
     según la cláusula 7.1, las liberalidades ocasionales y los derechos generados antes de esa fecha.</p>
     <p><strong>6.3 Horas no trabajadas.</strong> Las inasistencias, tardanzas, salidas anticipadas y permisos se
     descuentan en proporción al tiempo no trabajado. No se descuentan las vacaciones, los feriados, los descansos
-    médicos que por ley paga el empleador, las licencias con goce, las horas que LA EMPRESA deje de programar ni las
+    médicos que por ley paga el empleador, las licencias y los permisos con goce que reconoce la ley, incluido el de
+    lactancia, las horas que LA EMPRESA deje de programar ni las
     horas recuperadas según la cláusula 5.4.</p>
     <p><strong>6.4 Vigencia.</strong> Estas condiciones rigen desde el ${desde}.${anteriores ? ` ${anteriores}` : ""}</p>
 
@@ -1092,7 +1105,8 @@ function clausulaNaturalezaYPlazo(d: DatosContrato): string {
     <h3>SEGUNDA. PLAZO</h3>
     <p>El contrato inicia el ${formatearFecha(d.fechaInicio)} y culmina el ${formatearFecha(d.fechaFin)}, fecha en
     la cual quedará extinguido automáticamente sin necesidad de comunicación previa, salvo renovación expresa por
-    escrito.</p>${clausulaAvisoDePlazo(d)}`;
+    escrito. Sin que ello condicione el vencimiento, LA EMPRESA comunicará por escrito, antes de esa fecha, su decisión
+    de renovar o no.</p>${clausulaAvisoDePlazo(d)}`;
 }
 
 /** Lo que la SEGUNDA agrega: el contrato que se renueva, y el aviso de que un plazo igual a la prueba se renueva antes. */
@@ -1106,7 +1120,7 @@ function clausulaAvisoDePlazo(d: DatosContrato): string {
   if (d.tipo === "nuevo" && esAtencionClienta(d.cargo) && d.fechaFin < finDelPeriodoDePrueba(inicioDeLaPrueba(d))) {
     texto += `
     <p>El plazo del presente contrato no excede el periodo de prueba: de continuar la relación, la renovación debe
-    firmarse antes de su vencimiento. LA EMPRESA comunicará por escrito, antes de esa fecha, su decisión de renovar o no.</p>`;
+    firmarse antes de su vencimiento.</p>`;
   }
   return texto;
 }
@@ -1126,7 +1140,7 @@ function clausulaEntregaCopia(d: DatosContrato): string {
   return `
     <h3>DÉCIMA OCTAVA. ENTREGA DE COPIA</h3>
     <p>LA EMPRESA entregará a ${colaborador} copia del presente contrato dentro de los tres (3) días hábiles
-    siguientes al inicio de la prestación de servicios.</p>`;
+    siguientes a la fecha de inicio del presente contrato.</p>`;
 }
 
 /** VIGÉSIMA — la indemnización de un indefinido se cuenta por años de servicio (art. 38), no por meses restantes de plazo (art. 76). Ver 0347. */
@@ -1163,18 +1177,26 @@ function clausulaTerminacion(d: DatosContrato): string {
   return `
     <h3>VIGÉSIMA. TERMINACIÓN</h3>
     <p>El contrato finalizará automáticamente en la fecha pactada o podrá resolverse anticipadamente por mutuo
-    acuerdo, renuncia voluntaria de ${colaborador} (con treinta (30) días de anticipación), comisión de falta
-    grave, o resolución anticipada sin causa justa por parte de LA EMPRESA — caso en el cual corresponderá la
+    acuerdo, renuncia voluntaria de ${colaborador} (con treinta (30) días de anticipación, salvo exoneración), falta
+    grave u otra causa justa conforme a los artículos 22 a 25 del TUO del Decreto Legislativo N.° 728, o resolución anticipada sin causa justa por parte de LA EMPRESA — caso en el cual corresponderá la
     indemnización equivalente a una remuneración y media (1.5) por cada mes dejado de laborar hasta el término del
     contrato, con el límite de doce (12) remuneraciones, conforme al artículo 76 del TUO del Decreto Legislativo
     N.° 728.</p>`;
 }
 
-/** OCTAVA y NOVENA. */
+/**
+ * OCTAVA y NOVENA, iguales para todos los cargos desde el 2026-12-19. Antes solo atención a la clienta llevaba el
+ * texto que coincide con el Reglamento; a las líderes les salía uno viejo, que citaba un «límite del 30 %» que el
+ * artículo 648 del Código Procesal Civil no dice.
+ *
+ * La NOVENA la decidió Felipe ese día: la autorización para fotos y videos de la marca va DENTRO del contrato. Separa
+ * dos cosas que no son lo mismo: el material es de LA EMPRESA, sin plazo; la imagen es de la persona (art. 15 del
+ * Código Civil) y por eso puede retirar el permiso (Ley 29733, y el 44.9 del Reglamento). Ojo: el 44.3 del
+ * Reglamento 4.0 pide ese consentimiento «separado del contrato»; toca ajustarlo en su próxima versión.
+ */
 function clausulasConductaEImagen(d: DatosContrato): string {
   const colaborador = etiquetaColaborador(d);
-  if (esAtencionClienta(d.cargo)) {
-    return `
+  return `
     <h3>OCTAVA. CONDUCTA, PRESENTACIÓN E INTEGRIDAD</h3>
     <p>${colaborador} se obliga a mantener conducta ética, profesional y respetuosa, y una presentación personal
     acorde al artículo 39 del Reglamento Interno de Trabajo. Debe manejar con diligencia la caja, los bienes y la
@@ -1187,33 +1209,24 @@ function clausulasConductaEImagen(d: DatosContrato): string {
     Constancia de Recepción y Responsabilidad de Activos, el cual forma parte integrante del presente contrato.</p>
 
     <h3>NOVENA. USO DE IMAGEN</h3>
-    <p>${colaborador} autoriza a LA EMPRESA a usar su imagen en las comunicaciones internas y en los registros propios
-    del trabajo. El uso de su imagen o voz con fines publicitarios (redes sociales, catálogos, campañas) requiere una
-    autorización escrita aparte, libre y revocable, conforme a la Ley N.° 29733. Negarla no afecta su relación
-    laboral.</p>`;
-  }
-  return `
-    <h3>OCTAVA. CONDUCTA, PRESENTACIÓN E INTEGRIDAD</h3>
-    <p>${colaborador} se obliga a mantener conducta ética, profesional y respetuosa, así como una adecuada
-    presentación personal acorde a la imagen de LA EMPRESA. Es responsable del adecuado manejo de la caja, los
-    bienes y los recursos que LA EMPRESA le asigne durante su turno para el ejercicio de sus funciones. El
-    descuento de importes de su remuneración por faltantes comprobados se sujetará a los límites establecidos por
-    la legislación vigente, en particular al límite del treinta por ciento (30%) de la remuneración neta mensual
-    previsto en el artículo 648 del Código Procesal Civil, y requerirá la autorización escrita de ${colaborador} o
-    resolución judicial.</p>
-    <p>Los bienes que LA EMPRESA entrega a ${colaborador} bajo su custodia se detallan en el ANEXO IV —
-    Constancia de Recepción y Responsabilidad de Activos, el cual forma parte integrante del presente contrato.</p>
-
-    <h3>NOVENA. USO DE IMAGEN</h3>
-    <p>${colaborador} autoriza expresamente a LA EMPRESA el uso de su imagen, voz y representación en fotografías
-    o videos tomados durante actividades laborales o promocionales en la sede ${d.sedeNombre}, con fines
-    corporativos, institucionales o publicitarios, sin compensación adicional, respetando siempre su dignidad e
-    integridad personal, en los límites de la Ley N.° 29733, Ley de Protección de Datos Personales.</p>`;
+    <p>${colaborador} autoriza de forma expresa a LA EMPRESA a tomar y usar su imagen y su voz, en fotografías y
+    videos, con fines comerciales, publicitarios e institucionales: representar a la marca, mostrar sus productos y
+    comunicar sus campañas en redes sociales, página web, catálogos, tiendas y material corporativo. Para ello acepta
+    participar, como ${segunGenero(d, "embajador", "embajadora")} de la marca, en las sesiones que LA EMPRESA organice algunas veces al año, con aviso previo y
+    dentro de su jornada de trabajo.</p>
+    <p>Las fotografías, los videos y todo el material producido en esas sesiones son propiedad de LA EMPRESA, que
+    conserva sobre ellos todos los derechos que la ley permite transferir y puede seguir usándolos para esos mismos
+    fines después de que termine el vínculo laboral, sin plazo ni pago adicional.</p>
+    <p>LA EMPRESA usará ese material siempre con respeto a la dignidad, la integridad y la reputación de
+    ${colaborador}, y no lo cederá a terceros para fines ajenos a la marca. ${colaborador} conserva el derecho a su propia
+    imagen y puede retirar esta autorización por escrito en cualquier momento, conforme a la Ley N.° 29733: desde
+    entonces LA EMPRESA no usará su imagen en material nuevo y retirará la ya publicada de los canales bajo su control
+    en un plazo razonable. Retirarla no afecta su relación laboral.</p>`;
 }
 
-/** Solo atención a la clienta: su puesto incluye mover mercadería en almacén. */
+/** Quien mueve mercadería en almacén: atención a la clienta y quien encabeza la tienda (recibe, cuenta y ordena igual). */
 function clausulaSeguridadAlmacen(d: DatosContrato): string {
-  if (!esAtencionClienta(d.cargo)) return "";
+  if (!esAtencionClienta(d.cargo) && !/l[ií]der de equipo|encargad[oa] de tienda/i.test(d.cargo)) return "";
   const colaborador = etiquetaColaborador(d);
   return `
     <h3>VIGÉSIMA PRIMERA. SEGURIDAD Y SALUD EN EL TRABAJO DE ALMACÉN</h3>
@@ -1260,25 +1273,22 @@ function anexoIV(d: DatosContrato, etiquetaPersona = etiquetaColaborador(d)): st
         ? "Cláusula del presente convenio sobre custodia de activos"
         : "Cláusula Octava del presente contrato",
     )}
-    <p>${etiquetaPersona} deja constancia de la recepción de los bienes de
-    propiedad de LA EMPRESA que se detallan a continuación, correspondientes a
-    la sede ${d.sedeNombre} y asignados para el ejercicio de sus funciones y
-    bajo su custodia:</p>
-    <p><strong>Activos principales de la sede:</strong> ${d.activosPrincipales}</p>
-    <p><strong>Ajuste específico para esta persona:</strong></p>
+    <p><strong>Bienes de uso compartido de la sede ${d.sedeNombre}:</strong> ${d.activosPrincipales} Los comparte todo el
+    equipo: ${etiquetaPersona} los usa y cuida con diligencia durante su turno, pero no los recibe en custodia individual.</p>
+    <p><strong>Bienes entregados en forma individual, bajo su custodia:</strong></p>
     ${
       d.activosLibre
         ? // Mismo tratamiento que el Anexo I, y por la misma razón: una lista
           // de equipos con su número de serie se cita («el bien 3 del Anexo
           // IV») cuando hay que reclamar la devolución de uno.
           listaDesdeTexto(d.activosLibre)
-        : `<p>${etiquetaPersona} no tiene activos adicionales bajo su custodia, más allá de los generales de la sede detallados líneas arriba.</p>`
+        : `<p>Ninguno a la fecha de este documento.</p>`
     }
     <p>Todos los bienes detallados son de propiedad exclusiva de LA EMPRESA y se
-    entregan únicamente para el desempeño de las funciones de ${etiquetaPersona}.
-    ${etiquetaPersona} se obliga a custodiarlos y conservarlos con la diligencia
-    debida, y a devolverlos al término del vínculo por cualquier causa, en buen
-    estado de conservación salvo el desgaste natural por uso normal.</p>
+    usan únicamente para el desempeño de las funciones de ${etiquetaPersona}.
+    ${etiquetaPersona} se obliga a conservar con la diligencia debida los entregados
+    en forma individual, y a devolverlos al término del vínculo por cualquier causa,
+    en buen estado de conservación salvo el desgaste natural por uso normal.</p>
     ${pieAnexo(d, etiquetaPersona)}
     </section>`;
 }
@@ -1715,8 +1725,8 @@ export function construirContrato(datosSinEscapar: DatosContrato): string {
       y su Reglamento aprobado por Decreto Supremo N.° 008-2008-TR</p>
     </header>
 
-    <p>En ${enLaCiudadDe(d)}, al ${formatearFecha(d.fechaInicio)}, se celebra el presente Contrato de Trabajo
-    ${esIndefinido ? "a Plazo Indeterminado" : "Sujeto a Modalidad"} entre:</p>
+    <p>En ${enLaCiudadDe(d)} se celebra el presente Contrato de Trabajo
+    ${esIndefinido ? "a Plazo Indeterminado" : "Sujeto a Modalidad"}, con vigencia desde el ${formatearFecha(d.fechaInicio)}, entre:</p>
 
     <h3>I. DATOS DEL EMPLEADOR</h3>
     <p>${EMPRESA.nombre}, identificada con R.U.C. N.° ${EMPRESA.ruc}, con domicilio legal en
@@ -1770,21 +1780,21 @@ export function construirContrato(datosSinEscapar: DatosContrato): string {
 
     <h3>DÉCIMA TERCERA. VIDEOVIGILANCIA</h3>
     <p>LA EMPRESA cuenta con sistemas de videovigilancia en las instalaciones del centro de trabajo, debidamente
-    señalizados, que operan de forma permanente con fines de seguridad, control operativo y verificación de
-    incidencias, conforme a la Ley N.° 29733. ${colaborador} declara conocer y aceptar su existencia mediante la
+    señalizados, que operan con la única finalidad de proteger la seguridad de las personas, los bienes y las
+    instalaciones, en las condiciones del artículo 45 del Reglamento Interno de Trabajo y conforme a la Ley N.° 29733. ${colaborador} declara conocer y aceptar su existencia mediante la
     firma del presente contrato.</p>
 
     ${clausulaDisciplina(d)}
 
     <h3>DÉCIMA QUINTA. FALTAS GRAVES</h3>
-    <p>Se consideran faltas graves aquéllas previstas en el artículo 25 del TUO del Decreto Legislativo N.° 728, así
-    como las detalladas en el ANEXO II — Faltas Graves, el cual forma parte integrante del presente contrato.</p>
+    <p>Se consideran faltas graves aquéllas previstas en el artículo 25 del TUO del Decreto Legislativo N.° 728, cuya
+    relación enunciativa consta en el ANEXO II — Faltas Graves, el cual forma parte integrante del presente contrato.</p>
 
     <h3>DÉCIMA SEXTA. CAPACITACIÓN Y APRENDIZAJE CONTINUO</h3>
     <p>LA EMPRESA está obligada a proporcionar capacitación conforme al artículo 84 del TUO del Decreto Legislativo
     N.° 728. ${colaborador} está ${segunGenero(d, "obligado", "obligada")} a participar activamente en los programas de capacitación que LA EMPRESA
-    organice dentro de la jornada de trabajo; de disponerse fuera de dicha jornada con carácter obligatorio, las
-    horas correspondientes se remunerarán como sobretiempo conforme a ley.</p>
+    organice. La capacitación obligatoria se realiza dentro de la jornada de trabajo. Si excepcionalmente se hace fuera de
+    ella, la asistencia es voluntaria y esas horas se pagan conforme a ley.</p>
 
     <h3>DÉCIMA SÉPTIMA. PROTECCIÓN DE DATOS PERSONALES</h3>
     <p>De conformidad con la Ley N.° 29733, Ley de Protección de Datos Personales, y su Reglamento aprobado por
@@ -1793,8 +1803,9 @@ export function construirContrato(datosSinEscapar: DatosContrato): string {
     tratados en los sistemas de LA EMPRESA con las siguientes finalidades exclusivas: (i) gestión de la relación
     laboral; (ii) cumplimiento de obligaciones legales ante el Ministerio de Trabajo, SUNAT, EsSalud, AFP/ONP y otras
     autoridades; (iii) comunicaciones internas propias de la relación de trabajo; (iv) emisión de constancias,
-    certificados y documentos laborales; y (v) verificación de identidad mediante la carga de la copia del Documento
-    Nacional de Identidad (DNI) y constancia de la aceptación de los términos del presente contrato.</p>
+    certificados y documentos laborales; (v) verificación de identidad mediante la carga de la copia del Documento
+    Nacional de Identidad (DNI) y constancia de la aceptación de los términos del presente contrato; y (vi) el uso de su
+    imagen y su voz, en los términos de la cláusula NOVENA.</p>
 
     ${clausulaEntregaCopia(d)}
 
@@ -1806,8 +1817,8 @@ export function construirContrato(datosSinEscapar: DatosContrato): string {
     ${clausulaTerminacion(d)}
     ${clausulaSeguridadAlmacen(d)}
 
-    <p>En señal de conformidad, las partes firman el presente contrato en ${enLaCiudadDe(d)}, el
-    ${formatearFecha(d.fechaInicio)}, en tres (3) ejemplares de igual tenor.</p>
+    <p>En señal de conformidad, las partes firman el presente contrato en ${enLaCiudadDe(d)}, en la fecha en que cada una
+    lo firma y que queda registrada en el sistema de LA EMPRESA, en tres (3) ejemplares de igual tenor.</p>
 
     ${bloqueFirmas(d)}
     <p class="pie-hoja">${EMPRESA.nombre} · RUC N.° ${EMPRESA.ruc}</p>
@@ -1826,9 +1837,11 @@ export function construirContrato(datosSinEscapar: DatosContrato): string {
         <li>Falta de honradez, hurto o apropiación indebida de bienes de la empresa o de terceros.</li>
         <li>Ofensas graves verbales o físicas contra el empleador, sus representantes, compañeros o terceros.</li>
         <li>Negligencia grave en el desempeño de funciones o daño intencional a bienes de la empresa.</li>
-        <li>Abandono de puesto sin justificación.</li>
+        <li>Abandono de trabajo por más de tres (3) días consecutivos, y las demás inasistencias injustificadas
+        previstas en el inciso h) del artículo 25.</li>
         <li>Divulgación de información confidencial de la empresa a terceros.</li>
-        <li>Presentación al centro de trabajo bajo los efectos del alcohol o sustancias psicoactivas.</li>
+        <li>Concurrencia reiterada en estado de embriaguez o bajo la influencia de drogas, o una sola vez cuando revista
+        excepcional gravedad por la naturaleza de la función, conforme al inciso e) del artículo 25.</li>
         <li>Prestar servicios a competidores directos o indirectos de LA EMPRESA, incumpliendo el deber de lealtad y
         fidelidad establecido en la Cláusula Décima Primera del presente contrato.</li>
         <li>Todo acto que, por su gravedad, haga irrazonable la continuidad del vínculo laboral conforme al artículo
