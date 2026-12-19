@@ -13317,9 +13317,11 @@ desplegable. Un agujero cerrado en un sitio no está cerrado.
    se concede a `authenticated` — sus usos son internos y conceder abriría por
    RPC lo que la 0292 cerró.
 
-**Y una decisión de negocio que el código no puede tomar.** El contrato se emite
-siempre bajo el **art. 57** del TUO del D. Leg. 728 —«inicio o incremento de
-actividad»—, cuya duración máxima es de **tres años**; el art. 74 pone cinco al
+**Y una decisión de negocio que el código no puede tomar.** Hasta el 2026-12-18
+el contrato se emitía bajo el **art. 57** del TUO del D. Leg. 728 —«inicio o
+incremento de actividad»—; desde entonces no nombra modalidad («sujeto a
+modalidad», art. 72), porque esa contradecía la causa de las renovaciones 2027.
+El aviso sigue midiendo el tope de **tres años** del art. 57; el art. 74 pone cinco al
 conjunto de contratos sujetos a modalidad. Pasado el tope, el art. 77
 desnaturaliza el vínculo a indefinido **por ley, sin que nadie lo decida**. Desde
 el 2026-08-24 la pantalla lo **avisa** al fijar la fecha de fin, pero nadie ha

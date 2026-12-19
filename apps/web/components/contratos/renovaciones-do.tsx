@@ -97,7 +97,7 @@ export function RenovacionesDO({
           <TarjetaInfo key={`causa-${sedeId}`} titulo={`Causa objetiva · ${sede}`}>
             <p className="mb-2 text-xs text-taupe">
               {causa ? `Confirmada el ${formatearFecha(causa.confirmada_at.slice(0, 10))}. Vale 6 meses.` : "Todavía no está escrita."}{" "}
-              Cuenta hechos: qué creció, desde cuándo y con qué cifras.
+              Cuenta hechos verificables: qué pasa en la sede, desde cuándo y con qué cifras.
             </p>
             <AreaTexto rows={3} value={texto} aria-label={`Causa objetiva de ${sede}`} onChange={(e) => setTextos({ ...textos, [sedeId]: e.target.value })} />
             <Boton

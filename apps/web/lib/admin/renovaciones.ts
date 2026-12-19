@@ -28,7 +28,7 @@ const BLOQUEOS: Record<string, string> = {
   vencido: "El contrato ya venció: revísalo a mano (art. 77).",
   ya_hay_borrador: "Ya hay un contrato de renovación sin firmar.",
   sin_firma: "El contrato que vence no está firmado.",
-  maximo_3_anios: "La renovación pasaría los 3 años de esta modalidad.",
+  maximo_3_anios: "La renovación pasaría los 3 años a plazo fijo desde su ingreso.",
   faltan_datos: "Faltan DNI, nombre legal, domicilio o sueldo.",
   bajo_rmv: "El sueldo está por debajo de la remuneración mínima.",
   sin_causa: "Falta la causa objetiva de su sede.",
@@ -36,6 +36,7 @@ const BLOQUEOS: Record<string, string> = {
   sin_cargo: "Falta el cargo en su ficha.",
   sin_firmante: "Falta configurar quién firma por CAYLA.",
   sin_funciones: "No hay funciones: genera este primer contrato a mano.",
+  jornada_37: "Tiene jornada de 37 horas: prepárale el contrato a mano, eligiendo el monto y el reparto.",
 };
 
 export function textoBloqueo(codigo: string | null): string {
