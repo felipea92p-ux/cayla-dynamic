@@ -1,11 +1,40 @@
 import { describe, expect, it } from "vitest";
-import { cartaNoRenovacion, fechasDeRenovacion, finDePlazo, plazoDe, PLAZOS_EN_MESES, textoBloqueo, tocaPreparar, type FilaRenovacion } from "../apps/web/lib/admin/renovaciones";
+import { cartaNoRenovacion, fechasDeRenovacion, finDePlazo, plazoDe, PLAZOS_EN_MESES, sedesQuePidenCausa, situacionDeRenovacion, textoBloqueo, tocaPreparar, type FilaRenovacion } from "../apps/web/lib/admin/renovaciones";
 
 const fila: FilaRenovacion = {
   persona_id: "p", persona: "P", cargo: "Asesora de Tienda", sede_id: "s", sede: "S", vence: "2027-01-31",
   propuesta: true, propuesta_motivo: null, propuesta_por: null, decision: "renovar", meses: 6, bloqueo: null,
   borrador_id: null, borrador_liberado: null, borrador_firmado: null,
 };
+
+describe("situacionDeRenovacion", () => {
+  const s = (x: Partial<FilaRenovacion>) => situacionDeRenovacion({ ...fila, decision: null, ...x });
+
+  it("sin decidir, o decidido sin contrato todavía, está pendiente", () => {
+    expect(s({})).toBe("pendiente");
+    expect(s({ bloqueo: "sin_causa" })).toBe("pendiente");
+    expect(s({ decision: "renovar" })).toBe("pendiente");
+    expect(s({ decision: "renovar", bloqueo: "sin_causa" })).toBe("pendiente");
+  });
+  it("el borrador sin liberar espera a DO; liberado, ya tiene su contrato", () => {
+    expect(s({ decision: "renovar", borrador_id: "c", borrador_liberado: false })).toBe("pendiente");
+    expect(s({ decision: "renovar", borrador_id: "c", borrador_liberado: true })).toBe("con_contrato");
+  });
+  it("un contrato nuevo hecho a mano cuenta, aunque nadie tocara «Renovar»", () => {
+    expect(s({ bloqueo: "ya_hay_borrador" })).toBe("con_contrato");
+  });
+  it("«No continúa» manda sobre lo demás", () => {
+    expect(s({ decision: "no_renovar", bloqueo: "ya_hay_borrador" })).toBe("no_continua");
+  });
+  it("la causa solo se pide en la sede donde queda alguien por renovar", () => {
+    expect(sedesQuePidenCausa([
+      { ...fila, sede_id: "a", sede: "A", decision: null, bloqueo: "ya_hay_borrador" },
+      { ...fila, sede_id: "b", sede: "B", decision: "no_renovar" },
+      { ...fila, sede_id: "c", sede: "C", decision: null, bloqueo: "sin_causa" },
+      { ...fila, sede_id: "c", sede: "C", decision: null },
+    ])).toEqual([["c", "C"]]);
+  });
+});
 
 describe("renovaciones", () => {
   it("empieza al día siguiente y dura los meses pedidos", () => {

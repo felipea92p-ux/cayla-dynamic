@@ -16,7 +16,7 @@ import { EstadoVacio } from "@/components/ui/estado-vacio";
 import { ParaAtender } from "@/components/ui/para-atender";
 import { Pestanas } from "@/components/ui/pestanas";
 import { TarjetaInfo } from "@/components/ui/tarjeta-info";
-import { bandaDe, ORDEN_BANDAS, racimoDeVencimientos, TEXTO_BANDA, type Banda } from "@/lib/admin/contratos-bandas";
+import { bandaDe, ORDEN_BANDAS, pideAtencion, racimoDeVencimientos, TEXTO_BANDA, type Banda } from "@/lib/admin/contratos-bandas";
 import { sobretituloDeHoy } from "@/lib/admin/sobretitulo";
 import { interruptoresVidrio } from "@/lib/vidrio";
 import { Campo, CampoCasilla, CampoSelect } from "@/components/ui/campo";
@@ -35,7 +35,7 @@ import { useToast } from "@/components/toast";
 import { PanelPrueba } from "@/components/pruebas/panel-prueba";
 import { ContratosHonorarios, useLocacionesTablero } from "@/components/contratos/honorarios";
 import { usePasesAPlanilla } from "@/components/contratos/pasar-a-planilla";
-import { contratoDelPase, paseAbierto, paseParaContrato, tipoDeContratoConPase, type FilaPase } from "@/lib/admin/pase-a-planilla";
+import { contratoDelPase, paseAbierto, paseParaContrato, personasConPaseEnMarcha, tipoDeContratoConPase, type FilaPase } from "@/lib/admin/pase-a-planilla";
 import { porAtenderRenovaciones, RenovacionesDO, useRenovaciones } from "@/components/contratos/renovaciones-do";
 import { PlazoEnMeses } from "@/components/contratos/plazo-en-meses";
 import {
@@ -2582,7 +2582,7 @@ export default function ContratosPage() {
   // «Para atender»: cuántos hay en cada banda de urgencia, sobre el tablero ENTERO (no sobre lo filtrado: es el
   // estado del mes, no de la búsqueda). Cada pastilla filtra la lista a esa banda.
   const nBanda = (b: Banda) => tablero.filter((f) => bandaDe(f) === b).length;
-  const nParaAtender = tablero.filter((f) => bandaDe(f) !== "al_dia").length;
+  const nParaAtender = tablero.filter((f) => pideAtencion(bandaDe(f))).length;
   const nArt77 = cuenta("desnaturalizado");
   // Para el selector del generador: cada persona con la situación de su contrato (la del tablero), para poder
   // buscar «a quién le falta» y no solo «cómo se llama».
@@ -2600,7 +2600,7 @@ export default function ContratosPage() {
           ? "En papel"
           : (ETIQUETA_CORTA[f.estado] ?? f.estado),
       situacionVariante: f ? variantePorEstado(f.estado) : "informativo",
-      situacion: !f || banda === "sin_contrato" ? "sin_contrato" : banda === "al_dia" ? "al_dia" : "atender",
+      situacion: !f || banda === "sin_contrato" ? "sin_contrato" : banda !== null && !pideAtencion(banda) ? "al_dia" : "atender",
     };
   });
   // La lista ya está mostrando solo a quienes pasaron el plazo: el ojo pasa a «quitar el filtro».
@@ -2637,8 +2637,8 @@ export default function ContratosPage() {
       if (filtroEstado === "todos") return true;
       // «Para atender» y «Al día» se reparten TODO el tablero por banda (ver contratos-bandas.ts): «en papel» es
       // historia, no urgencia, así que ya no infla lo que pide atención.
-      if (filtroEstado === "pendientes") return bandaDe(f) !== "al_dia";
-      if (filtroEstado === "vigentes") return bandaDe(f) === "al_dia";
+      if (filtroEstado === "pendientes") return pideAtencion(bandaDe(f));
+      if (filtroEstado === "vigentes") return !pideAtencion(bandaDe(f));
       return f.estado === filtroEstado;
     })
     .filter((f) => bandaElegida === null || bandaDe(f) === bandaElegida)
@@ -2752,7 +2752,7 @@ export default function ContratosPage() {
           };
           const etiquetaPrueba = pruebaFila ? etiquetaDePrueba(pruebaFila) : null;
           const marcado = f.no_continua === true && (f.dias_restantes ?? -1) >= 0;
-          const seVa = marcado && bandaDe(f) === "al_dia";
+          const seVa = bandaDe(f) === "se_va";
           // Solo en un contrato o convenio firmado que está por vencer: con un borrador sin firmar no se esconde nada.
           const puedeDecirNo =
             !renovaciones.fallo && f.estado === "por_vencer" && Boolean(personaFila?.fecha_fin_contrato);
@@ -2767,14 +2767,19 @@ export default function ContratosPage() {
                   void decidirContinuidad(f.persona_id, marcado);
                 }}
               >
-                {marcado ? "Sí continúa" : "No continúa"}
+                {/* «Deshacer» y no «Sí continúa»: al lado de la insignia «No continúa» se leían las dos cosas a la vez. */}
+                {marcado ? "Deshacer" : "No continúa"}
               </Boton>
             ) : null;
           return {
             key: f.persona_id,
             persona: f.persona,
             documento: pruebaFila ? "Preselección de tres días" : f.tipo ? (TIPO_CONTRATO[f.tipo] ?? f.tipo) : "—",
-            vigencia: contrato
+            // De quien se va importa su último día, no hasta cuándo decía el papel: quien renuncia antes tiene un
+            // contrato que termina después de irse, y la fila parecía decir que seguía.
+            vigencia: seVa && f.fecha_fin_contrato
+              ? `último día: ${formatearFecha(f.fecha_fin_contrato)}`
+              : contrato
               ? `${formatearFecha(contrato.fecha_inicio)} – ${contrato.fecha_fin ? formatearFecha(contrato.fecha_fin) : "indeterminado"}`
               : f.fecha_fin_contrato
                 ? `hasta ${formatearFecha(f.fecha_fin_contrato)}`
@@ -2836,7 +2841,7 @@ export default function ContratosPage() {
       : await supabase.rpc("fn_renovacion_decidir", { p_persona: personaId, p_decision: "no_renovar", p_meses: 6 });
     if (error) avisar("error", mensajeDeError(error, "guardar la decisión"));
     else {
-      avisar("ok", continua ? "Vuelve a «Para atender»." : "Sale de «Para atender». La ves en «Al día» hasta su último día.");
+      avisar("ok", continua ? "Vuelve a «Para atender»." : "Sale de «Para atender». La ves en «Al día», en «No continúan», hasta su último día.");
       await renovaciones.recargar();
     }
     setDecidiendo(false);
@@ -3958,7 +3963,7 @@ export default function ContratosPage() {
                     { clave: "vigentes", texto: "Al día" },
                     { clave: "todos", texto: "Todos" },
                     { clave: "archivados", texto: "Archivados" },
-                    { clave: "honorarios", texto: "Recibo por honorarios", aviso: cuantasParaAtender(honorarios.filas) },
+                    { clave: "honorarios", texto: "Recibo por honorarios", aviso: cuantasParaAtender(honorarios.filas, personasConPaseEnMarcha(pases.filas)) },
                     { clave: "renovaciones", texto: "Renovaciones", aviso: porAtenderRenovaciones(renovaciones.filas) },
                   ]}
                   activa={filtroEstado === "sin_firmar" ? "pendientes" : filtroEstado}

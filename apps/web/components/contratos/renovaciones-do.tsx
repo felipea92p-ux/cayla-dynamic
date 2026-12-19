@@ -12,7 +12,7 @@ import { TarjetaInfo } from "@/components/ui/tarjeta-info";
 import { useToast } from "@/components/toast";
 import { mensajeDeError } from "@/lib/admin/mensaje-error";
 import { formatearFecha } from "@/lib/admin/contrato-texto";
-import { textoBloqueo, type FilaRenovacion } from "@/lib/admin/renovaciones";
+import { sedesQuePidenCausa, situacionDeRenovacion, textoBloqueo, type FilaRenovacion } from "@/lib/admin/renovaciones";
 
 type Supabase = ReturnType<typeof createAdminSupabaseClient>;
 type Causa = { sede_id: string; texto: string; confirmada_at: string };
@@ -47,7 +47,7 @@ export function useRenovaciones(supabase: Supabase, activo: boolean) {
 
 /** Lo que espera una acción de DO: decidir o liberar. */
 export const porAtenderRenovaciones = (filas: FilaRenovacion[]): number =>
-  filas.filter((f) => !f.decision || (f.borrador_id && !f.borrador_liberado)).length;
+  filas.filter((f) => situacionDeRenovacion(f) === "pendiente" && (!f.decision || f.borrador_id)).length;
 
 export function RenovacionesDO({
   supabase,
@@ -84,11 +84,21 @@ export function RenovacionesDO({
 
   if (datos.fallo) return <EstadoVacio>No se pudieron cargar las renovaciones. Vuelve a abrir la pantalla.</EstadoVacio>;
 
-  const sedes = [...new Map(datos.filas.map((f) => [f.sede_id, f.sede])).entries()];
+  const sedes = sedesQuePidenCausa(datos.filas);
+  const en = (s: ReturnType<typeof situacionDeRenovacion>) => datos.filas.filter((f) => situacionDeRenovacion(f) === s);
+  const pendientes = en("pendiente");
+  const conContrato = en("con_contrato");
+  const noContinuan = en("no_continua");
 
   return (
     <div className="space-y-3">
-      {sedes.length === 0 && <EstadoVacio>Ningún contrato vence en los próximos 60 días.</EstadoVacio>}
+      {pendientes.length === 0 && (
+        <EstadoVacio>
+          {datos.filas.length === 0
+            ? "Ningún contrato vence en los próximos 60 días."
+            : "Nada por decidir. Los contratos que vencen en los próximos 60 días ya están resueltos."}
+        </EstadoVacio>
+      )}
 
       {sedes.map(([sedeId, sede]) => {
         const causa = datos.causas.find((c) => c.sede_id === sedeId);
@@ -113,8 +123,8 @@ export function RenovacionesDO({
         );
       })}
 
-      <ul className="space-y-2">
-        {datos.filas.map((f) => {
+      {pendientes.length > 0 && <ul className="space-y-2">
+        {pendientes.map((f) => {
           const plazo = meses[f.persona_id] ?? f.meses;
           const porque = f.borrador_id ? "" : textoBloqueo(f.bloqueo ?? sinFunciones[f.persona_id] ?? null);
           return (
@@ -130,12 +140,12 @@ export function RenovacionesDO({
               </p>
               {f.decision && (
                 <p className="text-sm">
-                  {f.decision === "renovar" ? `Decidido: renovar ${f.meses} meses.` : "Decidido: no renovar."}
-                  {f.borrador_id && (f.borrador_firmado ? " Ya está firmado." : f.borrador_liberado ? " Liberado para firmar." : " Borrador preparado, falta liberarlo.")}
-                  {f.decision === "renovar" && !f.borrador_id && !porque && " El borrador se prepara 30 días antes."}
+                  Decidido: renovar {f.meses} meses.
+                  {f.borrador_id && " Borrador preparado, falta liberarlo."}
+                  {!f.borrador_id && !porque && " El borrador se prepara 30 días antes."}
                 </p>
               )}
-              {f.decision !== "no_renovar" && porque && <p className="text-sm text-rojo">{porque}</p>}
+              {porque && <p className="text-sm text-rojo">{porque}</p>}
               <div className="flex flex-wrap items-center gap-2">
                 {!f.borrador_id && (
                   <>
@@ -157,28 +167,68 @@ export function RenovacionesDO({
                     </Boton>
                   </>
                 )}
-                {f.decision === "no_renovar" && (
-                  <Boton variante="enlace" onClick={() => alCarta(f)}>Ver carta de aviso</Boton>
-                )}
                 {f.borrador_id && (
                   <>
                     <Boton variante="secundario" tamano="sm" onClick={() => alVer(f.borrador_id!)}>Ver borrador</Boton>
-                    {!f.borrador_liberado && (
-                      <Boton
-                        tamano="sm"
-                        disabled={ocupado}
-                        onClick={() => hacer(supabase.rpc("fn_contrato_liberar", { p_id: f.borrador_id! }), "liberar el borrador", "Liberado: ya puede verlo y firmarlo.")}
-                      >
-                        Liberar para firma
-                      </Boton>
-                    )}
+                    <Boton
+                      tamano="sm"
+                      disabled={ocupado}
+                      onClick={() => hacer(supabase.rpc("fn_contrato_liberar", { p_id: f.borrador_id! }), "liberar el borrador", "Liberado: ya puede verlo y firmarlo.")}
+                    >
+                      Liberar para firma
+                    </Boton>
                   </>
                 )}
               </div>
             </TarjetaInfo>
           );
         })}
-      </ul>
+      </ul>}
+
+      <Resueltos
+        titulo="Ya tienen su contrato nuevo"
+        ayuda="Les falta firmarlo: eso se sigue en «Para atender». Si alguien ya no sigue, anula ahí su contrato nuevo y vuelve a salir aquí."
+        filas={conContrato}
+        accion={(f) => f.borrador_id && <Boton variante="enlace" onClick={() => alVer(f.borrador_id!)}>Ver contrato</Boton>}
+      />
+      <Resueltos
+        titulo="No continúan"
+        ayuda="Para cambiarlo, toca «Deshacer» en la pestaña «Al día»."
+        filas={noContinuan}
+        accion={(f) => <Boton variante="enlace" onClick={() => alCarta(f)}>Ver carta de aviso</Boton>}
+      />
     </div>
+  );
+}
+
+/** Lo ya resuelto, en una línea por persona: se consulta, no se decide. */
+function Resueltos({ titulo, ayuda, filas, accion }: {
+  titulo: string;
+  ayuda: string;
+  filas: FilaRenovacion[];
+  accion: (f: FilaRenovacion) => React.ReactNode;
+}) {
+  if (filas.length === 0) return null;
+  return (
+    <section aria-label={titulo} className="pt-2">
+      <h2 className="mb-1 flex flex-wrap items-baseline gap-2 font-serif text-lg">
+        {titulo}
+        <span className="font-sans text-xs font-normal text-taupe">{filas.length} {filas.length === 1 ? "persona" : "personas"}</span>
+      </h2>
+      <p className="mb-2 text-xs text-taupe">{ayuda}</p>
+      <TarjetaInfo className="overflow-hidden p-0 sm:p-0">
+        <ul className="divide-y divide-sand">
+          {filas.map((f) => (
+            <li key={f.persona_id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3">
+              <div className="min-w-0">
+                <p className="font-medium text-tinta">{f.persona}</p>
+                <p className="text-xs text-taupe">{f.sede} · el actual vence el {formatearFecha(f.vence)}</p>
+              </div>
+              {accion(f)}
+            </li>
+          ))}
+        </ul>
+      </TarjetaInfo>
+    </section>
   );
 }

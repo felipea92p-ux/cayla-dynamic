@@ -35,6 +35,13 @@ describe("bandas de la pestaña", () => {
     const filas = [fila("abierta_sin_rxh", 90), fila("vencido", -3), fila("sin_contrato", null), fila("por_vencer", 10), fila("vigente", 200), fila("por_empezar", 300)];
     expect(cuantasParaAtender(filas)).toBe(4);
   });
+  it("quien ya tiene su pase a planilla no se cuenta por contrato faltante ni por vencer, pero sí por lo que quedó abierto o sin firmar", () => {
+    const filas = [fila("sin_contrato", null), fila("por_vencer", 10), fila("sin_firmar", null), fila("abierta_sin_rxh", 5)];
+    const todas = new Set(filas.map((f) => f.persona_id));
+    expect(cuantasParaAtender(filas, todas)).toBe(2);
+    expect(cuantasParaAtender(filas, new Set(["sin_contrato"]))).toBe(3);
+    expect(cuantasParaAtender(filas)).toBe(4);
+  });
   it("lo que la persona es hoy se dice con las palabras de la pantalla, no con el valor interno", () => {
     expect(textoVinculoActual("planilla")).toBe("Hoy está en Planilla");
     expect(textoVinculoActual("prueba")).toBe("Hoy está en Preselección");
