@@ -115,6 +115,17 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-19-el-contrato-de-trabajo-mas-claro",
+    fecha: "2026-12-19",
+    titulo: "El contrato de trabajo se lee más claro",
+    queMejoro:
+      "Los contratos que se generen desde hoy traen la autorización para fotos y videos de la marca, y dicen lo mismo que el " +
+      "Reglamento sobre cámaras, turnos, capacitación y faltas. El Anexo IV separa los bienes que comparte todo el equipo de " +
+      "los que se entregan a cada persona.\n\n" +
+      "Los contratos ya firmados no cambian. Un borrador toma el texto nuevo al abrirlo con «Editar» y guardarlo.",
+    audiencia: "do",
+  },
+  {
     id: "2026-12-19-contratos-ordena-quien-sigue-y-quien-no",
     fecha: "2026-12-19",
     titulo: "Contratos separa a quien sigue de quien no continúa",

@@ -167,7 +167,7 @@ describe("jornada de 37 horas — el horario es a coordinar", () => {
     expect(j).toMatch(/horario semanal/i);
     expect(j).toContain("LA EMPRESA");
     expect(j).toMatch(/por escrito/);
-    expect(j).toMatch(/anticipación razonable/);
+    expect(j).toMatch(/anticipación no menor de siete \(7\) días calendario/);
     expect(j).toMatch(/treinta y siete \(37\) horas/);
   });
 
@@ -188,6 +188,19 @@ describe("jornada de 37 horas — el horario es a coordinar", () => {
     expect(j).toContain("seis (6) días de seis horas y diez minutos (6 h 10 min)");
     expect(j).toContain("cinco (5) días de siete horas y veinticuatro minutos (7 h 24 min)");
     expect(j).toMatch(/según la semana/);
+  });
+
+  it("deja variar un día hasta una hora, sin mover las 37 de la semana", () => {
+    const j = parrafo(construirContrato(con37()), "5.1");
+    expect(j).toContain("puede variar hasta en una (1) hora");
+    expect(j).toContain("semana sume treinta y siete (37) horas");
+  });
+
+  it("la autorización previa no condiciona el pago, y una emergencia se acredita después", () => {
+    const html = construirContrato(con37());
+    expect(parrafo(html, "5.2").replace(/\s+/g, " ")).toContain("no condiciona el pago del tiempo adicional efectivamente trabajado");
+    expect(parrafo(html, "5.4").replace(/\s+/g, " ")).toContain("acreditarlo dentro de las 48 horas siguientes");
+    expect(parrafo(html, "6.3")).toContain("lactancia");
   });
 
   it("el refrigerio no es menor de 45 minutos y no cuenta como jornada", () => {
