@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandaDe, continuidadDe, racimoDeVencimientos } from "../apps/web/lib/admin/contratos-bandas";
+import { bandaDe, continuidadDe, ORDEN_BANDAS, pideAtencion, racimoDeVencimientos, TEXTO_BANDA } from "../apps/web/lib/admin/contratos-bandas";
 
 describe("bandaDe", () => {
   it("el art. 77 y el vencido son «ya pasó el plazo»", () => {
@@ -36,8 +36,23 @@ describe("quien no continúa", () => {
   const fila = (estado: string, dias_restantes: number) => ({ estado, fecha_fin_contrato: "2026-12-31", dias_restantes, no_continua: true });
 
   it("con contrato firmado por vencer, sale de «Para atender» hasta su último día inclusive", () => {
-    expect(bandaDe(fila("por_vencer", 14))).toBe("al_dia");
-    expect(bandaDe(fila("por_vencer", 0))).toBe("al_dia");
+    expect(bandaDe(fila("por_vencer", 14))).toBe("se_va");
+    expect(bandaDe(fila("por_vencer", 0))).toBe("se_va");
+    expect(pideAtencion("se_va")).toBe(false);
+  });
+
+  it("con el contrato en papel también se va, y sin ninguna fecha sigue pidiendo atención", () => {
+    expect(bandaDe(fila("sin_contrato", 12))).toBe("se_va");
+    expect(bandaDe({ ...fila("sin_contrato", 12), fecha_fin_contrato: null })).toBe("sin_contrato");
+  });
+
+  it("quien sigue no se mezcla con quien se va", () => {
+    expect(bandaDe({ estado: "ok", fecha_fin_contrato: "2027-06-30", dias_restantes: 193 })).toBe("al_dia");
+    expect(bandaDe({ ...fila("sin_contrato", 12), no_continua: false })).toBe("al_dia");
+  });
+
+  it("todas las bandas se dibujan en algún sitio", () => {
+    expect([...ORDEN_BANDAS].sort()).toEqual(Object.keys(TEXTO_BANDA).sort());
   });
 
   it("si falta la firma o la copia, la marca no lo esconde", () => {
@@ -49,6 +64,7 @@ describe("quien no continúa", () => {
     expect(bandaDe(fila("vencido", -1))).toBe("paso");
     expect(bandaDe(fila("desnaturalizado", -1))).toBe("paso");
     expect(bandaDe(fila("sin_firmar", -1))).toBe("firma");
+    expect(bandaDe(fila("sin_contrato", -1))).toBe("paso");
   });
 });
 

@@ -88,6 +88,10 @@ export const ESTADO_PASE: Record<EstadoPase, { texto: string; variante: Variante
 /** Un pase que todavía espera algo: es el que ocupa a la persona y el que se puede cancelar. */
 export const paseAbierto = (p: Pick<FilaPase, "estado">): boolean => p.estado !== "aplicado";
 
+/** Quiénes tienen un pase que va a llegar solo. Uno imposible no resuelve nada: la persona sigue pidiendo atención. */
+export const personasConPaseEnMarcha = (pases: readonly Pick<FilaPase, "persona_id" | "estado">[]): Set<string> =>
+  new Set(pases.filter((p) => paseAbierto(p) && p.estado !== "imposible").map((p) => p.persona_id));
+
 /** El pase abierto de una persona, si lo tiene. La base garantiza que es uno solo. */
 export function paseDe<T extends Pick<FilaPase, "persona_id" | "estado">>(
   pases: readonly T[],

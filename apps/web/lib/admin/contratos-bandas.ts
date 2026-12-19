@@ -10,10 +10,16 @@
 //     que no hay que hacer hoy, y un aviso así se aprende a ignorar.
 //   · «Sin contrato registrado» (ni fila ni fecha) SÍ pide atención: no se sabe de ningún contrato.
 
-export type Banda = "paso" | "pronto" | "firma" | "sin_contrato" | "al_dia";
+export type Banda = "paso" | "pronto" | "firma" | "sin_contrato" | "al_dia" | "se_va";
 
-/** De la más urgente a la menos. «al_dia» va al final y casi siempre plegada. */
-export const ORDEN_BANDAS: readonly Banda[] = ["paso", "pronto", "firma", "sin_contrato", "al_dia"];
+/**
+ * De la más urgente a la menos. «se_va» es quien no continúa, aparte de quien sigue: hasta el 2026-12-19 estaban
+ * juntos en «Al día», y el único contrato de 2027 ya firmado se perdía entre ocho personas que se iban.
+ */
+export const ORDEN_BANDAS: readonly Banda[] = ["paso", "pronto", "firma", "sin_contrato", "al_dia", "se_va"];
+
+/** ¿Hay algo que hacer hoy? Es el número de «Para atender»; lo demás vive en la pestaña «Al día». */
+export const pideAtencion = (b: Banda): boolean => b !== "al_dia" && b !== "se_va";
 
 export const TEXTO_BANDA: Record<Banda, { titulo: string; ayuda: string }> = {
   paso: { titulo: "Ya pasó el plazo", ayuda: "El contrato terminó y la persona sigue marcando: el art. 77 corre solo." },
@@ -21,6 +27,7 @@ export const TEXTO_BANDA: Record<Banda, { titulo: string; ayuda: string }> = {
   firma: { titulo: "Falta la firma o la copia", ayuda: "El contrato existe pero no está firmado, o falta entregarle su copia." },
   sin_contrato: { titulo: "Sin contrato registrado", ayuda: "Ni un documento ni una fecha de fin anotada: no se sabe de ningún contrato." },
   al_dia: { titulo: "Al día", ayuda: "Vigentes, sin vencimiento y los firmados en papel antes del generador." },
+  se_va: { titulo: "No continúan", ayuda: "Ya está decidido. Trabajan hasta su último día; ese día se registra su baja en Equipo." },
 };
 
 export function bandaDe(f: {
@@ -31,9 +38,14 @@ export function bandaDe(f: {
   no_continua?: boolean;
 }): Banda {
   // Ya se sabe que se va: en un contrato firmado por vencer no queda nada que decidir hasta su último día.
-  // Solo «por_vencer»: si falta la firma se sigue pidiendo (un plazo sin firma puede presumirse indefinido),
+  // Solo si está firmado: si falta la firma se sigue pidiendo (un plazo sin firma puede presumirse indefinido),
   // y pasada la fecha vuelve a gritar (art. 77).
-  if (f.no_continua === true && f.estado === "por_vencer" && (f.dias_restantes ?? -1) >= 0) return "al_dia";
+  // El contrato en papel (sin fila, con su fecha en la ficha) está firmado igual: también se va.
+  const firmado = f.estado === "por_vencer" || (f.estado === "sin_contrato" && f.fecha_fin_contrato !== null);
+  if (f.no_continua === true && firmado) {
+    // «En papel» es historia solo mientras no venza: quien debía irse y sigue de alta pasada su fecha no está al día.
+    return (f.dias_restantes ?? -1) >= 0 ? "se_va" : "paso";
+  }
   switch (f.estado) {
     case "desnaturalizado":
     case "vencido":

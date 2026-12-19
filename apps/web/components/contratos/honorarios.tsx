@@ -41,6 +41,7 @@ import {
   ESTADO_CONTRATO,
   ESTADO_PERSONA,
   fechasSugeridas,
+  resueltaPorSuPase,
   rucDePersonaValido,
   rucDesdeDni,
   textoPlazo,
@@ -57,7 +58,7 @@ import {
   type DatosLocacion,
   type PeriodicidadHonorarios,
 } from "@/lib/admin/locacion-texto";
-import { paseDe, type FilaPase } from "@/lib/admin/pase-a-planilla";
+import { paseDe, personasConPaseEnMarcha, type FilaPase } from "@/lib/admin/pase-a-planilla";
 import { DocumentoLocacion } from "./documento-locacion";
 import {
   FormPasarAPlanilla,
@@ -134,7 +135,8 @@ export function ContratosHonorarios({
   // Se deriva en vez de copiarse a un estado: así no hay un efecto que espere a que carguen las filas.
   const abierta = elegida ?? (personaInicial ? (filas.find((f) => f.persona_id === personaInicial) ?? null) : null);
   const setAbierta = (f: FilaTableroLocacion | null) => { setElegida(f); if (f === null) alSoltarInicial?.(); };
-  const enBanda = (b: BandaLocacion) => filas.filter((f) => bandaLocacion(f.estado) === b);
+  const conPase = personasConPaseEnMarcha(pases.filas);
+  const enBanda = (b: BandaLocacion) => filas.filter((f) => bandaLocacion(f.estado) === b && !resueltaPorSuPase(f, conPase));
   const n = (b: BandaLocacion) => enBanda(b).length;
 
   if (cargando) return <Cargando />;

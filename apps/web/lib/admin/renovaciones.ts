@@ -84,6 +84,25 @@ export function tocaPreparar(f: FilaRenovacion, hoy: string): boolean {
   return f.decision === "renovar" && !f.bloqueo && !f.borrador_id && f.vence <= sumarDias(hoy, DIAS_PARA_PREPARAR);
 }
 
+/**
+ * En qué va cada vencimiento. «pendiente» es lo único que espera una decisión o un paso de DO.
+ *
+ * Quien ya tiene su contrato nuevo, aunque se haya hecho a mano y nadie haya tocado «Renovar», no está por decidir:
+ * le falta la firma, y eso se sigue en «Para atender». Preguntar otra vez lo resuelto llenaba la pestaña.
+ */
+export type SituacionRenovacion = "pendiente" | "con_contrato" | "no_continua";
+
+export function situacionDeRenovacion(f: FilaRenovacion): SituacionRenovacion {
+  if (f.decision === "no_renovar") return "no_continua";
+  if (f.borrador_id) return f.borrador_liberado || f.borrador_firmado ? "con_contrato" : "pendiente";
+  return f.bloqueo === "ya_hay_borrador" ? "con_contrato" : "pendiente";
+}
+
+/** Las sedes que necesitan su causa escrita: solo donde queda alguien por renovar sin contrato. */
+export function sedesQuePidenCausa(filas: readonly FilaRenovacion[]): [string, string][] {
+  return [...new Map(filas.filter((f) => situacionDeRenovacion(f) === "pendiente" && !f.borrador_id).map((f) => [f.sede_id, f.sede] as const)).entries()];
+}
+
 /** Aviso escrito de no renovación (Reglamento 8.6). Sin motivo: el contrato se extingue por su plazo. */
 export function cartaNoRenovacion(d: { nombre: string; sede: string; vence: string; hoy: string; firmante: string; cargoFirmante: string }): string {
   return `

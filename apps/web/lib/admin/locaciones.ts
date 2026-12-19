@@ -138,9 +138,19 @@ export function bandaLocacion(estado: EstadoPersonaLocacion): BandaLocacion {
   return "al_dia";
 }
 
+/**
+ * Quien ya tiene su pase a planilla programado se ve en «Pasan a planilla»: pedirle además un contrato de locación, o
+ * avisar que el suyo vence, es pedir dos veces lo ya resuelto. Lo que sí se sigue pidiendo es cerrar una locación que
+ * quedó abierta, o la firma de una que ya se generó.
+ */
+export function resueltaPorSuPase(f: Pick<FilaTableroLocacion, "persona_id" | "estado">, conPase: ReadonlySet<string>): boolean {
+  const b = bandaLocacion(f.estado);
+  return conPase.has(f.persona_id) && (b === "sin_cubrir" || b === "pronto");
+}
+
 /** Cuántas personas piden algo hoy: el número rojo de la pestaña. */
-export function cuantasParaAtender(filas: readonly FilaTableroLocacion[]): number {
-  return filas.filter((f) => bandaLocacion(f.estado) !== "al_dia").length;
+export function cuantasParaAtender(filas: readonly FilaTableroLocacion[], conPase: ReadonlySet<string> = new Set()): number {
+  return filas.filter((f) => bandaLocacion(f.estado) !== "al_dia" && !resueltaPorSuPase(f, conPase)).length;
 }
 
 /** «Hoy está en Planilla», «Ya cesó»: lo que la persona es hoy, para la fila que ya no es RxH. */

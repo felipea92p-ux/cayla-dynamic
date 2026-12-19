@@ -115,6 +115,17 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-19-contratos-ordena-quien-sigue-y-quien-no",
+    fecha: "2026-12-19",
+    titulo: "Contratos separa a quien sigue de quien no continúa",
+    queMejoro:
+      "En Contratos, la pestaña «Al día» ahora tiene dos listas: quien está al día y quien no continúa, con su último día. " +
+      "Si cambia la decisión, el botón de esa fila ahora dice «Deshacer».\n\n" +
+      "«Renovaciones» solo pregunta por quien falta decidir. Quien ya tiene su contrato nuevo, o no continúa, queda abajo en una lista corta. " +
+      "Y «Recibo por honorarios» ya no cuenta como pendiente a quien tiene su pase a planilla programado.",
+    audiencia: "do",
+  },
+  {
     id: "2026-12-18-contrato-de-37-horas",
     fecha: "2026-12-18",
     titulo: "Contratos: jornada de 37 horas",

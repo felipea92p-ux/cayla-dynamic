@@ -9,6 +9,7 @@ import {
   cuandoSeAplica,
   ESTADO_PASE,
   paseDe,
+  personasConPaseEnMarcha,
   situacionDelPase,
   textoImposible,
   tituloDeOpcion,
@@ -178,6 +179,11 @@ describe("un pase ya programado", () => {
 });
 
 describe("el pase abierto de una persona", () => {
+  it("«en marcha» deja fuera al aplicado y al imposible: ese no llega solo", () => {
+    const de = (estado: "espera_pago" | "imposible" | "aplicado" | "lista") => ({ persona_id: estado, estado });
+    expect([...personasConPaseEnMarcha([de("espera_pago"), de("imposible"), de("aplicado"), de("lista")])]).toEqual(["espera_pago", "lista"]);
+  });
+
   it("uno aplicado no cuenta como abierto: la persona puede programar otro", () => {
     const pases = [pase({ estado: "aplicado" })];
     expect(paseDe(pases, "persona-1")).toBeNull();
