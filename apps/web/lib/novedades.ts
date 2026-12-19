@@ -115,6 +115,15 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-19-todos-tus-documentos-en-contrato",
+    fecha: "2026-12-19",
+    titulo: "Todos tus documentos, en «Contrato»",
+    queMejoro:
+      "Si tienes más de un documento, por ejemplo tu contrato y un adendum, en «Lo mío», «Contrato», ahora los ves todos. " +
+      "Cada uno dice si ya lo firmaste, y con «Ver» lo abres para leerlo o firmarlo.",
+    audiencia: "todos",
+  },
+  {
     id: "2026-12-19-el-contrato-de-trabajo-mas-claro",
     fecha: "2026-12-19",
     titulo: "El contrato de trabajo se lee más claro",

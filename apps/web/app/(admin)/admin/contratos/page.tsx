@@ -1876,8 +1876,9 @@ export default function ContratosPage() {
   // temporal ante una inspección. Ni un convenio ni un indefinido usan
   // `causaObjetivaTexto` (no tienen causa objetiva — uno no es contrato de
   // trabajo, el otro no es modalidad temporal), así que esta nota de relleno
-  // no es asunto suyo.
-  if (persona && !esConvenio && !esIndefinido && causaEditada.includes("[REVISAR")) {
+  // no es asunto suyo. Un adendum tampoco: no imprime la causa ni tiene el paso
+  // donde quitarla, y hasta el 2026-12-19 esta línea no dejaba generar ninguno.
+  if (persona && !esAdendum && !esConvenio && !esIndefinido && causaEditada.includes("[REVISAR")) {
     bloqueos.push("Revisa y quita la nota «[REVISAR antes de imprimir…]» de la causa objetiva.");
   }
   // Un beneficio con monto es un monto REAL o no se imprime. Sin tarifa vigente
