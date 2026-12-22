@@ -220,3 +220,69 @@ describe("el tope de 16 horas, igual que en fn_registrar_marcaje", () => {
     expect(marcasDeLaJornadaEnCurso(ayer, hoy, muyPasado)).toEqual(hoy);
   });
 });
+
+// ============================================================================
+// LA SALIDA QUE PUSO EL ROBOT NO ES UNA SALIDA — hasta que alguien la revise
+// ============================================================================
+// El 2026-12-22 el horario cargado era el de otra semana y el auto-cierre cerró
+// a tres integrantes a mitad de turno. El terminal no distinguía esa salida de
+// una real: decía «Ya cerraste tu día. ¿Volviste a entrar?», y el único botón
+// hacia adelante convertía el rato trabajado en una ausencia (3 h 41 min).
+//
+// Lo que se fija: la del robot SIN revisar no cierra el día de HOY; una real, o
+// una del robot que DO ya confirmó, lo cierran como siempre.
+// ============================================================================
+describe("una salida del auto-cierre sin revisar no cierra el día de hoy", () => {
+  const ANA = "ana";
+  const HOY = "2026-12-22";
+  const AHORA = ms("2026-12-22T22:50:00Z"); // 17:50 de Lima
+  type Fila = Parameters<typeof jornadaEnCursoPorPersona>[0][number];
+  const fila = (tipo: Fila["tipo"], ts: string, extra: Partial<Fila> = {}): Fila => ({
+    persona_id: ANA, tipo, timestamp_marca: ts, fecha_jornada: null,
+    origen: "terminal", estado_revision: "normal", ...extra,
+  });
+  const ROBOT = { origen: "auto_cierre", estado_revision: "pendiente_revision" } as const;
+  const accionDe = (filas: Fila[], ahora = AHORA) =>
+    determinarSiguienteAccion(jornadaEnCursoPorPersona(filas, HOY, dia, ahora).get(ANA) ?? []);
+
+  it("le ofrece las salidas de siempre, no «ya cerraste tu día»", () => {
+    const accion = accionDe([
+      fila("entrada", "2026-12-22T14:00:00Z"),
+      fila("salida_final", "2026-12-22T19:09:00Z", ROBOT),
+    ]);
+    expect(accion.modo).toBe("elegir_salida");
+  });
+
+  it("si el robot cerró durante su refrigerio, le ofrece volver de ese refrigerio", () => {
+    expect(accionDe([
+      fila("entrada", "2026-12-22T14:00:00Z"),
+      fila("salida_almuerzo", "2026-12-22T18:30:00Z"),
+      fila("salida_final", "2026-12-22T19:09:00Z", ROBOT),
+    ])).toEqual({ modo: "unico", tipo: "retorno_almuerzo", motivoRequerido: false });
+  });
+
+  it("si DO ya la revisó, el día está cerrado: manda la persona que la confirmó", () => {
+    expect(accionDe([
+      fila("entrada", "2026-12-22T14:00:00Z"),
+      fila("salida_final", "2026-12-22T19:09:00Z", { origen: "auto_cierre", estado_revision: "revisada" }),
+    ]).modo).toBe("cerrado");
+  });
+
+  it("una salida REAL cierra el día, aunque esté pendiente de revisión", () => {
+    // Las marcas reales también llevan `pendiente_revision` cuando el día no
+    // cuadra (0068). Mirar solo ese estado reabriría días bien cerrados.
+    expect(accionDe([
+      fila("entrada", "2026-12-22T14:00:00Z"),
+      fila("salida_final", "2026-12-22T22:00:00Z", { estado_revision: "pendiente_revision" }),
+    ]).modo).toBe("cerrado");
+  });
+
+  it("la de AYER sigue como antes: quien olvidó marcar anoche hoy entra, no sale", () => {
+    // 07:00 de Lima, 15 h después de su entrada de ayer: dentro del tope de 16 h.
+    // Si se ignorara también la de ayer, al llegar se le ofrecerían SALIDAS.
+    expect(accionDe([
+      fila("entrada", "2026-12-21T21:00:00Z"),
+      fila("salida_final", "2026-12-21T23:59:00Z", ROBOT),
+    ], ms("2026-12-22T12:00:00Z"))).toEqual({ modo: "unico", tipo: "entrada" });
+  });
+});
