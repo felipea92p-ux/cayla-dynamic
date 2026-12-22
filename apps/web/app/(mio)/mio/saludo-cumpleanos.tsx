@@ -4,7 +4,7 @@ import { prefiereQuieto } from "@/lib/vidrio-movimiento";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Cake } from "lucide-react";
-import { puedePedirBono, type MiBono } from "@/lib/mi-bono";
+import { plazoParaPedirBono, puedePedirBono, type MiBono } from "@/lib/mi-bono";
 import { formatSoles } from "@/lib/rangos";
 import { SALUDOS_CUMPLEANOS, SALUDO_CADA_MS, saludoInicial } from "@/lib/saludos-cumpleanos";
 import { Rotulo } from "@/components/ui/rotulo";
@@ -33,6 +33,8 @@ export function SaludoCumpleanos({ nombre, bono, hoy }: { nombre: string; bono: 
   }, [quieto]);
 
   const pedir = puedePedirBono(bono);
+  // El plazo lo dice la base (`plazo_hasta`, 0630); sin él no se promete fecha.
+  const plazo = plazoParaPedirBono(bono);
 
   return (
     <section
@@ -77,7 +79,7 @@ export function SaludoCumpleanos({ nombre, bono, hoy }: { nombre: string; bono: 
           </div>
           {pedir && (
             <p className="mt-2 text-xs text-taupe">
-              Lo firmas con tu firma digital. Tienes todo el mes.
+              Lo firmas con tu firma digital.{plazo && ` ${plazo}`}
             </p>
           )}
         </div>
