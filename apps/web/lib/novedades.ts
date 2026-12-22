@@ -115,6 +115,16 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-21-el-saludo-de-cumpleanos-dice-hasta-cuando",
+    fecha: "2026-12-21",
+    titulo: "El saludo de cumpleaños dice hasta qué día firmar",
+    queMejoro:
+      "En tu mes de cumpleaños, el saludo de Info dice ahora, debajo del botón, hasta qué día puedes firmar tu bono. " +
+      "Antes decía «Tienes todo el mes», y no era cierto: el plazo cierra antes de fin de mes.\n\n" +
+      "Es la misma fecha que ves en tu Resumen y en «Tu bono de cumpleaños». Cómo se calcula está en la Política salarial.",
+    audiencia: "todos",
+  },
+  {
     id: "2026-12-19-todos-tus-documentos-en-contrato",
     fecha: "2026-12-19",
     titulo: "Todos tus documentos, en «Contrato»",

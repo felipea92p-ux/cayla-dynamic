@@ -87,6 +87,17 @@ function diaDelMes(iso: string): string {
 }
 
 /**
+ * «Tienes hasta el 29 de diciembre.», o nada si la base no manda el plazo. La
+ * única forma de decirle a alguien hasta cuándo puede pedirlo: la usan la
+ * invitación de abajo y el saludo de cumpleaños de Info. El saludo era la
+ * cuarta copia que la 0630 no vio: siguió diciendo «Tienes todo el mes» del
+ * 2026-12-07 al 2026-12-21, con el plazo ya en dos días antes del cierre.
+ */
+export function plazoParaPedirBono(b: MiBono): string {
+  return b.plazo_hasta ? `Tienes hasta el ${diaDelMes(b.plazo_hasta)}.` : "";
+}
+
+/**
  * La frase que la invita a pedirlo. Una sola, para Info, su tarjeta y la
  * Bandeja: hasta la 0630 eran tres copias del mismo texto, y la que se olvide
  * al cambiar la regla es la que le promete a alguien un plazo que ya no existe
@@ -96,8 +107,8 @@ export function invitacionAPedirBono(b: MiBono): string {
   if (b.estado === "vencido") {
     return "Ya pasó tu cumpleaños y todavía no lo pides: aún estás a tiempo.";
   }
-  const plazo = b.plazo_hasta ? ` Tienes hasta el ${diaDelMes(b.plazo_hasta)}.` : "";
-  return `Es el mes de tu cumpleaños. Pídelo firmando tu constancia.${plazo}`;
+  const plazo = plazoParaPedirBono(b);
+  return `Es el mes de tu cumpleaños. Pídelo firmando tu constancia.${plazo ? ` ${plazo}` : ""}`;
 }
 
 /**
