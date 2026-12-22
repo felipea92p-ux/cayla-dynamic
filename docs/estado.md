@@ -6,6 +6,29 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
+## 2026-12-22 — El auto-cierre ya no le quita horas a quien siguió trabajando · migración **0644 SIN PEGAR** · prueba 528 · rama `claude/suspicious-gould-cf712c` · **solo commits locales: Felipe lo mira antes de subir**
+
+**De dónde sale.** El 2026-12-22 el auto-cierre cerró a mitad de turno a tres integrantes de Tienda TRU (tenían cargado el horario de otra
+semana). El terminal trataba esa salida supuesta como real y preguntaba «¿Volviste a entrar?»; a quien dijo que sí le contó 3 h 41 min de
+ausencia. Lo de ese día se corrige aparte, en Correcciones: esto es solo el código.
+
+**Qué se construyó.**
+- **Terminal** — `lib/terminal/estado-dia.ts` pide también `origen` y `estado_revision`, y `jornada-en-curso.ts` no cuenta como cierre una
+  salida del robot de HOY sin revisar: se ofrecen las salidas de siempre. Una real o una ya revisada siguen mostrando «¿Volviste a entrar?».
+- **0644** — `fn_registrar_marcaje` retira la salida del robot también cuando lo que se marca ese día es una salida temporal o un regreso
+  (antes la salida a refrigerio entraba, el regreso se rechazaba y la hora no se descontaba); `fn_reabrir_dia` reabre sin inventar
+  `salida_otro` + `retorno_otro` si la salida era del robot sin revisar. Al pegarla comprueba el md5 de las dos y PARA si no coinciden.
+- **Historial de correcciones** — cuando la retiró un refrigerio ya no dice «Salida final repuesta».
+
+**Orden: la 0644 se pega ANTES de fusionar.**
+
+**Queda igual, a propósito.** El auto-cierre vuelve a cerrar el día en su siguiente pasada (cada 15 min) y deja otra alerta; cada marca real lo
+vuelve a retirar. Pasada la medianoche, si el robot ya cerró la jornada de AYER, el terminal ofrece «Entrada» aunque la base aceptaría la
+salida real: resolverlo exige decidir cómo distinguir a quien cierra tarde de quien llega temprano. Y quien se fue sin marcar y vuelve el
+mismo día ya no ve «¿Volviste a entrar?»: ese rato afuera hay que corregirlo en Correcciones.
+
+---
+
 ## 2026-12-18 — Jornada pactada: 37 h por S/ 1,300, y la planilla descuenta solo lo no trabajado · migraciones **0641 y 0642 SIN PEGAR** · pruebas 525 y 526 · rama `claude/gallant-edison-5b1570` · **solo commits locales: Felipe lo mira antes de subir**
 
 **De dónde sale.** Tres integrantes de Tienda TRU pasan en 2027 a una jornada menor. Felipe decidió (2026-12-18): **37 horas por semana
