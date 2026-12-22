@@ -497,7 +497,8 @@ with repo(numero, nombre, nunca) as (values
     (640, 'la_disciplina_se_mide_desde_el_pase_a_planilla', false),
     (641, 'la_jornada_pactada_con_su_fecha', false),
     (642, 'la_planilla_paga_la_jornada_pactada', false),
-    (643, 'la_gratificacion_y_la_cts_leen_la_jornada_pactada', false)
+    (643, 'la_gratificacion_y_la_cts_leen_la_jornada_pactada', false),
+    (644, 'quien_siguio_trabajando_tras_el_autocierre_no_pierde_horas', false)
 ),
 diff as (
   -- `falta` NO incluye las que nunca se van a aplicar: esas se explican aparte
