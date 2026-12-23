@@ -32,6 +32,28 @@ export interface EstadisticasTerminal extends EstadisticasSugerencia, HorarioDeH
  * abrir el terminal, y con la red colgada, tres topes de 8 s seguidos antes de
  * rendirse. Cada una conserva su propio `try`: que falle una no tumba a las otras.
  *
+ * DE LOS HORARIOS, SOLO LOS VIGENTES HOY (2026-12-22). Se traía la tabla entera
+ * —cada tramo de horario que alguien tuvo alguna vez, y crece con cada cambio—
+ * para quedarse con uno por persona: el que cubre hoy (`horarioVigente`). Y esa
+ * tabla se lee con una política que llama una función POR FILA, así que cada
+ * tramo viejo costaba. Ahora la consulta pide solo los que cubren hoy, con el
+ * mismo filtro que ya usan el Dashboard y la Hoja de sede.
+ *
+ * El mapa que sale es el mismo para quien lo usa, y hay que saber por qué: antes
+ * entraba al mapa toda persona con ALGÚN tramo, vigente o no. Quien solo tiene
+ * tramos de otra fecha —venció el suyo sin sucesor, o empieza la semana que
+ * viene— entraba sin horario, y lo único que podía decir de ella era su turno de
+ * hoy. Para no perder ese caso (pasó en TRU: dos semanas en que el turno era la
+ * única referencia), a quien tiene turno hoy y no apareció por ningún otro lado
+ * se le pregunta aparte si tiene algún tramo: `conTramoDeOtraFecha`. Es una
+ * consulta más solo cuando ese caso existe. Quien no tiene turno hoy ni horario
+ * vigente ni patrón de refrigerio ya no entra: su entrada era toda nula, que
+ * para las casillas y las sugerencias es lo mismo que no estar.
+ *
+ * Lo único que cambia y no se ve: si en una sede NADIE tiene horario vigente ni
+ * patrón de refrigerio, el mapa sale vacío y el terminal vuelve a pedirlo en su
+ * siguiente refresco, como ya hacía con una sede sin ningún horario cargado.
+ *
  * LÍMITE CONOCIDO: usa `hoyLima()` para resolver el horario esperado, no la
  * fecha de la jornada en curso de cada persona. Para quien sigue dentro de
  * la jornada de AYER (turno que cruza medianoche, ver `jornada-en-curso.ts`)
@@ -50,11 +72,16 @@ export async function cargarEstadisticasSugerenciaPorPersona(): Promise<Map<stri
 
   const [mediasPorPersona, horariosPorPersona, turnosPorPersona] = await Promise.all([
     traerMediasDeRefrigerio(supabase),
-    traerHorarios(supabase),
+    traerHorariosVigentes(supabase, hoy),
     traerTurnosDeHoy(supabase, hoy),
   ]);
 
-  const personaIds = new Set([...mediasPorPersona.keys(), ...horariosPorPersona.keys()]);
+  // Quien tiene turno hoy y no salió ni por horario vigente ni por refrigerio: ¿tiene algún tramo, de otra fecha?
+  // Solo entonces entraba antes al mapa (ver el encabezado). Casi siempre esta lista está vacía y no se pregunta nada.
+  const porConfirmar = [...turnosPorPersona.keys()].filter((id) => !horariosPorPersona.has(id) && !mediasPorPersona.has(id));
+  const conTramoDeOtraFecha = await quienesTienenAlgunTramo(supabase, porConfirmar);
+
+  const personaIds = new Set([...mediasPorPersona.keys(), ...horariosPorPersona.keys(), ...conTramoDeOtraFecha]);
   for (const personaId of personaIds) {
     const tramos = horariosPorPersona.get(personaId) ?? [];
     const horario = horarioVigente(tramos, hoy);
@@ -105,8 +132,11 @@ async function traerMediasDeRefrigerio(supabase: ClienteTerminal): Promise<Map<s
   return mediasPorPersona;
 }
 
-/** Los tramos de horario de cada persona. Nunca lanza. */
-async function traerHorarios(supabase: ClienteTerminal): Promise<Map<string, HorarioTramo[]>> {
+/**
+ * Los tramos de horario que cubren HOY, por persona: los únicos que `horarioVigente(tramos, hoy)` puede elegir.
+ * El filtro es el mismo de esa función —empezó hoy o antes, y no terminó antes de hoy—. Nunca lanza.
+ */
+async function traerHorariosVigentes(supabase: ClienteTerminal, hoy: string): Promise<Map<string, HorarioTramo[]>> {
   const horariosPorPersona = new Map<string, HorarioTramo[]>();
   try {
     const res = await supabase
@@ -114,6 +144,8 @@ async function traerHorarios(supabase: ClienteTerminal): Promise<Map<string, Hor
       .select(
         "persona_id, vigente_desde, vigente_hasta, hora_entrada, hora_salida, dias_laborables, horario_por_dia, almuerzo_min_minutos",
       )
+      .lte("vigente_desde", hoy)
+      .or(`vigente_hasta.is.null,vigente_hasta.gte.${hoy}`)
       .abortSignal(topeDeRed());
     const filas = (res.data ?? []) as HorarioTramo[];
     for (const t of filas) {
@@ -125,6 +157,27 @@ async function traerHorarios(supabase: ClienteTerminal): Promise<Map<string, Hor
     // Sin horario asignado: cada persona cae sola al respaldo de salida final.
   }
   return horariosPorPersona;
+}
+
+/**
+ * De esas personas, cuáles tienen algún tramo de horario, sea de la fecha que sea. Sin nadie por quien preguntar no
+ * va a la red. Nunca lanza: si no contesta, nadie se confirma y esas personas quedan sin sugerencia por horario,
+ * que es a donde ya caía todo cuando fallaba la consulta de horarios.
+ */
+async function quienesTienenAlgunTramo(supabase: ClienteTerminal, personaIds: string[]): Promise<Set<string>> {
+  const conTramo = new Set<string>();
+  if (personaIds.length === 0) return conTramo;
+  try {
+    const res = await supabase
+      .from("horarios_asignados")
+      .select("persona_id")
+      .in("persona_id", personaIds)
+      .abortSignal(topeDeRed());
+    for (const f of (res.data ?? []) as { persona_id: string }[]) conTramo.add(f.persona_id);
+  } catch {
+    // Sin respuesta: nadie se confirma.
+  }
+  return conTramo;
 }
 
 /** El turno puntual de hoy de cada persona, si lo tiene. Nunca lanza. */
