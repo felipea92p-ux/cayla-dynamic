@@ -1,4 +1,8 @@
-import { TOPE_JORNADA_CRUZA_MEDIANOCHE_HORAS, type MarcajeDelDia } from "@cayla-dynamic/shared";
+import {
+  TOPE_JORNADA_CRUZA_MEDIANOCHE_HORAS,
+  type MarcajeDelDia,
+  type OrigenMarca,
+} from "@cayla-dynamic/shared";
 
 const TOPE_MS = TOPE_JORNADA_CRUZA_MEDIANOCHE_HORAS * 60 * 60 * 1000;
 
@@ -78,6 +82,22 @@ export function marcasDeLaJornadaEnCurso(
 }
 
 /**
+ * ¿Esta salida la SUPUSO el auto-cierre y nadie la ha revisado?
+ *
+ * Misma condición que usa la base para dejar que una marca real la reemplace
+ * (0320, 0605 y 0644): `origen = 'auto_cierre'` y no `revisada`. Los dos campos
+ * hacen falta: una marca real también puede estar `pendiente_revision` (0068), y
+ * una del robot ya `revisada` la confirmó una persona, así que manda.
+ */
+export function esSalidaSupuestaPorElRobot(m: {
+  tipo: MarcajeDelDia["tipo"];
+  origen?: OrigenMarca | null;
+  estado_revision?: string | null;
+}): boolean {
+  return m.tipo === "salida_final" && m.origen === "auto_cierre" && m.estado_revision !== "revisada";
+}
+
+/**
  * A QUÉ JORNADA PERTENECE CADA MARCA, y de ahí cuál es la que está en curso.
  *
  * Es la mitad de terminal del defecto que la 0317 arregla en la base. Quien
@@ -98,6 +118,18 @@ export function marcasDeLaJornadaEnCurso(
  *
  * Se saca aquí, a una función pura, porque antes vivía dentro de
  * `cargarMarcajesHoyPorPersona`, que hace red — y por eso no la probaba nadie.
+ *
+ * Y LA SALIDA DE HOY QUE PUSO EL ROBOT NO CUENTA mientras nadie la revise
+ * (`esSalidaSupuestaPorElRobot`). El 2026-12-22, con el horario de otra semana
+ * cargado, el auto-cierre cerró a tres integrantes a mitad de turno; el terminal
+ * les decía «Ya cerraste tu día» y el único botón hacia adelante convertía lo
+ * trabajado en una ausencia. Quien está de pie frente al terminal es mejor
+ * evidencia que una hora programada: se le ofrece lo de siempre, y la base retira
+ * la del robot al recibir su marca real (0644).
+ *
+ * SOLO LA DE HOY. La de AYER sigue cerrando aquel día: quien anoche olvidó
+ * marcar y hoy llega dentro de las 16 h del tope tiene que ver «Entrada», no un
+ * menú de salidas.
  */
 export function jornadaEnCursoPorPersona(
   filas: {
@@ -105,6 +137,8 @@ export function jornadaEnCursoPorPersona(
     tipo: MarcajeDelDia["tipo"];
     timestamp_marca: string;
     fecha_jornada?: string | null;
+    origen?: OrigenMarca | null;
+    estado_revision?: string | null;
   }[],
   hoy: string,
   diaDelTimestamp: (ts: string) => string,
@@ -115,6 +149,7 @@ export function jornadaEnCursoPorPersona(
 
   for (const m of filas) {
     const dia = m.fecha_jornada ?? diaDelTimestamp(m.timestamp_marca);
+    if (dia === hoy && esSalidaSupuestaPorElRobot(m)) continue;
     const destino = dia === hoy ? hoyMap : ayer;
     const lista = destino.get(m.persona_id) ?? [];
     lista.push({ tipo: m.tipo, timestamp: m.timestamp_marca });

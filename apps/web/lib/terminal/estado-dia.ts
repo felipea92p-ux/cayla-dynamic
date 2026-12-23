@@ -5,6 +5,7 @@ import {
   hoyLima,
   rangoDelDiaLima,
   type MarcajeDelDia,
+  type OrigenMarca,
   type SiguienteAccion,
 } from "@cayla-dynamic/shared";
 import { obtenerPendientes } from "./offline-db";
@@ -67,6 +68,26 @@ export interface EstadoDelDia {
   confiable: boolean;
 }
 
+type FilaMarcaje = {
+  persona_id: string;
+  tipo: MarcajeDelDia["tipo"];
+  timestamp_marca: string;
+  // ⇩ SIN ESTA COLUMNA EL TERMINAL BORRA HORAS. Quien cierra tienda a las
+  // 00:30 tiene su salida guardada con la `fecha_jornada` del día anterior;
+  // repartiendo por el calendario del `timestamp_marca`, esa salida caía en
+  // el cubo de HOY y el terminal le decía «ya cerraste tu día» a quien
+  // acababa de llegar. Ver `jornadaEnCursoPorPersona`.
+  fecha_jornada: string | null;
+  // ⇩ Y SIN ESTAS DOS TAMBIÉN: una salida que puso el auto-cierre se leía igual
+  // que una real, y a quien seguía trabajando se le decía «ya cerraste tu día»
+  // (2026-12-22). Ver `esSalidaSupuestaPorElRobot`.
+  origen: OrigenMarca;
+  estado_revision: string;
+};
+
+/** Lo que se le pide a la base para saber en qué va el día. Una sola lista para las dos consultas. */
+const COLUMNAS_DEL_DIA = "persona_id, tipo, timestamp_marca, fecha_jornada, origen, estado_revision";
+
 export async function cargarMarcajesHoyPorPersona(): Promise<EstadoDelDia> {
   const mapa = new Map<string, MarcajeDelDia[]>();
   let confiable = false;
@@ -91,22 +112,11 @@ export async function cargarMarcajesHoyPorPersona(): Promise<EstadoDelDia> {
     // refresco, y sin tope una red colgada dejaba a `cargarTodo()` esperando para
     // siempre. Aquí el respaldo es no traer nada del servidor y quedarse con lo
     // local, que es exactamente lo que hace el bloque de abajo.
-    type FilaMarcaje = {
-      persona_id: string;
-      tipo: MarcajeDelDia["tipo"];
-      timestamp_marca: string;
-      // ⇩ SIN ESTA COLUMNA EL TERMINAL BORRA HORAS. Quien cierra tienda a las
-      // 00:30 tiene su salida guardada con la `fecha_jornada` del día anterior;
-      // repartiendo por el calendario del `timestamp_marca`, esa salida caía en
-      // el cubo de HOY y el terminal le decía «ya cerraste tu día» a quien
-      // acababa de llegar. Ver `jornadaEnCursoPorPersona`.
-      fecha_jornada: string | null;
-    };
     let data: FilaMarcaje[] | null = null;
     try {
       const res = await supabase
         .from("marcajes")
-        .select("persona_id, tipo, timestamp_marca, fecha_jornada")
+        .select(COLUMNAS_DEL_DIA)
         .abortSignal(topeDeRed())
         // Las anuladas (mig. 0081) no existen para el estado del día. Sin este
         // filtro, anular la entrada de alguien dejaba al terminal creyéndolo
@@ -184,19 +194,19 @@ export async function confirmarEstadoPuntual(personaId: string): Promise<Marcaje
   const inicioAyer = new Date(new Date(inicioDia).getTime() - 24 * 60 * 60 * 1000).toISOString();
   const hoyStr = fechaLimaHoy();
 
-  let filas: { persona_id: string; tipo: MarcajeDelDia["tipo"]; timestamp_marca: string; fecha_jornada: string | null }[] = [];
+  let filas: FilaMarcaje[] = [];
   try {
     const supabase = createTerminalSupabaseClient();
     const res = await supabase
       .from("marcajes")
-      .select("persona_id, tipo, timestamp_marca, fecha_jornada")
+      .select(COLUMNAS_DEL_DIA)
       .eq("persona_id", personaId)
       .is("anulada_at", null)
       .gte("timestamp_marca", inicioAyer)
       .lte("timestamp_marca", finDia)
       .abortSignal(topeDeRed(3));
     if (res.error) return null;
-    filas = (res.data ?? []) satisfies typeof filas;
+    filas = (res.data ?? []) satisfies FilaMarcaje[];
   } catch {
     return null;
   }

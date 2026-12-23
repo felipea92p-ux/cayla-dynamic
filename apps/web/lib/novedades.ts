@@ -115,6 +115,16 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-22-el-terminal-te-deja-seguir-marcando",
+    fecha: "2026-12-22",
+    titulo: "Si el sistema cerró tu día antes de tiempo, puedes seguir marcando",
+    queMejoro:
+      "A veces el sistema cierra solo un día porque tu horario cargado terminaba antes. Si seguías trabajando, el terminal te preguntaba " +
+      "«¿Volviste a entrar?», como si te hubieras ido.\n\n" +
+      "Ahora, ese mismo día, te muestra las opciones de siempre: marcas tu refrigerio, otra salida o tu salida final, y tu marca reemplaza a la del sistema.",
+    audiencia: "todos",
+  },
+  {
     id: "2026-12-21-el-saludo-de-cumpleanos-dice-hasta-cuando",
     fecha: "2026-12-21",
     titulo: "El saludo de cumpleaños dice hasta qué día firmar",
