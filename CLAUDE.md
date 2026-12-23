@@ -630,6 +630,29 @@ El 2026-08-05 esto casi mete a producción una migración copiada de la 0017
 creyéndola la última —era la 0081, 64 migraciones después— que habría revertido
 en silencio toda la lógica de marcas anuladas. Lo cazaron dos pruebas por azar.
 
+## Antes de escribir una política
+
+**Una política pregunta quién es la cuenta con `(select fn())`, nunca con `fn()` a secas.**
+
+```sql
+-- Así no: Postgres llama a la función por cada fila que mira.
+using (persona_id = fn_persona_actual_id())
+-- Así sí: la evalúa una vez por consulta y reutiliza el valor.
+using (persona_id = (select fn_persona_actual_id()))
+```
+
+Vale para `fn_persona_actual_id`, `fn_rol_actual`, `fn_sede_actual_persona`, `fn_sede_actual_terminal`, `fn_es_admin_o_lider` y
+`auth.uid`. Medido en producción el 2026-12-22: contar `jornadas` como integrante tardaba 528 ms y leía 43.229 bloques; con la política
+envuelta, 5,6 ms y 750 bloques, y las mismas filas. La 0645 envolvió las 172 que lo hacían (ADR 0009).
+
+Si la política necesita preguntar algo **de cada fila** («¿esta persona marca en mi sede?»), no llames a una función por fila: haz
+una que devuelva la lista y compara contra ella, como `persona_id = any((select fn_roster_terminal_actual())::uuid[])`. El `::uuid[]`
+hace falta: sin él Postgres lee «igual a alguna fila de la subconsulta».
+
+No depende de acordarse: la prueba `529` pone el CI en rojo si una política de `public` vuelve a preguntar la identidad fila por fila,
+y dice cuál. La `530` hace lo mismo con una tabla que lleve dos índices idénticos y con una función `security definer` sin
+`set search_path`.
+
 ## Convención de migraciones
 
 - Un archivo por cambio, numerado correlativo: `00NN_descripcion_en_espanol.sql`.
