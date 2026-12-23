@@ -27,6 +27,11 @@ export interface EstadisticasTerminal extends EstadisticasSugerencia, HorarioDeH
  * caso, esta función devuelve un mapa vacío y `sugerirSalidaPrincipal` cae
  * sola a la regla fija de siempre. Nadie se queda sin poder marcar por esto.
  *
+ * LAS TRES CONSULTAS SALEN A LA VEZ (2026-12-22). Iban una detrás de otra y
+ * ninguna usa la respuesta de las demás: eran tres idas y vueltas en fila al
+ * abrir el terminal, y con la red colgada, tres topes de 8 s seguidos antes de
+ * rendirse. Cada una conserva su propio `try`: que falle una no tumba a las otras.
+ *
  * LÍMITE CONOCIDO: usa `hoyLima()` para resolver el horario esperado, no la
  * fecha de la jornada en curso de cada persona. Para quien sigue dentro de
  * la jornada de AYER (turno que cruza medianoche, ver `jornada-en-curso.ts`)
@@ -43,6 +48,37 @@ export async function cargarEstadisticasSugerenciaPorPersona(): Promise<Map<stri
   const supabase = createTerminalSupabaseClient();
   const hoy = hoyLima();
 
+  const [mediasPorPersona, horariosPorPersona, turnosPorPersona] = await Promise.all([
+    traerMediasDeRefrigerio(supabase),
+    traerHorarios(supabase),
+    traerTurnosDeHoy(supabase, hoy),
+  ]);
+
+  const personaIds = new Set([...mediasPorPersona.keys(), ...horariosPorPersona.keys()]);
+  for (const personaId of personaIds) {
+    const tramos = horariosPorPersona.get(personaId) ?? [];
+    const horario = horarioVigente(tramos, hoy);
+    const turno = turnosPorPersona.get(personaId) ?? null;
+    const esperado = esperadoDelDia(hoy, turno, horario);
+    const horaSalidaEsperada = esperado.trabaja && esperado.salida ? horaDecimalDeHHMM(esperado.salida) : null;
+
+    mapa.set(personaId, {
+      horaMediaRefrigerio: mediasPorPersona.get(personaId) ?? null,
+      horaSalidaEsperada,
+      entradaEsperada: esperado.trabaja ? esperado.entrada : null,
+      // «Sin horario» NO es «de descanso»: solo se afirma lo segundo cuando el
+      // horario o el turno de hoy lo dicen (`origen` distinto de sin_horario).
+      libreHoy: !esperado.trabaja && esperado.origen !== "sin_horario",
+    });
+  }
+
+  return mapa;
+}
+
+type ClienteTerminal = ReturnType<typeof createTerminalSupabaseClient>;
+
+/** A qué hora suele salir a refrigerio cada persona, de sus últimos 30 días. Nunca lanza. */
+async function traerMediasDeRefrigerio(supabase: ClienteTerminal): Promise<Map<string, number | null>> {
   const mediasPorPersona = new Map<string, number | null>();
   try {
     const desde = new Date(Date.now() - DIAS_HISTORIAL_REFRIGERIO * 24 * 60 * 60 * 1000).toISOString();
@@ -66,7 +102,11 @@ export async function cargarEstadisticasSugerenciaPorPersona(): Promise<Map<stri
   } catch {
     // Sin historial de refrigerio: cada persona cae sola a la regla fija.
   }
+  return mediasPorPersona;
+}
 
+/** Los tramos de horario de cada persona. Nunca lanza. */
+async function traerHorarios(supabase: ClienteTerminal): Promise<Map<string, HorarioTramo[]>> {
   const horariosPorPersona = new Map<string, HorarioTramo[]>();
   try {
     const res = await supabase
@@ -84,7 +124,11 @@ export async function cargarEstadisticasSugerenciaPorPersona(): Promise<Map<stri
   } catch {
     // Sin horario asignado: cada persona cae sola al respaldo de salida final.
   }
+  return horariosPorPersona;
+}
 
+/** El turno puntual de hoy de cada persona, si lo tiene. Nunca lanza. */
+async function traerTurnosDeHoy(supabase: ClienteTerminal, hoy: string): Promise<Map<string, TurnoDia>> {
   const turnosPorPersona = new Map<string, TurnoDia>();
   try {
     const res = await supabase
@@ -97,24 +141,5 @@ export async function cargarEstadisticasSugerenciaPorPersona(): Promise<Map<stri
   } catch {
     // Sin turno puntual de hoy: esperadoDelDia sigue con el horario base.
   }
-
-  const personaIds = new Set([...mediasPorPersona.keys(), ...horariosPorPersona.keys()]);
-  for (const personaId of personaIds) {
-    const tramos = horariosPorPersona.get(personaId) ?? [];
-    const horario = horarioVigente(tramos, hoy);
-    const turno = turnosPorPersona.get(personaId) ?? null;
-    const esperado = esperadoDelDia(hoy, turno, horario);
-    const horaSalidaEsperada = esperado.trabaja && esperado.salida ? horaDecimalDeHHMM(esperado.salida) : null;
-
-    mapa.set(personaId, {
-      horaMediaRefrigerio: mediasPorPersona.get(personaId) ?? null,
-      horaSalidaEsperada,
-      entradaEsperada: esperado.trabaja ? esperado.entrada : null,
-      // «Sin horario» NO es «de descanso»: solo se afirma lo segundo cuando el
-      // horario o el turno de hoy lo dicen (`origen` distinto de sin_horario).
-      libreHoy: !esperado.trabaja && esperado.origen !== "sin_horario",
-    });
-  }
-
-  return mapa;
+  return turnosPorPersona;
 }
