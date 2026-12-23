@@ -42,7 +42,7 @@ cifra de antes.
 (`fn_periodo_grupos_estado` corre otra vez el motor de planilla; `fn_grati_cts_periodo`, 2,8 s de media y 7,8 s la peor) contra un tope
 de 8 s; si la de grati/CTS se corta, su aviso desaparece sin decir nada. Juntarlas pide medirlas a la vez. «Mi contrato» y
 Documentación siguen bajando las firmas de toda su lista: dejar de hacerlo cambia lo que pasa al tocar «Ver».
-## 2026-12-22 — Las políticas preguntan «quién eres» una vez por consulta · migraciones **0645 y 0646 SIN PEGAR** · pruebas 529 y 530 · rama `claude/rendimiento-de-la-base` · **mismo PR; las dos migraciones siguen sin pegar**
+## 2026-12-22 — Las políticas preguntan «quién eres» una vez por consulta · migraciones **0645 y 0646 PEGADAS Y VERIFICADAS (2026-12-23)** · pruebas 529 y 530 · rama `claude/rendimiento-de-la-base` · **[#793](https://github.com/felipea92p-ux/cayla-dynamic/pull/793), sin fusionar**
 
 **De dónde sale.** El análisis de rendimiento de la base del 2026-12-22 (el informe vive en el repo de Retail). Una política como
 `persona_id = fn_persona_actual_id()` llama a la función por cada fila que mira: contar `jornadas` como integrante tardaba 528 ms y leía
@@ -59,8 +59,14 @@ Documentación siguen bajando las firmas de toda su lista: dejar de hacerlo camb
   una función `security definer` sin `search_path` ponen el CI en rojo y dicen cuál es.
 - **CLAUDE.md** — «Antes de escribir una política». **ADR 0009.**
 
-**Orden.** Ninguna de las dos depende de un PR. La 0645 pide los candados de las 104 tablas sin esperar; si hay mucho movimiento no
-aplica nada y lo dice. Conviene pegarla fuera de la hora de entrada o de salida de las tiendas.
+**Pegadas el 2026-12-23** a pedido de Felipe, con las tiendas abiertas: la 0645 a las 14:24 y la 0646 a las 14:40. Ninguna depende de un PR.
+- **Nadie ve ni una fila más ni una menos:** cuántas filas ve cada una de las 47 cuentas de producción en las 105 tablas, justo antes y
+  justo después: 4.935 cifras, ninguna distinta. Ese recorrido pasó de 56,8 s a 4,1 s.
+- **Ninguna regla cambió de texto:** la 0645 se pegó con un seguro de más, que desenvuelve las 200 políticas dentro de la misma transacción y
+  las compara con las de antes. Si una letra hubiera cambiado, no se aplicaba nada.
+- `select count(*) from jornadas` como integrante: de 528 ms y 43.229 bloques a 4,9 ms y 338.
+- En producción `alter policy` toma solo el candado de su tabla (comprobado antes de pegar): nada de `auth` ni de `storage`.
+- En los minutos siguientes, ningún error del servidor en los registros de la API.
 
 **Lo que se vio en producción y no se tocó.** `desembolsos_beneficios` tiene dos políticas de lectura iguales (`desembolsos_lectura` y
 `desembolsos_lectura_admin`); el repo solo tiene la segunda.

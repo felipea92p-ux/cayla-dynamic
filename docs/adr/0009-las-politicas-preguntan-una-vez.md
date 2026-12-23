@@ -1,6 +1,6 @@
 # ADR 0009 — Las políticas preguntan «quién eres» una vez por consulta
 
-**Fecha:** 2026-12-22. **Estado:** construido y probado en una copia local con todas las migraciones hasta la 0644; sin pegar ni subir.
+**Fecha:** 2026-12-22. **Estado:** la 0645 y la 0646 están en producción desde el 2026-12-23.
 **Decide:** Felipe pidió corregir todo lo que encontró el análisis de rendimiento de la base (el informe vive en el repo de Retail:
 `docs/investigacion/2026-12-22-rendimiento-de-la-base-retail-y-dynamic.md`, hallazgo H1).
 
@@ -77,4 +77,12 @@ En una copia local con las 613 migraciones del repo (hasta la 0644) y los datos 
   `marcajes` (ya envueltas en octubre) y una política de más, `desembolsos_lectura` en `desembolsos_beneficios`, igual a
   `desembolsos_lectura_admin` y que el repo no tiene. La 0645 envuelve las dos.
 
-Lo que NO se verificó: la pegada en producción (la hace Felipe) y cuánto tarda con tráfico real; en local tarda menos de un segundo.
+**En producción, el 2026-12-23** (la 0645 a las 14:24 y la 0646 a las 14:40, con las tiendas abiertas):
+
+- Cuántas filas ve cada una de las 47 cuentas (43 personas y 4 terminales) en las 105 tablas, justo antes y justo después: 4.935 cifras,
+  ninguna distinta. El recorrido entero pasó de 56,8 s a 4,1 s.
+- La pegada llevó un seguro que no está en el archivo: antes de confirmar, desenvuelve las 200 políticas y compara su texto con el de
+  antes. Con una huella equivocada a propósito, en local, no aplicó nada.
+- Contar `jornadas` como integrante: de 528 ms y 43.229 bloques a 4,9 ms y 338.
+- `alter policy` toma solo el candado de su tabla también en producción (probado antes con una tabla vacía, en una transacción que se
+  deshizo). En local, desde el primer candado hasta confirmar pasó una décima de segundo.
