@@ -107,6 +107,8 @@ const FILAS: Record<string, Record<string, unknown>[]> = {
 
 function clienteQueAnota(fallan: ReadonlySet<string> = new Set()) {
   const pedido: string[] = [];
+  /** Las columnas con que se acotó cada función (`rpc(...).select(columnas)`), por nombre. */
+  const columnas = new Map<string, string>();
   const contestar = (nombre: string, filas: unknown) =>
     fallan.has(nombre) ? { data: null, error: { message: `falló ${nombre}` } } : { data: filas, error: null };
   const consulta = (tabla: string) => {
@@ -126,11 +128,15 @@ function clienteQueAnota(fallan: ReadonlySet<string> = new Set()) {
     return proxy;
   };
   const supabase = {
-    rpc: (nombre: string) => { pedido.push(nombre); return Promise.resolve(contestar(nombre, [])); },
+    rpc: (nombre: string) => {
+      pedido.push(nombre);
+      const respuesta = Promise.resolve(contestar(nombre, []));
+      return Object.assign(respuesta, { select: (cols: string) => { columnas.set(nombre, cols); return respuesta; } });
+    },
     from: (tabla: string) => { pedido.push(tabla); return consulta(tabla); },
     auth: { getUser: () => Promise.resolve({ data: { user: { id: "u1" } }, error: null }) },
   };
-  return { supabase: supabase as never, pedido };
+  return { supabase: supabase as never, pedido, columnas };
 }
 
 const unicos = (xs: readonly string[]) => [...new Set(xs)].sort();
@@ -255,6 +261,13 @@ describe("la lectura parcial", () => {
     expect(f.revisiones).toEqual([]);
     expect(f.porReintentar).toEqual([]);
     expect(FUENTES_VACIAS.porReintentar).toEqual([]); // y el objeto compartido sigue intacto
+  });
+
+  it("la cuenta de Normas pide tres columnas, no el texto entero de cada documento vigente", async () => {
+    // `fn_documentos_vigentes` devuelve también `documento`: el reglamento completo. Para un número no se baja.
+    const { supabase, columnas } = clienteQueAnota();
+    await traerFuentesYNormas(supabase, "lider_do", () => {});
+    expect(columnas.get("fn_documentos_vigentes")).toBe("requiere_acuse, poblacion, total_acuses");
   });
 
   it("Normas viaja aparte y sigue la misma regla: se pide si toca o si había fallado", async () => {

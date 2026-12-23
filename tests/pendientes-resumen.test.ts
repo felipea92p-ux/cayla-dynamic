@@ -64,7 +64,12 @@ function clienteFalso(rpcs: Record<string, unknown>): ClienteCayla {
     apply: () => cadena(),
   });
   return {
-    rpc: (nombre: string) => Promise.resolve({ data: rpcs[nombre] ?? [], error: null }),
+    // Como el cliente de verdad: lo que devuelve `rpc` se puede acotar con `.select(columnas)` antes de esperarlo
+    // (la cuenta de Normas pide solo tres columnas de `fn_documentos_vigentes`, no el texto de cada documento).
+    rpc: (nombre: string) => {
+      const respuesta = Promise.resolve({ data: rpcs[nombre] ?? [], error: null });
+      return Object.assign(respuesta, { select: () => respuesta });
+    },
     from: () => cadena(),
     auth: { getUser: () => Promise.resolve({ data: { user: null } }) },
   } as unknown as ClienteCayla;

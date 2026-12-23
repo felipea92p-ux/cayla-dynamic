@@ -262,7 +262,11 @@ function MiMovilidadContenido() {
         supabase.rpc("fn_firma_empresa"),
         // El documento completo (0429): sin admin de por medio, esta RPC
         // también devuelve solo lo suyo — mismo criterio que las de arriba.
-        supabase.rpc("fn_documentos_listar"),
+        // Solo la fila que esta pantalla muestra, que es la que busca el `find` de abajo: la ruta vigente. La
+        // función devuelve TODOS sus documentos archivados —rutas de otros años, constancias de bono, la política—
+        // y cada uno trae dentro las dos imágenes de sus firmas; bajarlos todos para usar uno no tiene sentido.
+        supabase.rpc("fn_documentos_listar").eq("tipo", "ruta").eq("vigente", true)
+          .select("tipo, vigente, ruta_declarada, firma_persona, ruta_distrito, ruta_provincia, ruta_medios_ida, ruta_medios_vuelta, ruta_costo_pasaje, ruta_gasto_diario, ruta_costo_taxi, ruta_frecuencia_taxi, firma_empresa, firmante_empresa_nombre, firmante_empresa_cargo"),
       ]);
     setCargando(false);
     if (eFila) {

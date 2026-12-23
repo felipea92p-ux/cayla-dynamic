@@ -202,7 +202,9 @@ export function PanelTendencias({ rol, sedes }: {
   const [acuses, reintentarAcuses] = useConsulta(verConstancias, "acuses", async () => {
     const [{ data: pol, error: polErr }, { data: docs, error: docsErr }] = await Promise.all([
       supabase.rpc("fn_politica_salarial_vigente"),
-      supabase.rpc("fn_documentos_vigentes"),
+      // Solo lo que mira `acusesDeLaEmpresa` (`DocumentoVigente`): sin `documento`, el texto entero de cada uno.
+      supabase.rpc("fn_documentos_vigentes")
+        .select("documento_id, tipo_nombre, titulo, version, etiqueta_version, requiere_acuse, total_acuses, poblacion"),
     ]);
     if (polErr || docsErr) throw new Error(mensajeDeError((polErr ?? docsErr)!, "traer los acuses"));
     return acusesDeLaEmpresa(pol as PoliticaConAcuses | null, docs as DocumentoVigente[] | null);

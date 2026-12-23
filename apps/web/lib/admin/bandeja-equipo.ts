@@ -43,6 +43,13 @@ interface FilaDocumentoVigenteBandeja {
   total_acuses: number | null;
 }
 
+/**
+ * Las tres columnas de `fn_documentos_vigentes` que hacen falta para contar (`FilaDocumentoVigenteBandeja`). La
+ * función devuelve también `documento`, el texto entero de cada documento vigente: no se pide, porque para un
+ * número no hace falta bajar el reglamento.
+ */
+const COLUMNAS_PARA_CONTAR_NORMAS = "requiere_acuse, poblacion, total_acuses";
+
 /** Cuántas constancias faltan, sumadas sobre todos los tipos que la piden.
  *  Una sola definición para el contador y para el resumen compacto de abajo —
  *  dos copias de «qué cuenta» es cómo el número deja de corresponder a lo que
@@ -82,7 +89,8 @@ export async function traerFuentesYNormas(
       ? { n: 0, fallo: false }
       : !tocaNormas
         ? { n: parcial.anterior.constanciasNormas, fallo: false }
-        : supabase.rpc("fn_documentos_vigentes").then(({ data, error }) => ({ n: pendientesDeNormas(data), fallo: Boolean(error) })),
+        : supabase.rpc("fn_documentos_vigentes").select(COLUMNAS_PARA_CONTAR_NORMAS)
+            .then(({ data, error }) => ({ n: pendientesDeNormas(data), fallo: Boolean(error) })),
   ]);
   return { fuentes, constanciasNormas: normas.n, normasPorReintentar: normas.fallo };
 }
@@ -135,7 +143,7 @@ export async function resumenNormasPendientes(
   rol: string | null | undefined,
 ): Promise<ResumenNormas | null> {
   if (!rolEsDo(rol)) return null;
-  const { data } = await supabase.rpc("fn_documentos_vigentes");
+  const { data } = await supabase.rpc("fn_documentos_vigentes").select(COLUMNAS_PARA_CONTAR_NORMAS);
   return resumenDeNormas(pendientesDeNormas(data), rol);
 }
 

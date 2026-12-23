@@ -115,11 +115,19 @@ export function avisoYaCerrado(personaId: string): boolean {
   return avisoCerradoPor === personaId;
 }
 
+/**
+ * Las columnas de `fn_documentos_vigentes` que el aviso mira (`DocVigente`). Esa función devuelve además
+ * `documento`: el TEXTO ENTERO de cada documento vigente —el reglamento interno completo, entre otros—. Sin esta
+ * lista ese texto viajaba al navegador de cada persona en cada pulso del menú, para contestar «¿te falta alguna
+ * constancia?». El texto se lee en Normas, que lo pide cuando se abre.
+ */
+const COLUMNAS_DEL_AVISO = "documento_id, titulo, tipo_nombre, requiere_acuse, mi_acuse_at";
+
 /** Las dos consultas, para quien no las tenga ya hechas. */
 export async function traerAcusesPendientes(supabase: ClienteCayla): Promise<AcusePendiente[]> {
   const [pol, docs] = await Promise.all([
     supabase.rpc("fn_politica_salarial_vigente"),
-    supabase.rpc("fn_documentos_vigentes"),
+    supabase.rpc("fn_documentos_vigentes").select(COLUMNAS_DEL_AVISO),
   ]);
   return acusesPendientes(
     pol.data as PoliticaVigente | null,
