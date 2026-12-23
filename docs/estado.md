@@ -6,6 +6,45 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
+## 2026-12-22 — Rendimiento, del lado de la aplicación: la Bandeja ya no se rehace con cada marcación · sin SQL · rama `claude/rendimiento-bandeja-y-pantallas` · **solo commits locales: Felipe lo mira antes de subir**
+
+**De dónde sale.** Una medición de la base en producción (solo lectura, 2026-12-22; el informe está en el repo de Retail,
+`docs/investigacion/2026-12-22-rendimiento-de-la-base-retail-y-dynamic.md`, hallazgo H11): cada marcación de asistencia de cualquier
+sede hacía que cada pestaña abierta del panel volviera a pedir la Bandeja entera. Dynamic lee desde el navegador; cada consulta cuesta
+de 143 a 170 ms de ida y vuelta, y las de la Bandeja llegan todas juntas a una base de 2 núcleos.
+
+**Qué se construyó (nada cambia lo que se ve ni lo que se puede hacer).**
+- **La Bandeja relee solo lo que depende del aviso.** `lib/admin/bandeja-temas.ts` dice de qué tema depende cada fuente; `useAlDia`
+  pasa qué temas avisaron; `lector-compartido` lleva la edad de cada fuente. Por marcación: Líder DO de 41 consultas a 15,
+  administración de 32 a 15, líder de equipo de 20 a 7. Un cambio de horarios, 4. De «personas» depende todo. Decisión y regla:
+  [ADR 0006](adr/0006-tiempo-real.md), sección del 2026-12-22.
+- **Equipo** carga en una ronda (eran cinco en fila). **El terminal**, al abrirse, en tres (eran cinco): la ficha y la lista de tiendas
+  salen juntas, y las tres consultas de las sugerencias también.
+- **El terminal** pide de `horarios_asignados` solo los tramos vigentes hoy, no la tabla entera. El mapa que arma es el mismo.
+- **«Lo mío»**: «Cómo va tu pago» se sigue calculando al entrar (se ve apenas abre), pero ya no cada vez que se vuelve al Resumen ni
+  otra vez en «Tus últimos periodos»: se comparte durante un minuto dentro de la misma visita (`lib/mi-pago-en-vivo.ts`).
+- **Una lista no baja el archivo que no muestra.** `fn_documentos_vigentes` devuelve el texto entero de cada documento vigente: el
+  aviso de constancias del menú, la cuenta de Normas, Tendencias y «Cómo funciona la disciplina» ahora piden solo sus columnas.
+  «Mi declaración de ruta» y «Mi bono de cumpleaños» piden solo el documento que muestran, no todos con sus firmas.
+
+**Verificado.** Vitest de lo tocado y de los vigías que lo miran (37 archivos, 980 pruebas), typecheck de la web y el linter sobre lo
+agregado. Tres pruebas nuevas que leen el código o las migraciones: `bandeja-temas` (deriva el mapa de las migraciones y falla si le
+falta un tema), `archivos-en-la-fila` y `terminal-arranque-en-paralelo` (compara el mapa del terminal contra el cálculo de antes en 80
+combinaciones). **No verificado:** nada de esto se abrió en un navegador ni corrió contra una base; en particular, que PostgREST acepte
+filtrar y elegir columnas sobre `fn_documentos_listar` y `fn_documentos_vigentes` (el panel ya ordena y pagina otras funciones así).
+
+**Lo que cambia y hay que saber.** Lo que todavía no avisa (solicitudes, contratos, seguros, disciplina: lotes 2 a 4 del ADR 0006) ya
+no se cuela con la marcación de cualquiera: llega al entrar, al volver a la pestaña, al resolver algo y con el respaldo de 5 min, que
+es lo que el ADR prometía. Y en «Lo mío», quien marca y vuelve al Resumen sin salir de la pantalla dentro del mismo minuto ve la
+cifra de antes.
+
+**No se tocó, y por qué.** Planilla: cinco de sus seis lecturas de apoyo no dependen de la proyección, pero tres son cálculos pesados
+(`fn_periodo_grupos_estado` corre otra vez el motor de planilla; `fn_grati_cts_periodo`, 2,8 s de media y 7,8 s la peor) contra un tope
+de 8 s; si la de grati/CTS se corta, su aviso desaparece sin decir nada. Juntarlas pide medirlas a la vez. «Mi contrato» y
+Documentación siguen bajando las firmas de toda su lista: dejar de hacerlo cambia lo que pasa al tocar «Ver».
+
+---
+
 ## 2026-12-22 — El auto-cierre ya no le quita horas a quien siguió trabajando · migración **0644 SIN PEGAR** · prueba 528 · rama `claude/suspicious-gould-cf712c` · **Felipe lo vio en local el 2026-12-22; PR abierto, sin fusionar**
 
 **De dónde sale.** El 2026-12-22 el auto-cierre cerró a mitad de turno a tres integrantes de Tienda TRU (tenían cargado el horario de otra
