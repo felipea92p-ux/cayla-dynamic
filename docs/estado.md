@@ -20,7 +20,8 @@ ausencia. Lo de ese día se corrige aparte, en Correcciones: esto es solo el có
   `salida_otro` + `retorno_otro` si la salida era del robot sin revisar. Al pegarla comprueba el md5 de las dos y PARA si no coinciden.
 - **Historial de correcciones** — cuando la retiró un refrigerio ya no dice «Salida final repuesta».
 
-**La 0644 se pegó antes de fusionar** (2026-12-22, por el conector de Supabase a pedido de Felipe): md5 de llegada igual al del archivo.
+**La 0644 se pegó 3 minutos DESPUÉS de fusionar** (fusión 19:21:55, SQL 19:25:17, por el conector de Supabase a pedido de Felipe): md5 de llegada
+igual al del archivo. En esa ventana no entró ninguna marca.
 
 **Queda igual, a propósito.** El auto-cierre vuelve a cerrar el día en su siguiente pasada (cada 15 min) y deja otra alerta; cada marca real lo
 vuelve a retirar. Pasada la medianoche, si el robot ya cerró la jornada de AYER, el terminal ofrece «Entrada» aunque la base aceptaría la
