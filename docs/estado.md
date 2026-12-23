@@ -6,6 +6,31 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
+## 2026-12-22 — Las políticas preguntan «quién eres» una vez por consulta · migraciones **0645 y 0646 SIN PEGAR** · pruebas 529 y 530 · rama `claude/rendimiento-politicas-una-vez-por-consulta` · **solo commits locales: sin subir, sin PR**
+
+**De dónde sale.** El análisis de rendimiento de la base del 2026-12-22 (el informe vive en el repo de Retail). Una política como
+`persona_id = fn_persona_actual_id()` llama a la función por cada fila que mira: contar `jornadas` como integrante tardaba 528 ms y leía
+43.229 bloques en producción; con la política escrita `(select fn_persona_actual_id())`, 5,6 ms y 750 bloques, con las mismas filas.
+
+**Qué se construyó.**
+- **0645** — envuelve en `(select …)` las preguntas de identidad de 172 políticas de 104 tablas, y pasa las 5 políticas del terminal que
+  preguntaban persona por persona a comparar contra `fn_roster_terminal_actual()`. Lee cada política viva y la envuelve (no trae copias),
+  se puede pegar dos veces y, si queda alguna sin envolver, no aplica nada. Deja versionada `fn_roster_terminal_actual`, que estaba en
+  producción desde octubre sin estar en el repo.
+- **0646** — higiene: quita tres índices que repetían al índice único de su tabla y le fija el `search_path` a `fn_set_rol`. No acelera
+  nada medible.
+- **Pruebas 529 y 530** — los vigías: una política nueva que pregunte la identidad fila por fila, una tabla con dos índices idénticos o
+  una función `security definer` sin `search_path` ponen el CI en rojo y dicen cuál es.
+- **CLAUDE.md** — «Antes de escribir una política». **ADR 0009.**
+
+**Orden.** Ninguna de las dos depende de un PR. La 0645 pide los candados de las 104 tablas sin esperar; si hay mucho movimiento no
+aplica nada y lo dice. Conviene pegarla fuera de la hora de entrada o de salida de las tiendas.
+
+**Lo que se vio en producción y no se tocó.** `desembolsos_beneficios` tiene dos políticas de lectura iguales (`desembolsos_lectura` y
+`desembolsos_lectura_admin`); el repo solo tiene la segunda.
+
+---
+
 ## 2026-12-22 — El auto-cierre ya no le quita horas a quien siguió trabajando · migración **0644 SIN PEGAR** · prueba 528 · rama `claude/suspicious-gould-cf712c` · **Felipe lo vio en local el 2026-12-22; PR abierto, sin fusionar**
 
 **De dónde sale.** El 2026-12-22 el auto-cierre cerró a mitad de turno a tres integrantes de Tienda TRU (tenían cargado el horario de otra
