@@ -62,21 +62,26 @@ describe("al volver y el respaldo", () => {
   });
 });
 
-// ── Qué pudo cambiar: los avisos de una ráfaga se juntan, y «no se sabe» se traga a todo lo demás ────────────────
+// ── Qué pudo cambiar: los avisos de una ráfaga se juntan ─────────────────────────────────────────────────────────
 describe("juntarCambios", () => {
   it("sin nada pendiente, lo que llega es lo pendiente", () => {
-    expect(juntarCambios(undefined, ["asistencia"])).toEqual(["asistencia"]);
+    expect(juntarCambios(undefined, { temas: ["asistencia"], desde: null })).toEqual({ temas: ["asistencia"], desde: null });
   });
 
   it("dos avisos del mismo tema son un tema; de temas distintos, los dos", () => {
-    expect(juntarCambios(["asistencia"], ["asistencia"])).toEqual(["asistencia"]);
-    expect(juntarCambios(["asistencia"], ["horarios"])).toEqual(["asistencia", "horarios"]);
+    const uno = { temas: ["asistencia"], desde: null } as const;
+    expect(juntarCambios(uno, uno).temas).toEqual(["asistencia"]);
+    expect(juntarCambios(uno, { temas: ["horarios"], desde: null }).temas).toEqual(["asistencia", "horarios"]);
   });
 
-  it("si hay que leer todo, ya no importa qué temas avisaron: ni antes ni después", () => {
-    expect(juntarCambios(["asistencia"], null)).toBeNull();
-    expect(juntarCambios(null, ["asistencia"])).toBeNull();
-    expect(juntarCambios(undefined, null)).toBeNull();
+  it("el «desde» de un respaldo no borra los temas que ya habían avisado, ni al revés", () => {
+    expect(juntarCambios({ temas: ["asistencia"], desde: null }, { temas: [], desde: 5_000 })).toEqual({ temas: ["asistencia"], desde: 5_000 });
+    expect(juntarCambios({ temas: [], desde: 5_000 }, { temas: ["horarios"], desde: null })).toEqual({ temas: ["horarios"], desde: 5_000 });
+  });
+
+  it("entre dos «desde» gana el más reciente, que es el que pide releer más", () => {
+    expect(juntarCambios({ temas: [], desde: 5_000 }, { temas: [], desde: 9_000 }).desde).toBe(9_000);
+    expect(juntarCambios({ temas: [], desde: 9_000 }, { temas: [], desde: 5_000 }).desde).toBe(9_000);
   });
 });
 
@@ -94,6 +99,7 @@ function ritmoDePrueba(opciones: { leePorTema?: boolean; respaldoMs?: number } =
   });
   return { ritmo, lecturas, mundo };
 }
+const temasDe = (lecturas: Cambio[]) => lecturas.map((l) => l.temas);
 
 describe("crearRitmoDeLectura", () => {
   beforeEach(() => vi.useFakeTimers());
@@ -107,7 +113,7 @@ describe("crearRitmoDeLectura", () => {
     ritmo.avisar("horarios");
     expect(lecturas).toEqual([]);
     vi.advanceTimersByTime(ESPERA_RAFAGA_MS);
-    expect(lecturas).toEqual([["asistencia", "horarios"]]);
+    expect(lecturas).toEqual([{ temas: ["asistencia", "horarios"], desde: null }]);
   });
 
   it("nunca dos lecturas en menos de un segundo; lo que llega mientras tanto no se pierde", () => {
@@ -119,7 +125,7 @@ describe("crearRitmoDeLectura", () => {
     vi.advanceTimersByTime(MINIMO_ENTRE_LECTURAS_MS - 1);
     expect(lecturas).toHaveLength(1);
     vi.advanceTimersByTime(1);
-    expect(lecturas).toEqual([["asistencia"], ["horarios"]]);
+    expect(temasDe(lecturas)).toEqual([["asistencia"], ["horarios"]]);
   });
 
   it("con la pestaña escondida no lee: lo anota y lo lee al volver", () => {
@@ -127,7 +133,7 @@ describe("crearRitmoDeLectura", () => {
     vi.advanceTimersByTime(10_000);
     ritmo.avisar("personas");
     vi.advanceTimersByTime(ESPERA_RAFAGA_MS);
-    expect(lecturas).toEqual([["personas"]]);
+    expect(temasDe(lecturas)).toEqual([["personas"]]);
 
     mundo.visible = false;
     ritmo.avisar("asistencia");
@@ -136,38 +142,7 @@ describe("crearRitmoDeLectura", () => {
     mundo.visible = true;
     ritmo.alVolver(); // 2 s después de la última lectura: no hace falta leer todo, solo lo anotado
     vi.advanceTimersByTime(ESPERA_RAFAGA_MS);
-    expect(lecturas).toEqual([["personas"], ["asistencia"]]);
-  });
-
-  it("quien lee por tema: al volver, una lectura PARCIAL reciente no cuenta, y se lee todo", () => {
-    const { ritmo, lecturas, mundo } = ritmoDePrueba({ leePorTema: true });
-    vi.advanceTimersByTime(10_000);
-    ritmo.avisar("asistencia");
-    vi.advanceTimersByTime(ESPERA_RAFAGA_MS);
-    expect(lecturas).toEqual([["asistencia"]]); // hace nada, pero solo lo de asistencia
-
-    mundo.visible = false;
-    vi.advanceTimersByTime(2_000);
-    mundo.visible = true;
-    ritmo.alVolver();
-    vi.advanceTimersByTime(ESPERA_RAFAGA_MS);
-    expect(lecturas).toEqual([["asistencia"], null]);
-  });
-
-  it("quien lee por tema: al volver enseguida de una lectura COMPLETA lee solo lo que avisó mientras tanto", () => {
-    const { ritmo, lecturas, mundo } = ritmoDePrueba({ leePorTema: true });
-    vi.advanceTimersByTime(RESPALDO_MS);
-    ritmo.revisarRespaldo();
-    vi.advanceTimersByTime(ESPERA_RAFAGA_MS);
-    expect(lecturas).toEqual([null]); // completa
-
-    mundo.visible = false;
-    ritmo.avisar("horarios");
-    vi.advanceTimersByTime(2_000);
-    mundo.visible = true;
-    ritmo.alVolver();
-    vi.advanceTimersByTime(ESPERA_RAFAGA_MS);
-    expect(lecturas).toEqual([null, ["horarios"]]);
+    expect(lecturas.at(-1)).toEqual({ temas: ["asistencia"], desde: null });
   });
 
   it("al volver a la pestaña después de un rato lee TODO, haya llegado aviso o no", () => {
@@ -175,9 +150,10 @@ describe("crearRitmoDeLectura", () => {
     mundo.visible = false;
     vi.advanceTimersByTime(MINIMO_AL_VOLVER_MS);
     mundo.visible = true;
+    const alVolver = Date.now();
     ritmo.alVolver();
     vi.advanceTimersByTime(ESPERA_RAFAGA_MS);
-    expect(lecturas).toEqual([null]);
+    expect(lecturas).toEqual([{ temas: [], desde: alVolver }]); // «lo leído antes de ahora ya no vale»
   });
 
   it("al volver enseguida de haber leído no relee nada", () => {
@@ -198,7 +174,7 @@ describe("crearRitmoDeLectura", () => {
     mundo.escribiendo = false;
     ritmo.reintentar();
     vi.advanceTimersByTime(ESPERA_RAFAGA_MS);
-    expect(lecturas).toEqual([["horarios"]]);
+    expect(temasDe(lecturas)).toEqual([["horarios"]]);
   });
 
   it("si la pantalla dice «ahora no pude», lo MISMO sigue pendiente y se reintenta al segundo", () => {
@@ -207,10 +183,10 @@ describe("crearRitmoDeLectura", () => {
     mundo.contesta = false;
     ritmo.avisar("asistencia");
     vi.advanceTimersByTime(ESPERA_RAFAGA_MS);
-    expect(lecturas).toEqual([["asistencia"]]);
+    expect(temasDe(lecturas)).toEqual([["asistencia"]]);
     mundo.contesta = undefined;
     vi.advanceTimersByTime(MINIMO_ENTRE_LECTURAS_MS);
-    expect(lecturas).toEqual([["asistencia"], ["asistencia"]]);
+    expect(temasDe(lecturas)).toEqual([["asistencia"], ["asistencia"]]);
     vi.advanceTimersByTime(60_000);
     expect(lecturas).toHaveLength(2); // ya se leyó: no insiste
   });
@@ -227,54 +203,84 @@ describe("crearRitmoDeLectura", () => {
   });
 
   // El respaldo. Quien relee todo siempre (las pantallas de antes) lo cuenta desde su última lectura, sea por lo
-  // que sea. Quien lee por tema lo cuenta desde la última COMPLETA: sin eso, mientras alguien marque cada pocos
-  // minutos, lo que no avisa (solicitudes, contratos, seguros) no se volvería a leer nunca.
+  // que sea, y este ritmo decide por ella. Quien lee por tema lleva la edad de cada parte: aquí no se decide nada,
+  // se le pasa «desde cuándo no vale lo leído» y ella relee lo que sea más viejo.
   it("quien relee todo: una lectura por aviso hace poco deja al respaldo sin nada que hacer", () => {
     const { ritmo, lecturas } = ritmoDePrueba();
     vi.advanceTimersByTime(RESPALDO_MS - 60_000);
     ritmo.avisar("asistencia");
     vi.advanceTimersByTime(60_000);
-    expect(lecturas).toEqual([["asistencia"]]);
+    expect(lecturas).toHaveLength(1);
     ritmo.revisarRespaldo(); // a los 5 min de montar, pero se leyó hace uno
     vi.advanceTimersByTime(ESPERA_RAFAGA_MS);
     expect(lecturas).toHaveLength(1);
   });
 
-  it("quien lee por tema: leer lo de «asistencia» no cuenta como haberlo leído todo, y el respaldo lee TODO", () => {
+  it("quien relee todo: sin ninguna lectura en 5 min, el respaldo lee", () => {
+    const { ritmo, lecturas } = ritmoDePrueba();
+    vi.advanceTimersByTime(RESPALDO_MS);
+    const alRevisar = Date.now();
+    ritmo.revisarRespaldo();
+    vi.advanceTimersByTime(ESPERA_RAFAGA_MS);
+    expect(lecturas).toEqual([{ temas: [], desde: alRevisar }]);
+  });
+
+  it("quien lee por tema: haber leído lo de «asistencia» hace un minuto no dice nada del resto, y el respaldo pasa el plazo", () => {
     const { ritmo, lecturas } = ritmoDePrueba({ leePorTema: true });
     vi.advanceTimersByTime(RESPALDO_MS - 60_000);
     ritmo.avisar("asistencia");
     vi.advanceTimersByTime(60_000);
-    expect(lecturas).toEqual([["asistencia"]]);
+    expect(temasDe(lecturas)).toEqual([["asistencia"]]);
+    const alRevisar = Date.now();
     ritmo.revisarRespaldo();
     vi.advanceTimersByTime(ESPERA_RAFAGA_MS);
-    expect(lecturas).toEqual([["asistencia"], null]);
+    // «Relee lo que tenga más de 5 min»: lo de asistencia tiene uno y la pantalla no lo repite; lo demás, sí.
+    expect(lecturas.at(-1)).toEqual({ temas: [], desde: alRevisar - RESPALDO_MS + 1_000 });
   });
 
-  it("quien lee por tema y contesta «completa» sí reinicia el respaldo: terminó leyendo todo", () => {
+  it("quien lee por tema: al volver pasa «lo de hace más de 5 s», por reciente que haya sido una lectura de un tema", () => {
     const { ritmo, lecturas, mundo } = ritmoDePrueba({ leePorTema: true });
-    mundo.contesta = "completa";
-    vi.advanceTimersByTime(RESPALDO_MS - 60_000);
-    ritmo.avisar("personas");
-    vi.advanceTimersByTime(60_000);
-    ritmo.revisarRespaldo();
+    vi.advanceTimersByTime(10_000);
+    ritmo.avisar("asistencia");
     vi.advanceTimersByTime(ESPERA_RAFAGA_MS);
-    expect(lecturas).toEqual([["personas"]]);
-  });
+    expect(lecturas).toHaveLength(1); // hace nada, pero solo lo de asistencia
 
-  it("el respaldo no lee con la pestaña escondida", () => {
-    const { ritmo, lecturas, mundo } = ritmoDePrueba({ leePorTema: true });
     mundo.visible = false;
-    vi.advanceTimersByTime(RESPALDO_MS);
-    ritmo.revisarRespaldo();
-    vi.advanceTimersByTime(60_000);
-    expect(lecturas).toEqual([]);
+    vi.advanceTimersByTime(2_000);
+    mundo.visible = true;
+    const alVolver = Date.now();
+    ritmo.alVolver();
+    vi.advanceTimersByTime(ESPERA_RAFAGA_MS);
+    expect(lecturas.at(-1)).toEqual({ temas: [], desde: alVolver - MINIMO_AL_VOLVER_MS });
   });
 
-  it("quien lee por tema mira el respaldo cada minuto, para que caiga a los 5 min de la última completa", () => {
+  it("quien lee por tema: lo que avisó con la pestaña escondida y la vuelta salen en una sola lectura", () => {
+    const { ritmo, lecturas, mundo } = ritmoDePrueba({ leePorTema: true });
+    vi.advanceTimersByTime(10_000);
+    mundo.visible = false;
+    ritmo.avisar("horarios");
+    vi.advanceTimersByTime(30_000);
+    mundo.visible = true;
+    const alVolver = Date.now();
+    ritmo.alVolver();
+    vi.advanceTimersByTime(ESPERA_RAFAGA_MS);
+    expect(lecturas).toEqual([{ temas: ["horarios"], desde: alVolver - MINIMO_AL_VOLVER_MS }]);
+  });
+
+  it("el respaldo no lee con la pestaña escondida, lea como lea la pantalla", () => {
+    for (const leePorTema of [false, true]) {
+      const { ritmo, lecturas, mundo } = ritmoDePrueba({ leePorTema });
+      mundo.visible = false;
+      vi.advanceTimersByTime(RESPALDO_MS);
+      ritmo.revisarRespaldo();
+      vi.advanceTimersByTime(60_000);
+      expect(lecturas).toEqual([]);
+    }
+  });
+
+  it("quien lee por tema mira el respaldo cada minuto; las pantallas de siempre, a su ritmo de siempre", () => {
     expect(cadaCuantoRevisarElRespaldo(RESPALDO_MS, true)).toBe(REVISION_DEL_RESPALDO_MS);
     expect(cadaCuantoRevisarElRespaldo(30_000, true)).toBe(30_000);
-    // Las pantallas de siempre lo miran a su ritmo de siempre: ni una lectura de más.
     expect(cadaCuantoRevisarElRespaldo(RESPALDO_MS, false)).toBe(RESPALDO_MS);
   });
 });

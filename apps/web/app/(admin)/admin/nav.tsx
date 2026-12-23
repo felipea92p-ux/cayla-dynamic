@@ -36,7 +36,7 @@ import { salirDeLaSesion } from "@/lib/sesion-cerrada";
 import { traerBandeja } from "@/lib/bandeja-mia";
 import { CUENTA_VACIA } from "@/lib/admin/bandeja-equipo";
 import {
-  HOLGURA_MISMA_ENTRADA_MS, lectorDeLaBandeja, olvidarLaBandeja, refrescarPorTemas, useLecturaBandeja,
+  HOLGURA_MISMA_ENTRADA_MS, lectorDeLaBandeja, olvidarLaBandeja, ponerAlDia, useLecturaBandeja,
 } from "@/lib/admin/bandeja-compartida";
 import { cuentaDeLaBandeja } from "@/lib/admin/bandeja-fuentes";
 import { tituloDelContadorBandeja } from "@/lib/admin/bandeja-sistema";
@@ -153,9 +153,11 @@ function MarcoConChrome({ pathname, children }: { pathname: string; children: Re
   // evento y esto solo vuelve a disparar las MISMAS consultas — no cambia qué
   // se cuenta.
   const [cambiosEnBandeja, setCambiosEnBandeja] = useState(0);
-  // Lo mismo, pero solo para el contador de Incidencias: sube cuando un aviso de la base movió las revisiones
+  // Lo mismo, pero solo para el contador de Incidencias: sube cuando hay que volver a contar las revisiones
   // pedidas sin que haga falta releer la Bandeja entera (ver `useAlDia`, más abajo).
   const [avisosDeRevisiones, setAvisosDeRevisiones] = useState(0);
+  // Cuándo salió la última cuenta de revisiones: el respaldo no la repite si un aviso la pidió hace un minuto.
+  const revisionesContadasEn = useRef(0);
   // Cuándo volver a preguntar los contadores por haber navegado o vuelto a la
   // pestaña (ver use-pulso-contadores.ts). Reemplaza al `pathname` en las
   // dependencias de abajo.
@@ -215,17 +217,20 @@ function MarcoConChrome({ pathname, children }: { pathname: string; children: Re
   //
   // Desde el 2026-12-22 un aviso ya no rehace la Bandeja entera: se vuelve a pedir solo lo que depende del tema que
   // avisó (`lib/admin/bandeja-temas.ts`). Medido en producción ese día: cada marcación de asistencia hacía que cada
-  // pestaña abierta del panel pidiera las ~41 consultas de la Bandeja; de «asistencia» dependen 15. Cuando NO se
-  // sabe qué cambió —se volvió a la pestaña, tocó el respaldo de 5 min— o el tema toca todas las fuentes
-  // («personas»), se lee todo por el camino de siempre: el MISMO pulso que la Bandeja dispara al resolver algo.
-  useAlDia(["asistencia", "horarios", "personas"], useCallback((cambio) => {
-    const partes = cambio !== null && lectorBandeja ? refrescarPorTemas(lectorBandeja, cambio) : null;
+  // pestaña abierta del panel pidiera las ~41 consultas de la Bandeja; de «asistencia» dependen 15. Al volver a la
+  // pestaña y con el respaldo se relee lo que ya esté viejo, fuente por fuente (`desde`): lo que un aviso releyó
+  // hace un minuto no se repite a los cinco. Si el tema toca todas las fuentes («personas») o el mapa no lo
+  // conoce, se lee todo por el camino de siempre: el MISMO pulso que la Bandeja dispara al resolver algo.
+  useAlDia(["asistencia", "horarios", "personas"], useCallback(({ temas, desde }) => {
+    if (!lectorBandeja) return;
+    const partes = ponerAlDia(lectorBandeja, temas, desde);
     if (partes === null) {
       setCambiosEnBandeja((n) => n + 1);
-      return "completa";
+      return;
     }
-    // El contador de Incidencias es la misma consulta que la fuente «revisiones»: se mueve cuando se mueve ella.
-    if (partes.has("revisiones")) setAvisosDeRevisiones((n) => n + 1);
+    // El contador de Incidencias es la misma consulta que la fuente «revisiones»: se vuelve a pedir cuando se
+    // vuelve a pedir ella, por el aviso o porque ya está vieja.
+    if (partes.has("revisiones") || (desde !== null && revisionesContadasEn.current < desde)) setAvisosDeRevisiones((n) => n + 1);
   }, [lectorBandeja]), { activo: veEquipo, leePorTema: true });
 
   useEffect(() => {
@@ -258,6 +263,7 @@ function MarcoConChrome({ pathname, children }: { pathname: string; children: Re
     // packages/shared — y de paso se evita el cast.
     if (!veEquipo) return;
     let vivo = true;
+    revisionesContadasEn.current = Date.now();
     void createAdminSupabaseClient()
       .rpc("fn_revisiones_pedidas", { p_solo_pendientes: true })
       .then(({ data }) => {
@@ -290,9 +296,9 @@ function MarcoConChrome({ pathname, children }: { pathname: string; children: Re
     if (!lectorBandeja) return;
     void lectorBandeja.pedir(Date.now() - HOLGURA_MISMA_ENTRADA_MS);
   }, [lectorBandeja, pulso]);
-  // Alguien resolvió algo, o pudo cambiar cualquier cosa (ver `useAlDia`, arriba): hace falta una lectura COMPLETA
-  // que salga DESPUÉS de eso. El 0 es el valor de arranque, no un cambio: esa primera lectura ya la pide el efecto
-  // de arriba.
+  // Alguien resolvió algo, o avisó un tema del que depende todo (ver `useAlDia`, arriba): hace falta una lectura
+  // COMPLETA que salga DESPUÉS de eso. El 0 es el valor de arranque, no un cambio: esa primera lectura ya la pide
+  // el efecto de arriba.
   useEffect(() => {
     if (!lectorBandeja || cambiosEnBandeja === 0) return;
     void lectorBandeja.pedir();

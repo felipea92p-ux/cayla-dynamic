@@ -9,9 +9,10 @@
 //   `ponerseAlDia` tiene que ser una lectura EN SILENCIO: sin el «Cargando…» que borra la pantalla y sin un aviso de
 //   error cada vez. Si devuelve `false` («ahora no pude», p. ej. porque hay otra carga en curso), se reintenta al
 //   segundo: un aviso nunca se da por leído si no se leyó.
-//   `ponerseAlDia` recibe QUÉ pudo cambiar (`Cambio`): los temas que avisaron desde la última lectura, o `null` si no
-//   se sabe (se volvió a la pestaña, tocó el respaldo). Casi todas las pantallas lo ignoran y releen lo suyo entero.
-//   La que tiene muchas fuentes —el menú con la Bandeja— relee solo las que dependen de esos temas (`leePorTema`).
+//   `ponerseAlDia` recibe QUÉ pudo cambiar (`Cambio`): los temas que avisaron desde la última lectura y, si se
+//   volvió a la pestaña o tocó el respaldo, desde cuándo ya no vale lo leído. Casi todas las pantallas lo ignoran y
+//   releen lo suyo entero. La que tiene muchas fuentes —el menú con la Bandeja— relee solo las que dependen de
+//   esos temas y las que ya están viejas (`leePorTema`).
 //
 // QUÉ ASUME
 //   * El aviso no trae datos (0604): dice CUÁNDO leer, nunca QUÉ. La pantalla vuelve a leer por sus funciones de
@@ -25,9 +26,11 @@
 //   * No lee con la pestaña escondida, porque nadie la mira: lo anota y lee al volver. El 2026-10-30 tres pestañas
 //     ocultas de un terminal hacían el 78 % de las lecturas de marcajes de todo el sistema.
 //   * No lee diez veces seguidas: los avisos que llegan juntos se leen una vez, y nunca más de una vez por segundo.
-//   * No da por leído TODO cuando solo se leyó una parte: con `leePorTema`, el respaldo y la vuelta a la pestaña
-//     cuentan desde la última lectura COMPLETA. Sin eso, una sede que marca cada dos minutos dejaría sin releer para
-//     siempre lo que todavía no avisa (solicitudes, contratos, seguros…), que hoy solo se pone al día con el respaldo.
+//   * No da por leído TODO cuando solo se leyó una parte. Con `leePorTema`, el respaldo y la vuelta a la pestaña ya
+//     no preguntan «¿se leyó algo hace poco?» sino que le pasan a la pantalla desde cuándo no vale lo leído, y ella
+//     relee cada parte que sea más vieja que eso. Sin esto, una sede que marca cada dos minutos dejaría sin releer
+//     para siempre lo que todavía no avisa (solicitudes, contratos, seguros…), que solo se pone al día con el
+//     respaldo. Y al revés: lo que un aviso releyó hace un minuto no se vuelve a pedir porque tocó el respaldo.
 //
 // Reemplaza a `lib/admin/turnos-al-dia.ts` (2026-11-02), que hacía lo mismo en Turnos con un aviso entre pestañas del
 // mismo navegador y una relectura cada minuto. Aquel archivo decía que si un minuto dejaba de bastar, el paso
@@ -55,25 +58,29 @@ export const MINIMO_AL_VOLVER_MS = 5_000;
 /** Un canal sin nadie que lo escuche se cierra pasado este rato: así navegar entre pantallas no lo cierra y lo reabre. */
 export const CIERRE_DIFERIDO_MS = 30_000;
 /**
- * Cada cuánto mira una pantalla que lee por tema si ya le toca el respaldo. Para ella el respaldo no es solo una red
- * de seguridad: es lo único que relee lo que no avisa, así que se mira cada minuto para que caiga a los 5 min de la
- * última lectura completa, y no entre 5 y 10 según dónde cayó el reloj.
+ * Cada cuánto mira una pantalla que lee por tema si alguna de sus partes ya necesita el respaldo. Cada parte tiene
+ * su edad —la releyó un aviso hace un minuto, o nadie desde hace cinco—, así que no hay UN momento en que toque:
+ * se mira cada minuto y se relee solo lo que ya cumplió el plazo.
  */
 export const REVISION_DEL_RESPALDO_MS = 60_000;
 
-/**
- * Qué pudo cambiar desde la última lectura.
- *   · Una lista de temas: los que avisaron, o cuyo canal acaba de quedar escuchando (ahí pudo perderse un aviso de
- *     ESE tema). Solo pudo cambiar lo que depende de ellos.
- *   · `null`: no se sabe —se volvió a la pestaña, tocó el respaldo—. Pudo cambiar cualquier cosa: se lee todo.
- */
-export type Cambio = readonly Tema[] | null;
+/** Qué pudo cambiar desde la última lectura. */
+export interface Cambio {
+  /**
+   * Los temas que avisaron, o cuyo canal acaba de quedar escuchando (ahí pudo perderse un aviso de ESE tema).
+   * Lo que depende de ellos hay que leerlo de aquí en adelante.
+   */
+  temas: readonly Tema[];
+  /**
+   * Si no es `null`, además pudo cambiar cualquier cosa —se volvió a la pestaña, tocó el respaldo— y lo que se
+   * leyó ANTES de este instante ya no vale. Quien relee todo siempre no necesita mirarlo; quien lee por partes
+   * relee solo las más viejas que esto.
+   */
+  desde: number | null;
+}
 
-/**
- * Lo que contesta `ponerseAlDia`. `false`: «ahora no pude», se reintenta. `"completa"`: «me pediste unos temas y
- * terminé leyendo todo» (solo le importa a quien lee por tema). Cualquier otra cosa: leyó lo que se le pidió.
- */
-export type ResultadoDeLeer = void | boolean | "completa";
+/** Lo que contesta `ponerseAlDia`. `false`: «ahora no pude», se reintenta. Cualquier otra cosa: leyó. */
+export type ResultadoDeLeer = void | boolean;
 
 // ─── Cuándo leer (puro, probado en tests/tiempo-real.test.ts) ────────────────────────────────────────────────────
 
@@ -106,12 +113,15 @@ export function tocaElRespaldo(ahora: number, ultimaLectura: number, respaldoMs 
 }
 
 /**
- * Junta lo que ya estaba pendiente con lo que llega. `undefined` es «nada pendiente». «No se sabe» (`null`) se traga
- * a todo lo demás: si hay que leer todo, ya no importa qué temas avisaron.
+ * Junta lo que ya estaba pendiente con lo que llega: los temas de los dos, y el «desde» más exigente (el más
+ * reciente). `undefined` es «nada pendiente».
  */
 export function juntarCambios(pendiente: Cambio | undefined, llega: Cambio): Cambio {
-  if (pendiente === null || llega === null) return null;
-  return [...new Set([...(pendiente ?? []), ...llega])];
+  if (pendiente === undefined) return { temas: [...new Set(llega.temas)], desde: llega.desde };
+  return {
+    temas: [...new Set([...pendiente.temas, ...llega.temas])],
+    desde: pendiente.desde === null ? llega.desde : llega.desde === null ? pendiente.desde : Math.max(pendiente.desde, llega.desde),
+  };
 }
 
 /** Cada cuánto se mira si toca el respaldo: ver `REVISION_DEL_RESPALDO_MS`. Quien relee todo siempre lo mira a su ritmo de antes. */
@@ -259,11 +269,11 @@ export interface OpcionesDelRitmo {
 export interface RitmoDeLectura {
   /** Llegó un aviso de ese tema, o su canal quedó escuchando: pudo cambiar lo que depende de él. */
   avisar(tema: Tema): void;
-  /** La pestaña volvió a verse: si lo último completo no fue recién, pudo perderse cualquier cosa. */
+  /** La pestaña volvió a verse: si lo último leído no fue recién, pudo perderse cualquier cosa. */
   alVolver(): void;
   /** Algo que frenaba la lectura dejó de frenarla (soltaron el campo): si había algo pendiente, se lee. */
   reintentar(): void;
-  /** Mira si toca el respaldo, y si toca lo deja pendiente entero. */
+  /** Mira si toca el respaldo, y si toca lo deja pendiente. */
   revisarRespaldo(): void;
   /** La pantalla se fue: no se lee más. */
   detener(): void;
@@ -274,19 +284,15 @@ export interface RitmoDeLectura {
  * escondida ni encima de quien escribe ni más de una vez por segundo, y reintenta lo que no se pudo leer.
  *
  * Lo pendiente no es un sí o un no: es QUÉ pudo cambiar (`Cambio`). Tres avisos de asistencia y uno de horarios en
- * un instante son una lectura con esos dos temas; si mientras tanto toca el respaldo, es una lectura de todo.
+ * un instante son una lectura con esos dos temas; si mientras tanto toca el respaldo, se le suma su «desde».
  */
 export function crearRitmoDeLectura(opciones: OpcionesDelRitmo): RitmoDeLectura {
   const { leer, visible, escribiendo, respaldoMs = RESPALDO_MS, leePorTema = false } = opciones;
   let ultimaLectura = Date.now(); // la pantalla acaba de leer por su cuenta al montarse
-  // La última vez que se leyó TODO. Quien relee todo siempre no la distingue de la anterior.
-  let ultimaCompleta = ultimaLectura;
   let pendiente: Cambio | undefined;
   let temporizador: ReturnType<typeof setTimeout> | null = null;
   let detenido = false;
 
-  // Desde cuándo pudo perderse algo que ningún aviso trae: para quien lee por tema, desde lo último COMPLETO.
-  const ultimaQueCubreTodo = () => (leePorTema ? ultimaCompleta : ultimaLectura);
   const estado = (): EstadoLectura => ({
     pendiente: pendiente !== undefined,
     visible: visible(),
@@ -305,12 +311,7 @@ export function crearRitmoDeLectura(opciones: OpcionesDelRitmo): RitmoDeLectura 
       const cambio = pendiente;
       pendiente = undefined;
       ultimaLectura = Date.now();
-      const resultado = leer(cambio);
-      if (resultado === false) {
-        marcar(cambio); // no pudo leer: sigue pendiente lo mismo y se reintenta al segundo
-        return;
-      }
-      if (cambio === null || resultado === "completa") ultimaCompleta = ultimaLectura;
+      if (leer(cambio) === false) marcar(cambio); // no pudo leer: sigue pendiente lo mismo y se reintenta al segundo
     }, en);
   };
   function marcar(cambio: Cambio) {
@@ -319,14 +320,24 @@ export function crearRitmoDeLectura(opciones: OpcionesDelRitmo): RitmoDeLectura 
   }
 
   return {
-    avisar: (tema) => marcar([tema]),
+    avisar: (tema) => marcar({ temas: [tema], desde: null }),
     alVolver() {
-      if (alVolverHayQueLeer(Date.now(), ultimaQueCubreTodo())) pendiente = null;
+      const ahora = Date.now();
+      if (leePorTema) {
+        // La pantalla decide parte por parte: lo que tenga menos de `MINIMO_AL_VOLVER_MS` no se vuelve a pedir.
+        marcar({ temas: [], desde: ahora - MINIMO_AL_VOLVER_MS });
+        return;
+      }
+      if (alVolverHayQueLeer(ahora, ultimaLectura)) pendiente = juntarCambios(pendiente, { temas: [], desde: ahora });
       programar();
     },
     reintentar: programar,
     revisarRespaldo() {
-      if (visible() && tocaElRespaldo(Date.now(), ultimaQueCubreTodo(), respaldoMs)) marcar(null);
+      if (!visible()) return;
+      const ahora = Date.now();
+      // El mismo margen de un segundo de `tocaElRespaldo`: el reloj del intervalo no cae en el milisegundo exacto.
+      if (leePorTema) marcar({ temas: [], desde: ahora - respaldoMs + 1_000 });
+      else if (tocaElRespaldo(ahora, ultimaLectura, respaldoMs)) marcar({ temas: [], desde: ahora });
     },
     detener() {
       detenido = true;
@@ -346,10 +357,10 @@ export interface OpcionesAlDia {
   /** El del panel, salvo que se diga otro (el terminal tiene su propia sesión). */
   cliente?: ClienteTiempoReal;
   /**
-   * Esta pantalla usa el `Cambio` que recibe y, ante un aviso, relee SOLO lo que depende de esos temas. Entonces
-   * una lectura por tema no cuenta como haberlo leído todo: el respaldo y la vuelta a la pestaña se miden desde la
-   * última lectura completa (un `Cambio` nulo, o una que contestó `"completa"`). Apagado —lo de siempre—, toda
-   * lectura es completa.
+   * Esta pantalla usa el `Cambio` que recibe: ante un aviso relee SOLO lo que depende de esos temas, y lleva la
+   * edad de cada una de sus partes. Entonces haber leído algo hace poco no dice nada de lo demás, y este hook deja
+   * de decidir por ella: al volver a la pestaña y cada minuto le pasa `desde`, y ella relee lo que sea más viejo.
+   * Apagado —lo de siempre—, toda lectura es de todo y el respaldo se mide desde la última.
    */
   leePorTema?: boolean;
 }

@@ -14,11 +14,11 @@
 //   peor— aunque el menú acababa de traer exactamente lo mismo para pintar su número.
 //
 // ANTE UN AVISO, SOLO LO QUE DEPENDE DE ÉL (2026-12-22)
-//   Cuando la base avisa un tema, `refrescarPorTemas` vuelve a pedir solo las fuentes que dependen de ese tema
+//   Cuando la base avisa un tema, `ponerAlDia` vuelve a pedir solo las fuentes que dependen de ese tema
 //   (`bandeja-temas.ts`) y deja las demás como estaban. Medido en producción ese día: cada marcación de asistencia
 //   rehacía la Bandeja entera —26 funciones y unas 15 lecturas de tablas para DO— en cada pestaña abierta.
-//   Una lectura así es parcial: la lectura sigue teniendo la edad de la última completa, así que quien pide «una
-//   de hace menos de N» (`pedir`) no se conforma con ella.
+//   El lector lleva la edad de CADA fuente: quien pide «una de hace menos de N» (`pedir`) vuelve a leer solo las
+//   que tienen más, y el respaldo de 5 min no repite lo que un aviso releyó hace un minuto.
 //
 // QUÉ NO HACE
 //   No cambia qué se cuenta ni qué se lista: eso sigue en `bandeja-fuentes.ts`. Tampoco vuelve más barata ninguna
@@ -29,11 +29,11 @@
 //   llave solo por rol, quien entra después en la misma pestaña vería la Bandeja de quien salió.
 
 import { useCallback, useSyncExternalStore } from "react";
-import { createAdminSupabaseClient } from "@cayla-dynamic/database";
+import { createAdminSupabaseClient, type ClienteCayla } from "@cayla-dynamic/database";
 import { crearLectorCompartido, type Lectura, type LectorCompartido } from "@/lib/lector-compartido";
 import { traerFuentesYNormas, type FuentesYNormas } from "./bandeja-equipo";
 import type { ParteBandeja } from "./bandeja-fuentes";
-import { partesQueDependenDe } from "./bandeja-temas";
+import { PARTES_DE_LA_BANDEJA, partesQueDependenDe } from "./bandeja-temas";
 
 /** Una sección de la Bandeja que no respondió, con su error, para que la pantalla lo diga. */
 export interface FalloDeFuente {
@@ -61,7 +61,8 @@ export const HOLGURA_MISMA_ENTRADA_MS = 2_000;
 
 /**
  * Hasta qué edad la pantalla Bandeja pinta con lo ya leído mientras confirma detrás. Es el respaldo de `useAlDia`
- * (5 min): con el panel a la vista, el menú nunca tiene una lectura más vieja que eso. Más vieja, espera a la base.
+ * (5 min): con el panel a la vista, el menú vuelve a leer cada fuente en cuanto pasa de ahí (lo mira cada minuto).
+ * Si alguna es más vieja, la pantalla espera a que la base conteste por esa.
  */
 export const EDAD_PARA_PINTAR_MS = 5 * 60_000;
 
@@ -70,39 +71,44 @@ export const EDAD_PARA_CONTAR_MS = 60_000;
 
 let actual: { clave: string; lector: LectorBandeja } | null = null;
 
+/**
+ * Un lector de la Bandeja para ese rol: lee todo de una vez o, fuente por fuente, lo que se le pida. Aparte de
+ * `lectorDeLaBandeja` solo lo usan las pruebas, que le dan un cliente y un reloj de mentira.
+ */
+export function crearLectorDeLaBandeja(cliente: () => ClienteCayla, rol: string, ahora?: () => number): LectorBandeja {
+  const leer = async (parcial?: { solo: ReadonlySet<ParteBandeja>; anterior: ContenidoBandeja }): Promise<ContenidoBandeja> => {
+    const fallos: FalloDeFuente[] = [];
+    const leido = await traerFuentesYNormas(cliente(), rol, (que, error) => { fallos.push({ que, error }); }, parcial);
+    return { ...leido, fallos };
+  };
+  return crearLectorCompartido<ContenidoBandeja, ParteBandeja>(
+    () => leer(),
+    ahora,
+    { partes: PARTES_DE_LA_BANDEJA, leer: (solo, anterior) => leer({ solo, anterior }) },
+  );
+}
+
 /** El lector de esta persona con este rol. `null` mientras no se sabe quién es. */
 export function lectorDeLaBandeja(personaId: string | null | undefined, rol: string | null | undefined): LectorBandeja | null {
   if (!personaId || !rol) return null;
   const clave = `${personaId}:${rol}`;
   if (actual === null || actual.clave !== clave) {
-    const leer = async (parcial?: { solo: ReadonlySet<ParteBandeja>; anterior: ContenidoBandeja }): Promise<ContenidoBandeja> => {
-      const fallos: FalloDeFuente[] = [];
-      const leido = await traerFuentesYNormas(
-        createAdminSupabaseClient(), rol, (que, error) => { fallos.push({ que, error }); }, parcial,
-      );
-      return { ...leido, fallos };
-    };
-    actual = {
-      clave,
-      lector: crearLectorCompartido<ContenidoBandeja, ParteBandeja>(
-        () => leer(),
-        undefined,
-        (solo, anterior) => leer({ solo, anterior }),
-      ),
-    };
+    actual = { clave, lector: crearLectorDeLaBandeja(createAdminSupabaseClient, rol) };
   }
   return actual.lector;
 }
 
 /**
- * La base avisó esos temas: vuelve a leer solo lo que depende de ellos. Devuelve las partes que pidió, o `null`
- * si eso es TODO —un tema que el mapa no conoce, o uno del que depende cada fuente—: entonces NO pidió nada, y quien
- * llama pide la lectura completa de siempre (`pedir()`).
+ * Pone al día la Bandeja con lo que `useAlDia` dice que pudo cambiar: vuelve a leer las fuentes que dependen de
+ * `temas` —de aquí en adelante— y, si `desde` no es `null`, también las que se leyeron antes de ese instante.
+ *
+ * Devuelve qué fuentes dependen de esos temas, o `null` si son TODAS —un tema que el mapa no conoce, o uno del que
+ * depende cada fuente—: entonces NO pidió nada, y quien llama pide la lectura completa de siempre (`pedir()`).
  */
-export function refrescarPorTemas(lector: LectorBandeja, temas: Iterable<string>): ReadonlySet<ParteBandeja> | null {
+export function ponerAlDia(lector: LectorBandeja, temas: Iterable<string>, desde: number | null): ReadonlySet<ParteBandeja> | null {
   const partes = partesQueDependenDe(temas);
   if (partes === null) return null;
-  void lector.refrescar(partes);
+  if (partes.size > 0 || desde !== null) void lector.refrescar(partes, desde ?? undefined);
   return partes;
 }
 

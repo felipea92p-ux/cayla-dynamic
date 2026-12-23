@@ -26,6 +26,8 @@ import { TEMAS } from "@/lib/tiempo-real";
 import { DEPENDENCIAS, TEMAS_DEL_MAPA, dependeDe, partesQueDependenDe } from "@/lib/admin/bandeja-temas";
 import { FUENTES_VACIAS, traerFuentesBandeja, type FuentesBandeja, type ParteBandeja } from "@/lib/admin/bandeja-fuentes";
 import { traerFuentesYNormas } from "@/lib/admin/bandeja-equipo";
+import { crearLectorDeLaBandeja, ponerAlDia } from "@/lib/admin/bandeja-compartida";
+import { MINIMO_AL_VOLVER_MS, RESPALDO_MS } from "@/lib/tiempo-real";
 import { leerEsquema, tablasQueEscribe, tablasQueLee } from "./apoyo/esquema-de-las-migraciones";
 
 const PARTES = Object.keys(DEPENDENCIAS) as ParteBandeja[];
@@ -198,6 +200,101 @@ describe("cuántas consultas cuesta un aviso", () => {
     expect(await contar("supervisor_sede", null)).toBe(20);
     expect(await contar("supervisor_sede", ["asistencia"])).toBe(7);
     expect(await contar("supervisor_sede", ["horarios"])).toBe(2);
+  });
+});
+
+// ── Un rato en el panel: lo que sale hacia la base en cada momento ───────────
+// El lector de verdad (`crearLectorDeLaBandeja`) con un cliente y un reloj de mentira, y los mismos pasos que da el
+// menú (`nav.tsx`): `ponerAlDia` con lo que le pasa `useAlDia`, y `pedir()` cuando eso es «todo».
+describe("un rato en el panel de la Líder DO", () => {
+  const respiro = async () => { for (let i = 0; i < 5; i += 1) await new Promise<void>((r) => setTimeout(r, 0)); };
+  const MINUTO = 60_000;
+
+  it("cada momento pide solo lo que le toca, y el respaldo no repite lo que un aviso releyó hace poco", async () => {
+    const { supabase, pedido } = clienteQueAnota();
+    let t = 1_000_000;
+    const lector = crearLectorDeLaBandeja(() => supabase, "lider_do", () => t);
+    /** Lo que salió hacia la base desde la última vez que se preguntó. */
+    let vistas = 0;
+    const nuevas = async () => { await respiro(); const n = pedido.slice(vistas); vistas = pedido.length; return n; };
+    /** Lo que hace el menú con un `Cambio`. */
+    const llega = (temas: string[], desde: number | null) => { if (ponerAlDia(lector, temas, desde) === null) void lector.pedir(); };
+    const respaldo = () => llega([], t - RESPALDO_MS + 1_000);
+
+    // Entra al panel: todo.
+    void lector.pedir();
+    expect(await nuevas()).toHaveLength(41);
+
+    // A los 2 min alguien marca en una sede: lo que depende de «asistencia».
+    t += 2 * MINUTO;
+    llega(["asistencia"], null);
+    const porLaMarcacion = await nuevas();
+    expect(porLaMarcacion).toHaveLength(15);
+    expect(porLaMarcacion).toContain("fn_dias_por_revisar");
+    expect(porLaMarcacion).not.toContain("fn_seguros_equipo");
+
+    // A los 5 min el respaldo: lo que nadie releyó en ese rato. Lo de asistencia tiene 3 min y NO se repite.
+    t += 3 * MINUTO;
+    respaldo();
+    const porElRespaldo = await nuevas();
+    expect(porElRespaldo).toHaveLength(41 - 15);
+    expect(porElRespaldo).toContain("fn_seguros_equipo");
+    expect(porElRespaldo).not.toContain("fn_dias_por_revisar");
+    expect(porElRespaldo).not.toContain("fn_liquidaciones_vencidas_bandeja");
+
+    // Al minuto siguiente el respaldo vuelve a mirar: nada tiene 5 min todavía.
+    t += MINUTO;
+    respaldo();
+    expect(await nuevas()).toEqual([]);
+
+    // A los 7 min, sin más marcaciones, lo de asistencia cumple sus 5: ahora sí, y solo eso.
+    t += MINUTO;
+    respaldo();
+    expect(await nuevas()).toHaveLength(15);
+
+    // Cambia un horario: cuatro consultas.
+    t += 10_000;
+    llega(["horarios"], null);
+    expect((await nuevas()).sort()).toEqual(["fn_feriados_laborados", "fn_liquidaciones_vencidas_bandeja", "fn_personas_sin_horario_vigente", "fn_reportes_bandeja"]);
+
+    // Cambia una persona: de eso depende todo.
+    t += 10_000;
+    llega(["personas"], null);
+    expect(await nuevas()).toHaveLength(41);
+
+    // Vuelve a la pestaña 3 s después: todo tiene menos de 5 s, no se pide nada.
+    t += 3_000;
+    llega([], t - MINIMO_AL_VOLVER_MS);
+    expect(await nuevas()).toEqual([]);
+
+    // Vuelve después de diez minutos con la pestaña escondida: todo.
+    t += 10 * MINUTO;
+    llega([], t - MINIMO_AL_VOLVER_MS);
+    expect(await nuevas()).toHaveLength(41);
+  });
+
+  it("un aviso de un tema que el mapa no conoce relee todo", async () => {
+    const { supabase, pedido } = clienteQueAnota();
+    let t = 1_000_000;
+    const lector = crearLectorDeLaBandeja(() => supabase, "lider_do", () => t);
+    void lector.pedir();
+    await respiro();
+    t += MINUTO;
+    expect(ponerAlDia(lector, ["solicitudes"], null)).toBeNull(); // no pidió nada: le toca al que llama…
+    void lector.pedir(); // …que pide todo, como siempre
+    await respiro();
+    expect(pedido).toHaveLength(82);
+  });
+
+  it("lo que avisa mientras la primera lectura todavía vuela se lee después, y solo eso", async () => {
+    const { supabase, pedido } = clienteQueAnota();
+    let t = 1_000_000;
+    const lector = crearLectorDeLaBandeja(() => supabase, "lider_do", () => t);
+    void lector.pedir(); // en vuelo
+    t += 300; // el canal quedó escuchando «horarios» 300 ms después
+    ponerAlDia(lector, ["horarios"], null);
+    await respiro();
+    expect(pedido).toHaveLength(41 + 4);
   });
 });
 

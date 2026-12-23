@@ -26,10 +26,10 @@
 //
 // QUÉ NO HACE
 //   No decide cuándo se lee (eso es `useAlDia`) ni cómo se junta lo leído (`lector-compartido.ts`). Y no vuelve
-//   instantáneo lo que todavía no avisa: una solicitud nueva, un contrato o una póliza siguen llegando con la
-//   lectura completa —al entrar, al volver a la pestaña, al resolver algo y cada 5 min—, que es lo que el ADR 0006
-//   promete para las tablas de los lotes 2 a 4. Antes, además, se colaban con la marcación de cualquiera; eso se
-//   pierde a propósito, porque era justo el costo que se quita.
+//   instantáneo lo que todavía no avisa: una solicitud nueva, un contrato o una póliza siguen llegando como el
+//   ADR 0006 promete para las tablas de los lotes 2 a 4 —al entrar, al volver a la pestaña, al resolver algo y con
+//   el respaldo de 5 min—. Antes, además, se colaban con la marcación de cualquiera; eso se pierde a propósito,
+//   porque era justo el costo que se quita.
 //
 // SE ROMPE SI
 //   Un mismo guardado de una pantalla va en DOS peticiones —primero algo que no avisa, después algo que sí—: la
@@ -130,7 +130,9 @@ export const DEPENDENCIAS: Record<ParteBandeja, Dependencia> = {
   constanciasNormas: { pide: ["fn_documentos_vigentes"], temas: SOLO_PERSONAS },
 };
 
-const PARTES = Object.keys(DEPENDENCIAS) as ParteBandeja[];
+/** Todas las partes de la lectura de la Bandeja: el lector compartido lleva la edad de cada una. */
+export const PARTES_DE_LA_BANDEJA = Object.keys(DEPENDENCIAS) as ParteBandeja[];
+const PARTES = PARTES_DE_LA_BANDEJA;
 
 /**
  * Las partes que pueden haber cambiado con esos temas, o `null` si hay que leerlo todo: un tema que el mapa no
