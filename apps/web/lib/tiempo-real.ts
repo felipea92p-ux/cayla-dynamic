@@ -9,6 +9,9 @@
 //   `ponerseAlDia` tiene que ser una lectura EN SILENCIO: sin el «Cargando…» que borra la pantalla y sin un aviso de
 //   error cada vez. Si devuelve `false` («ahora no pude», p. ej. porque hay otra carga en curso), se reintenta al
 //   segundo: un aviso nunca se da por leído si no se leyó.
+//   `ponerseAlDia` recibe QUÉ pudo cambiar (`Cambio`): los temas que avisaron desde la última lectura, o `null` si no
+//   se sabe (se volvió a la pestaña, tocó el respaldo). Casi todas las pantallas lo ignoran y releen lo suyo entero.
+//   La que tiene muchas fuentes —el menú con la Bandeja— relee solo las que dependen de esos temas (`leePorTema`).
 //
 // QUÉ ASUME
 //   * El aviso no trae datos (0604): dice CUÁNDO leer, nunca QUÉ. La pantalla vuelve a leer por sus funciones de
@@ -22,6 +25,9 @@
 //   * No lee con la pestaña escondida, porque nadie la mira: lo anota y lee al volver. El 2026-10-30 tres pestañas
 //     ocultas de un terminal hacían el 78 % de las lecturas de marcajes de todo el sistema.
 //   * No lee diez veces seguidas: los avisos que llegan juntos se leen una vez, y nunca más de una vez por segundo.
+//   * No da por leído TODO cuando solo se leyó una parte: con `leePorTema`, el respaldo y la vuelta a la pestaña
+//     cuentan desde la última lectura COMPLETA. Sin eso, una sede que marca cada dos minutos dejaría sin releer para
+//     siempre lo que todavía no avisa (solicitudes, contratos, seguros…), que hoy solo se pone al día con el respaldo.
 //
 // Reemplaza a `lib/admin/turnos-al-dia.ts` (2026-11-02), que hacía lo mismo en Turnos con un aviso entre pestañas del
 // mismo navegador y una relectura cada minuto. Aquel archivo decía que si un minuto dejaba de bastar, el paso
@@ -48,6 +54,26 @@ export const MINIMO_ENTRE_LECTURAS_MS = 1_000;
 export const MINIMO_AL_VOLVER_MS = 5_000;
 /** Un canal sin nadie que lo escuche se cierra pasado este rato: así navegar entre pantallas no lo cierra y lo reabre. */
 export const CIERRE_DIFERIDO_MS = 30_000;
+/**
+ * Cada cuánto mira una pantalla que lee por tema si ya le toca el respaldo. Para ella el respaldo no es solo una red
+ * de seguridad: es lo único que relee lo que no avisa, así que se mira cada minuto para que caiga a los 5 min de la
+ * última lectura completa, y no entre 5 y 10 según dónde cayó el reloj.
+ */
+export const REVISION_DEL_RESPALDO_MS = 60_000;
+
+/**
+ * Qué pudo cambiar desde la última lectura.
+ *   · Una lista de temas: los que avisaron, o cuyo canal acaba de quedar escuchando (ahí pudo perderse un aviso de
+ *     ESE tema). Solo pudo cambiar lo que depende de ellos.
+ *   · `null`: no se sabe —se volvió a la pestaña, tocó el respaldo—. Pudo cambiar cualquier cosa: se lee todo.
+ */
+export type Cambio = readonly Tema[] | null;
+
+/**
+ * Lo que contesta `ponerseAlDia`. `false`: «ahora no pude», se reintenta. `"completa"`: «me pediste unos temas y
+ * terminé leyendo todo» (solo le importa a quien lee por tema). Cualquier otra cosa: leyó lo que se le pidió.
+ */
+export type ResultadoDeLeer = void | boolean | "completa";
 
 // ─── Cuándo leer (puro, probado en tests/tiempo-real.test.ts) ────────────────────────────────────────────────────
 
@@ -77,6 +103,20 @@ export function alVolverHayQueLeer(ahora: number, ultimaLectura: number): boolea
 /** El respaldo solo lee si en todo ese rato no se leyó por otro motivo. */
 export function tocaElRespaldo(ahora: number, ultimaLectura: number, respaldoMs = RESPALDO_MS): boolean {
   return ahora - ultimaLectura >= respaldoMs - 1_000;
+}
+
+/**
+ * Junta lo que ya estaba pendiente con lo que llega. `undefined` es «nada pendiente». «No se sabe» (`null`) se traga
+ * a todo lo demás: si hay que leer todo, ya no importa qué temas avisaron.
+ */
+export function juntarCambios(pendiente: Cambio | undefined, llega: Cambio): Cambio {
+  if (pendiente === null || llega === null) return null;
+  return [...new Set([...(pendiente ?? []), ...llega])];
+}
+
+/** Cada cuánto se mira si toca el respaldo: ver `REVISION_DEL_RESPALDO_MS`. Quien relee todo siempre lo mira a su ritmo de antes. */
+export function cadaCuantoRevisarElRespaldo(respaldoMs: number, leePorTema: boolean): number {
+  return leePorTema ? Math.min(respaldoMs, REVISION_DEL_RESPALDO_MS) : respaldoMs;
 }
 
 /** ¿Hay un campo de texto con el cursor adentro? Un botón o una casilla no cuentan: ahí no se escribe. */
@@ -202,6 +242,100 @@ export function escucharTema(cliente: ClienteTiempoReal, tema: Tema, escucha: Es
   };
 }
 
+// ─── El ritmo: cuándo se lee y con qué, sin React ni navegador (probado en tests/tiempo-real.test.ts) ────────────
+
+export interface OpcionesDelRitmo {
+  /** La lectura de la pantalla. Recibe qué pudo cambiar. */
+  leer: (cambio: Cambio) => ResultadoDeLeer;
+  /** ¿La pestaña está a la vista? */
+  visible: () => boolean;
+  /** ¿Alguien está escribiendo en un campo? */
+  escribiendo: () => boolean;
+  respaldoMs?: number;
+  /** Ver `OpcionesAlDia.leePorTema`. */
+  leePorTema?: boolean;
+}
+
+export interface RitmoDeLectura {
+  /** Llegó un aviso de ese tema, o su canal quedó escuchando: pudo cambiar lo que depende de él. */
+  avisar(tema: Tema): void;
+  /** La pestaña volvió a verse: si lo último completo no fue recién, pudo perderse cualquier cosa. */
+  alVolver(): void;
+  /** Algo que frenaba la lectura dejó de frenarla (soltaron el campo): si había algo pendiente, se lee. */
+  reintentar(): void;
+  /** Mira si toca el respaldo, y si toca lo deja pendiente entero. */
+  revisarRespaldo(): void;
+  /** La pantalla se fue: no se lee más. */
+  detener(): void;
+}
+
+/**
+ * Lo que decide `useAlDia`, sin React: junta los avisos de una ráfaga en UNA lectura, nunca lee con la pestaña
+ * escondida ni encima de quien escribe ni más de una vez por segundo, y reintenta lo que no se pudo leer.
+ *
+ * Lo pendiente no es un sí o un no: es QUÉ pudo cambiar (`Cambio`). Tres avisos de asistencia y uno de horarios en
+ * un instante son una lectura con esos dos temas; si mientras tanto toca el respaldo, es una lectura de todo.
+ */
+export function crearRitmoDeLectura(opciones: OpcionesDelRitmo): RitmoDeLectura {
+  const { leer, visible, escribiendo, respaldoMs = RESPALDO_MS, leePorTema = false } = opciones;
+  let ultimaLectura = Date.now(); // la pantalla acaba de leer por su cuenta al montarse
+  // La última vez que se leyó TODO. Quien relee todo siempre no la distingue de la anterior.
+  let ultimaCompleta = ultimaLectura;
+  let pendiente: Cambio | undefined;
+  let temporizador: ReturnType<typeof setTimeout> | null = null;
+  let detenido = false;
+
+  // Desde cuándo pudo perderse algo que ningún aviso trae: para quien lee por tema, desde lo último COMPLETO.
+  const ultimaQueCubreTodo = () => (leePorTema ? ultimaCompleta : ultimaLectura);
+  const estado = (): EstadoLectura => ({
+    pendiente: pendiente !== undefined,
+    visible: visible(),
+    escribiendo: escribiendo(),
+    ahora: Date.now(),
+    ultimaLectura,
+  });
+  const programar = () => {
+    if (detenido || temporizador !== null) return;
+    const en = cuandoLeer(estado());
+    if (en === null) return;
+    temporizador = setTimeout(() => {
+      temporizador = null;
+      // Mientras esperaba pudo esconderse la pestaña o empezar alguien a escribir: entonces sigue pendiente.
+      if (pendiente === undefined || cuandoLeer(estado()) === null) return;
+      const cambio = pendiente;
+      pendiente = undefined;
+      ultimaLectura = Date.now();
+      const resultado = leer(cambio);
+      if (resultado === false) {
+        marcar(cambio); // no pudo leer: sigue pendiente lo mismo y se reintenta al segundo
+        return;
+      }
+      if (cambio === null || resultado === "completa") ultimaCompleta = ultimaLectura;
+    }, en);
+  };
+  function marcar(cambio: Cambio) {
+    pendiente = juntarCambios(pendiente, cambio);
+    programar();
+  }
+
+  return {
+    avisar: (tema) => marcar([tema]),
+    alVolver() {
+      if (alVolverHayQueLeer(Date.now(), ultimaQueCubreTodo())) pendiente = null;
+      programar();
+    },
+    reintentar: programar,
+    revisarRespaldo() {
+      if (visible() && tocaElRespaldo(Date.now(), ultimaQueCubreTodo(), respaldoMs)) marcar(null);
+    },
+    detener() {
+      detenido = true;
+      if (temporizador !== null) clearTimeout(temporizador);
+      temporizador = null;
+    },
+  };
+}
+
 // ─── El hook ───────────────────────────────────────────────────────────────────────────────────────────────────
 
 export interface OpcionesAlDia {
@@ -211,6 +345,13 @@ export interface OpcionesAlDia {
   respaldoMs?: number;
   /** El del panel, salvo que se diga otro (el terminal tiene su propia sesión). */
   cliente?: ClienteTiempoReal;
+  /**
+   * Esta pantalla usa el `Cambio` que recibe y, ante un aviso, relee SOLO lo que depende de esos temas. Entonces
+   * una lectura por tema no cuenta como haberlo leído todo: el respaldo y la vuelta a la pestaña se miden desde la
+   * última lectura completa (un `Cambio` nulo, o una que contestó `"completa"`). Apagado —lo de siempre—, toda
+   * lectura es completa.
+   */
+  leePorTema?: boolean;
 }
 
 /**
@@ -218,8 +359,12 @@ export interface OpcionesAlDia {
  * (re)conecta, al volver a la pestaña y con el respaldo. Ver el encabezado de este archivo. Devuelve cómo está el
  * canal, para la pantalla que muestra «en vivo».
  */
-export function useAlDia(temas: readonly Tema[], ponerseAlDia: () => void | boolean, opciones: OpcionesAlDia = {}): Conexion {
-  const { activo = true, respaldoMs = RESPALDO_MS, cliente } = opciones;
+export function useAlDia(
+  temas: readonly Tema[],
+  ponerseAlDia: (cambio: Cambio) => ResultadoDeLeer,
+  opciones: OpcionesAlDia = {},
+): Conexion {
+  const { activo = true, respaldoMs = RESPALDO_MS, cliente, leePorTema = false } = opciones;
   const [conexion, setConexion] = useState<Conexion>("conectando");
   const ultima = useRef(ponerseAlDia);
   useEffect(() => {
@@ -230,42 +375,22 @@ export function useAlDia(temas: readonly Tema[], ponerseAlDia: () => void | bool
   useEffect(() => {
     if (!activo) return;
     const sb = cliente ?? createAdminSupabaseClient();
-    let ultimaLectura = Date.now(); // la pantalla acaba de leer por su cuenta al montarse
-    let pendiente = false;
-    let temporizador: ReturnType<typeof setTimeout> | null = null;
-
-    const estado = (): EstadoLectura => ({
-      pendiente,
-      visible: document.visibilityState === "visible",
-      escribiendo: hayCampoEnUso(),
-      ahora: Date.now(),
-      ultimaLectura,
+    const ritmo = crearRitmoDeLectura({
+      leer: (cambio) => ultima.current(cambio),
+      visible: () => document.visibilityState === "visible",
+      escribiendo: hayCampoEnUso,
+      respaldoMs,
+      leePorTema,
     });
-    const programar = () => {
-      if (temporizador !== null) return;
-      const en = cuandoLeer(estado());
-      if (en === null) return;
-      temporizador = setTimeout(() => {
-        temporizador = null;
-        // Mientras esperaba pudo esconderse la pestaña o empezar alguien a escribir: entonces sigue pendiente.
-        if (cuandoLeer(estado()) === null) return;
-        pendiente = false;
-        ultimaLectura = Date.now();
-        if (ultima.current() === false) marcar(); // no pudo leer: sigue pendiente y se reintenta al segundo
-      }, en);
-    };
-    function marcar() {
-      pendiente = true;
-      programar();
-    }
 
     const porTema = new Map<Tema, Conexion>();
     const dejar = clave
       .split(",")
       .filter((t): t is Tema => (TEMAS as readonly string[]).includes(t))
       .map((tema) => escucharTema(sb, tema, {
-        alAviso: marcar,
-        alConectar: marcar,
+        alAviso: () => ritmo.avisar(tema),
+        // Entre que la pantalla leyó y que este canal quedó abierto pudo perderse un aviso DE ESTE TEMA.
+        alConectar: () => ritmo.avisar(tema),
         alCambiarConexion: (estado) => {
           porTema.set(tema, estado);
           setConexion(conexionDeTodos([...porTema.values()]));
@@ -274,16 +399,13 @@ export function useAlDia(temas: readonly Tema[], ponerseAlDia: () => void | bool
 
     const alVolver = () => {
       if (document.visibilityState !== "visible") return;
-      if (alVolverHayQueLeer(Date.now(), ultimaLectura)) pendiente = true;
-      programar();
+      ritmo.alVolver();
     };
     // `focusout` llega antes de que el foco se mueva: se mira en la vuelta siguiente, cuando ya soltó el campo.
     const alSoltarCampo = () => {
-      setTimeout(programar, 0);
+      setTimeout(ritmo.reintentar, 0);
     };
-    const respaldo = setInterval(() => {
-      if (document.visibilityState === "visible" && tocaElRespaldo(Date.now(), ultimaLectura, respaldoMs)) marcar();
-    }, respaldoMs);
+    const respaldo = setInterval(ritmo.revisarRespaldo, cadaCuantoRevisarElRespaldo(respaldoMs, leePorTema));
 
     document.addEventListener("visibilitychange", alVolver);
     window.addEventListener("focus", alVolver);
@@ -294,9 +416,9 @@ export function useAlDia(temas: readonly Tema[], ponerseAlDia: () => void | bool
       window.removeEventListener("focus", alVolver);
       document.removeEventListener("focusout", alSoltarCampo);
       clearInterval(respaldo);
-      if (temporizador !== null) clearTimeout(temporizador);
+      ritmo.detener();
     };
-  }, [activo, clave, respaldoMs, cliente]);
+  }, [activo, clave, respaldoMs, cliente, leePorTema]);
 
   return conexion;
 }

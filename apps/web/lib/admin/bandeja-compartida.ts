@@ -13,6 +13,13 @@
 //   cuenta. La pantalla esperaba a la más lenta —`fn_liquidaciones_vencidas_bandeja`, 0,9 s de media y 4,5 s la
 //   peor— aunque el menú acababa de traer exactamente lo mismo para pintar su número.
 //
+// ANTE UN AVISO, SOLO LO QUE DEPENDE DE ÉL (2026-12-22)
+//   Cuando la base avisa un tema, `refrescarPorTemas` vuelve a pedir solo las fuentes que dependen de ese tema
+//   (`bandeja-temas.ts`) y deja las demás como estaban. Medido en producción ese día: cada marcación de asistencia
+//   rehacía la Bandeja entera —26 funciones y unas 15 lecturas de tablas para DO— en cada pestaña abierta.
+//   Una lectura así es parcial: la lectura sigue teniendo la edad de la última completa, así que quien pide «una
+//   de hace menos de N» (`pedir`) no se conforma con ella.
+//
 // QUÉ NO HACE
 //   No cambia qué se cuenta ni qué se lista: eso sigue en `bandeja-fuentes.ts`. Tampoco vuelve más barata ninguna
 //   consulta. Y no guarda nada fuera de la memoria de la pestaña.
@@ -24,8 +31,9 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { createAdminSupabaseClient } from "@cayla-dynamic/database";
 import { crearLectorCompartido, type Lectura, type LectorCompartido } from "@/lib/lector-compartido";
-import { traerFuentesYNormas } from "./bandeja-equipo";
-import type { FuentesBandeja } from "./bandeja-fuentes";
+import { traerFuentesYNormas, type FuentesYNormas } from "./bandeja-equipo";
+import type { ParteBandeja } from "./bandeja-fuentes";
+import { partesQueDependenDe } from "./bandeja-temas";
 
 /** Una sección de la Bandeja que no respondió, con su error, para que la pantalla lo diga. */
 export interface FalloDeFuente {
@@ -33,15 +41,17 @@ export interface FalloDeFuente {
   error: unknown;
 }
 
-export interface ContenidoBandeja {
-  fuentes: FuentesBandeja;
-  /** Constancias de Normas sin recoger (solo DO; para el resto, 0). */
-  constanciasNormas: number;
+export interface ContenidoBandeja extends FuentesYNormas {
+  /**
+   * Lo que falló en la lectura que publicó este contenido. En una parcial, solo lo que se volvió a pedir: un fallo
+   * de una lectura anterior no se vuelve a decir (y lo que había fallado se pide de nuevo siempre, así que si
+   * sigue fallando sale aquí otra vez).
+   */
   fallos: FalloDeFuente[];
 }
 
 export type LecturaBandeja = Lectura<ContenidoBandeja>;
-export type LectorBandeja = LectorCompartido<ContenidoBandeja>;
+export type LectorBandeja = LectorCompartido<ContenidoBandeja, ParteBandeja>;
 
 /**
  * Dos piezas que se montan en el mismo instante (el menú y la pantalla al entrar) se dan por «la misma entrada».
@@ -65,18 +75,35 @@ export function lectorDeLaBandeja(personaId: string | null | undefined, rol: str
   if (!personaId || !rol) return null;
   const clave = `${personaId}:${rol}`;
   if (actual === null || actual.clave !== clave) {
+    const leer = async (parcial?: { solo: ReadonlySet<ParteBandeja>; anterior: ContenidoBandeja }): Promise<ContenidoBandeja> => {
+      const fallos: FalloDeFuente[] = [];
+      const leido = await traerFuentesYNormas(
+        createAdminSupabaseClient(), rol, (que, error) => { fallos.push({ que, error }); }, parcial,
+      );
+      return { ...leido, fallos };
+    };
     actual = {
       clave,
-      lector: crearLectorCompartido(async () => {
-        const fallos: FalloDeFuente[] = [];
-        const { fuentes, constanciasNormas } = await traerFuentesYNormas(
-          createAdminSupabaseClient(), rol, (que, error) => { fallos.push({ que, error }); },
-        );
-        return { fuentes, constanciasNormas, fallos };
-      }),
+      lector: crearLectorCompartido<ContenidoBandeja, ParteBandeja>(
+        () => leer(),
+        undefined,
+        (solo, anterior) => leer({ solo, anterior }),
+      ),
     };
   }
   return actual.lector;
+}
+
+/**
+ * La base avisó esos temas: vuelve a leer solo lo que depende de ellos. Devuelve las partes que pidió, o `null`
+ * si eso es TODO —un tema que el mapa no conoce, o uno del que depende cada fuente—: entonces NO pidió nada, y quien
+ * llama pide la lectura completa de siempre (`pedir()`).
+ */
+export function refrescarPorTemas(lector: LectorBandeja, temas: Iterable<string>): ReadonlySet<ParteBandeja> | null {
+  const partes = partesQueDependenDe(temas);
+  if (partes === null) return null;
+  void lector.refrescar(partes);
+  return partes;
 }
 
 /** Al cerrar sesión: lo leído no espera en memoria a quien entre después. */

@@ -10,6 +10,10 @@
 //    siguiente, y esa siguiente es UNA para todos los que esperan.
 // 3. NUNCA HAY DOS EN VUELO, así que la última publicada es la más nueva.
 // 4. UN FALLO NO DEJA EL LECTOR TRABADO.
+// 5. LEER UNA PARTE NO ES LEERLO TODO (2026-12-22). `refrescar` vuelve a pedir solo
+//    unas partes y las publica sobre la última completa. No rejuvenece la lectura:
+//    quien acaba de guardar algo sigue recibiendo una COMPLETA posterior a su
+//    guardado, nunca una parcial que casualmente salió después.
 // ============================================================================
 import { describe, expect, it } from "vitest";
 import { crearLectorCompartido } from "../apps/web/lib/lector-compartido";
@@ -181,5 +185,195 @@ describe("crearLectorCompartido", () => {
     const lector = crearLectorCompartido<string>(() => { throw new Error("roto"); });
     await expect(lector.pedir()).rejects.toThrow("roto");
     await expect(lector.pedir()).rejects.toThrow("roto"); // sigue respondiendo
+  });
+});
+
+// ── Leer solo una parte ──────────────────────────────────────────────────────
+// El valor es un objeto con dos partes, «a» y «b». Cada lectura —completa o parcial— queda pendiente hasta que la
+// prueba la resuelve, y anota qué partes pidió.
+type Dos = { a: string; b: string };
+
+function lectorDeDosPartes() {
+  const r = reloj();
+  const lecturas: { partes: string[] | "todo"; resolver: (v: Dos) => void; rechazar: (e: unknown) => void }[] = [];
+  const leer = () => new Promise<Dos>((resolver, rechazar) => { lecturas.push({ partes: "todo", resolver, rechazar }); });
+  const leerPartes = (partes: ReadonlySet<"a" | "b">, anterior: Dos) =>
+    new Promise<Dos>((resolver, rechazar) => {
+      lecturas.push({
+        partes: [...partes].sort(),
+        // Quien resuelve da solo lo releído; lo demás sale de lo anterior, como hace la Bandeja.
+        resolver: (v) => resolver({ ...anterior, ...Object.fromEntries([...partes].map((p) => [p, v[p]])) }),
+        rechazar,
+      });
+    });
+  return { r, lecturas, lector: crearLectorCompartido<Dos, "a" | "b">(leer, r.ahora, leerPartes) };
+}
+
+describe("refrescar: volver a leer solo una parte", () => {
+  it("pide solo esa parte y deja la otra como estaba", async () => {
+    const { r, lecturas, lector } = lectorDeDosPartes();
+    const completa = lector.pedir();
+    lecturas[0].resolver({ a: "a1", b: "b1" });
+    await completa;
+
+    r.avanzar(5_000);
+    const parcial = lector.refrescar(["a"]);
+    expect(lecturas).toHaveLength(2);
+    expect(lecturas[1].partes).toEqual(["a"]);
+    lecturas[1].resolver({ a: "a2", b: "NO SE PIDIÓ" });
+    expect((await parcial).valor).toEqual({ a: "a2", b: "b1" });
+    expect(lector.ultima()?.valor).toEqual({ a: "a2", b: "b1" });
+  });
+
+  it("no rejuvenece la lectura: su edad sigue siendo la de la última completa", async () => {
+    const { r, lecturas, lector } = lectorDeDosPartes();
+    const completa = lector.pedir(); // sale en t=1000
+    lecturas[0].resolver({ a: "a1", b: "b1" });
+    await completa;
+
+    r.avanzar(90_000);
+    const parcial = lector.refrescar(["a"]);
+    lecturas[1].resolver({ a: "a2", b: "" });
+    expect((await parcial).pedidaEn).toBe(1_000);
+
+    // «Me sirve una de hasta un minuto»: la parcial salió hace nada, pero «b» tiene minuto y medio.
+    const deUnMinuto = lector.pedir(r.ahora() - 60_000);
+    expect(lecturas).toHaveLength(3);
+    expect(lecturas[2].partes).toBe("todo");
+    lecturas[2].resolver({ a: "a3", b: "b3" });
+    expect((await deUnMinuto).valor).toEqual({ a: "a3", b: "b3" });
+  });
+
+  it("quien acaba de guardar no se conforma con una parcial en vuelo, por reciente que sea", async () => {
+    const { r, lecturas, lector } = lectorDeDosPartes();
+    const completa = lector.pedir();
+    lecturas[0].resolver({ a: "a1", b: "b1" });
+    await completa;
+
+    r.avanzar(1_000);
+    const parcial = lector.refrescar(["a"]); // en vuelo
+    r.avanzar(10); // … alguien resuelve una fila de «b» …
+    const trasGuardar = lector.pedir();
+    expect(lecturas).toHaveLength(2); // nunca dos en vuelo
+
+    lecturas[1].resolver({ a: "a2", b: "" });
+    await parcial;
+    await respiro();
+    expect(lecturas).toHaveLength(3);
+    expect(lecturas[2].partes).toBe("todo");
+    lecturas[2].resolver({ a: "a3", b: "b3" });
+    const lectura = await trasGuardar;
+    expect(lectura.valor).toEqual({ a: "a3", b: "b3" });
+    expect(lectura.pedidaEn).toBeGreaterThanOrEqual(2_010);
+  });
+
+  it("las partes pedidas mientras hay una en vuelo salen juntas, en UNA lectura, cuando esa termina", async () => {
+    const { r, lecturas, lector } = lectorDeDosPartes();
+    const completa = lector.pedir();
+    r.avanzar(100);
+    const x = lector.refrescar(["a"]); // llegó un aviso mientras la completa volaba
+    r.avanzar(100);
+    const y = lector.refrescar(["b"]);
+    expect(lecturas).toHaveLength(1);
+
+    lecturas[0].resolver({ a: "a1", b: "b1" });
+    await completa;
+    await respiro();
+    expect(lecturas).toHaveLength(2);
+    expect(lecturas[1].partes).toEqual(["a", "b"]);
+    lecturas[1].resolver({ a: "a2", b: "b2" });
+    expect((await x).valor).toEqual({ a: "a2", b: "b2" });
+    expect(await y).toBe(await x);
+  });
+
+  it("si mientras tanto alguien pide una completa, la siguiente es completa y cubre a las partes", async () => {
+    const { r, lecturas, lector } = lectorDeDosPartes();
+    const primera = lector.pedir();
+    r.avanzar(100);
+    const parcial = lector.refrescar(["a"]);
+    r.avanzar(100);
+    const completa = lector.pedir();
+
+    lecturas[0].resolver({ a: "a1", b: "b1" });
+    await primera;
+    await respiro();
+    expect(lecturas).toHaveLength(2);
+    expect(lecturas[1].partes).toBe("todo");
+    lecturas[1].resolver({ a: "a2", b: "b2" });
+    expect(await parcial).toBe(await completa);
+    await respiro();
+    expect(lecturas).toHaveLength(2); // no salió una tercera para la parte
+  });
+
+  it("sin ninguna lectura completa todavía, refrescar lee todo: no hay sobre qué publicar una parte", async () => {
+    const { lecturas, lector } = lectorDeDosPartes();
+    const p = lector.refrescar(["a"]);
+    expect(lecturas[0].partes).toBe("todo");
+    lecturas[0].resolver({ a: "a1", b: "b1" });
+    expect((await p).valor).toEqual({ a: "a1", b: "b1" });
+  });
+
+  it("si la completa en vuelo falla, la parte que esperaba detrás se lee completa", async () => {
+    const { r, lecturas, lector } = lectorDeDosPartes();
+    const falla = lector.pedir();
+    r.avanzar(10);
+    const parcial = lector.refrescar(["a"]);
+    lecturas[0].rechazar(new Error("sin red"));
+    await expect(falla).rejects.toThrow("sin red");
+    await respiro();
+    expect(lecturas[1].partes).toBe("todo");
+    lecturas[1].resolver({ a: "a1", b: "b1" });
+    expect((await parcial).valor).toEqual({ a: "a1", b: "b1" });
+  });
+
+  it("una parcial que falla no borra lo que había ni deja el lector trabado", async () => {
+    const { r, lecturas, lector } = lectorDeDosPartes();
+    const completa = lector.pedir();
+    lecturas[0].resolver({ a: "a1", b: "b1" });
+    await completa;
+
+    r.avanzar(10);
+    const parcial = lector.refrescar(["a"]);
+    lecturas[1].rechazar(new Error("sin red"));
+    await expect(parcial).rejects.toThrow("sin red");
+    expect(lector.ultima()?.valor).toEqual({ a: "a1", b: "b1" });
+
+    const otra = lector.refrescar(["a"]);
+    lecturas[2].resolver({ a: "a2", b: "" });
+    expect((await otra).valor).toEqual({ a: "a2", b: "b1" });
+  });
+
+  it("sin partes que releer no va a la base", async () => {
+    const { lecturas, lector } = lectorDeDosPartes();
+    const completa = lector.pedir();
+    lecturas[0].resolver({ a: "a1", b: "b1" });
+    await completa;
+    expect((await lector.refrescar([])).valor).toEqual({ a: "a1", b: "b1" });
+    expect(lecturas).toHaveLength(1);
+  });
+
+  it("cada lectura parcial se publica a quien escucha, como las completas", async () => {
+    const { lecturas, lector } = lectorDeDosPartes();
+    const vistas: Dos[] = [];
+    lector.escuchar((l) => vistas.push(l.valor));
+    const completa = lector.pedir();
+    lecturas[0].resolver({ a: "a1", b: "b1" });
+    await completa;
+    const parcial = lector.refrescar(["b"]);
+    lecturas[1].resolver({ a: "", b: "b2" });
+    await parcial;
+    expect(vistas).toEqual([{ a: "a1", b: "b1" }, { a: "a1", b: "b2" }]);
+  });
+
+  it("un lector que no sabe leer por partes lee todo, como siempre", async () => {
+    const c = lecturaControlada();
+    const lector = crearLectorCompartido(c.leer);
+    const primera = lector.pedir();
+    c.resolver(0, "uno");
+    await primera;
+    const p = lector.refrescar([]);
+    expect(c.llamadas()).toBe(2);
+    c.resolver(1, "dos");
+    expect((await p).valor).toBe("dos");
   });
 });
