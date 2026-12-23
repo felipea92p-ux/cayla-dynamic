@@ -6,7 +6,7 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-12-22 — El auto-cierre ya no le quita horas a quien siguió trabajando · migración **0644 SIN PEGAR** · prueba 528 · rama `claude/suspicious-gould-cf712c` · **solo commits locales: Felipe lo mira antes de subir**
+## 2026-12-22 — El auto-cierre ya no le quita horas a quien siguió trabajando · migración **0644 SIN PEGAR** · prueba 528 · rama `claude/suspicious-gould-cf712c` · **Felipe lo vio en local el 2026-12-22; PR abierto, sin fusionar**
 
 **De dónde sale.** El 2026-12-22 el auto-cierre cerró a mitad de turno a tres integrantes de Tienda TRU (tenían cargado el horario de otra
 semana). El terminal trataba esa salida supuesta como real y preguntaba «¿Volviste a entrar?»; a quien dijo que sí le contó 3 h 41 min de
