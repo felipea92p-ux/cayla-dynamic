@@ -61,8 +61,8 @@ export const HOLGURA_MISMA_ENTRADA_MS = 2_000;
 
 /**
  * Hasta qué edad la pantalla Bandeja pinta con lo ya leído mientras confirma detrás. Es el respaldo de `useAlDia`
- * (5 min): con el panel a la vista, el menú vuelve a leer cada fuente en cuanto pasa de ahí (lo mira cada minuto).
- * Si alguna es más vieja, la pantalla espera a que la base conteste por esa.
+ * (5 min): con el panel a la vista, el menú vuelve a leer cada fuente antes de que pase de ahí (lo mira cada
+ * minuto). Si alguna es más vieja —la pestaña estuvo escondida—, la pantalla espera a que la base conteste por esa.
  */
 export const EDAD_PARA_PINTAR_MS = 5 * 60_000;
 

@@ -234,8 +234,9 @@ describe("crearRitmoDeLectura", () => {
     const alRevisar = Date.now();
     ritmo.revisarRespaldo();
     vi.advanceTimersByTime(ESPERA_RAFAGA_MS);
-    // «Relee lo que tenga más de 5 min»: lo de asistencia tiene uno y la pantalla no lo repite; lo demás, sí.
-    expect(lecturas.at(-1)).toEqual({ temas: [], desde: alRevisar - RESPALDO_MS + 1_000 });
+    // «Relee lo que cumpliría 5 min antes de la próxima mirada»: lo de asistencia tiene uno y la pantalla no lo
+    // repite; lo demás tiene cinco, y sí.
+    expect(lecturas.at(-1)).toEqual({ temas: [], desde: alRevisar - RESPALDO_MS + REVISION_DEL_RESPALDO_MS });
   });
 
   it("quien lee por tema: al volver pasa «lo de hace más de 5 s», por reciente que haya sido una lectura de un tema", () => {

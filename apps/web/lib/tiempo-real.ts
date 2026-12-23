@@ -59,8 +59,9 @@ export const MINIMO_AL_VOLVER_MS = 5_000;
 export const CIERRE_DIFERIDO_MS = 30_000;
 /**
  * Cada cuánto mira una pantalla que lee por tema si alguna de sus partes ya necesita el respaldo. Cada parte tiene
- * su edad —la releyó un aviso hace un minuto, o nadie desde hace cinco—, así que no hay UN momento en que toque:
- * se mira cada minuto y se relee solo lo que ya cumplió el plazo.
+ * su edad —la releyó un aviso hace un minuto, o nadie desde hace cuatro—, así que no hay UN momento en que toque:
+ * se mira cada minuto y se relee lo que cumpliría el plazo antes de la mirada siguiente. Así ninguna parte pasa de
+ * `RESPALDO_MS` con la pantalla a la vista (la Bandeja pinta al instante con lo que tenga menos de eso).
  */
 export const REVISION_DEL_RESPALDO_MS = 60_000;
 
@@ -335,8 +336,9 @@ export function crearRitmoDeLectura(opciones: OpcionesDelRitmo): RitmoDeLectura 
     revisarRespaldo() {
       if (!visible()) return;
       const ahora = Date.now();
-      // El mismo margen de un segundo de `tocaElRespaldo`: el reloj del intervalo no cae en el milisegundo exacto.
-      if (leePorTema) marcar({ temas: [], desde: ahora - respaldoMs + 1_000 });
+      // Quien lee por tema: lo que cumpliría el plazo antes de la próxima mirada se relee en esta. Lo leído justo
+      // después de una mirada cae en la quinta (a los 5 min); lo que releyó un aviso a destiempo, entre los 4 y los 5.
+      if (leePorTema) marcar({ temas: [], desde: ahora - respaldoMs + cadaCuantoRevisarElRespaldo(respaldoMs, true) });
       else if (tocaElRespaldo(ahora, ultimaLectura, respaldoMs)) marcar({ temas: [], desde: ahora });
     },
     detener() {

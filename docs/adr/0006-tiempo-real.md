@@ -100,7 +100,8 @@ NO avisa (lotes 2 a 4: solicitudes, contratos, seguros, disciplina…) llega com
 completa —al entrar, al volver a la pestaña, al resolver algo en la Bandeja y con el respaldo de 5 min—. Antes,
 además, se colaba con la marcación de cualquiera; ese refresco de rebote era justo el costo que se quita. El respaldo
 ya no pregunta «¿se leyó algo hace poco?»: sin eso, mientras alguien marque cada pocos minutos, lo que no avisa no se
-volvería a leer nunca. Lo mira cada minuto y relee cada fuente que cumplió sus 5 (entre 5 y 6, según dónde caiga).
+volvería a leer nunca. Lo mira cada minuto y relee cada fuente que cumpliría sus 5 antes de la mirada siguiente: con
+el panel a la vista ninguna pasa de 5 min, que es la edad hasta la que la Bandeja pinta al instante con lo ya leído.
 
 ## Lo que esto no resuelve
 

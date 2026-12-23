@@ -27,7 +27,7 @@ import { DEPENDENCIAS, TEMAS_DEL_MAPA, dependeDe, partesQueDependenDe } from "@/
 import { FUENTES_VACIAS, traerFuentesBandeja, type FuentesBandeja, type ParteBandeja } from "@/lib/admin/bandeja-fuentes";
 import { traerFuentesYNormas } from "@/lib/admin/bandeja-equipo";
 import { crearLectorDeLaBandeja, ponerAlDia } from "@/lib/admin/bandeja-compartida";
-import { MINIMO_AL_VOLVER_MS, RESPALDO_MS } from "@/lib/tiempo-real";
+import { MINIMO_AL_VOLVER_MS, RESPALDO_MS, REVISION_DEL_RESPALDO_MS } from "@/lib/tiempo-real";
 import { leerEsquema, tablasQueEscribe, tablasQueLee } from "./apoyo/esquema-de-las-migraciones";
 
 const PARTES = Object.keys(DEPENDENCIAS) as ParteBandeja[];
@@ -219,22 +219,32 @@ describe("un rato en el panel de la Líder DO", () => {
     const nuevas = async () => { await respiro(); const n = pedido.slice(vistas); vistas = pedido.length; return n; };
     /** Lo que hace el menú con un `Cambio`. */
     const llega = (temas: string[], desde: number | null) => { if (ponerAlDia(lector, temas, desde) === null) void lector.pedir(); };
-    const respaldo = () => llega([], t - RESPALDO_MS + 1_000);
+    // Lo que el respaldo le pasa cada minuto: «lo que cumpliría 5 min antes de la próxima mirada».
+    const respaldo = () => llega([], t - RESPALDO_MS + REVISION_DEL_RESPALDO_MS);
 
-    // Entra al panel: todo.
+    // Entra al panel: todo. (La lectura sale un cuarto de segundo después de la mirada del respaldo, que es lo
+    // que el ritmo espera para juntar avisos: por eso las miradas de abajo caen «un cuarto de segundo antes».)
+    const entrada = t;
     void lector.pedir();
     expect(await nuevas()).toHaveLength(41);
 
     // A los 2 min alguien marca en una sede: lo que depende de «asistencia».
-    t += 2 * MINUTO;
+    t = entrada + 2 * MINUTO;
     llega(["asistencia"], null);
     const porLaMarcacion = await nuevas();
     expect(porLaMarcacion).toHaveLength(15);
     expect(porLaMarcacion).toContain("fn_dias_por_revisar");
     expect(porLaMarcacion).not.toContain("fn_seguros_equipo");
 
-    // A los 5 min el respaldo: lo que nadie releyó en ese rato. Lo de asistencia tiene 3 min y NO se repite.
-    t += 3 * MINUTO;
+    // Las miradas de los minutos 3 y 4 no piden nada: todavía nada cumpliría 5 min antes de la siguiente.
+    for (const minuto of [3, 4]) {
+      t = entrada + minuto * MINUTO - 250;
+      respaldo();
+      expect(await nuevas(), `minuto ${minuto}`).toEqual([]);
+    }
+
+    // A los 5 min: lo que nadie releyó desde la entrada. Lo de asistencia tiene 3 min y NO se repite.
+    t = entrada + 5 * MINUTO - 250;
     respaldo();
     const porElRespaldo = await nuevas();
     expect(porElRespaldo).toHaveLength(41 - 15);
@@ -242,13 +252,13 @@ describe("un rato en el panel de la Líder DO", () => {
     expect(porElRespaldo).not.toContain("fn_dias_por_revisar");
     expect(porElRespaldo).not.toContain("fn_liquidaciones_vencidas_bandeja");
 
-    // Al minuto siguiente el respaldo vuelve a mirar: nada tiene 5 min todavía.
-    t += MINUTO;
+    // Al minuto siguiente el respaldo vuelve a mirar: nada.
+    t = entrada + 6 * MINUTO - 250;
     respaldo();
     expect(await nuevas()).toEqual([]);
 
-    // A los 7 min, sin más marcaciones, lo de asistencia cumple sus 5: ahora sí, y solo eso.
-    t += MINUTO;
+    // A los 7 min, sin más marcaciones, lo de asistencia (releído en el minuto 2) cumple sus 5: ahora sí, y solo eso.
+    t = entrada + 7 * MINUTO - 250;
     respaldo();
     expect(await nuevas()).toHaveLength(15);
 
