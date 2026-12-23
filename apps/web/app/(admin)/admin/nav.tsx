@@ -35,7 +35,9 @@ import { useAlDia } from "@/lib/tiempo-real";
 import { salirDeLaSesion } from "@/lib/sesion-cerrada";
 import { traerBandeja } from "@/lib/bandeja-mia";
 import { CUENTA_VACIA } from "@/lib/admin/bandeja-equipo";
-import { HOLGURA_MISMA_ENTRADA_MS, lectorDeLaBandeja, olvidarLaBandeja, useLecturaBandeja } from "@/lib/admin/bandeja-compartida";
+import {
+  HOLGURA_MISMA_ENTRADA_MS, lectorDeLaBandeja, olvidarLaBandeja, ponerAlDia, useLecturaBandeja,
+} from "@/lib/admin/bandeja-compartida";
 import { cuentaDeLaBandeja } from "@/lib/admin/bandeja-fuentes";
 import { tituloDelContadorBandeja } from "@/lib/admin/bandeja-sistema";
 import { EVENTO_CAMBIO_BANDEJA } from "@/lib/admin/bandeja-urgencia";
@@ -151,6 +153,11 @@ function MarcoConChrome({ pathname, children }: { pathname: string; children: Re
   // evento y esto solo vuelve a disparar las MISMAS consultas — no cambia qué
   // se cuenta.
   const [cambiosEnBandeja, setCambiosEnBandeja] = useState(0);
+  // Lo mismo, pero solo para el contador de Incidencias: sube cuando hay que volver a contar las revisiones
+  // pedidas sin que haga falta releer la Bandeja entera (ver `useAlDia`, más abajo).
+  const [avisosDeRevisiones, setAvisosDeRevisiones] = useState(0);
+  // Cuándo salió la última cuenta de revisiones: el respaldo no la repite si un aviso la pidió hace un minuto.
+  const revisionesContadasEn = useRef(0);
   // Cuándo volver a preguntar los contadores por haber navegado o vuelto a la
   // pestaña (ver use-pulso-contadores.ts). Reemplaza al `pathname` en las
   // dependencias de abajo.
@@ -197,12 +204,34 @@ function MarcoConChrome({ pathname, children }: { pathname: string; children: Re
   // su tienda. La función ya devuelve solo lo que a cada rol le toca, así que
   // acá no se vuelve a decidir quién ve qué.
   const veEquipo = puedeOperarEquipo(rol);
+  // El lector de la Bandeja que el menú comparte con la pantalla, el Dashboard y Equipo: ver más abajo, donde se usa.
+  const lectorBandeja = useMemo(
+    () => (veEquipo ? lectorDeLaBandeja(persona?.id, rol) : null),
+    [veEquipo, persona?.id, rol],
+  );
   // Al instante (2026-11-07, 0604): una revisión pedida desde el terminal o «Lo mío» —el contador de Incidencias— y
   // lo que cambia la Bandeja del equipo (sin horario vigente, entre otras) salen de las tablas que la base ya avisa.
-  // Se usa el MISMO pulso que la Bandeja dispara al resolver algo, así que Incidencias y Bandeja se mueven juntos: si
-  // solo uno se pusiera al día, el menú diría dos números distintos de lo mismo. Los otros contadores (Educación,
-  // Ausencias, Info) siguen con su pulso de un minuto hasta que sus tablas avisen (lotes 2 y 3).
-  useAlDia(["asistencia", "horarios", "personas"], useCallback(() => setCambiosEnBandeja((n) => n + 1), []), { activo: veEquipo });
+  // Incidencias y Bandeja se mueven juntos: si solo uno se pusiera al día, el menú diría dos números distintos de
+  // lo mismo. Los otros contadores (Educación, Ausencias, Info) siguen con su pulso de un minuto hasta que sus
+  // tablas avisen (lotes 2 y 3).
+  //
+  // Desde el 2026-12-22 un aviso ya no rehace la Bandeja entera: se vuelve a pedir solo lo que depende del tema que
+  // avisó (`lib/admin/bandeja-temas.ts`). Medido en producción ese día: cada marcación de asistencia hacía que cada
+  // pestaña abierta del panel pidiera las ~41 consultas de la Bandeja; de «asistencia» dependen 15. Al volver a la
+  // pestaña y con el respaldo se relee lo que ya esté viejo, fuente por fuente (`desde`): lo que un aviso releyó
+  // hace un minuto no se repite a los cinco. Si el tema toca todas las fuentes («personas») o el mapa no lo
+  // conoce, se lee todo por el camino de siempre: el MISMO pulso que la Bandeja dispara al resolver algo.
+  useAlDia(["asistencia", "horarios", "personas"], useCallback(({ temas, desde }) => {
+    if (!lectorBandeja) return;
+    const partes = ponerAlDia(lectorBandeja, temas, desde);
+    if (partes === null) {
+      setCambiosEnBandeja((n) => n + 1);
+      return;
+    }
+    // El contador de Incidencias es la misma consulta que la fuente «revisiones»: se vuelve a pedir cuando se
+    // vuelve a pedir ella, por el aviso o porque ya está vieja.
+    if (partes.has("revisiones") || (desde !== null && revisionesContadasEn.current < desde)) setAvisosDeRevisiones((n) => n + 1);
+  }, [lectorBandeja]), { activo: veEquipo, leePorTema: true });
 
   useEffect(() => {
     if (!veEducacion) return;
@@ -234,13 +263,14 @@ function MarcoConChrome({ pathname, children }: { pathname: string; children: Re
     // packages/shared — y de paso se evita el cast.
     if (!veEquipo) return;
     let vivo = true;
+    revisionesContadasEn.current = Date.now();
     void createAdminSupabaseClient()
       .rpc("fn_revisiones_pedidas", { p_solo_pendientes: true })
       .then(({ data }) => {
         if (vivo) setRevisionesPendientes(Array.isArray(data) ? data.length : 0);
       });
     return () => { vivo = false; };
-  }, [veEquipo, pulso, cambiosEnBandeja]);
+  }, [veEquipo, pulso, cambiosEnBandeja, avisosDeRevisiones]);
 
   // El total de la Bandeja del equipo (ver lib/admin/bandeja-equipo.ts): la
   // unión de las nueve secciones que esa pantalla junta, no solo las tres de
@@ -253,10 +283,6 @@ function MarcoConChrome({ pathname, children }: { pathname: string; children: Re
   // Dashboard y Equipo (`lib/admin/bandeja-compartida.ts`). El número es `cuentaDeLaBandeja` sobre la ÚLTIMA
   // lectura, la haya pedido quien la haya pedido: si la pantalla relee después de resolver algo, el menú se entera
   // sin preguntar otra vez. Medido en producción: estas ~28 consultas eran el 72 % del tiempo de base de Dynamic.
-  const lectorBandeja = useMemo(
-    () => (veEquipo ? lectorDeLaBandeja(persona?.id, rol) : null),
-    [veEquipo, persona?.id, rol],
-  );
   const lecturaBandeja = useLecturaBandeja(lectorBandeja);
   const bandejaCuenta = useMemo(
     () => (lecturaBandeja
@@ -270,8 +296,9 @@ function MarcoConChrome({ pathname, children }: { pathname: string; children: Re
     if (!lectorBandeja) return;
     void lectorBandeja.pedir(Date.now() - HOLGURA_MISMA_ENTRADA_MS);
   }, [lectorBandeja, pulso]);
-  // Alguien resolvió algo o la base avisó un cambio: hace falta una lectura que salga DESPUÉS de eso. El 0 es el
-  // valor de arranque, no un cambio: esa primera lectura ya la pide el efecto de arriba.
+  // Alguien resolvió algo, o avisó un tema del que depende todo (ver `useAlDia`, arriba): hace falta una lectura
+  // COMPLETA que salga DESPUÉS de eso. El 0 es el valor de arranque, no un cambio: esa primera lectura ya la pide
+  // el efecto de arriba.
   useEffect(() => {
     if (!lectorBandeja || cambiosEnBandeja === 0) return;
     void lectorBandeja.pedir();

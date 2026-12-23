@@ -340,12 +340,31 @@ export default function EquipoPage() {
       router.replace("/admin/login");
       return;
     }
-    const [{ data: sedesData, error: sedesError }, { data: personasData, error: personasError }, { data: funcionesData, error: funcionesError }, { data: areasData, error: areasError }, { data: ingresosData, error: ingresosError }] = await Promise.all([
+    // UNA sola ronda. Hasta el 2026-12-22 eran cinco en fila —esta y cuatro lecturas sueltas de `personas`, una
+    // detrás de otra—, y ninguna necesita la respuesta de las demás: cada ronda de más son ~150 ms de ida y vuelta
+    // con la pantalla en «Cargando». Las cuatro siguen siendo consultas APARTE y tolerantes (ver más abajo por qué
+    // cada una no es una columna más del `select` principal): lo único que cambió es que ya no hacen fila.
+    const [
+      { data: sedesData, error: sedesError }, { data: personasData, error: personasError },
+      { data: funcionesData, error: funcionesError }, { data: areasData, error: areasError },
+      { data: ingresosData, error: ingresosError },
+      { data: finData, error: finError }, { data: retData, error: retError },
+      { data: dirData, error: dirError }, { data: servData, error: servError },
+    ] = await Promise.all([
       supabase.from("sedes").select("id, codigo, nombre, tipo, ciudad").order("nombre"),
       supabase.from("personas").select("id, nombres, apellidos, rol, estado, email, sede_base_id").order("nombres"),
       supabase.rpc("fn_personas_funciones"),
       supabase.rpc("fn_areas"),
       supabase.rpc("fn_ingresos"),
+      // Fin de contrato. Sin filtro de estado a propósito: a quien ya cesó también se le muestra la fecha que
+      // tenía, aunque no se pueda editar.
+      supabase.from("personas").select("id, fecha_fin_contrato").not("fecha_fin_contrato", "is", null),
+      // Retención de 4ta (0245). Sin filtro: llegan también quienes la tienen en blanco, porque «en blanco» es una
+      // respuesta —no se le retiene— y no un dato que falte.
+      supabase.from("personas").select("id, retencion_4ta, constancia_4ta_hasta"),
+      supabase.from("personas").select("id").eq("personal_direccion", true),
+      // Cuentas de servicio (0490): las estaciones de retail.
+      supabase.from("personas").select("id").eq("cuenta_de_servicio", true),
     ]);
     setAreas(parseAreas(areasData, areasError));
     // Fecha de ingreso (por RPC; solo admin/lider — para el resto llega [] y el Map queda vacío,
@@ -369,12 +388,6 @@ export default function EquipoPage() {
     // columna inexistente haría fallar la consulta ENTERA y esta pantalla se
     // quedaría sin nadie — la de Documentación se defiende igual y por lo mismo.
     // Si falla, simplemente no hay fechas de fin y todo lo demás sigue.
-    // Sin filtro de estado a propósito: a quien ya cesó también se le muestra la
-    // fecha que tenía, aunque no se pueda editar.
-    const { data: finData, error: finError } = await supabase
-      .from("personas")
-      .select("id, fecha_fin_contrato")
-      .not("fecha_fin_contrato", "is", null);
     setFinesOk(!finError);
     setFinesContrato(
       new Map(
@@ -383,12 +396,7 @@ export default function EquipoPage() {
       ),
     );
     // Retención de 4ta (0245): consulta aparte y tolerante, igual que la de
-    // arriba y por la misma razón. Sin filtro: llegan también quienes la tienen
-    // en blanco, porque «en blanco» es una respuesta —no se le retiene— y no un
-    // dato que falte.
-    const { data: retData, error: retError } = await supabase
-      .from("personas")
-      .select("id, retencion_4ta, constancia_4ta_hasta");
+    // arriba y por la misma razón.
     setRetencionesOk(!retError);
     setRetenciones4ta(
       new Map(
@@ -396,7 +404,6 @@ export default function EquipoPage() {
           .map((r) => [r.id, { modo: r.retencion_4ta ?? "", hasta: r.constancia_4ta_hasta ?? "" }] as const),
       ),
     );
-    const { data: dirData, error: dirError } = await supabase.from("personas").select("id").eq("personal_direccion", true);
     setDireccion(new Set(dirError ? [] : ((dirData as { id: string }[] | null) ?? []).map((d) => d.id)));
     // "funcion" y "con_hijos" viajan por RPC (el schema cache de PostgREST no expone las columnas).
     // Si la RPC falla, degradamos al área default / sin asignación para todos sin bloquear la página.
@@ -411,10 +418,6 @@ export default function EquipoPage() {
     // falla sola, nadie se aparta y la pantalla queda como era. Las que sí lo
     // son salen de la tabla y de todos los contadores —no son del equipo— y se
     // listan en su propio bloque al final, para poder revisarlas.
-    const { data: servData, error: servError } = await supabase
-      .from("personas")
-      .select("id")
-      .eq("cuenta_de_servicio", true);
     const idsServicio = new Set(servError ? [] : ((servData as { id: string }[] | null) ?? []).map((s) => s.id));
     const todas = (personasData as { id: string; nombres: string; apellidos: string; estado: string; sede_base_id: string }[] | null) ?? [];
     setCuentasServicio(todas.filter((p) => idsServicio.has(p.id)));

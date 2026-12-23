@@ -153,7 +153,11 @@ function MiCumpleanosContenido() {
         // Con `p_persona_id` y no sin argumentos: para DO, esta RPC sin
         // argumento devuelve los documentos de TODO el equipo, y la pantalla
         // pintaría como «tuya» la constancia de otra persona (0429).
-        supabase.rpc("fn_documentos_listar", { p_persona_id: p.id as string }),
+        // Y solo las constancias de bono, que es entre las que busca el `find` de abajo (`fn_mi_bono_cumpleanos`
+        // devuelve el id de un documento de tipo «bono»). La función trae todos sus documentos archivados, cada
+        // uno con las dos imágenes de sus firmas dentro: la ruta y la política no hacen falta aquí.
+        supabase.rpc("fn_documentos_listar", { p_persona_id: p.id as string }).eq("tipo", "bono")
+          .select("id, fecha_firma, firma_persona, monto_declarado, firma_empresa, firmante_empresa_nombre, firmante_empresa_cargo"),
       ]);
     setCargando(false);
     if (eBono) {
