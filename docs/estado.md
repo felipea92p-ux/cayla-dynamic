@@ -18,8 +18,8 @@ de 143 a 170 ms de ida y vuelta, y las de la Bandeja llegan todas juntas a una b
   pasa qué temas avisaron; `lector-compartido` lleva la edad de cada fuente. Por marcación: Líder DO de 41 consultas a 15,
   administración de 32 a 15, líder de equipo de 20 a 7. Un cambio de horarios, 4. De «personas» depende todo. Decisión y regla:
   [ADR 0006](adr/0006-tiempo-real.md), sección del 2026-12-22.
-- **Equipo** carga en una ronda (eran cinco en fila). **El terminal**, al abrirse, en tres (eran cinco): la ficha y la lista de tiendas
-  salen juntas, y las tres consultas de las sugerencias también.
+- **Equipo** carga en una ronda (eran cinco en fila). **El terminal**, al abrirse, en dos (eran cinco, con las mismas 9 consultas): la
+  ficha y la lista de tiendas salen juntas, y las tres consultas de las sugerencias salen con el resto de la carga.
 - **El terminal** pide de `horarios_asignados` solo los tramos vigentes hoy, no la tabla entera. El mapa que arma es el mismo.
 - **«Lo mío»**: «Cómo va tu pago» se sigue calculando al entrar (se ve apenas abre), pero ya no cada vez que se vuelve al Resumen ni
   otra vez en «Tus últimos periodos»: se comparte durante un minuto dentro de la misma visita (`lib/mi-pago-en-vivo.ts`).
