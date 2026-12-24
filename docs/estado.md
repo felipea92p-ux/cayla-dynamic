@@ -73,7 +73,7 @@ Documentación siguen bajando las firmas de toda su lista: dejar de hacerlo camb
 
 ---
 
-## 2026-12-22 — El auto-cierre ya no le quita horas a quien siguió trabajando · migración **0644 SIN PEGAR** · prueba 528 · rama `claude/suspicious-gould-cf712c` · **Felipe lo vio en local el 2026-12-22; PR abierto, sin fusionar**
+## 2026-12-22 — El auto-cierre ya no le quita horas a quien siguió trabajando · migración **0644 pegada el 2026-12-22** · prueba 528 · rama `claude/suspicious-gould-cf712c` · **#792 fusionado el 2026-12-22**
 
 **De dónde sale.** El 2026-12-22 el auto-cierre cerró a mitad de turno a tres integrantes de Tienda TRU (tenían cargado el horario de otra
 semana). El terminal trataba esa salida supuesta como real y preguntaba «¿Volviste a entrar?»; a quien dijo que sí le contó 3 h 41 min de
@@ -87,7 +87,8 @@ ausencia. Lo de ese día se corrige aparte, en Correcciones: esto es solo el có
   `salida_otro` + `retorno_otro` si la salida era del robot sin revisar. Al pegarla comprueba el md5 de las dos y PARA si no coinciden.
 - **Historial de correcciones** — cuando la retiró un refrigerio ya no dice «Salida final repuesta».
 
-**Orden: la 0644 se pega ANTES de fusionar.**
+**La 0644 se pegó 3 minutos DESPUÉS de fusionar** (fusión 19:21:55, SQL 19:25:17, por el conector de Supabase a pedido de Felipe): md5 de llegada
+igual al del archivo. En esa ventana no entró ninguna marca.
 
 **Queda igual, a propósito.** El auto-cierre vuelve a cerrar el día en su siguiente pasada (cada 15 min) y deja otra alerta; cada marca real lo
 vuelve a retirar. Pasada la medianoche, si el robot ya cerró la jornada de AYER, el terminal ofrece «Entrada» aunque la base aceptaría la
