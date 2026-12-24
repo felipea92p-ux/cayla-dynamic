@@ -69,6 +69,7 @@ import {
 import { colorDelDia, MUESTRA } from "@/lib/admin/color-del-dia";
 import { loQueNoSePudo } from "@/lib/admin/lo-que-no-se-pudo";
 import { compartirMientrasVuela } from "@/lib/compartir-mientras-vuela";
+import { crearPagoEnVivo, type PagoEnVivo } from "@/lib/mi-pago-en-vivo";
 import { cicloVigente, type DiaTrabajado } from "@/lib/admin/ciclo-sobretiempo";
 import { locacionDeHoy, type ContratoLocacion } from "@/lib/admin/locaciones";
 import { traerBandeja } from "@/lib/bandeja-mia";
@@ -512,6 +513,9 @@ function explicaDia(d: Dia): string {
 
 export default function MioPage() {
   const supabase = useMemo(() => createAdminSupabaseClient(), []);
+  // El pago en vivo de esta visita: la tarjeta «Cómo va tu pago» del Resumen y «Tus últimos periodos» comparten el
+  // cálculo en vez de pedirlo cada una, y cada vez que se vuelve al Resumen (`lib/mi-pago-en-vivo.ts`).
+  const pagoEnVivo = useMemo(() => crearPagoEnVivo(supabase), [supabase]);
   const { avisar } = useToast();
   const router = useRouter();
   const [sesion, setSesion] = useState<boolean | null>(null);
@@ -2095,7 +2099,7 @@ export default function MioPage() {
             <TarjetaClave dataTour="mio-resumen-periodo" titulo="Tu periodo de pago" valor="—" pie="No hay un periodo de pago abierto para hoy." />
           )}
 
-          {yo && <AdelantoDePago personaId={yo.id} />}
+          {yo && <AdelantoDePago personaId={yo.id} pago={pagoEnVivo} />}
           {yo && <HorasDeLaSemana personaId={yo.id} />}
 
           {/* Nadie pide vacaciones que no sabe que tiene. */}
@@ -3152,7 +3156,7 @@ export default function MioPage() {
         <>
         {yo && <CambiosMios supabase={supabase} personaId={yo.id} />}
 
-        {yo && <TusUltimosPeriodos personaId={yo.id} />}
+        {yo && <TusUltimosPeriodos personaId={yo.id} pago={pagoEnVivo} />}
         </>
       )}
 
@@ -3279,8 +3283,12 @@ function HorasDeLaSemana({ personaId }: { personaId: string }) {
  * boleta completa. MISMA REGLA que ya rige toda esta pantalla (ver cabecera
  * del archivo): SOLO el periodo actual, nunca uno cerrado —
  * `fn_planilla_calcular_persona` lo hace cumplir del lado del servidor.
+ *
+ * La cifra se ve apenas se abre «Lo mío» (el Resumen es la sección con la que abre), así que se calcula al
+ * entrar y NO se pospone. Lo que ya no pasa (2026-12-22) es recalcularla cada vez que se vuelve al Resumen desde
+ * otra sección: `pago` comparte el cálculo durante un minuto dentro de la misma visita (`lib/mi-pago-en-vivo.ts`).
  */
-function AdelantoDePago({ personaId }: { personaId: string }) {
+function AdelantoDePago({ personaId, pago }: { personaId: string; pago: PagoEnVivo }) {
   const [fila, setFila] = useState<{ total: number; horas_mes: number; sin_datos?: boolean } | null>(null);
 
   useEffect(() => {
@@ -3294,15 +3302,12 @@ function AdelantoDePago({ personaId }: { personaId: string }) {
         .lte("fecha_ini", hoy).gte("fecha_fin", hoy)
         .maybeSingle();
       if (!vivo || !per) return;
-      const { data: f } = await supabase.rpc("fn_planilla_calcular_persona", {
-        p_persona_id: personaId,
-        p_periodo_id: (per as { id: string }).id,
-      });
+      const { data: f } = await pago.calcular(personaId, (per as { id: string }).id);
       if (!vivo) return;
       setFila((f ?? null) as { total: number; horas_mes: number; sin_datos?: boolean } | null);
     })();
     return () => { vivo = false; };
-  }, [personaId]);
+  }, [personaId, pago]);
 
   if (!fila || fila.sin_datos) return null;
 
@@ -3345,7 +3350,7 @@ interface PeriodoTendencia {
 /** Cuántos periodos trae «Tus últimos periodos»: un año, de a 5 por página. */
 const PERIODOS_EN_HISTORIAL = 12;
 
-function TusUltimosPeriodos({ personaId }: { personaId: string }) {
+function TusUltimosPeriodos({ personaId, pago }: { personaId: string; pago: PagoEnVivo }) {
   const [periodos, setPeriodos] = useState<PeriodoTendencia[] | null>(null);
 
   useEffect(() => {
@@ -3377,7 +3382,8 @@ function TusUltimosPeriodos({ personaId }: { personaId: string }) {
           : Promise.resolve({ data: [] as { periodo_id: string; horas_mes: number; dias_trabajados: number }[] }),
         Promise.all(
           abiertos.map((p) =>
-            supabase.rpc("fn_planilla_calcular_persona", { p_persona_id: personaId, p_periodo_id: p.id })
+            // El mismo cálculo que la tarjeta «Cómo va tu pago»: si salió hace menos de un minuto, no se repite.
+            pago.calcular(personaId, p.id)
               .then(({ data }) => ({ periodo_id: p.id, fila: data as { horas_mes?: number; dias_trabajados?: number } | null })),
           ),
         ),
@@ -3422,7 +3428,7 @@ function TusUltimosPeriodos({ personaId }: { personaId: string }) {
       );
     })();
     return () => { vivo = false; };
-  }, [personaId]);
+  }, [personaId, pago]);
 
   if (!periodos || periodos.length < 2) return null;   // una tendencia necesita al menos dos puntos
 

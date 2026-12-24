@@ -2,7 +2,7 @@ import type { ClienteCayla } from "@cayla-dynamic/database";
 import { puedeVerConstancias } from "@cayla-dynamic/shared";
 import {
   cuentaDeLaBandeja, pendientesPorPersona, traerFuentesBandeja,
-  type CuentaBandeja, type FuentesBandeja,
+  type CuentaBandeja, type FuentesBandeja, type ParteBandeja,
 } from "./bandeja-fuentes";
 
 /**
@@ -43,6 +43,13 @@ interface FilaDocumentoVigenteBandeja {
   total_acuses: number | null;
 }
 
+/**
+ * Las tres columnas de `fn_documentos_vigentes` que hacen falta para contar (`FilaDocumentoVigenteBandeja`). La
+ * función devuelve también `documento`, el texto entero de cada documento vigente: no se pide, porque para un
+ * número no hace falta bajar el reglamento.
+ */
+const COLUMNAS_PARA_CONTAR_NORMAS = "requiere_acuse, poblacion, total_acuses";
+
 /** Cuántas constancias faltan, sumadas sobre todos los tipos que la piden.
  *  Una sola definición para el contador y para el resumen compacto de abajo —
  *  dos copias de «qué cuenta» es cómo el número deja de corresponder a lo que
@@ -54,19 +61,38 @@ function pendientesDeNormas(data: unknown): number {
     .reduce((s, f) => s + ((f.poblacion ?? 0) - (f.total_acuses ?? 0)), 0);
 }
 
-/** Las fuentes de la Bandeja más las constancias de Normas sin recoger (solo DO las ve; para el resto, 0). */
+/** Lo que el panel lee de la Bandeja de una vez: sus fuentes y las constancias de Normas. */
+export interface FuentesYNormas {
+  fuentes: FuentesBandeja;
+  /** Constancias de Normas sin recoger (solo DO las ve; para el resto, 0). */
+  constanciasNormas: number;
+  /** La consulta de Normas falló en esta lectura (cuenta 0, callada): la siguiente la vuelve a pedir, como `fuentes.porReintentar`. */
+  normasPorReintentar: boolean;
+}
+
+/**
+ * Las fuentes de la Bandeja más las constancias de Normas sin recoger (solo DO las ve; para el resto, 0).
+ *
+ * Con `parcial`, vuelve a pedir solo las partes de `solo` —y las que fallaron la vez anterior— y copia lo demás
+ * de `anterior`. Ver `LecturaParcial` en `bandeja-fuentes.ts` y el mapa de `bandeja-temas.ts`.
+ */
 export async function traerFuentesYNormas(
   supabase: ClienteCayla,
   rol: string | null | undefined,
   alFallar?: (que: string, error: unknown) => void,
-): Promise<{ fuentes: FuentesBandeja; constanciasNormas: number }> {
-  const [fuentes, constanciasNormas] = await Promise.all([
-    traerFuentesBandeja(supabase, rol, alFallar),
-    rolEsDo(rol)
-      ? supabase.rpc("fn_documentos_vigentes").then(({ data }) => pendientesDeNormas(data))
-      : Promise.resolve(0),
+  parcial?: { solo: ReadonlySet<ParteBandeja>; anterior: FuentesYNormas },
+): Promise<FuentesYNormas> {
+  const tocaNormas = !parcial || parcial.solo.has("constanciasNormas") || parcial.anterior.normasPorReintentar;
+  const [fuentes, normas] = await Promise.all([
+    traerFuentesBandeja(supabase, rol, alFallar, undefined, parcial && { solo: parcial.solo, anterior: parcial.anterior.fuentes }),
+    !rolEsDo(rol)
+      ? { n: 0, fallo: false }
+      : !tocaNormas
+        ? { n: parcial.anterior.constanciasNormas, fallo: false }
+        : supabase.rpc("fn_documentos_vigentes").select(COLUMNAS_PARA_CONTAR_NORMAS)
+            .then(({ data, error }) => ({ n: pendientesDeNormas(data), fallo: Boolean(error) })),
   ]);
-  return { fuentes, constanciasNormas };
+  return { fuentes, constanciasNormas: normas.n, normasPorReintentar: normas.fallo };
 }
 
 /** Sin nada pendiente: el valor inicial del bolito antes de que llegue la primera cuenta. */
@@ -117,7 +143,7 @@ export async function resumenNormasPendientes(
   rol: string | null | undefined,
 ): Promise<ResumenNormas | null> {
   if (!rolEsDo(rol)) return null;
-  const { data } = await supabase.rpc("fn_documentos_vigentes");
+  const { data } = await supabase.rpc("fn_documentos_vigentes").select(COLUMNAS_PARA_CONTAR_NORMAS);
   return resumenDeNormas(pendientesDeNormas(data), rol);
 }
 

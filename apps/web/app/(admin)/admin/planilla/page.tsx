@@ -284,6 +284,14 @@ export default function PlanillaPage() {
     // · Historial de reaperturas y repagos (reversas_pago, 0066/0323).
     // · El checklist personal de pago por persona (fn_pago_personas_estado, 0562) — sin
     //   esto, la columna «Pagado» no se dibuja; no frena nada más si falla.
+    //
+    // POR QUÉ ESTA RONDA NO SALE JUNTO CON LA PROYECCIÓN (mirado el 2026-12-22). Cinco de las seis no usan su
+    // respuesta —solo la de `personas` necesita los ids—, así que podrían. No se juntaron a propósito:
+    // `fn_periodo_grupos_estado` vuelve a correr el motor de planilla, `fn_grati_cts_periodo` llama hasta cuatro
+    // veces a `fn_provisiones` (2,8 s de media y 7,8 s la peor, medido en producción) y `fn_planilla_variacion`
+    // ya corre al lado de la proyección. Todas a la vez son tres o cuatro cálculos pesados contra una base de 2
+    // núcleos con tope de 8 s; y si el de grati/CTS se corta, su aviso de «pendiente» desaparece sin decir nada.
+    // Antes de juntarlas hay que medirlas corriendo a la vez, o abaratarlas en la base.
     const [gruposR, gcR, liqR, cesesR, revR, pagosR] = await Promise.all([
       supabase.rpc("fn_periodo_grupos_estado", { p_periodo_id: id }),
       supabase.rpc("fn_grati_cts_periodo", { p_periodo_id: id }),

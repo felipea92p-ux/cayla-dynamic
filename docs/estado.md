@@ -6,6 +6,73 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
+## 2026-12-22 — Rendimiento, del lado de la aplicación: la Bandeja ya no se rehace con cada marcación · sin SQL · rama `claude/rendimiento-de-la-base` · **PR abierto el 2026-12-22 por pedido de Felipe, sin fusionar; nadie lo vio todavía en un navegador**
+
+**De dónde sale.** Una medición de la base en producción (solo lectura, 2026-12-22; el informe está en el repo de Retail,
+`docs/investigacion/2026-12-22-rendimiento-de-la-base-retail-y-dynamic.md`, hallazgo H11): cada marcación de asistencia de cualquier
+sede hacía que cada pestaña abierta del panel volviera a pedir la Bandeja entera. Dynamic lee desde el navegador; cada consulta cuesta
+de 143 a 170 ms de ida y vuelta, y las de la Bandeja llegan todas juntas a una base de 2 núcleos.
+
+**Qué se construyó (nada cambia lo que se ve ni lo que se puede hacer).**
+- **La Bandeja relee solo lo que depende del aviso.** `lib/admin/bandeja-temas.ts` dice de qué tema depende cada fuente; `useAlDia`
+  pasa qué temas avisaron; `lector-compartido` lleva la edad de cada fuente. Por marcación: Líder DO de 41 consultas a 15,
+  administración de 32 a 15, líder de equipo de 20 a 7. Un cambio de horarios, 4. De «personas» depende todo. Decisión y regla:
+  [ADR 0006](adr/0006-tiempo-real.md), sección del 2026-12-22.
+- **Equipo** carga en una ronda (eran cinco en fila). **El terminal**, al abrirse, en dos (eran cinco, con las mismas 9 consultas): la
+  ficha y la lista de tiendas salen juntas, y las tres consultas de las sugerencias salen con el resto de la carga.
+- **El terminal** pide de `horarios_asignados` solo los tramos vigentes hoy, no la tabla entera. El mapa que arma es el mismo.
+- **«Lo mío»**: «Cómo va tu pago» se sigue calculando al entrar (se ve apenas abre), pero ya no cada vez que se vuelve al Resumen ni
+  otra vez en «Tus últimos periodos»: se comparte durante un minuto dentro de la misma visita (`lib/mi-pago-en-vivo.ts`).
+- **Una lista no baja el archivo que no muestra.** `fn_documentos_vigentes` devuelve el texto entero de cada documento vigente: el
+  aviso de constancias del menú, la cuenta de Normas, Tendencias y «Cómo funciona la disciplina» ahora piden solo sus columnas.
+  «Mi declaración de ruta» y «Mi bono de cumpleaños» piden solo el documento que muestran, no todos con sus firmas.
+
+**Verificado.** Vitest de lo tocado y de los vigías que lo miran (37 archivos, 980 pruebas), typecheck de la web y el linter sobre lo
+agregado. Tres pruebas nuevas que leen el código o las migraciones: `bandeja-temas` (deriva el mapa de las migraciones y falla si le
+falta un tema), `archivos-en-la-fila` y `terminal-arranque-en-paralelo` (compara el mapa del terminal contra el cálculo de antes en 80
+combinaciones). **No verificado:** nada de esto se abrió en un navegador ni corrió contra una base; en particular, que PostgREST acepte
+filtrar y elegir columnas sobre `fn_documentos_listar` y `fn_documentos_vigentes` (el panel ya ordena y pagina otras funciones así).
+
+**Lo que cambia y hay que saber.** Lo que todavía no avisa (solicitudes, contratos, seguros, disciplina: lotes 2 a 4 del ADR 0006) ya
+no se cuela con la marcación de cualquiera: llega al entrar, al volver a la pestaña, al resolver algo y con el respaldo de 5 min, que
+es lo que el ADR prometía. Y en «Lo mío», quien marca y vuelve al Resumen sin salir de la pantalla dentro del mismo minuto ve la
+cifra de antes.
+
+**No se tocó, y por qué.** Planilla: cinco de sus seis lecturas de apoyo no dependen de la proyección, pero tres son cálculos pesados
+(`fn_periodo_grupos_estado` corre otra vez el motor de planilla; `fn_grati_cts_periodo`, 2,8 s de media y 7,8 s la peor) contra un tope
+de 8 s; si la de grati/CTS se corta, su aviso desaparece sin decir nada. Juntarlas pide medirlas a la vez. «Mi contrato» y
+Documentación siguen bajando las firmas de toda su lista: dejar de hacerlo cambia lo que pasa al tocar «Ver».
+## 2026-12-22 — Las políticas preguntan «quién eres» una vez por consulta · migraciones **0645 y 0646 PEGADAS Y VERIFICADAS (2026-12-23)** · pruebas 529 y 530 · rama `claude/rendimiento-de-la-base` · **[#793](https://github.com/felipea92p-ux/cayla-dynamic/pull/793), sin fusionar**
+
+**De dónde sale.** El análisis de rendimiento de la base del 2026-12-22 (el informe vive en el repo de Retail). Una política como
+`persona_id = fn_persona_actual_id()` llama a la función por cada fila que mira: contar `jornadas` como integrante tardaba 528 ms y leía
+43.229 bloques en producción; con la política escrita `(select fn_persona_actual_id())`, 5,6 ms y 750 bloques, con las mismas filas.
+
+**Qué se construyó.**
+- **0645** — envuelve en `(select …)` las preguntas de identidad de 172 políticas de 104 tablas, y pasa las 5 políticas del terminal que
+  preguntaban persona por persona a comparar contra `fn_roster_terminal_actual()`. Lee cada política viva y la envuelve (no trae copias),
+  se puede pegar dos veces y, si queda alguna sin envolver, no aplica nada. Deja versionada `fn_roster_terminal_actual`, que estaba en
+  producción desde octubre sin estar en el repo.
+- **0646** — higiene: quita tres índices que repetían al índice único de su tabla y le fija el `search_path` a `fn_set_rol`. No acelera
+  nada medible.
+- **Pruebas 529 y 530** — los vigías: una política nueva que pregunte la identidad fila por fila, una tabla con dos índices idénticos o
+  una función `security definer` sin `search_path` ponen el CI en rojo y dicen cuál es.
+- **CLAUDE.md** — «Antes de escribir una política». **ADR 0009.**
+
+**Pegadas el 2026-12-23** a pedido de Felipe, con las tiendas abiertas: la 0645 a las 14:24 y la 0646 a las 14:40. Ninguna depende de un PR.
+- **Nadie ve ni una fila más ni una menos:** cuántas filas ve cada una de las 47 cuentas de producción en las 105 tablas, justo antes y
+  justo después: 4.935 cifras, ninguna distinta. Ese recorrido pasó de 56,8 s a 4,1 s.
+- **Ninguna regla cambió de texto:** la 0645 se pegó con un seguro de más, que desenvuelve las 200 políticas dentro de la misma transacción y
+  las compara con las de antes. Si una letra hubiera cambiado, no se aplicaba nada.
+- `select count(*) from jornadas` como integrante: de 528 ms y 43.229 bloques a 4,9 ms y 338.
+- En producción `alter policy` toma solo el candado de su tabla (comprobado antes de pegar): nada de `auth` ni de `storage`.
+- En los minutos siguientes, ningún error del servidor en los registros de la API.
+
+**Lo que se vio en producción y no se tocó.** `desembolsos_beneficios` tiene dos políticas de lectura iguales (`desembolsos_lectura` y
+`desembolsos_lectura_admin`); el repo solo tiene la segunda.
+
+---
+
 ## 2026-12-22 — El auto-cierre ya no le quita horas a quien siguió trabajando · migración **0644 pegada el 2026-12-22** · prueba 528 · rama `claude/suspicious-gould-cf712c` · **#792 fusionado el 2026-12-22**
 
 **De dónde sale.** El 2026-12-22 el auto-cierre cerró a mitad de turno a tres integrantes de Tienda TRU (tenían cargado el horario de otra
