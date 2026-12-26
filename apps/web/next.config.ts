@@ -17,6 +17,12 @@ const nextConfig: NextConfig = {
   // Cuánto ahorra, medido: ~4 s por compilación en Vercel cuando trae la caché incremental de la anterior, ~30 s
   // cuando no (local en frío: 32.6 de 49 s de `next build`).
   typescript: { ignoreBuildErrors: process.env.VERCEL === "1" },
+
+  // Cada publicación compila desde cero (2026-12-26). Con la memoria de Turbopack, Vercel publicó las pantallas nuevas de Horarios con
+  // el `globals.css` de antes: los turnos salieron sin color en las cuatro sedes. En local no se pudo reproducir, así que no se sabe
+  // cuál de las dos memorias falló; sin ella no puede pasar. Cuesta unos 13 s por compilación (medido en local: 14.9 s contra 1.8 s).
+  // `ci/css-completo.mjs` es el segundo control: si a la hoja le falta un color, no se publica.
+  experimental: { turbopackFileSystemCacheForBuild: false },
 };
 
 export default withSentryConfig(nextConfig, {

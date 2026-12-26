@@ -6,7 +6,7 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-12-26 — Un solo módulo de Horarios · migración **0647 PEGADA Y VERIFICADA (2026-12-26)** · rama `claude/peaceful-bohr-z17yq7` · **Felipe lo vio en capturas y pidió subirlo el 2026-12-26; sin fusionar**
+## 2026-12-26 — Un solo módulo de Horarios · migración **0647 PEGADA Y VERIFICADA (2026-12-26)** · rama `claude/peaceful-bohr-z17yq7` · **PUBLICADO el 2026-12-26 (#795)**
 
 **Qué cambia.** Turnos, Horarios, Disponibilidad y Cambios de horario son una pantalla con cuatro secciones: Semana, Horario base,
 Disponibilidad e Historial. Las direcciones viejas redirigen. Semana se mira por hora o por persona, con un interruptor; el teléfono tiene
@@ -21,6 +21,10 @@ de la 531 en rojo; y las cuatro secciones en escritorio, tableta y teléfono, en
 `scripts/local/datos-horarios.sql`.
 
 **No verificado:** la pantalla no se probó contra producción; allá solo está la tabla y la función, todavía sin filas.
+
+**Salió sin colores, y por qué.** Vercel publicó las pantallas nuevas con el `globals.css` de antes: faltaban justo los cinco colores del
+día y las clases que los usan; el resto de la hoja era idéntico. El código estaba bien y el CI en verde. Desde entonces cada publicación
+compila sin la memoria de Turbopack y `apps/web/ci/css-completo.mjs` la frena si a la hoja le falta un color.
 
 **Queda para después.** «Lo mío» todavía no le muestra a cada quien su hora de almuerzo; «Copiar la semana anterior» no copia los
 almuerzos; los cinco colores nuevos hay que proponerlos en Retail.
