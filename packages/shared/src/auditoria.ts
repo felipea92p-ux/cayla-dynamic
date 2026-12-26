@@ -114,6 +114,7 @@ const ROTULOS: Record<string, string> = {
   tardanza_levantamiento_quitado: "Perdón de la tardanza quitado",
   "turnos.horario": "Turno cambiado",
   "turnos.puesto": "Piso o almacén planificado",
+  "turnos.almuerzo": "Hora de almuerzo planificada",
   "horarios.puesto_base": "Puesto base (piso o almacén)",
   horarios_asignados: "Horario cambiado",
   "personas.jornada_semanal_horas": "Jornada cambiada",

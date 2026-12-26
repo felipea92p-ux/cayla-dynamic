@@ -11,6 +11,7 @@
 //       horarios_asignados              fn_set_horario_semanal (0440, 0447)
 //       turnos.horario                  fn_set_turno / fn_set_descanso / fn_quitar_turno (0298, 0327)
 //       turnos.puesto                   fn_set_almacen_del_dia (0579)
+//       turnos.almuerzo                 fn_set_almuerzo_del_dia (0647)
 //       personas.jornada_semanal_horas  fn_set_jornada (0584)
 //     Su RLS ya es la que hace falta: cada quien lo suyo, la líder su sede, DO todo.
 //   · `disponibilidades` (0584): cada envío es una fila que no se pisa, así que
@@ -29,13 +30,14 @@ import { rotuloDeCampo } from "@cayla-dynamic/shared";
 import { describirCambio, type Auditoria } from "@/lib/admin/historial-correcciones";
 import { desdeBloques, diaMes, resumenEnPalabras, textoMotivoRegistro, type Bloque } from "@/lib/disponibilidad";
 
-export type TipoCambio = "horario" | "turno" | "puesto" | "jornada" | "disponibilidad";
+export type TipoCambio = "horario" | "turno" | "almuerzo" | "puesto" | "jornada" | "disponibilidad";
 
 /** Qué campo de la auditoría es de qué tipo. Los demás campos no son de horario. */
 export const CAMPOS_DE_HORARIO: Record<string, Exclude<TipoCambio, "disponibilidad">> = {
   horarios_asignados: "horario",
   "turnos.horario": "turno",
   "turnos.puesto": "puesto",
+  "turnos.almuerzo": "almuerzo",
   "personas.jornada_semanal_horas": "jornada",
   // El puesto base del horario (0588, sesión de Turnos): «Puesto base desde el DD/MM/YYYY: …».
   // Es una vigencia, no un día: diaDelMotivo no lo confunde con «Puesto del DD/MM».
@@ -45,6 +47,7 @@ export const CAMPOS_DE_HORARIO: Record<string, Exclude<TipoCambio, "disponibilid
 export const TIPOS: readonly { valor: TipoCambio; label: string }[] = [
   { valor: "horario", label: "Horario base" },
   { valor: "turno", label: "Turno de un día" },
+  { valor: "almuerzo", label: "Almuerzo" },
   { valor: "puesto", label: "Piso o almacén" },
   { valor: "jornada", label: "Jornada" },
   { valor: "disponibilidad", label: "Disponibilidad" },
@@ -92,7 +95,7 @@ export interface EntradaHistorial {
 
 /** «Turno del 12/11/2026 …» → «2026-11-12». */
 export function diaDelMotivo(motivo: string | null | undefined): string | null {
-  const m = (motivo ?? "").match(/^(?:Turno|Puesto) del (\d{2})\/(\d{2})\/(\d{4})/);
+  const m = (motivo ?? "").match(/^(?:Turno|Puesto|Almuerzo) del (\d{2})\/(\d{2})\/(\d{4})/);
   return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
 }
 
