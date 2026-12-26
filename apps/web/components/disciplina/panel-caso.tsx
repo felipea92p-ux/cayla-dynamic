@@ -387,7 +387,7 @@ function ContenidoCaso({
             {evidencia.filas.some((f) => f.esperada === SIN_FOTO_DEL_HORARIO) && (
               <p className="mt-2 text-xs text-taupe">
                 «{SIN_FOTO_DEL_HORARIO}»: ese día se midió antes de que el sistema guardara con qué horario, así que aquí
-                no se puede mostrar. Confirma en Turnos y Horarios que la hora de entrada era la correcta antes de
+                no se puede mostrar. Confirma en Horarios que la hora de entrada era la correcta antes de
                 comunicar los cargos.
               </p>
             )}
@@ -457,7 +457,7 @@ function ContenidoCaso({
         <Seccion titulo="Información relevante">
           <p className="text-taupe">
             Tiene {tardanza.sin_medir} día{tardanza.sin_medir === 1 ? "" : "s"} de más de tres horas tarde que no suman
-            al umbral: casi siempre significa que ese día tenía otro turno y se comparó contra el equivocado. Revísalo en Turnos.
+            al umbral: casi siempre significa que ese día tenía otro turno y se comparó contra el equivocado. Revísalo en Horarios.
           </p>
         </Seccion>
       )}

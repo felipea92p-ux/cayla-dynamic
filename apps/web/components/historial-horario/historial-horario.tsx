@@ -2,17 +2,21 @@
 
 import { useEffect, useState } from "react";
 import type { createAdminSupabaseClient } from "@cayla-dynamic/database";
-import { Insignia } from "@/components/ui/insignia";
+import { ArrowRight } from "lucide-react";
+import { Circulo } from "@/components/horarios/piezas";
+import { cx } from "@/components/ui/cx";
+import { Rotulo } from "@/components/ui/rotulo";
+import { CLASE_DEL_TURNO, tipoDeTurno } from "@/lib/turno-color";
 import { diaTextoLima, horaTextoLima } from "@/lib/admin/historial-correcciones";
 import { diaMes } from "@/lib/disponibilidad";
 import {
-  CAMPOS_DE_HORARIO, TIPOS, armarHistorial,
-  type EntradaHistorial, type FilaAuditoria, type FilaDisponibilidad, type TipoCambio,
+  CAMPOS_DE_HORARIO, antesYDespues, armarHistorial,
+  type EntradaHistorial, type FilaAuditoria, type FilaDisponibilidad,
 } from "@/lib/historial-horario";
 
 /**
  * La línea de tiempo de cambios de horario (lib/historial-horario.ts). La usan
- * «Cambios de horario» en el panel y «Mis turnos» en «Lo mío». Lee lo que la
+ * «Historial», de Horarios, en el panel y «Mis turnos» en «Lo mío». Lee lo que la
  * RLS deja ver a quien la abre: ella lo suyo, la líder su sede, DO todo.
  */
 
@@ -74,8 +78,6 @@ export function useHistorialHorario(
   return estado;
 }
 
-const ETIQUETA_TIPO = Object.fromEntries(TIPOS.map((t) => [t.valor, t.label])) as Record<TipoCambio, string>;
-
 export function ListaHistorial({
   entradas, nombreDe, mostrarPersona = false, mostrarQuien = true,
 }: {
@@ -95,28 +97,48 @@ export function ListaHistorial({
   }
 
   return (
-    <ol className="flex flex-col gap-4">
+    <ol className="flex flex-col gap-5">
       {grupos.map((g) => (
         <li key={g.dia + g.items[0].clave}>
-          <p className="mb-2 text-xs font-medium uppercase tracking-wide text-taupe">{g.dia}</p>
-          <ul className="flex flex-col gap-2">
-            {g.items.map((e) => (
-              <li key={e.clave} className="flex flex-col gap-1 rounded-control bg-hueso px-3 py-2 text-sm">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="tabular-nums text-taupe">{horaTextoLima(e.cuando)}</span>
-                  {mostrarPersona && nombreDe && <strong>{nombreDe(e.personaId)}</strong>}
-                  <span className="font-medium">{e.accion}</span>
-                  <Insignia tamano="sm" atenuada>{ETIQUETA_TIPO[e.tipo]}</Insignia>
-                  {e.dia && <span className="text-taupe">para el {diaMes(e.dia)}</span>}
-                </div>
-                <p>{e.detalle}</p>
-                {e.motivo && <p className="text-taupe">Motivo: {e.motivo}</p>}
-                {mostrarQuien && e.quien && nombreDe && <p className="text-xs text-taupe">Lo hizo {nombreDe(e.quien)}</p>}
-              </li>
-            ))}
+          <Rotulo className="mb-1">{g.dia}</Rotulo>
+          <ul>
+            {g.items.map((e) => {
+              const cambio = antesYDespues(e);
+              const nombre = mostrarPersona && nombreDe ? nombreDe(e.personaId) : null;
+              const quien = mostrarQuien && e.quien && nombreDe ? nombreDe(e.quien) : null;
+              return (
+                <li key={e.clave} className="flex items-start gap-3 border-t border-sand py-3 text-sm">
+                  {nombre && <Circulo nombre={nombre} />}
+                  <div className="grid min-w-0 flex-1 gap-x-5 gap-y-1.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_10rem] sm:items-center">
+                    <p className="min-w-0">
+                      {nombre && <strong className="block truncate font-medium">{nombre}</strong>}
+                      <span className={nombre ? "text-taupe" : "font-medium"}>{e.accion}{e.dia && `, para el ${diaMes(e.dia)}`}</span>
+                    </p>
+                    <div className="min-w-0">
+                      {cambio ? (
+                        <p className="flex flex-wrap items-center gap-2 tabular-nums">
+                          <span className="text-taupe line-through">{cambio.antes}</span>
+                          <ArrowRight role="img" aria-label="pasó a" className="h-4 w-4 shrink-0" />
+                          <span className={cx("rounded-lg px-2.5 py-1 font-semibold", colorDeLuego(cambio.luego))}>{cambio.luego}</span>
+                        </p>
+                      ) : <p>{e.detalle}</p>}
+                      {e.motivo && <p className="mt-1 text-taupe">«{e.motivo}»</p>}
+                    </div>
+                    <p className="text-xs tabular-nums text-taupe sm:text-right">{quien && <span className="mr-2 sm:mr-0 sm:block">{quien}</span>}{horaTextoLima(e.cuando)}</p>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         </li>
       ))}
     </ol>
   );
+}
+
+/** Si lo nuevo es un turno («07:45–14:15»), su color de siempre. */
+function colorDeLuego(luego: string): string {
+  const m = /^(\d{1,2}):(\d{2})\s*[–-]\s*(\d{1,2}):(\d{2})/.exec(luego);
+  if (!m) return "bg-sand text-tinta";
+  return CLASE_DEL_TURNO[tipoDeTurno(Number(m[1]) + Number(m[2]) / 60, Number(m[3]) + Number(m[4]) / 60)];
 }

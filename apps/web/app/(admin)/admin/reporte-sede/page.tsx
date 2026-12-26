@@ -429,7 +429,7 @@ function ReporteSedeContenido() {
             descripcion="El estado de una sede en una página: hoy, el periodo elegido y lo que necesita atención."
             accion={
             <div className="flex flex-wrap items-end gap-3">
-            {/* Solo para quien ve todas las sedes, como en Turnos: a la líder de equipo
+            {/* Solo para quien ve todas las sedes, como en Horarios: a la líder de equipo
                 cualquier otra le saldría vacía. Su sede la dice la hoja. */}
             {veTodas && (
             <CampoSelect
@@ -567,7 +567,7 @@ function ReporteSedeContenido() {
                 {coberturaApagada ? (
                   <div className="mt-4 border-t border-verde/15 pt-3 text-sm text-taupe">
                     <p><span className="font-medium">{textoApagada.titulo}</span> · {textoApagada.detalle}</p>
-                    {textoMeta && <p className="mt-1 text-xs">{textoMeta} No se mide porque nadie tiene turno; se define en Turnos.</p>}
+                    {textoMeta && <p className="mt-1 text-xs">{textoMeta} No se mide porque nadie tiene turno; se define en Horarios.</p>}
                   </div>
                 ) : (mostrarOperativas || mostrarLideres) && (
                   <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-verde/15 pt-3">

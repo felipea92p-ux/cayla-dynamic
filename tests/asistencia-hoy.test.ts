@@ -608,7 +608,7 @@ describe("causaMetaImposible — por qué una meta no se cumple aunque vengan to
   it("Central: meta de 1 líder y nadie del equipo cuenta como líder", () => {
     const c = causaMetaImposible("lideres", 1, 0)!;
     expect(c.resumen).toBe("nadie del equipo cuenta como líder");
-    expect(c.detalle).toBe("Nadie del equipo cuenta como líder. Si esta sede no lo necesita, pon la meta en 0 en Turnos.");
+    expect(c.detalle).toBe("Nadie del equipo cuenta como líder. Si esta sede no lo necesita, pon la meta en 0 en Horarios.");
   });
 
   it("meta de operativas y nadie del equipo es de un área operativa", () => {
@@ -1089,12 +1089,12 @@ describe("textoMetaPorRevisar — qué meta, por qué, y dónde se arregla", () 
       fila({ personaId: "joselyn", estado: "abierta", entrada: "x" }),
     ];
     const cob = calcularCoberturaSede(equipo, { man: 4, tar: 4, enc: 1 }, false, 15);
-    expect(textoMetaPorRevisar(cob)).toBe("revisa la meta en Turnos — personal operativo: la meta es mayor que el equipo");
+    expect(textoMetaPorRevisar(cob)).toBe("revisa la meta en Horarios — personal operativo: la meta es mayor que el equipo");
   });
 
   it("CCO: nadie cuenta como líder", () => {
     const cob = calcularCoberturaSede([fila({ estado: "abierta", entrada: "x", esOperativa: false })], { man: 0, tar: 0, enc: 1 }, false, 15);
-    expect(textoMetaPorRevisar(cob)).toBe("revisa la meta en Turnos — líderes: nadie del equipo cuenta como líder");
+    expect(textoMetaPorRevisar(cob)).toBe("revisa la meta en Horarios — líderes: nadie del equipo cuenta como líder");
   });
 });
 
@@ -1136,7 +1136,7 @@ describe("sinTurnosHoy — una sede que hoy no abre", () => {
     expect(cob.faltanEnc).toBe(true);
     expect(cob.problema).toBe(true);
     expect(cob.gravedad).toBe("revisar");
-    // Sin el prefijo «revisa la meta en Turnos —» de las metas imposibles: el botón ya dice «Revisar meta».
+    // Sin el prefijo «revisa la meta en Horarios —» de las metas imposibles: el botón ya dice «Revisar meta».
     expect(textoMetaPorRevisar(cob)).toBe("hay meta de 1 líder para hoy, pero a nadie del equipo le tocaba trabajar");
   });
 
@@ -1206,7 +1206,7 @@ describe("sinTurnosHoy — una sede que hoy no abre", () => {
 
   it("TODOS sin horario cargado y con meta: no se sabe si le toca abrir → sigue en rojo, no baja a ámbar", () => {
     // El caso que la auditoría demostró: se venció un tramo de horario sin sucesor y toda la sede
-    // pasa a `sin_horario`. Antes decía «revisa la meta en Turnos» —se arregla en Horarios— y
+    // pasa a `sin_horario`. Antes decía «revisa la meta en Horarios» —se arregla en Horarios— y
     // bajaba de rojo a ámbar sin base. Bajar la severidad exige una respuesta REAL de descanso.
     const sinHorario = (id: string) => descansa(id, { origenEsperadoHoy: "sin_horario" });
     const cob = calcularCoberturaSede([sinHorario("a"), sinHorario("b")], { man: 2, tar: 2, enc: 0 }, false, 10);

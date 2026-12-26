@@ -46,11 +46,14 @@ describe("el papel en su bandeja", () => {
     expect(oscuro).toContain("--firma-fondo: var(--color-crema-fija);");
   });
 
-  it("al imprimir sale claro: el bloque de impresión lleva los trece colores del tema claro", () => {
+  it("al imprimir sale claro: el bloque de impresión devuelve al tema claro cada color que el oscuro cambia", () => {
     const globals = leer("app/globals.css");
     const impresion = tokens(/@media print \{.*?:root\[data-tema="oscuro"\] \{(.*?)\n  \}/s.exec(globals)![1]);
     const claro = tokens(/@theme \{(.*?)\n\}/s.exec(globals)![1]);
-    expect(Object.keys(impresion)).toHaveLength(13);
+    // Contra lo que cambia el oscuro y no contra un número: con un color nuevo (los de turno, 2026-12-26) olvidado en impresión, falla.
+    const oscuro = tokens(/\n:root\[data-tema="oscuro"\] \{(.*?)\n\}/s.exec(globals)![1]);
+    expect(Object.keys(oscuro).length).toBeGreaterThanOrEqual(13);
+    expect(Object.keys(impresion).sort()).toEqual(Object.keys(oscuro).sort());
     for (const [nombre, valor] of Object.entries(impresion)) expect([nombre, claro[nombre]]).toEqual([nombre, valor]);
   });
 

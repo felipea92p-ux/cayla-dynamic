@@ -427,7 +427,7 @@ function IncidenciasContenido() {
   // El servidor decide (fn_verificar_corrector); esto evita ofrecer un botón
   // que va a ser rechazado.
   function motivoNoPuede(i: Incidencia): string | null {
-    if (!i.personaId) return "Es un aviso de la sede: se resuelve en Turnos.";
+    if (!i.personaId) return "Es un aviso de la sede: se resuelve en Horarios.";
     if (esRolEncargada(rol) && i.personaId === yo?.id) {
       return "No puedes revisar tu propia asistencia. Pídeselo a Desarrollo Organizacional.";
     }

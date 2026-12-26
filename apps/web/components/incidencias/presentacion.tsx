@@ -126,7 +126,7 @@ export const REGLA: Record<TipoIncidencia, string> = {
     `Trabajó más de ${MAXIMO_DIAS_SIN_DESCANSO} días seguidos sin su descanso semanal. La infracción ya ocurrió: marcarla revisada deja constancia. ` +
     "Si la racha sigue creciendo, el aviso vuelve con el día nuevo.",
   deficit_encargadas:
-    "Ese día la sede tiene menos líderes programados que su mínimo (se configura en Turnos). Mira esta semana y la siguiente, para avisar mientras todavía se puede reprogramar.",
+    "Ese día la sede tiene menos líderes programados que su mínimo (se configura en Horarios). Mira esta semana y la siguiente, para avisar mientras todavía se puede reprogramar.",
   falta_injustificada:
     "Le tocaba trabajar según su turno u horario, no marcó, no era feriado y su contrato seguía vigente. " +
     "Justificarla la saca del conteo; sin justificar, puede entrar a un expediente en Disciplina.",
@@ -198,7 +198,7 @@ export type Accion =
 
 /** Adónde se resuelve cada caso fuera de esta pantalla, o null si se resuelve acá. */
 export function enlaceDe(i: Incidencia): { etiqueta: string; href: string } | null {
-  if (!i.personaId) return { etiqueta: "Ver turnos", href: `/admin/turnos?fecha=${i.fecha}` };
+  if (!i.personaId) return { etiqueta: "Ver turnos", href: `/admin/horarios?fecha=${i.fecha}` };
   switch (i.tipo) {
     case "auto_cierre":
     case "sin_salida":
@@ -207,7 +207,7 @@ export function enlaceDe(i: Incidencia): { etiqueta: string; href: string } | nu
       return { etiqueta: "Corregir marcas", href: `/admin/correcciones?persona=${i.personaId}&fecha=${i.fecha}` };
     case "jornada_excedida_viva":
     case "racha_preventiva":
-      return { etiqueta: "Ver turnos", href: `/admin/turnos?fecha=${i.fecha}` };
+      return { etiqueta: "Ver turnos", href: `/admin/horarios?fecha=${i.fecha}` };
     // Disciplina y Ausencias no leen parámetros de la URL: un «?persona=» ahí
     // prometería un salto que no existe.
     case "patron_tardanzas":

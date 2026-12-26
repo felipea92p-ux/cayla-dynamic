@@ -187,6 +187,30 @@ export type Database = {
           },
         ]
       }
+      almuerzos_planificados: {
+        Row: {
+          created_at: string
+          creado_por: string
+          desde: string
+          fecha: string
+          persona_id: string
+        }
+        Insert: {
+          created_at?: string
+          creado_por: string
+          desde: string
+          fecha: string
+          persona_id: string
+        }
+        Update: {
+          created_at?: string
+          creado_por?: string
+          desde?: string
+          fecha?: string
+          persona_id?: string
+        }
+        Relationships: []
+      }
       anuncios: {
         Row: {
           anulado_at: string | null
@@ -12126,6 +12150,10 @@ export type Database = {
           texto_alta: string
           texto_baja: string
         }[]
+      }
+      fn_set_almuerzo_del_dia: {
+        Args: { p_desde: string | null; p_fecha: string; p_persona_id: string }
+        Returns: undefined
       }
       fn_set_almacen_del_dia: {
         Args: {

@@ -46,6 +46,11 @@ export interface TurnoConNombre {
    * como líder en piso; sigue en la tienda, así que las horas en tienda no cambian.
    */
   almacen?: { desde: number; hasta: number }[];
+  /**
+   * Su almuerzo planificado (0647), ya dentro del turno (`tramoDelAlmuerzo`). Mientras almuerza no cuenta en piso ni
+   * como líder en piso. Sin él no se sabe a qué hora almuerza, y sigue contada: no se inventa una hora.
+   */
+  almuerzo?: { desde: number; hasta: number } | null;
 }
 
 export interface PersonaEnLaHora {
@@ -62,6 +67,10 @@ export interface PersonaEnLaHora {
   almacen: { desde: number; hasta: number }[];
   /** Toda su presencia en esta hora es en almacén: se dibuja aparte y no suma al piso. */
   soloAlmacen: boolean;
+  /** La parte de su almuerzo que cae en esta hora, o null. */
+  almuerzo: { desde: number; hasta: number } | null;
+  /** Toda su presencia en esta hora es almuerzo: se dibuja aparte y no suma al piso. */
+  soloAlmuerzo: boolean;
 }
 
 export interface CeldaConNombres {
@@ -129,6 +138,15 @@ function almacenEnLaHora(t: TurnoConNombre, desde: number, hasta: number): { alm
   return { almacen, soloAlmacen: almacen.length > 0 && cubierto >= fin - ini - 1e-9 };
 }
 
+/** Qué parte de la hora almuerza, y si es toda su presencia en esa hora. */
+function almuerzoEnLaHora(t: TurnoConNombre, desde: number, hasta: number): { almuerzo: { desde: number; hasta: number } | null; soloAlmuerzo: boolean } {
+  if (!t.almuerzo) return { almuerzo: null, soloAlmuerzo: false };
+  const ini = Math.max(desde, t.entrada), fin = Math.min(hasta, t.salida);
+  const a = { desde: Math.max(t.almuerzo.desde, ini), hasta: Math.min(t.almuerzo.hasta, fin) };
+  if (a.hasta <= a.desde) return { almuerzo: null, soloAlmuerzo: false };
+  return { almuerzo: a, soloAlmuerzo: a.desde <= ini + 1e-9 && a.hasta >= fin - 1e-9 };
+}
+
 export function celdaConNombres(args: {
   turnos: TurnoConNombre[];
   /** Hora en punto de inicio (8 = de 08:00 a 09:00). */
@@ -142,9 +160,10 @@ export function celdaConNombres(args: {
   const ventana = ventanaDeTurnos(turnos);
   const muestras = CUARTOS.map((c) => hora + c).filter((x) => ventana !== null && x >= ventana.desde && x < ventana.hasta);
   const enAlmacen = (t: TurnoConNombre, x: number) => (t.almacen ?? []).some((a) => a.desde <= x && x < a.hasta);
-  // En piso = en su turno y no en almacén en ese instante.
+  const almuerza = (t: TurnoConNombre, x: number) => Boolean(t.almuerzo && t.almuerzo.desde <= x && x < t.almuerzo.hasta);
+  // En piso = en su turno, y ni en almacén ni almorzando en ese instante.
   const presentes = (x: number, filtro: (t: TurnoConNombre) => boolean) =>
-    turnos.filter((t) => filtro(t) && t.entrada <= x && x < t.salida && !enAlmacen(t, x)).length;
+    turnos.filter((t) => filtro(t) && t.entrada <= x && x < t.salida && !enAlmacen(t, x) && !almuerza(t, x)).length;
 
   const fuera = muestras.length === 0;
   const enPiso = fuera ? 0 : Math.min(...muestras.map((x) => presentes(x, (t) => t.cuenta)));
@@ -159,6 +178,7 @@ export function celdaConNombres(args: {
       entra: t.entrada > desde ? t.entrada : null,
       sale: t.salida < hasta ? t.salida : null,
       ...almacenEnLaHora(t, desde, hasta),
+      ...almuerzoEnLaHora(t, desde, hasta),
     }))
     .sort((a, b) => Number(b.lider) - Number(a.lider) || (a.entra ?? desde) - (b.entra ?? desde) || a.nombre.localeCompare(b.nombre, "es"));
 
@@ -171,8 +191,7 @@ export function celdaConNombres(args: {
 // ----------------------------------------------------------------------------
 // «Horas en tienda» suma de la entrada a la salida de cada persona, CON el
 // refrigerio adentro. No es lo que se paga: para eso está la planilla, que
-// descuenta el refrigerio. Es lo mismo que mide la cobertura —quien está en
-// refrigerio sigue contada en la casilla—, y la leyenda lo dice con esas palabras.
+// descuenta el refrigerio.
 // El promedio en piso se toma sobre las horas que se miden (no las de fuera del
 // día), con el número del peor momento de cada una: el mismo de la casilla.
 

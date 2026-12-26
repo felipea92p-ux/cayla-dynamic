@@ -1045,7 +1045,7 @@ export function armarPendientes(
       titulo: h.nunca_tuvo_horario ? `Trabajó ${dias} y nunca se le cargó horario` : `Trabajó ${dias} sin horario`,
       detalle: `${h.nunca_tuvo_horario ? "" : `Del ${diaYMes(h.primer_dia)} al ${diaYMes(h.ultimo_dia)}. `}Esos días no miden tardanza, y una licencia que caiga ahí se paga en cero.`,
       urgencia: urgenciaSinHorario(h), resolucion: "afuera",
-      ir: { texto: "Asignar horario", href: "/admin/horarios" }, contexto: null,
+      ir: { texto: "Asignar horario", href: "/admin/horarios/base" }, contexto: null,
     });
   }
   // Casos de Reportes: se nombran por su código, nunca por quién reportó ni a

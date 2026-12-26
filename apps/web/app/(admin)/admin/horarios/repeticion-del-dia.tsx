@@ -12,7 +12,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Boton } from "@/components/ui/boton";
 import { Cifra } from "@/components/ui/cifra";
-import { Insignia } from "@/components/ui/insignia";
+import { Pista } from "@/components/ui/pista";
 import { Rotulo } from "@/components/ui/rotulo";
 import { TarjetaInfo } from "@/components/ui/tarjeta-info";
 import { estiloDeHora } from "@/lib/admin/cobertura-turnos";
@@ -92,11 +92,7 @@ export function RepeticionDelDia({
   const sinJuzgar = conVenta && parametros ? dia.filter((h) => !h.juzgada).map((h) => `${h.hora}:00`) : [];
 
   return (
-    <TarjetaInfo className="space-y-4" titulo="Repetición del día" accion={<Insignia variante="neutral" tamano="sm">día cerrado</Insignia>}>
-      <p className="text-xs text-taupe">
-        Lo que se marcó de verdad en el terminal{esTienda ? ", contra lo que pedía la venta de cada hora" : ""}. Mueve la hora o dale «Reproducir».
-      </p>
-
+    <TarjetaInfo className="space-y-4" titulo={<>Repetición del día<Pista sobre="la repetición">Lo que se marcó de verdad en el terminal{esTienda ? ", contra la gente que pedía la venta de cada hora" : ""}.{sinJuzgar.length > 0 && ` No se compara a las ${sinJuzgar.join(", ")}: la tienda abre o cierra a mitad de esa hora.`}</Pista></>}>
       <div className="flex flex-wrap items-center gap-3">
         <Boton variante="primario" tamano="sm" onClick={() => {
           if (!reproduciendo && t >= hasta - 1e-9) setT(desde);
@@ -113,7 +109,7 @@ export function RepeticionDelDia({
 
       <div className="grid gap-3 sm:grid-cols-3">
         <Cifra etiqueta="Operativas en piso" valor={String(enPisoAhora)}
-          detalle={pedia !== null ? `la venta pedía ${pedia}` : conVenta && horaDeLaBarra && !horaDeLaBarra.juzgada ? "la tienda abre o cierra en esta hora: no se compara" : undefined}
+          detalle={pedia !== null ? `la venta pedía ${pedia}` : conVenta && horaDeLaBarra && !horaDeLaBarra.juzgada ? "abre o cierra: no se compara" : undefined}
           tono={pedia === null ? undefined : enPisoAhora < pedia ? "alerta" : enPisoAhora > pedia + 1 ? "advertencia" : "positivo"} />
         <Cifra etiqueta="En refrigerio o pausa" valor={String(col.refrigerio.length + col.pausa.length)} />
         {esTienda && (
@@ -147,8 +143,7 @@ export function RepeticionDelDia({
       </div>
 
       <div>
-        <Rotulo>El día completo</Rotulo>
-        <p className="text-xs text-taupe">El número son las operativas en piso en el peor momento de la hora{conVenta ? "; la barra, las compras de esa hora" : ""}.</p>
+        <Rotulo>Gente en piso{conVenta ? " y compras" : ""}, por hora</Rotulo>
         <div className="mt-1 overflow-x-auto">
           <div className="flex min-w-[560px] gap-px">
             {dia.map((h) => {
@@ -172,22 +167,17 @@ export function RepeticionDelDia({
             })}
           </div>
         </div>
-        {sinJuzgar.length > 0 && (
-          <p className="mt-1 text-xs text-taupe">
-            {sinJuzgar.length === 1 ? `La de las ${sinJuzgar[0]} no se compara con la venta` : `Las de las ${sinJuzgar.slice(0, -1).join(", ")} y ${sinJuzgar.at(-1)} no se comparan con la venta`}: la tienda abre o cierra a mitad de la hora.
-          </p>
-        )}
       </div>
 
       <p className="text-sm text-taupe">
         {comprasFallo
-          ? "No se pudieron leer las compras de retail: la repetición muestra solo lo que se marcó."
+          ? "No se pudieron leer las compras: solo se muestra lo marcado."
           : !esTienda || resumen.totalCompras === null
-            ? "Esta sede no vende en tienda: la repetición muestra solo lo que se marcó."
-            : `Se hicieron ${resumen.totalCompras} compras. ${resumen.horasConFalta === 0
-                ? "En ninguna hora hubo menos gente en piso de la que pedía la venta."
-                : `En ${resumen.horasConFalta} ${resumen.horasConFalta === 1 ? "hora hubo" : "horas hubo"} menos gente en piso de la que pedía la venta.`}${resumen.masCargada
-                ? ` La hora más cargada fue la de las ${resumen.masCargada.hora}:00, con ${String(resumen.masCargada.comprasPorPersona).replace(".", ",")} compras por persona en piso.`
+            ? ""
+            : `${resumen.totalCompras} compras. ${resumen.horasConFalta === 0
+                ? "La gente alcanzó todo el día."
+                : `Faltó gente en ${resumen.horasConFalta} ${resumen.horasConFalta === 1 ? "hora" : "horas"}.`}${resumen.masCargada
+                ? ` La más cargada, a las ${resumen.masCargada.hora}:00: ${String(resumen.masCargada.comprasPorPersona).replace(".", ",")} compras por persona.`
                 : ""}`}
       </p>
     </TarjetaInfo>

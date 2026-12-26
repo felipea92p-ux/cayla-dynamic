@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import type { createAdminSupabaseClient } from "@cayla-dynamic/database";
+import { Pista } from "@/components/ui/pista";
 import { TarjetaInfo } from "@/components/ui/tarjeta-info";
 import { Boton } from "@/components/ui/boton";
 import { AreaTexto } from "@/components/ui/area-texto";
 import { Insignia } from "@/components/ui/insignia";
-import { BannerAviso } from "@/components/ui/banner-aviso";
+import { avisarRespondido } from "@/lib/admin/use-avisos-horarios";
 import { mensajeDeError } from "@/lib/admin/mensaje-error";
 import { diaMes } from "@/lib/disponibilidad";
 import { horasParaDo, pasoADo } from "@/lib/pedidos-turno";
@@ -53,19 +54,12 @@ export function CambiosDelEquipo({ supabase, personas, yoId, avisar }: {
   if (!cambios || cambios.length === 0) return null;
   const nombre = new Map(personas.map((p) => [p.id, `${p.nombres} ${p.apellidos}`]));
 
-  return (
-    <section className="flex flex-col gap-3" aria-label="Cambios entre compañeras">
-      <h2 className="font-serif text-lg">Cambios entre compañeras</h2>
-      <p className="text-sm text-taupe">Las dos ya están de acuerdo. Al aprobar, se intercambian sus turnos de ese día.</p>
-      <ul className="flex flex-col gap-3">
-        {cambios.map((c) => (
-          <Cambio key={c.id} c={c} nombre={(id) => nombre.get(id) ?? "Una compañera"}
-            esDeEllas={c.solicitante_id === yoId || c.companera_id === yoId}
-            supabase={supabase} avisar={avisar} onListo={() => setRecarga((n) => n + 1)} />
-        ))}
-      </ul>
-    </section>
-  );
+  // Son <li> sueltos: los junta con lo demás por responder la lista de Disponibilidad.
+  return cambios.map((c) => (
+    <Cambio key={c.id} c={c} nombre={(id) => nombre.get(id) ?? "Una compañera"}
+      esDeEllas={c.solicitante_id === yoId || c.companera_id === yoId}
+      supabase={supabase} avisar={avisar} onListo={() => { setRecarga((n) => n + 1); avisarRespondido(); }} />
+  ));
 }
 
 function Cambio({ c, nombre, esDeEllas, supabase, avisar, onListo }: {
@@ -74,6 +68,7 @@ function Cambio({ c, nombre, esDeEllas, supabase, avisar, onListo }: {
 }) {
   const [respuesta, setRespuesta] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [abierto, setAbierto] = useState(false);
   // Desde que la compañera aceptó: recién ahí espera a la líder.
   const desde = { estado: "abierto" as const, creado_at: c.contestado_at ?? c.creado_at };
 
@@ -89,31 +84,28 @@ function Cambio({ c, nombre, esDeEllas, supabase, avisar, onListo }: {
   };
 
   return (
-    <TarjetaInfo como="li" titulo={`${nombre(c.solicitante_id)} ⇄ ${nombre(c.companera_id)}, ${diaMes(c.fecha)}`}
-      accion={pasoADo(desde) ? <Insignia variante="advertencia">Pasó a DO</Insignia>
-        : <Insignia variante="informativo" atenuada>{`Pasa a DO en ${horasParaDo(desde)} h`}</Insignia>}>
-      <div className="flex flex-col gap-2 text-sm">
-        <p>
-          {nombre(c.solicitante_id)} pasa de {tramo(c.sol_entrada, c.sol_salida)} a {tramo(c.comp_entrada, c.comp_salida)};{" "}
-          {nombre(c.companera_id)}, al revés. Las dos trabajan las mismas horas ese día.
-        </p>
-        {c.comentario && <p className="italic">«{c.comentario}»</p>}
-        <BannerAviso variante="informativo" enLinea>
-          El piso o almacén de ese día no se intercambia: revísalo en Turnos después de aprobar.
-        </BannerAviso>
-        {esDeEllas ? (
-          <p className="text-taupe">Es un cambio tuyo: lo aprueba Desarrollo Organizacional.</p>
-        ) : (
-          <>
-            <AreaTexto etiqueta="Mensaje para las dos (obligatorio si no lo apruebas)" value={respuesta} rows={2}
-              maxLength={500} onChange={(e) => setRespuesta(e.target.value)} />
-            <div className="flex flex-wrap gap-2">
-              <Boton variante="primario" cargando={enviando} onClick={() => void resolver(true)}>Aprobar</Boton>
-              <Boton disabled={enviando || respuesta.trim().length < 5} onClick={() => void resolver(false)}>No aprobar</Boton>
-            </div>
-          </>
-        )}
+    <TarjetaInfo como="li" className="flex flex-col gap-3 text-sm">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-[15px] font-semibold">{diaMes(c.fecha)}</h2>
+        <Insignia variante={pasoADo(desde) ? "advertencia" : "informativo"} tamano="sm">Cambio entre compañeras</Insignia>
       </div>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1">
+        <span className="truncate">{nombre(c.solicitante_id)}</span><span className="tabular-nums"><s className="text-taupe">{tramo(c.sol_entrada, c.sol_salida)}</s> <strong>{tramo(c.comp_entrada, c.comp_salida)}</strong></span>
+        <span className="truncate">{nombre(c.companera_id)}</span><span className="tabular-nums"><s className="text-taupe">{tramo(c.comp_entrada, c.comp_salida)}</s> <strong>{tramo(c.sol_entrada, c.sol_salida)}</strong></span>
+      </div>
+      {c.comentario && <p className="italic">«{c.comentario}»</p>}
+      {esDeEllas ? <p className="text-taupe">Es un cambio tuyo: lo aprueba DO</p> : (
+        <>
+          {abierto && <AreaTexto etiqueta="Mensaje para las dos" value={respuesta} rows={2} maxLength={500} onChange={(e) => setRespuesta(e.target.value)} />}
+          <div className="flex flex-wrap items-center gap-2">
+            <Boton variante="primario" tamano="sm" cargando={enviando} onClick={() => void resolver(true)}>Aprobar</Boton>
+            {abierto
+              ? <Boton tamano="sm" disabled={enviando || respuesta.trim().length < 5} onClick={() => void resolver(false)}>No aprobar</Boton>
+              : <Boton tamano="sm" disabled={enviando} onClick={() => setAbierto(true)}>Responder</Boton>}
+            <Pista sobre="el cambio">Las dos ya están de acuerdo y trabajan las mismas horas. El piso o almacén de ese día no se intercambia: revísalo en Semana. {pasoADo(desde) ? "Pasaron 48 h: ya lo ve DO." : `Si nadie responde, pasa a DO en ${horasParaDo(desde)} h.`}</Pista>
+          </div>
+        </>
+      )}
     </TarjetaInfo>
   );
 }
@@ -154,9 +146,9 @@ export function ProponerCambioDesdePedido({ supabase, pedidoId, personaId, fecha
   }
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-sm text-taupe">¿Con quién? (su tienda, ese día, un turno distinto del mismo largo)</span>
+      <span className="text-sm text-taupe">Con quién</span>
       {candidatas === null ? <span className="text-sm text-taupe">Buscando…</span>
-        : candidatas.length === 0 ? <span className="text-sm text-taupe">Ese día no hay con quién: cámbialo en Turnos.</span>
+        : candidatas.length === 0 ? <span className="text-sm text-taupe">Ese día no hay con quién</span>
         : (
           <div className="flex flex-wrap gap-2">
             {candidatas.map((k) => (

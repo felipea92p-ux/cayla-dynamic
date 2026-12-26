@@ -54,6 +54,7 @@ insert into decision (tabla, estado, tema) values
   ('metas_cobertura_rangos', 'vigilada', 'horarios'),
   ('puestos_base', 'vigilada', 'horarios'),
   ('puestos_planificados', 'vigilada', 'horarios'),
+  ('almuerzos_planificados', 'vigilada', 'horarios'),
   ('disponibilidades', 'vigilada', 'horarios'),
   ('disponibilidad_bloques', 'vigilada', 'horarios'),
   ('feriados', 'vigilada', 'horarios'),

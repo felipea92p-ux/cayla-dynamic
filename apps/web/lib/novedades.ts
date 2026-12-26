@@ -115,6 +115,18 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-26-un-solo-lugar-para-los-horarios",
+    fecha: "2026-12-26",
+    titulo: "Turnos, horarios y disponibilidad ahora están en un solo lugar",
+    queMejoro:
+      "En «Horarios» están las cuatro cosas que antes eran pantallas aparte: Semana, Horario base, Disponibilidad e Historial.\n\n" +
+      "Semana abre con un mapa: en rojo, las horas en que falta gente. Con «Por persona» ves los turnos de cada quien, con su color: mañana, " +
+      "día largo o tarde. Toca una hora, un día o un nombre para ver más.\n\n" +
+      "Al editar un turno puedes poner a qué hora almuerza esa persona, y el mapa ya no la cuenta en piso en ese rato. En el teléfono " +
+      "la pantalla se diseñó de nuevo: un día a la vez.",
+    audiencia: "panel",
+  },
+  {
     id: "2026-12-22-el-terminal-te-deja-seguir-marcando",
     fecha: "2026-12-22",
     titulo: "Si el sistema cerró tu día antes de tiempo, puedes seguir marcando",

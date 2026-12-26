@@ -916,6 +916,14 @@ button bg-papel border border-sand duration-150 font-medium hover:border-taupe p
 button bg-tinta border border-tinta duration-150 font-medium px-3 py-1.5 rounded-control shrink-0 text-crema text-sm transition-colors whitespace-nowrap
 ## Filtro activo=true tamano=sm
 button bg-tinta border border-tinta duration-150 font-medium px-3 py-1 rounded-control shrink-0 text-crema text-xs transition-colors whitespace-nowrap
+## Conmutador
+div auto-cols-fr bg-sand gap-0.5 grid-flow-col inline-grid p-0.5 rounded-pildora
+  button [&amp;_svg]:h-4 [&amp;_svg]:w-4 bg-tinta duration-150 font-medium gap-1.5 inline-flex items-center justify-center min-h-8 px-3.5 rounded-pildora text-[13px] text-crema transition-colors whitespace-nowrap
+  button [&amp;_svg]:h-4 [&amp;_svg]:w-4 duration-150 font-medium gap-1.5 hover:bg-crema/60 inline-flex items-center justify-center min-h-8 px-3.5 rounded-pildora text-[13px] text-tinta transition-colors whitespace-nowrap
+## Pista
+button -my-2 align-middle duration-150 hover:bg-sand/60 hover:text-tinta inline-flex items-center justify-center rounded-pildora shrink-0 size-8 text-taupe transition-colors
+  svg size-4
+span [&amp;_strong]:font-semibold bg-tinta border-0 fixed font-normal font-sans inset-auto leading-relaxed m-0 px-4 py-3 rounded-xl text-[13px] text-crema text-left
 ## ParaAtender compacta=false activa=null extra=undefined
 div flex flex-wrap gap-2 items-center mb-4
   span font-medium text-taupe text-xs tracking-wide uppercase

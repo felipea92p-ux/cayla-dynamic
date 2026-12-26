@@ -8,7 +8,7 @@
 // probar con vitest en entorno node, que es el único que este repo tiene.
 
 import {
-  LayoutDashboard, History, Inbox, TriangleAlert, PencilLine, CalendarClock, CalendarCheck2, Clock, Gauge,
+  LayoutDashboard, Inbox, TriangleAlert, PencilLine, CalendarClock, Gauge,
   Users, IdCard, TreePalm, Gavel, ReceiptText, PiggyBank, Target, LayoutGrid, KeyRound,
   Building2, FileDown, FileText, FileSignature, CalendarCheck, Coins, Scale, GraduationCap, HandCoins,
   BookText, UserRound, ScrollText, Megaphone, Palette, MessagesSquare, Archive, ShieldCheck, FileStack, SlidersHorizontal,
@@ -137,14 +137,10 @@ export const GRUPOS: Grupo[] = [
   { label: "Asistencia", Icon: ClipboardCheck, items: [
     { href: "/admin/incidencias", label: "Incidencias", Icon: TriangleAlert, roles: SEDE, contador: "revisiones" },
     { href: "/admin/correcciones", label: "Correcciones", Icon: PencilLine, roles: SEDE },
-    { href: "/admin/turnos", label: "Turnos", Icon: CalendarClock, roles: SEDE },
-    // Qué días u horas puede trabajar cada quien (0584). Junto a Turnos: lo que
-    // se aprueba acá es lo que usa la sugerencia de allá.
-    { href: "/admin/disponibilidad", label: "Disponibilidad", Icon: CalendarCheck2, roles: SEDE },
-    // La línea de tiempo de todo lo que movió un horario (horario base, turno
-    // de un día, puesto, jornada, disponibilidad). Solo lee.
-    { href: "/admin/cambios-de-horario", label: "Cambios de horario", Icon: History, roles: SEDE },
-    { href: "/admin/horarios", label: "Horarios", Icon: Clock, roles: SEDE },
+    // Un solo renglón desde el 2026-12-26 (ADR 0010). Eran cuatro —Turnos, Disponibilidad, Cambios de horario y
+    // Horarios— para una misma pregunta, con nombres que al hablar son sinónimos. Adentro son cuatro secciones, cada
+    // una con su ruta (lib/admin/secciones-horarios.ts); el buscador (⌘K) sigue encontrando los nombres viejos.
+    { href: "/admin/horarios", label: "Horarios", Icon: CalendarClock, roles: SEDE },
     // La ruta sigue siendo /admin/horas —hay enlaces vivos— pero el nombre no
     // decía lo que hay ahí: el desempeño de TODO el equipo, sin entrar a nadie.
     // Con «Horas» el camino que se usaba era Equipo → persona → ficha → pestaña.
@@ -305,4 +301,7 @@ export const RUTAS_SIN_MARCO: readonly string[] = [
   "/admin/nueva-clave",
   "/admin/perfil", // redirige a /admin/equipo
   "/admin/vacaciones", // redirige a /admin/ausencias
+  "/admin/turnos", // redirige a /admin/horarios
+  "/admin/disponibilidad", // redirige a /admin/horarios/disponibilidad
+  "/admin/cambios-de-horario", // redirige a /admin/horarios/historial
 ];

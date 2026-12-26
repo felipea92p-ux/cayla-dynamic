@@ -74,7 +74,7 @@ const RELOJ_MS = 30_000;
 // piden al abrir y se vuelven a pedir cada 10 minutos. Recargar la pantalla los trae
 // al instante (la caché vive solo mientras la pestaña está abierta), así que reactivar
 // una sede y recargar la muestra enseguida. Las metas de cobertura NO entran aquí:
-// se editan en Turnos y se siguen pidiendo en cada ciclo.
+// se editan en Horarios y se siguen pidiendo en cada ciclo.
 const CATALOGOS_MS = 10 * 60_000;
 // Mismo Sheet de siempre si la variable de entorno todavía no está puesta en
 // Vercel — así este cambio no puede romper el enlace en producción el día que
@@ -90,7 +90,7 @@ const DIAS_RESPUESTAS_MEMO = 14;
 
 
 // Día de la semana (0=domingo … 6=sábado) de un ISO — misma convención que
-// metas_cobertura.dia_semana en Turnos.
+// metas_cobertura.dia_semana en Horarios.
 /**
  * Lleva la vista a un elemento DESPUÉS de que React pinte el cambio (dos cuadros: el primero monta, el
  * segundo ya tiene su lugar). Se usa al abrir un detalle —«start», para que la tabla quede en pantalla
@@ -862,7 +862,7 @@ export default function DashboardPage() {
   const tramoTarde = ahoraDecimal >= CORTE_TARDE;
   // «de la mañana», no «mañana»: «meta mañana» se lee como la meta de MAÑANA (el
   // día siguiente). Y a la 1:48 p. m. sigue siendo la meta de la mañana: el corte
-  // es a las 14:15, igual que en Turnos.
+  // es a las 14:15, igual que en Horarios.
   const tramoLabel = tramoTarde ? "de la tarde" : "de la mañana";
   const hoy = hoyLima();
   // Un incidente (tardanza, auto-cierre) enlaza directo a Corregir de esa persona/fecha.
@@ -909,7 +909,7 @@ export default function DashboardPage() {
     const ca = coberturaPorSede.get(a.sedeId)!;
     const cb = coberturaPorSede.get(b.sedeId)!;
     // Primero el rojo (falta gente que podría venir), luego el ámbar (una meta por
-    // revisar en Turnos), luego las que operan sin novedad, y al final las que hoy no
+    // revisar en Horarios), luego las que operan sin novedad, y al final las que hoy no
     // abren: sin esto, una sede cerrada podía quedar ANTES de una que abre a las 10 y
     // aún no ha llegado nadie, porque las dos tienen 0 trabajando.
     const rango = (c: CoberturaSede) => (c.noAbreHoy ? 3 : c.gravedad === "alerta" ? 0 : c.gravedad === "revisar" ? 1 : 2);
@@ -1042,7 +1042,7 @@ export default function DashboardPage() {
       // Faltan metas imposibles, o hay meta y nadie con turno (`metaSinTurnos`): no se pide
       // que venga nadie, se pide revisar el dato.
       itemsAtencion.push({
-        key: `cobertura-${s.sedeId}`, sede: s.etiqueta.texto, tono: "advertencia", href: "/admin/turnos",
+        key: `cobertura-${s.sedeId}`, sede: s.etiqueta.texto, tono: "advertencia", href: "/admin/horarios",
         // En un feriado sin confirmar no hay una meta que revisar: hay una pregunta, y si la
         // respuesta es «abre», lo que se hace es armar los turnos de hoy.
         accion: cob.feriadoSinConfirmar ? "Ver turnos" : "Revisar meta",
@@ -1058,7 +1058,7 @@ export default function DashboardPage() {
         cob.faltanEnc ? causaMetaImposible("lideres", cob.metaEnc, cob.equipoLideres)?.resumen : undefined,
       ].filter(Boolean);
       itemsAtencion.push({
-        key: `cobertura-${s.sedeId}`, sede: s.etiqueta.texto, tono: "advertencia", href: "/admin/turnos", accion: "Ver turnos",
+        key: `cobertura-${s.sedeId}`, sede: s.etiqueta.texto, tono: "advertencia", href: "/admin/horarios", accion: "Ver turnos",
         texto: `faltan ${loQueFalta(cob)} en piso`
           + (cob.enPausa.length > 0 ? ` — hay ${cob.enPausa.length} en pausa` : "")
           + (imposibles.length > 0 ? ` — ${imposibles.join(" y ")}` : ""),
@@ -1317,7 +1317,7 @@ export default function DashboardPage() {
                   <span className="hidden text-xs text-taupe sm:inline">Atajos:</span>
                   {[
                     { href: "/admin/ausencias", texto: "Registrar ausencia" },
-                    { href: "/admin/turnos", texto: "Ver turnos" },
+                    { href: "/admin/horarios", texto: "Ver turnos" },
                     esAdmin ? { href: "/admin/documentacion", texto: "Aprobar documentos" } : { href: "/admin/correcciones", texto: "Corregir marcas" },
                   ].map((a) => (
                     <Link key={a.href} href={a.href} className="shrink-0 whitespace-nowrap rounded-control border border-sand bg-papel px-3 py-1.5 text-sm font-medium text-tinta transition-colors hover:border-taupe">{a.texto}</Link>
@@ -1579,10 +1579,10 @@ export default function DashboardPage() {
               // «Sin meta hoy» queda para quien SÍ tiene gente hoy y no tiene meta EN NINGÚN TRAMO
               // (una tienda que abre a las 14:00 tiene meta de tarde: por la mañana dice «Sin meta de
               // la mañana», que sí es cierto); y no dice
-              // «configurada» porque en Turnos un 0 puesto a propósito y uno nunca tocado se ven
+              // «configurada» porque en Horarios un 0 puesto a propósito y uno nunca tocado se ven
               // igual, y afirmar que falta configurar algo podía ser falso.
               // Con meta y sin turnos (`metaSinTurnos`) los datos se contradicen: ámbar, y se
-              // arregla en Turnos — no es «falta gente», porque a nadie le tocaba venir.
+              // arregla en Horarios — no es «falta gente», porque a nadie le tocaba venir.
               // «Fuera de horario» solo si hay una meta que de otro modo se leería roja:
               // en una sede sin meta el letrero no aporta, y cambiar de «Sin cobertura
               // que medir» a «Fuera de horario» según la hora sería ruido. Va después
@@ -1590,7 +1590,7 @@ export default function DashboardPage() {
               // tienda no lo apaga.
               const hayMeta = !cob.sinMetaOp || !cob.sinMetaEnc;
               // Rojo solo si falta gente que podría venir, o nadie marcó en todo el día.
-              // Una meta imposible es ámbar «Meta por revisar»: se arregla en Turnos.
+              // Una meta imposible es ámbar «Meta por revisar»: se arregla en Horarios.
               const estadoSede: { tono: TonoFranja; texto: string } =
                 cob.gravedad === "alerta" || cob.alertaSinEntrada
                   ? { tono: "alerta", texto: cob.gravedad === "alerta" ? "Cobertura insuficiente" : "Sin marcajes" }
@@ -1783,13 +1783,13 @@ export default function DashboardPage() {
                       tendría que adivinarlo. Dice los dos lados y dónde se arregla. */}
                   {cob.noAbreHoy && (
                     <p className="mb-4 text-xs text-taupe">
-                      Hoy no hay nada que medir: nadie tiene turno y esta sede no tiene meta para este día. La meta de cada día se define en Turnos.
+                      Hoy no hay nada que medir: nadie tiene turno y esta sede no tiene meta para este día. La meta de cada día se define en Horarios.
                     </p>
                   )}
                   {cob.metaSinTurnos && (
                     <p className="mb-4 text-xs text-taupe">
                       <strong className="font-semibold text-tinta">Meta sin turnos:</strong> {textoMetaSinTurnos(cob)}. {esAdmin
-                        ? <>Si esta sede no abre los {diaDeLaSemanaEnPlural(hoy)}, pon en 0 su meta de ese día en Turnos: vale para todos los {diaDeLaSemanaEnPlural(hoy)}. Si abre, arma sus turnos.</>
+                        ? <>Si esta sede no abre los {diaDeLaSemanaEnPlural(hoy)}, pon en 0 su meta de ese día en Horarios: vale para todos los {diaDeLaSemanaEnPlural(hoy)}. Si abre, arma sus turnos.</>
                         : <>Si esta sede no abre los {diaDeLaSemanaEnPlural(hoy)}, pídele a un administrador que ponga en 0 su meta de ese día: vale para todos los {diaDeLaSemanaEnPlural(hoy)}. Si abre, arma sus turnos.</>}
                     </p>
                   )}
@@ -1799,7 +1799,7 @@ export default function DashboardPage() {
                   {cob.feriadoSinConfirmar && (
                     <BannerAviso enLinea variante="advertencia" titulo="Feriado:" className="mb-4 text-tinta">
                       nadie de esta sede ha marcado todavía y hoy no hay turnos armados, así que no se sabe si abre.
-                      Si abre, arma sus turnos de hoy en Turnos; si hoy cierra, no hace falta hacer nada.
+                      Si abre, arma sus turnos de hoy en Horarios; si hoy cierra, no hace falta hacer nada.
                     </BannerAviso>
                   )}
 
