@@ -6,7 +6,7 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-12-26 — Un solo módulo de Horarios · migración **0647 SIN PEGAR** · rama `claude/peaceful-bohr-z17yq7` · **sin subir: Felipe pidió ver solo capturas**
+## 2026-12-26 — Un solo módulo de Horarios · migración **0647 SIN PEGAR** · rama `claude/peaceful-bohr-z17yq7` · **Felipe lo vio en capturas y pidió subirlo el 2026-12-26; sin fusionar**
 
 **Qué cambia.** Turnos, Horarios, Disponibilidad y Cambios de horario son una pantalla con cuatro secciones: Semana, Horario base,
 Disponibilidad e Historial. Las direcciones viejas redirigen. Semana se mira por hora o por persona, con un interruptor; el teléfono tiene

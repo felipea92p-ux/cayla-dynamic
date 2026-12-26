@@ -1,6 +1,6 @@
 # ADR 0010 — Un solo módulo de Horarios
 
-**Fecha:** 2026-12-26. **Estado:** construido y verificado en local; sin publicar.
+**Fecha:** 2026-12-26. **Estado:** construido, visto por Felipe en capturas; sin publicar.
 **Decide:** Felipe aprobó las dos maquetas (escritorio y teléfono) el 2026-12-26, después de comparar con el horario de diciembre de
 Tienda TRU que armó aparte. Pidió juntar las pantallas «sin pestañas sobre pestañas», más visual y sin texto que explique de más, y un
 diseño propio para el teléfono.
