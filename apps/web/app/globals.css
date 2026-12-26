@@ -107,6 +107,7 @@
   --color-turno-largo: #a9c4ae;
   --color-turno-tarde: #34506e;
   --color-sobre-tarde: #fbf8f2; /* la letra sobre la tarde; sobre las otras dos va `tinta-fija` */
+  --color-de-mas: #c3d0dc; /* una hora con más gente que su meta, en el mapa */
 
   /* ── Radios ───────────────────────────────────────────────────
      Antes convivían 7 escalas (rounded, rounded-md, rounded-lg, rounded-xl,
@@ -191,6 +192,7 @@
     --color-turno-largo: #8fb096;
     --color-turno-tarde: #86a9cf;
     --color-sobre-tarde: #14181d;
+    --color-de-mas: #3a4a5c;
     --firma-fondo: var(--color-crema-fija);
     --firma-aire: 0.25rem 0.5rem;
     /* Sin esto, el calendario de <input type="date">, la lista de <select>,
@@ -219,6 +221,7 @@
   --color-turno-largo: #8fb096;
   --color-turno-tarde: #86a9cf;
   --color-sobre-tarde: #14181d;
+  --color-de-mas: #3a4a5c;
   --firma-fondo: var(--color-crema-fija);
   --firma-aire: 0.25rem 0.5rem;
   color-scheme: dark;
@@ -859,6 +862,7 @@
     --color-turno-largo: #a9c4ae;
     --color-turno-tarde: #34506e;
     --color-sobre-tarde: #fbf8f2;
+    --color-de-mas: #c3d0dc;
     --firma-fondo: transparent;
     --firma-aire: 0;
     color-scheme: light;
