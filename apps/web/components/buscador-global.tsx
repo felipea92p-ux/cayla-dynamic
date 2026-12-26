@@ -30,6 +30,8 @@ function sinTildes(t: string): string {
 // puede estar tocando a la vez.
 const ALIAS_POR_RUTA: Readonly<Record<string, readonly string[]>> = {
   "/admin/horas": ["horas"],
+  // Los cuatro renglones que se juntaron en Horarios (ADR 0010): se sigue encontrando por el nombre que ya se sabe.
+  "/admin/horarios": ["turnos", "cobertura", "horario base", "disponibilidad", "cambios de horario", "historial de horario", "semana"],
   "/admin/ausencias": ["vacaciones", "descanso medico", "licencia"],
   "/admin/planilla": ["boleta", "sueldo", "pago"],
   "/admin/normas": ["rit", "reglamento"],

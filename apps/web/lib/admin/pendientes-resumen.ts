@@ -20,7 +20,7 @@ export const RUTA_MODULO: Record<ModuloBandeja, string> = {
   feriados: "/admin/feriados",
   educacion: "/admin/educacion",
   ausencias: "/admin/ausencias",
-  horarios: "/admin/horarios",
+  horarios: "/admin/horarios/base",
   datos_personales: "/admin/datos-personales",
   liquidaciones: "/admin/liquidaciones",
   seguros: "/admin/seguros",

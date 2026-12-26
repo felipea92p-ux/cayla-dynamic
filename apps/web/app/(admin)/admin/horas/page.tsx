@@ -414,7 +414,7 @@ function PastillasAtencion({ f, hayObjetivos, mesEnCurso, semanaCerrada = false 
   return (
     <span className="flex flex-wrap items-center gap-1.5">
       {!f.tieneHorario && (
-        <Link href="/admin/horarios" onClick={(e) => e.stopPropagation()} title="No tiene horario ni turnos cargados: no hay contra qué medirla. Ir a Horarios →">
+        <Link href="/admin/horarios/base" onClick={(e) => e.stopPropagation()} title="No tiene horario ni turnos cargados: no hay contra qué medirla. Ir a Horarios →">
           <Insignia variante="advertencia" tamano="sm">sin horario</Insignia>
         </Link>
       )}
@@ -536,10 +536,10 @@ function DetallePersona({ f, meta, anio, mes, mesEnCurso, sel, onDia, enCajon = 
       {sinTurnoConNovedad > 0 && (
         <BannerAviso enLinea className="text-xs">
           <strong>{sinTurnoConNovedad} de sus días con tardanza o salida anticipada se midieron contra su horario
-          base</strong>, porque ese día no había turno cargado en Turnos. Si en la práctica rotó de turno, esos
+          base</strong>, porque ese día no había turno cargado en Horarios. Si en la práctica rotó de turno, esos
           minutos dicen más de lo que falta registrar que de la persona — mira la columna «medido contra» antes
           de conversarlo.{" "}
-          <Link href={`/admin/turnos?fecha=${diasSospechosos[0].fecha}`} className="text-rojo underline">
+          <Link href={`/admin/horarios?fecha=${diasSospechosos[0].fecha}`} className="text-rojo underline">
             Ir a Turnos, en la semana del {fechaLarga(diasSospechosos[0].fecha)} →
           </Link>
         </BannerAviso>

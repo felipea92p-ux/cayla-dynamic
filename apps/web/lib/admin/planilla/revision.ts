@@ -310,7 +310,7 @@ export function hallazgosDePersona(
       h.push({
         codigo: "sin_horario", severidad: "revisar",
         texto: "Sin horario asignado: el sistema no sabe qué días le tocaba venir",
-        resolverEn: { etiqueta: "Horarios", href: "/admin/horarios" },
+        resolverEn: { etiqueta: "Horarios", href: "/admin/horarios/base" },
       });
     } else {
       h.push({
@@ -341,7 +341,7 @@ export function hallazgosDePersona(
     h.push({
       codigo: "jornada_pactada_sin_horario", severidad: "revisar",
       texto: `Tiene jornada pactada de ${f.jornada_pactada_horas} h por semana pero ningún horario cargado: se le pagó como a todos`,
-      resolverEn: { etiqueta: "Horarios", href: "/admin/horarios" },
+      resolverEn: { etiqueta: "Horarios", href: "/admin/horarios/base" },
     });
   }
   if (f.jornada_pactada_horas != null && f.horas_semana_cargadas != null
@@ -349,7 +349,7 @@ export function hallazgosDePersona(
     h.push({
       codigo: "jornada_pactada_no_cuadra", severidad: "revisar",
       texto: `Su horario suma ${f.horas_semana_cargadas} h por semana y su pacto dice ${f.jornada_pactada_horas}: su sueldo se reparte entre el número equivocado`,
-      resolverEn: { etiqueta: "Horarios", href: "/admin/horarios" },
+      resolverEn: { etiqueta: "Horarios", href: "/admin/horarios/base" },
     });
   }
   // Lo que marcó por encima de su horario y nadie autorizó antes NO se paga (0642). Sin este aviso, trabajo hecho y

@@ -1042,7 +1042,7 @@ export default function DashboardPage() {
       // Faltan metas imposibles, o hay meta y nadie con turno (`metaSinTurnos`): no se pide
       // que venga nadie, se pide revisar el dato.
       itemsAtencion.push({
-        key: `cobertura-${s.sedeId}`, sede: s.etiqueta.texto, tono: "advertencia", href: "/admin/turnos",
+        key: `cobertura-${s.sedeId}`, sede: s.etiqueta.texto, tono: "advertencia", href: "/admin/horarios",
         // En un feriado sin confirmar no hay una meta que revisar: hay una pregunta, y si la
         // respuesta es «abre», lo que se hace es armar los turnos de hoy.
         accion: cob.feriadoSinConfirmar ? "Ver turnos" : "Revisar meta",
@@ -1058,7 +1058,7 @@ export default function DashboardPage() {
         cob.faltanEnc ? causaMetaImposible("lideres", cob.metaEnc, cob.equipoLideres)?.resumen : undefined,
       ].filter(Boolean);
       itemsAtencion.push({
-        key: `cobertura-${s.sedeId}`, sede: s.etiqueta.texto, tono: "advertencia", href: "/admin/turnos", accion: "Ver turnos",
+        key: `cobertura-${s.sedeId}`, sede: s.etiqueta.texto, tono: "advertencia", href: "/admin/horarios", accion: "Ver turnos",
         texto: `faltan ${loQueFalta(cob)} en piso`
           + (cob.enPausa.length > 0 ? ` — hay ${cob.enPausa.length} en pausa` : "")
           + (imposibles.length > 0 ? ` — ${imposibles.join(" y ")}` : ""),
@@ -1317,7 +1317,7 @@ export default function DashboardPage() {
                   <span className="hidden text-xs text-taupe sm:inline">Atajos:</span>
                   {[
                     { href: "/admin/ausencias", texto: "Registrar ausencia" },
-                    { href: "/admin/turnos", texto: "Ver turnos" },
+                    { href: "/admin/horarios", texto: "Ver turnos" },
                     esAdmin ? { href: "/admin/documentacion", texto: "Aprobar documentos" } : { href: "/admin/correcciones", texto: "Corregir marcas" },
                   ].map((a) => (
                     <Link key={a.href} href={a.href} className="shrink-0 whitespace-nowrap rounded-control border border-sand bg-papel px-3 py-1.5 text-sm font-medium text-tinta transition-colors hover:border-taupe">{a.texto}</Link>
@@ -1789,7 +1789,7 @@ export default function DashboardPage() {
                   {cob.metaSinTurnos && (
                     <p className="mb-4 text-xs text-taupe">
                       <strong className="font-semibold text-tinta">Meta sin turnos:</strong> {textoMetaSinTurnos(cob)}. {esAdmin
-                        ? <>Si esta sede no abre los {diaDeLaSemanaEnPlural(hoy)}, pon en 0 su meta de ese día en Turnos: vale para todos los {diaDeLaSemanaEnPlural(hoy)}. Si abre, arma sus turnos.</>
+                        ? <>Si esta sede no abre los {diaDeLaSemanaEnPlural(hoy)}, pon en 0 su meta de ese día en Horarios: vale para todos los {diaDeLaSemanaEnPlural(hoy)}. Si abre, arma sus turnos.</>
                         : <>Si esta sede no abre los {diaDeLaSemanaEnPlural(hoy)}, pídele a un administrador que ponga en 0 su meta de ese día: vale para todos los {diaDeLaSemanaEnPlural(hoy)}. Si abre, arma sus turnos.</>}
                     </p>
                   )}

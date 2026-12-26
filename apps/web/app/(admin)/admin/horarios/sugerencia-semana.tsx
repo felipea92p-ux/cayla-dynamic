@@ -98,7 +98,7 @@ export function PropuestaDeLaSemana({
           </Boton>
         )}
         <Boton variante="secundario" disabled={publicando} onClick={onDescartar}>Descartar</Boton>
-        <Link href="/admin/disponibilidad" className="text-sm text-taupe underline-offset-2 hover:underline">Ver la disponibilidad del equipo</Link>
+        <Link href="/admin/horarios/disponibilidad" className="text-sm text-taupe underline-offset-2 hover:underline">Ver la disponibilidad del equipo</Link>
       </div>
     </TarjetaInfo>
   );

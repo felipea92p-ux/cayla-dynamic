@@ -62,9 +62,9 @@ describe("la lista no tiene agujeros", () => {
     }
   });
 
-  it("son ocho grupos y treinta y ocho pantallas", () => {
+  it("son ocho grupos y treinta y cinco pantallas", () => {
     expect(GRUPOS).toHaveLength(8);
-    expect(TODOS).toHaveLength(38);
+    expect(TODOS).toHaveLength(35);
   });
 
   it("solo el primer grupo va sin título — los otros siete se anuncian", () => {
@@ -214,10 +214,13 @@ describe("las rutas sin marco", () => {
   it("son las que no tienen sesión a la que preguntarle nada, más las redirecciones", () => {
     expect([...RUTAS_SIN_MARCO].sort()).toEqual([
       "/admin",
+      "/admin/cambios-de-horario",
+      "/admin/disponibilidad",
       "/admin/login",
       "/admin/nueva-clave",
       "/admin/olvide-clave",
       "/admin/perfil",
+      "/admin/turnos",
       "/admin/vacaciones",
     ]);
   });

@@ -48,6 +48,7 @@ const MODULOS: readonly Modulo[] = [
       `${ADMIN}/disponibilidad`,
       `${ADMIN}/cambios-de-horario`,
       `${ADMIN}/horarios`,
+      `${WEB}/components/horarios`,
       `${ADMIN}/horas`,
       `${ADMIN}/ausencias`,
       // Lo que solo usan estas pantallas (o que se cambió igual para todas las que lo usan).

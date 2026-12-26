@@ -1337,7 +1337,7 @@ export default function CorreccionesPage() {
                           </span>
                           {esperado.origen === "turno" && (
                             <a
-                              href={`/admin/turnos?fecha=${fecha}`}
+                              href={`/admin/horarios?fecha=${fecha}`}
                               className="inline-flex w-fit items-center gap-1 text-xs text-rojo underline decoration-rojo/40 underline-offset-2 hover:decoration-rojo"
                             >
                               Ver en Turnos <ArrowUpRight size={12} strokeWidth={2} aria-hidden />
