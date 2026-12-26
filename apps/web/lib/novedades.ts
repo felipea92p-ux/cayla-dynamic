@@ -120,8 +120,8 @@ export const NOVEDADES: readonly Novedad[] = [
     titulo: "Turnos, horarios y disponibilidad ahora están en un solo lugar",
     queMejoro:
       "En «Horarios» están las cuatro cosas que antes eran pantallas aparte: Semana, Horario base, Disponibilidad e Historial.\n\n" +
-      "Semana abre con un mapa: en rojo, las horas en que falta gente. Toca una hora para ver quiénes están, un día para verlo entero o un " +
-      "nombre para ver su semana. Cada turno tiene su color: mañana, día largo o tarde.\n\n" +
+      "Semana abre con un mapa: en rojo, las horas en que falta gente. Con «Por persona» ves los turnos de cada quien, con su color: mañana, " +
+      "día largo o tarde. Toca una hora, un día o un nombre para ver más.\n\n" +
       "Al editar un turno puedes poner a qué hora almuerza esa persona, y el mapa ya no la cuenta en piso en ese rato. En el teléfono " +
       "la pantalla se diseñó de nuevo: un día a la vez.",
     audiencia: "panel",

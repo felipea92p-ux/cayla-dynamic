@@ -23,7 +23,8 @@ import { TarjetaInfo } from "@/components/ui/tarjeta-info";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
 import { BannerAviso } from "@/components/ui/banner-aviso";
 import { Boton } from "@/components/ui/boton";
-import { Campo, CampoSelect } from "@/components/ui/campo";
+import { Campo, CampoCasilla, CampoSelect } from "@/components/ui/campo";
+import { Pista } from "@/components/ui/pista";
 import { AreaTexto } from "@/components/ui/area-texto";
 import { Insignia } from "@/components/ui/insignia";
 import { Modal } from "@/components/ui/modal";
@@ -203,16 +204,15 @@ export default function DisponibilidadDelEquipo() {
 
       {personas && personas.length > 0 && (
         <div className="flex flex-col gap-8">
-          {pendientes.length > 0 && (
-            <ul aria-label="Disponibilidad por aprobar" className="grid items-start gap-3 lg:grid-cols-2">
-              {pendientes.map((p) => (
-                <PorAprobar key={p.id} persona={p} pendiente={disps.find((d) => d.persona_id === p.id && d.estado === "enviada")!} ventana={ventana}
-                  puedeResolver={p.id !== yo.id && (esDO || esRolIntegrante(p.rol))} supabase={supabase} onCambio={() => { recargar(); avisarRespondido(); }} avisar={toast.avisar} />
-              ))}
-            </ul>
-          )}
-          <PedidosDelEquipo supabase={supabase} personas={personas} yoId={yo.id} esDO={esDO} avisar={toast.avisar} />
-          <CambiosDelEquipo supabase={supabase} personas={personas} yoId={yo.id} avisar={toast.avisar} />
+          {/* Todo lo que espera respuesta, junto y compacto: el formulario sale recién al responder. Vacío, no ocupa. */}
+          <ul aria-label="Por responder" className="grid items-start gap-3 empty:hidden sm:grid-cols-2 xl:grid-cols-3">
+            {pendientes.map((p) => (
+              <PorAprobar key={p.id} persona={p} pendiente={disps.find((d) => d.persona_id === p.id && d.estado === "enviada")!} ventana={ventana}
+                puedeResolver={p.id !== yo.id && (esDO || esRolIntegrante(p.rol))} supabase={supabase} onCambio={() => { recargar(); avisarRespondido(); }} avisar={toast.avisar} />
+            ))}
+            <PedidosDelEquipo supabase={supabase} personas={personas} yoId={yo.id} esDO={esDO} avisar={toast.avisar} />
+            <CambiosDelEquipo supabase={supabase} personas={personas} yoId={yo.id} avisar={toast.avisar} />
+          </ul>
 
           <section aria-label="Qué puede cada persona" className="@container">
             <LeyendaDisponible />
@@ -288,39 +288,41 @@ function PorAprobar({ persona, pendiente, ventana, puedeResolver, supabase, onCa
   const aviso = avisoDeHoras(libres, persona.jornada_semanal_horas, "ella");
 
   return (
-    <TarjetaInfo como="li" titulo={`${persona.nombres} ${persona.apellidos}`} accion={<Insignia variante="informativo">Por aprobar</Insignia>}>
-      <div className="flex flex-col gap-3 text-sm">
-        <div className="grid grid-cols-7 gap-1"><CasillasDisponibles semana={semanaDe(pendiente)} ventana={ventana} /></div>
-        <div>
-          {enPalabras(pendiente).map((l) => <p key={l}>{l}</p>)}
-          <p className="text-taupe">
-            Desde el {diaMes(pendiente.vigente_desde)}{pendiente.vigente_hasta ? ` hasta el ${diaMes(pendiente.vigente_hasta)}` : ", sin fecha de fin"}.
-            {pendiente.motivo ? ` ${etiquetaMotivo(pendiente.motivo)}.` : ""}
-          </p>
-        </div>
-        {pendiente.nota && <p className="italic">«{pendiente.nota}»</p>}
-        {aviso && <BannerAviso variante="advertencia" enLinea>{aviso}</BannerAviso>}
-        {!puedeResolver ? <p className="text-taupe">La resuelve Desarrollo Organizacional.</p> : conversando ? (
-          <>
-            <AreaTexto etiqueta="Qué quieres conversar con ella" value={respuesta} rows={2} maxLength={500} onChange={(e) => setRespuesta(e.target.value)} />
-            <div className="flex flex-wrap gap-2">
-              <Boton variante="primario" cargando={enviando} disabled={respuesta.trim().length < 5} onClick={() => void resolver("conversar")}>Enviar</Boton>
-              <Boton disabled={enviando} onClick={() => setConversando(false)}>Volver</Boton>
-            </div>
-          </>
-        ) : (
-          <>
-            <label className="flex items-start gap-2">
-              <input type="checkbox" checked={fijo} onChange={(e) => setFijo(e.target.checked)} className="mt-1 accent-tinta" />
-              <span>Horario fijo: la sugerencia de turnos no la mueve.</span>
-            </label>
-            <div className="flex flex-wrap gap-2">
-              <Boton variante="primario" cargando={enviando} onClick={() => void resolver("aprobar")}>Aprobar</Boton>
-              <Boton disabled={enviando} onClick={() => setConversando(true)}>Conversar antes</Boton>
-            </div>
-          </>
-        )}
+    <TarjetaInfo como="li" className="flex flex-col gap-3 text-sm">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="min-w-0 truncate text-[15px] font-semibold">{persona.nombres} {persona.apellidos}</h2>
+        <Insignia variante="informativo" tamano="sm">Disponibilidad</Insignia>
       </div>
+      <div>
+        <div aria-hidden className="mb-1 grid grid-cols-7 gap-1 text-center text-[11px] text-taupe">{["L", "Ma", "Mi", "J", "V", "S", "D"].map((d) => <span key={d}>{d}</span>)}</div>
+        <div className="grid grid-cols-7 gap-1"><CasillasDisponibles semana={semanaDe(pendiente)} ventana={ventana} conTexto={false} /></div>
+      </div>
+      <p className="text-taupe">
+        {pendiente.motivo ? `${etiquetaMotivo(pendiente.motivo)}, desde` : "Desde"} el {diaMes(pendiente.vigente_desde)}{pendiente.vigente_hasta ? ` hasta el ${diaMes(pendiente.vigente_hasta)}` : ""}
+        <Pista sobre="lo que mandó">{enPalabras(pendiente).map((l) => <span key={l} className="block">{l}</span>)}</Pista>
+      </p>
+      {pendiente.nota && <p className="italic">«{pendiente.nota}»</p>}
+      {aviso && <BannerAviso variante="advertencia" enLinea>{aviso}</BannerAviso>}
+      {!puedeResolver ? <p className="text-taupe">La resuelve DO</p> : conversando ? (
+        <>
+          <AreaTexto etiqueta="Qué quieres conversar con ella" value={respuesta} rows={2} maxLength={500} onChange={(e) => setRespuesta(e.target.value)} />
+          <div className="flex flex-wrap gap-2">
+            <Boton variante="primario" tamano="sm" cargando={enviando} disabled={respuesta.trim().length < 5} onClick={() => void resolver("conversar")}>Enviar</Boton>
+            <Boton tamano="sm" disabled={enviando} onClick={() => setConversando(false)}>Volver</Boton>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="flex items-center">
+            <CampoCasilla etiqueta="Horario fijo" checked={fijo} onChange={(e) => setFijo(e.target.checked)} />
+            <Pista sobre="horario fijo">Conserva su horario de siempre: la sugerencia de turnos no la mueve.</Pista>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Boton variante="primario" tamano="sm" cargando={enviando} onClick={() => void resolver("aprobar")}>Aprobar</Boton>
+            <Boton tamano="sm" disabled={enviando} onClick={() => setConversando(true)}>Conversar</Boton>
+          </div>
+        </>
+      )}
     </TarjetaInfo>
   );
 }
@@ -374,7 +376,7 @@ function FilaPersona({
             </p>
             {esDO && (
               <p>
-                Jornada pactada (decide su pago):{" "}
+                Jornada pactada:{" "}
                 {pacto && pacto.horas !== null
                   ? <strong className="text-tinta">{pacto.horas} h por semana desde el {diaMes(pacto.desde)}</strong>
                   : pacto ? `sin pacto desde el ${diaMes(pacto.desde)}` : "sin pacto"}
@@ -384,7 +386,7 @@ function FilaPersona({
             {esDO && pacto && pacto.horas !== null && (
               <div>
                 <p>
-                  Horas autorizadas por escrito (recuperación o día extra):{" "}
+                  Horas autorizadas:{" "}
                   {autorizadas.length === 0 && "ninguna"}
                   <Boton variante="enlace" className="ml-2" onClick={onAutorizar}>Autorizar horas</Boton>
                 </p>
@@ -432,10 +434,7 @@ function ModalRegistrar({
   return (
     <Modal abierto onCerrar={onCerrar} titulo={`Disponibilidad de ${persona.nombres}`} ancho="lg" bloqueado={enviando}>
       <div className="flex flex-col gap-3">
-        <p className="text-sm text-taupe">
-          Entra aprobada. Si ella tenía una pendiente, esta la reemplaza. Queda en Historial quién la registró y por qué.
-        </p>
-        <CampoSelect etiqueta="¿Por qué la registras tú y no ella?" value={motivoRegistro}
+        <CampoSelect etiqueta="Por qué la registras tú" value={motivoRegistro}
           onChange={(e) => setMotivoRegistro(e.target.value as MotivoRegistro | "")}>
           <option value="">Elige un motivo</option>
           {MOTIVOS_REGISTRO.map((m) => <option key={m.valor} value={m.valor}>{m.label}</option>)}
@@ -446,7 +445,7 @@ function ModalRegistrar({
         )}
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" checked={fijo} onChange={(e) => setFijo(e.target.checked)} className="mt-1 accent-tinta" />
-          <span>Horario fijo: conserva su horario de siempre y la sugerencia de turnos no la mueve.</span>
+          <span>Horario fijo <Pista sobre="horario fijo">Conserva su horario de siempre: la sugerencia de turnos no la mueve.</Pista></span>
         </label>
         <EditorDisponibilidad ventana={ventana} jornada={persona.jornada_semanal_horas} quien="ella"
           textoBoton="Registrar y aprobar" enviando={enviando} onEnviar={(e) => void registrar(e)} />
@@ -474,8 +473,7 @@ function ModalJornada({
   return (
     <Modal abierto onCerrar={onCerrar} titulo={`Jornada de ${persona.nombres}`} ancho="sm" bloqueado={enviando}>
       <div className="flex flex-col gap-3">
-        <p className="text-sm text-taupe">Las horas por semana de su contrato. No cambia su pago: es la referencia de su semana.</p>
-        <Campo etiqueta="Horas por semana" inputMode="decimal" value={horas} onChange={(e) => setHoras(e.target.value)}
+        <Campo etiqueta="Horas por semana, según su contrato" inputMode="decimal" value={horas} onChange={(e) => setHoras(e.target.value)}
           error={valida ? undefined : "De más de 0 a 48."} />
         <AreaTexto etiqueta="Motivo" value={motivo} rows={2} onChange={(e) => setMotivo(e.target.value)} />
         <Boton variante="primario" className="self-start" cargando={enviando}
@@ -512,12 +510,12 @@ function ModalPacto({
     <Modal abierto onCerrar={onCerrar} titulo={`Jornada pactada de ${persona.nombres}`} ancho="sm" bloqueado={enviando}>
       <div className="flex flex-col gap-3">
         <BannerAviso variante="advertencia">
-          Esto cambia cómo se le paga. Su sueldo del periodo se reparte entre las horas que Turnos le cargue, y cada hora
-          que no trabaje lo baja. Antes de guardar, revisa que su horario sume estas horas por semana: si no, cobrará de más o de menos.
+          <strong>Cambia su pago.</strong> Su sueldo se reparte entre las horas de su horario, y cada hora no trabajada lo baja.
+          Revisa que su horario sume estas horas: si no, cobrará de más o de menos.
         </BannerAviso>
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" checked={deshacer} onChange={(e) => setDeshacer(e.target.checked)} className="mt-1 accent-tinta" />
-          <span>Deshacer el pacto: vuelve a cobrar por horas marcadas, como el resto.</span>
+          <span>Deshacer el pacto: vuelve a cobrar por horas marcadas</span>
         </label>
         {!deshacer && (
           <Campo etiqueta="Horas por semana" inputMode="decimal" value={horas} onChange={(e) => setHoras(e.target.value)}
@@ -525,7 +523,7 @@ function ModalPacto({
         )}
         <Campo etiqueta="Rige desde" type="date" value={desde} min={primeroDeMesLima()}
           onChange={(e) => e.target.value && setDesde(e.target.value)} />
-        <p className="text-xs text-taupe">Un periodo se paga con el pacto que rige al día en que termina. No se puede fijar sobre un periodo ya pagado.</p>
+        <p className="text-xs text-taupe">Cuenta el pacto que rige el último día del periodo.</p>
         <AreaTexto etiqueta="Motivo" value={motivo} rows={2} onChange={(e) => setMotivo(e.target.value)} />
         <Boton variante="primario" className="self-start" cargando={enviando}
           disabled={!valida || motivo.trim().length < 5} onClick={() => void guardar()}>Guardar</Boton>

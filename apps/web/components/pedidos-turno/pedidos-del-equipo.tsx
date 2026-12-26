@@ -3,12 +3,12 @@
 import { useEffect, useState } from "react";
 import type { createAdminSupabaseClient } from "@cayla-dynamic/database";
 import { esRolIntegrante } from "@cayla-dynamic/shared";
+import { Pista } from "@/components/ui/pista";
 import { TarjetaInfo } from "@/components/ui/tarjeta-info";
 import { Boton } from "@/components/ui/boton";
 import { Filtro } from "@/components/ui/filtro";
 import { AreaTexto } from "@/components/ui/area-texto";
 import { Insignia } from "@/components/ui/insignia";
-import { BannerAviso } from "@/components/ui/banner-aviso";
 import { avisarRespondido } from "@/lib/admin/use-avisos-horarios";
 import { mensajeDeError } from "@/lib/admin/mensaje-error";
 import { ProponerCambioDesdePedido } from "@/components/cambios-turno/cambios-del-equipo";
@@ -61,28 +61,17 @@ export function PedidosDelEquipo({ supabase, personas, yoId, esDO, avisar }: {
   // Para DO, primero lo que ya es suyo (pasó las 48 h); para la líder, lo más viejo primero.
   const orden = [...pedidos].sort((a, b) =>
     (esDO ? Number(pasoADo(b)) - Number(pasoADo(a)) : 0) || a.creado_at.localeCompare(b.creado_at));
-  const deDo = pedidos.filter((p) => pasoADo(p)).length;
 
-  return (
-    <section className="flex flex-col gap-3" aria-label="Días que no les calzan">
-      <h2 className="font-serif text-lg">Días que no les calzan</h2>
-      <p className="text-sm text-taupe">
-        Pidieron cambiar el turno de un día. Mientras nadie responda, el turno sigue igual.
-        {esDO && deDo > 0 ? ` ${deDo} ya ${deDo === 1 ? "pasó" : "pasaron"} las 48 h sin respuesta de su líder.` : ""}
-      </p>
-      <ul className="grid items-start gap-3 lg:grid-cols-2">
-        {orden.map((p) => {
-          const persona = porId.get(p.persona_id);
-          if (!persona) return null;
-          return (
-            <Pedido key={p.id} pedido={p} persona={persona}
-              puedeResponder={p.persona_id !== yoId && (esDO || esRolIntegrante(persona.rol))}
-              supabase={supabase} avisar={avisar} onListo={() => { setRecarga((n) => n + 1); avisarRespondido(); }} />
-          );
-        })}
-      </ul>
-    </section>
-  );
+  // Son <li> sueltos: los junta con lo demás por responder la lista de Disponibilidad.
+  return orden.map((p) => {
+    const persona = porId.get(p.persona_id);
+    if (!persona) return null;
+    return (
+      <Pedido key={p.id} pedido={p} persona={persona}
+        puedeResponder={p.persona_id !== yoId && (esDO || esRolIntegrante(persona.rol))}
+        supabase={supabase} avisar={avisar} onListo={() => { setRecarga((n) => n + 1); avisarRespondido(); }} />
+    );
+  });
 }
 
 function Pedido({ pedido, persona, puedeResponder, supabase, avisar, onListo }: {
@@ -92,6 +81,7 @@ function Pedido({ pedido, persona, puedeResponder, supabase, avisar, onListo }: 
   const [resolucion, setResolucion] = useState<Exclude<ResolucionPedido, "cambio_companera">>("acepta");
   const [respuesta, setRespuesta] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [abierto, setAbierto] = useState(false);
   const conDo = pasoADo(pedido);
   const pide = RESOLUCIONES.find((r) => r.valor === resolucion)?.pideTexto ?? true;
 
@@ -109,36 +99,35 @@ function Pedido({ pedido, persona, puedeResponder, supabase, avisar, onListo }: 
   };
 
   return (
-    <TarjetaInfo como="li" titulo={`${persona.nombres} ${persona.apellidos}`}
-      accion={conDo ? <Insignia variante="advertencia">Pasó a DO</Insignia>
-        : <Insignia variante="informativo" atenuada>{`Pasa a DO en ${horasParaDo(pedido)} h`}</Insignia>}>
-      <div className="flex flex-col gap-3 text-sm">
-        <p className="font-medium">{resumenPedido(pedido, "ella")}</p>
-        {pedido.comentario && <p className="italic">«{pedido.comentario}»</p>}
-        {puedeResponder ? (
-          <div className="flex flex-col gap-2 rounded-control bg-hueso p-3">
-            <div role="group" aria-label="Qué le respondes" className="flex flex-wrap gap-2">
-              {RESOLUCIONES.map((r) => (
-                <Filtro key={r.valor} tamano="sm" activo={r.valor === resolucion} onClick={() => setResolucion(r.valor)}>{r.label}</Filtro>
-              ))}
-            </div>
-            <AreaTexto
-              etiqueta={pide ? `Explícale por qué (al menos ${MIN_RESPUESTA} caracteres)` : "Mensaje para ella (opcional)"}
-              value={respuesta} rows={2} maxLength={500} onChange={(e) => setRespuesta(e.target.value)} />
-            {resolucion === "acepta" && (
-              <BannerAviso variante="informativo" enLinea>Responder no cambia el turno: después, cámbialo en Horarios.</BannerAviso>
-            )}
-            <Boton variante="primario" className="self-start" cargando={enviando}
-              disabled={!respuestaValida(resolucion, respuesta)} onClick={() => void responder()}>
-              Responder
-            </Boton>
-            <ProponerCambioDesdePedido supabase={supabase} pedidoId={pedido.id} personaId={pedido.persona_id}
-              fecha={pedido.fecha} avisar={avisar} onListo={onListo} />
-          </div>
-        ) : (
-          <p className="text-taupe">Lo responde Desarrollo Organizacional.</p>
-        )}
+    <TarjetaInfo como="li" className="flex flex-col gap-3 text-sm">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="min-w-0 truncate text-[15px] font-semibold">{persona.nombres} {persona.apellidos}</h2>
+        <Insignia variante={conDo ? "advertencia" : "informativo"} tamano="sm">Un día no le calza</Insignia>
       </div>
+      <p>
+        {resumenPedido(pedido, "ella").replace(/ · (.*)$/, " ($1)")}
+        <Pista sobre="el plazo">{conDo ? "Pasaron 48 h sin respuesta de su líder: ya lo ve DO." : `Si nadie responde, pasa a DO en ${horasParaDo(pedido)} h.`} Mientras tanto, su turno sigue igual.</Pista>
+      </p>
+      {pedido.comentario && <p className="italic">«{pedido.comentario}»</p>}
+      {!puedeResponder ? <p className="text-taupe">Lo responde DO</p> : !abierto ? (
+        <Boton variante="primario" tamano="sm" className="self-start" onClick={() => setAbierto(true)}>Responder</Boton>
+      ) : (
+        <>
+          <div role="group" aria-label="Qué le respondes" className="flex flex-wrap gap-2">
+            {RESOLUCIONES.map((r) => (
+              <Filtro key={r.valor} tamano="sm" activo={r.valor === resolucion} onClick={() => setResolucion(r.valor)}>{r.label}</Filtro>
+            ))}
+          </div>
+          <AreaTexto etiqueta={pide ? "Explícale por qué" : "Mensaje (opcional)"} value={respuesta} rows={2} maxLength={500} onChange={(e) => setRespuesta(e.target.value)} />
+          <div className="flex flex-wrap gap-2">
+            <Boton variante="primario" tamano="sm" cargando={enviando} disabled={!respuestaValida(resolucion, respuesta)}
+              title={pide ? `Al menos ${MIN_RESPUESTA} caracteres` : "No cambia el turno: después, cámbialo en Semana"} onClick={() => void responder()}>Enviar</Boton>
+            <Boton tamano="sm" disabled={enviando} onClick={() => setAbierto(false)}>Volver</Boton>
+          </div>
+          <ProponerCambioDesdePedido supabase={supabase} pedidoId={pedido.id} personaId={pedido.persona_id}
+            fecha={pedido.fecha} avisar={avisar} onListo={onListo} />
+        </>
+      )}
     </TarjetaInfo>
   );
 }

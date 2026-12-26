@@ -14,7 +14,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { createAdminSupabaseClient } from "@cayla-dynamic/database";
 import { BannerAviso } from "@/components/ui/banner-aviso";
+import { MoreHorizontal, X } from "lucide-react";
 import { Boton } from "@/components/ui/boton";
+import { BotonIcono } from "@/components/ui/boton-icono";
+import { Menu, MenuItem } from "@/components/ui/menu";
+import { Pista } from "@/components/ui/pista";
+import { enElEje } from "@/lib/admin/vista-horarios";
 import { Campo } from "@/components/ui/campo";
 import { Filtro } from "@/components/ui/filtro";
 import { Insignia } from "@/components/ui/insignia";
@@ -200,25 +205,14 @@ export function MetasDeCobertura({
     onGuardado();
   }
 
-  const resumenDia = (pd: PorDia | undefined, dia: number) => {
-    const rs = pd?.get(dia) ?? [];
-    if (rs.length === 0) return "—";
-    return rs.map((r) => `${hhmm(r.desde)}–${hastaAHHMM(r.hasta)} ${r.personal ?? "venta"}${r.lideres ? `+${r.lideres}L` : ""}`).join(", ");
-  };
-
   const comparacion = esTienda && ventaDe ? compararHoraPorHora(delDia, (h) => ventaDe(diaSel, h), HORA_DESDE, HORA_HASTA) : null;
 
   return (
-    <Modal abierto onCerrar={onCerrar} bloqueado={guardando} ancho="xl" titulo={`Metas de cobertura de ${sedeNombre}`}>
+    <Modal abierto onCerrar={onCerrar} bloqueado={guardando} ancho="xl" titulo={`Metas, ${sedeNombre}`}>
       <div className="space-y-4">
-        <p className="text-sm text-taupe">
-          Cuánta gente hace falta en piso, por rangos de hora. <strong>Manda la meta.</strong> Un rango sin número deja que mande
-          {esTienda ? " lo que pide la venta (compras ÷ ritmo, con su mínimo)" : " lo que se ponga después"}; un 0 dice que ahí no se exige a nadie.
-          Una excepción rige el tiempo que elijas y reemplaza solo los días que define; si dos se pisan, manda la más corta.
-        </p>
         {falta0590 && (
           <BannerAviso variante="advertencia" className="text-sm">
-            Las metas por rangos llegan con la migración 0590, que todavía no está pegada. Mientras tanto Turnos usa la meta de mañana y tarde de siempre.
+            Todavía no se pueden cambiar por rangos: falta la migración 0590.
           </BannerAviso>
         )}
 
@@ -226,24 +220,21 @@ export function MetasDeCobertura({
           <div className="space-y-3">
             <div className="space-y-1">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <Rotulo como="h3">Predeterminada</Rotulo>
+                <Rotulo como="h3" className="flex items-center">Todas las semanas
+                  <Pista sobre="la meta">Cuánta gente hace falta en piso a cada hora. {esTienda ? "Donde dice «venta» manda lo que piden las compras de las últimas 4 semanas" : "Un rango sin número no exige nada"}; un 0 dice que ahí no se exige a nadie.</Pista>
+                </Rotulo>
                 {puedeEditar && !falta0590 && <Boton variante="secundario" tamano="sm" onClick={() => abrir("predeterminada")}>Cambiar</Boton>}
               </div>
-              <ul className="space-y-0.5 text-xs">
-                {DIAS.map((d) => (
-                  <li key={d.dia} className="flex gap-2">
-                    <span className="w-10 shrink-0 text-taupe">{d.corto}</span>
-                    <span className="tabular-nums">{resumenDia(predeterminada ? rangos.get(predeterminada.id) : undefined, d.dia)}</span>
-                  </li>
-                ))}
-              </ul>
+              <SemanaDeMetas porDia={predeterminada ? rangos.get(predeterminada.id) : undefined} alTocar={puedeEditar && !falta0590 ? (dia) => { abrir("predeterminada"); setDiaSel(dia); } : undefined} />
             </div>
             <div className="space-y-1 border-t border-sand pt-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <Rotulo como="h3">Excepciones</Rotulo>
+                <Rotulo como="h3" className="flex items-center">Excepciones
+                  <Pista sobre="las excepciones">Para una campaña, diciembre o un feriado. Reemplaza solo los días que define; si dos se pisan, manda la más corta.</Pista>
+                </Rotulo>
                 {puedeEditar && !falta0590 && <Boton variante="secundario" tamano="sm" onClick={() => abrir("nueva")}>Nueva excepción</Boton>}
               </div>
-              {excepciones.length === 0 && <p className="text-xs text-taupe">Ninguna. Una excepción sirve para una campaña, diciembre o un feriado.</p>}
+              {excepciones.length === 0 && <p className="text-sm text-taupe">Ninguna</p>}
               <ul className="space-y-2">
                 {excepciones.map((p) => {
                   const definidos = DIAS.filter((d) => (rangos.get(p.id)?.get(d.dia) ?? []).length > 0).map((d) => d.corto);
@@ -275,13 +266,11 @@ export function MetasDeCobertura({
                 <Campo etiqueta="Desde" type="date" value={desde} onChange={(e) => setDesde(e.target.value || desde)} />
                 <Campo etiqueta="Hasta" type="date" value={hasta} min={desde} onChange={(e) => setHasta(e.target.value || hasta)} />
                 <div role="group" aria-label="Por cuánto tiempo" className="flex flex-wrap items-center gap-2 sm:col-span-3">
-                  <span className="text-xs text-taupe">Rige:</span>
                   <Filtro activo={hasta === desde} onClick={() => setHasta(desde)}>Un día</Filtro>
                   <Filtro activo={hasta === sumarDias(desde, 6)} onClick={() => setHasta(sumarDias(desde, 6))}>Una semana</Filtro>
                   <Filtro activo={hasta === sumarDias(desde, 13)} onClick={() => setHasta(sumarDias(desde, 13))}>Dos semanas</Filtro>
                   <Filtro activo={hasta === hastaTrasMeses(desde, 1)} onClick={() => setHasta(hastaTrasMeses(desde, 1))}>Un mes</Filtro>
                   <Filtro activo={hasta === hastaTrasMeses(desde, 2)} onClick={() => setHasta(hastaTrasMeses(desde, 2))}>Dos meses</Filtro>
-                  <span className="text-xs text-taupe">del {fechaCorta(desde)} al {fechaCorta(hasta)}. Para otras fechas, elige el «Hasta».</span>
                 </div>
               </div>
             )}
@@ -294,54 +283,51 @@ export function MetasDeCobertura({
               ))}
             </div>
             {!esPred && delDia.length === 0 && (
-              <p className="text-xs text-taupe">Este día no está en la excepción: sigue con la predeterminada. Agrega un rango para cambiarlo.</p>
+              <p className="text-sm text-taupe">Sigue como todas las semanas.</p>
             )}
 
             <div className="space-y-2">
               {delDia.map((r, i) => (
-                <div key={i} className="flex flex-wrap items-end gap-2">
+                <div key={i} className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_2rem] items-end gap-2">
                   <Campo etiqueta={i === 0 ? "Desde" : undefined} type="time" step={900} value={hhmm(r.desde)}
                     onChange={(e) => e.target.value && cambiarRango(i, { desde: aDecimal(e.target.value) })} />
-                  <Campo etiqueta={i === 0 ? "Hasta (00:00 = cierre)" : undefined} type="time" step={900} value={hastaAHHMM(r.hasta)}
+                  <Campo etiqueta={i === 0 ? "Hasta" : undefined} type="time" step={900} value={hastaAHHMM(r.hasta)}
                     onChange={(e) => e.target.value && cambiarRango(i, { hasta: hastaADecimal(e.target.value) })} />
-                  <Campo etiqueta={i === 0 ? "Personal" : undefined} type="number" min={0} max={50} inputMode="numeric"
-                    placeholder={esTienda ? "venta" : "—"} value={r.personal ?? ""} className="w-24"
+                  <Campo etiqueta={i === 0 ? "Personas" : undefined} type="number" min={0} max={50} inputMode="numeric"
+                    placeholder={esTienda ? "venta" : "—"} value={r.personal ?? ""}
                     onChange={(e) => cambiarRango(i, { personal: e.target.value === "" ? null : Math.max(0, Math.round(Number(e.target.value))) })} />
                   <Campo etiqueta={i === 0 ? "Líderes" : undefined} type="number" min={0} max={20} inputMode="numeric"
-                    placeholder="—" value={r.lideres ?? ""} className="w-20"
+                    placeholder="—" value={r.lideres ?? ""}
                     onChange={(e) => cambiarRango(i, { lideres: e.target.value === "" ? null : Math.max(0, Math.round(Number(e.target.value))) })} />
-                  <Boton variante="enlace" onClick={() => quitarRango(i)}>Quitar</Boton>
+                  <span className="pb-1.5"><BotonIcono etiqueta="Quitar este rango" icono={<X aria-hidden />} onClick={() => quitarRango(i)} /></span>
                 </div>
               ))}
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2">
                 <Boton variante="secundario" tamano="sm" onClick={agregarRango}>Agregar rango</Boton>
-                {esTienda && ventaDe && <Boton variante="enlace" onClick={usarVenta}>Usar lo que pide la venta</Boton>}
-                <Boton variante="enlace" onClick={copiarATodos}>Copiar este día a toda la semana</Boton>
-                {delDia.length > 0 && <Boton variante="enlace" onClick={vaciarDia}>{esPred ? "Dejar este día sin meta" : "Sacar este día de la excepción"}</Boton>}
+                <Boton variante="secundario" tamano="sm" onClick={copiarATodos}>Copiar a toda la semana</Boton>
+                <Menu trigger={({ abierto, alternar }) => <BotonIcono etiqueta="Más opciones de este día" icono={<MoreHorizontal aria-hidden />} aria-expanded={abierto} onClick={alternar} />}>
+                  {esTienda && ventaDe && <MenuItem onClick={usarVenta}>Usar lo que pide la venta</MenuItem>}
+                  <MenuItem onClick={vaciarDia}>{esPred ? "Dejar este día sin meta" : "Sacar este día de la excepción"}</MenuItem>
+                </Menu>
               </div>
             </div>
 
             {comparacion && (
               <div className="space-y-1">
-                <Rotulo>Meta y lo que pide la venta, hora por hora (promedio de las últimas 4 semanas)</Rotulo>
-                <div className="overflow-x-auto">
-                  <table className="text-xs tabular-nums">
-                    <tbody>
-                      <tr><th className="pr-2 text-left font-normal text-taupe">Hora</th>{comparacion.map((c) => <td key={c.hora} className="px-1.5 text-center text-taupe">{c.hora}</td>)}</tr>
-                      <tr><th className="pr-2 text-left font-normal text-taupe">Meta</th>{comparacion.map((c) => <td key={c.hora} className="px-1.5 text-center">{c.meta ?? "—"}</td>)}</tr>
-                      <tr><th className="pr-2 text-left font-normal text-taupe">Venta</th>{comparacion.map((c) => <td key={c.hora} className="px-1.5 text-center">{c.sugerido ?? "—"}</td>)}</tr>
-                      <tr>
-                        <th className="pr-2 text-left font-normal text-taupe">Diferencia</th>
-                        {comparacion.map((c) => (
-                          <td key={c.hora} className={`px-1.5 text-center ${c.diferencia === null || c.diferencia === 0 ? "text-taupe" : c.diferencia < 0 ? "text-rojo-profundo" : "text-ambar"}`}>
-                            {c.diferencia === null ? "—" : c.diferencia > 0 ? `+${c.diferencia}` : c.diferencia}
-                          </td>
-                        ))}
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-                <p className="text-xs text-taupe">Negativo: la meta pide menos de lo que pide la venta. Positivo: pide más.</p>
+                <Rotulo className="flex items-center">Tu meta contra la venta
+                  <Pista sobre="la comparación">El número es tu meta. En rojo, cuánta gente más pide la venta (promedio de las últimas 4 semanas); en celeste, cuánta menos.</Pista>
+                </Rotulo>
+                <ol className="grid gap-1" style={{ gridTemplateColumns: `repeat(${comparacion.length}, minmax(0, 1fr))` }}>
+                  {comparacion.map((c) => (
+                    <li key={c.hora} title={`A las ${c.hora}:00, meta ${c.meta ?? "sin número"} y la venta pide ${c.sugerido ?? "nada"}`} className="flex flex-col items-center gap-0.5 text-[11px] tabular-nums text-taupe">
+                      {c.hora}
+                      <span className={`grid h-9 w-full place-items-center rounded-lg text-sm font-semibold leading-none text-tinta ${c.diferencia === null || c.diferencia === 0 ? "bg-papel" : c.diferencia < 0 ? "bg-rojo/20 text-rojo-profundo" : "bg-de-mas"}`}>
+                        {c.meta ?? "—"}
+                      </span>
+                      <span className={c.diferencia !== null && c.diferencia < 0 ? "font-semibold text-rojo-profundo" : undefined}>{c.diferencia ? (c.diferencia > 0 ? `+${c.diferencia}` : `−${-c.diferencia}`) : "\u00a0"}</span>
+                    </li>
+                  ))}
+                </ol>
               </div>
             )}
 
@@ -364,5 +350,49 @@ export function MetasDeCobertura({
         )}
       </div>
     </Modal>
+  );
+}
+
+/** La meta de una semana dibujada: un día por fila, sus rangos sobre el mismo eje. Más gente, más oscuro; el aro es cuántas líderes. */
+function SemanaDeMetas({ porDia, alTocar }: { porDia: PorDia | undefined; alTocar?: (dia: number) => void }) {
+  const todos = [...(porDia?.values() ?? [])].flat();
+  if (todos.length === 0) return <p className="text-sm text-taupe">Sin metas</p>;
+  const desde = Math.floor(Math.min(...todos.map((r) => r.desde))), hasta = Math.ceil(Math.max(...todos.map((r) => r.hasta)));
+  const eje = { desde, hasta };
+  const max = Math.max(1, ...todos.map((r) => r.personal ?? 0));
+  const FILA = "grid w-full grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-2";
+  return (
+    <div>
+      <div className={`${FILA} text-[11px] tabular-nums text-taupe`} aria-hidden>
+        <span />
+        <span className="relative h-4">
+          {Array.from({ length: hasta - desde }, (_, i) => desde + i).filter((h) => (h - desde) % 3 === 0).map((h) => <span key={h} className="absolute" style={{ left: enElEje(eje, h, h).left }}>{h}:00</span>)}
+        </span>
+      </div>
+      {DIAS.map((d) => {
+        const rs = porDia?.get(d.dia) ?? [];
+        const voz = rs.length === 0 ? "sin meta" : rs.map((r) => `de ${hhmm(r.desde)} a ${hastaAHHMM(r.hasta)}, ${r.personal ?? "lo que pide la venta"}${r.lideres ? ` y ${r.lideres} líder` : ""}`).join("; ");
+        return (
+          <button key={d.dia} type="button" disabled={!alTocar} onClick={() => alTocar?.(d.dia)} aria-label={`${d.largo}: ${voz}${alTocar ? ". Cambiar" : ""}`} className={`${FILA} py-0.5 text-left text-sm enabled:hover:brightness-95 disabled:cursor-default`}>
+            <span className="text-taupe">{d.corto}</span>
+            <span className="relative block h-9 rounded-[9px] bg-sand/40">
+              {rs.map((r) => (
+                <span key={r.desde} className="absolute inset-y-0 border-r-2 border-papel last:border-r-0" style={enElEje(eje, r.desde, r.hasta)}>
+                  <span className="absolute inset-0 rounded-[7px] bg-de-mas" style={{ opacity: r.personal === null ? 0.35 : r.personal === 0 ? 0 : 0.35 + 0.65 * (r.personal / max) }} />
+                  <span className="relative flex h-full items-center justify-center gap-1.5 font-semibold tabular-nums">
+                    {r.personal ?? "venta"}
+                    {Boolean(r.lideres) && <span title={`${r.lideres} líder`} className="grid h-5 w-5 place-items-center rounded-full text-[11px] ring-2 ring-tinta">{r.lideres}</span>}
+                  </span>
+                </span>
+              ))}
+            </span>
+          </button>
+        );
+      })}
+      <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-taupe">
+        <span><strong className="text-tinta">3</strong> personas</span>
+        <span className="flex items-center gap-1.5"><span aria-hidden className="grid h-4 w-4 place-items-center rounded-full text-[10px] font-semibold text-tinta ring-2 ring-tinta">1</span>líder</span>
+      </p>
+    </div>
   );
 }

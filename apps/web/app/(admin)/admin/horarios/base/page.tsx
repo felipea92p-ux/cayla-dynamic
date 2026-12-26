@@ -17,6 +17,9 @@ import { Menu, MenuItem } from "@/components/ui/menu";
 import { ParaAtender } from "@/components/ui/para-atender";
 import { CabeceraHorarios } from "@/components/horarios/cabecera-horarios";
 import { COLUMNAS_BASE, FilaBase } from "@/components/horarios/fila-base";
+import { BarraDeHoras } from "@/components/horarios/semana-persona";
+import { SieteDias } from "@/components/horarios/vista-telefono";
+import { Pista } from "@/components/ui/pista";
 import { LeyendaDeTurnos } from "@/components/horarios/piezas";
 import { Filtro } from "@/components/ui/filtro";
 import { Campo, CampoSelect, CampoCasilla } from "@/components/ui/campo";
@@ -54,13 +57,9 @@ const MOTIVO_MIN = 3;
 const MOTIVO_MAX = 250;
 
 function ContadorMotivo({ texto }: { texto: string }) {
+  // Solo cuando se acerca al tope: antes, un «0/250» es ruido. Que falta el motivo se dice al guardar.
   const n = texto.trim().length;
-  const falta = MOTIVO_MIN - n;
-  return (
-    <p className={`mt-1 flex justify-between gap-3 text-xs ${falta > 0 ? "text-taupe" : "text-verde"}`}>
-      {falta > 0 ? <><span>Mínimo {MOTIVO_MIN} caracteres</span><span className="tabular-nums">{n}/{MOTIVO_MAX}</span></> : `${n}/${MOTIVO_MAX} caracteres`}
-    </p>
-  );
+  return n < MOTIVO_MAX * 0.8 ? null : <p className="mt-1 text-right text-xs tabular-nums text-taupe">{n}/{MOTIVO_MAX}</p>;
 }
 
 // Más allá de esto, corregir el pasado deja de ser "hace unos días" y empieza
@@ -278,15 +277,12 @@ type FormularioHorario = ReturnType<typeof useFormularioHorario>;
 function SugerenciaSinRefrigerio({ f }: { f: FormularioHorario }) {
   const dias = f.diasSinRefrigerioSugerido;
   if (dias.length === 0) return null;
-  const texto = f.modoPorDia
-    ? `${dias.map((d) => NOMBRE_DIA[d]).join(", ").replace(/^./, (c) => c.toUpperCase())} ${dias.length === 1 ? "entra" : "entran"} después de las 13:00.`
-    : `Entra a las ${f.entrada}, ya pasada la hora de almuerzo.`;
+  const quien = f.modoPorDia ? `${dias.map((d) => NOMBRE_DIA[d].slice(0, 3)).join(", ")}: ` : "";
   return (
-    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-control bg-hueso px-3 py-2">
-      <p className="min-w-0 flex-1 text-xs text-taupe">
-        {texto} Si llega almorzada, no le toca refrigerio: esas horas sí cuentan en su jornada.
-      </p>
-      <Boton variante="secundario" tamano="sm" onClick={f.ponerSinRefrigerio}>Poner sin refrigerio</Boton>
+    <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+      <span>{quien}entra después de las 13:00</span>
+      <Boton variante="secundario" tamano="sm" onClick={f.ponerSinRefrigerio}>Sin refrigerio</Boton>
+      <Pista sobre="esta sugerencia">Si llega almorzada no le toca refrigerio, y esas horas sí cuentan en su jornada.</Pista>
     </div>
   );
 }
@@ -298,12 +294,9 @@ function SugerenciaSinRefrigerio({ f }: { f: FormularioHorario }) {
 function GrillaHorario({ f }: { f: FormularioHorario }) {
   return (
     <>
-      <CampoCasilla
-        etiqueta="Misma hora todos los días"
-        checked={!f.modoPorDia}
-        onChange={(e) => f.cambiarModo(!e.target.checked)}
-        className="mt-4"
-      />
+      <div className="mt-5">
+        <CampoCasilla etiqueta="Misma hora todos los días" checked={!f.modoPorDia} onChange={(e) => f.cambiarModo(!e.target.checked)} />
+      </div>
       {!f.modoPorDia ? (
         <>
           {/* grid-cols-1 en el teléfono: con grid-cols-3 fijo, a 375px cada
@@ -318,10 +311,9 @@ function GrillaHorario({ f }: { f: FormularioHorario }) {
               {opcionesRefrigerio(f.refri).map((m) => <option key={m} value={m}>{etiquetaRefrigerio(m)}</option>)}
             </CampoSelect>
           </div>
-          <p className="mt-2 text-xs text-taupe">Cada día: <span className="text-tinta">{fmtH(horasDia(f.entrada, f.salida, f.refri))}</span></p>
           <SugerenciaSinRefrigerio f={f} />
           <div className="mt-3">
-            <p className="mb-1.5 text-sm">Días de trabajo <span className="text-taupe">(los que no marcas son descanso)</span></p>
+            <p className="mb-1.5 text-sm">Días que trabaja</p>
             <div className="flex gap-1.5">
               {DIAS.map((d) => {
                 const on = f.dias.includes(d.v);
@@ -332,37 +324,34 @@ function GrillaHorario({ f }: { f: FormularioHorario }) {
                 );
               })}
             </div>
-            <p className="mt-1.5 text-xs text-taupe">Descanso: {textoDescanso(f.dias)}</p>
           </div>
         </>
       ) : (
-        <div className="mt-3">
-          <p className="mb-2 text-sm">Horario por día <span className="text-taupe">(apaga el día para descanso)</span></p>
-          <div className="flex flex-col gap-1.5">
+        <div className="mt-4">
+          {/* El reloj del navegador se oculta: en estas columnas tapaba el «a. m.» de la hora. Tocar el campo sigue abriendo el del teléfono. */}
+          <div className="grid grid-cols-[2.75rem_minmax(0,1fr)_minmax(0,1fr)_4.25rem] items-center gap-x-1.5 gap-y-1.5 max-sm:[&_input]:px-2 max-sm:[&_select]:pl-2 max-sm:[&_select]:pr-5 sm:grid-cols-[3rem_minmax(0,1fr)_minmax(0,1fr)_4.75rem_3.25rem] sm:gap-x-2 [&_input::-webkit-calendar-picker-indicator]:hidden">
+            <span /><span className="text-xs text-taupe">Entra</span><span className="text-xs text-taupe">Sale</span><span className="text-xs text-taupe">Refrigerio</span><span className="max-sm:hidden" />
             {DIAS.map((d) => {
               const dd = f.porDia[d.v];
-              const activo = dd !== undefined;
               return (
-                <div key={d.v} className="flex flex-wrap items-center gap-1.5">
-                  <Filtro tamano="sm" activo={activo} onClick={() => f.toggleDiaPorDia(d.v)} className="h-8 w-14 px-0 py-0 capitalize">
+                <Fragment key={d.v}>
+                  <Filtro tamano="sm" activo={dd !== undefined} onClick={() => f.toggleDiaPorDia(d.v)} aria-label={`${NOMBRE_DIA[d.v]}: ${dd ? "trabaja" : "descansa"}`} className="h-9 w-11 sm:w-12 !justify-center !gap-0 px-0 py-0 capitalize before:!hidden after:!hidden [&_svg]:hidden">
                     {NOMBRE_DIA[d.v].slice(0, 3)}
                   </Filtro>
-                  {activo ? (
+                  {dd ? (
                     <>
-                      <input type="time" value={dd.e} onChange={(e) => f.setCampoPorDia(d.v, "e", e.target.value)} className="w-[90px] rounded-control border px-1.5 py-1 text-sm" />
-                      <span className="text-taupe">–</span>
-                      <input type="time" value={dd.s} onChange={(e) => f.setCampoPorDia(d.v, "s", e.target.value)} className="w-[90px] rounded-control border px-1.5 py-1 text-sm" />
-                      <select value={dd.r} onChange={(e) => f.setRefriPorDia(d.v, e.target.value)} title="refrigerio (min) — 0 = sin refrigerio" className="w-16 rounded-control border border-sand bg-hueso px-1 py-1 text-sm">
-                        {opcionesRefrigerio(dd.r).map((m) => <option key={m} value={m}>{etiquetaRefrigerio(m, true)}</option>)}
-                      </select>
-                      <span className="w-14 text-right text-xs text-tinta">{fmtH(horasDia(dd.e, dd.s, dd.r))}</span>
+                      <Campo tamano="sm" type="time" aria-label={`${NOMBRE_DIA[d.v]}: entra`} value={dd.e} onChange={(e) => f.setCampoPorDia(d.v, "e", e.target.value)} />
+                      <Campo tamano="sm" type="time" aria-label={`${NOMBRE_DIA[d.v]}: sale`} value={dd.s} onChange={(e) => f.setCampoPorDia(d.v, "s", e.target.value)} />
+                      <CampoSelect tamano="sm" aria-label={`${NOMBRE_DIA[d.v]}: refrigerio`} value={dd.r} onChange={(e) => f.setRefriPorDia(d.v, e.target.value)}>
+                        {opcionesRefrigerio(dd.r).map((m) => <option key={m} value={m}>{m === 0 ? "No" : `${etiquetaRefrigerio(m, true)}′`}</option>)}
+                      </CampoSelect>
+                      <span className="text-right text-xs tabular-nums text-taupe max-sm:hidden">{fmtH(horasDia(dd.e, dd.s, dd.r))}</span>
                     </>
-                  ) : <span className="text-sm text-taupe">descanso</span>}
-                </div>
+                  ) : <span className="col-span-3 text-sm text-taupe sm:col-span-4">Descansa</span>}
+                </Fragment>
               );
             })}
           </div>
-          <p className="mt-1.5 text-xs text-taupe">La columna angosta es el refrigerio en minutos (0 = sin refrigerio).</p>
           <SugerenciaSinRefrigerio f={f} />
         </div>
       )}
@@ -370,6 +359,7 @@ function GrillaHorario({ f }: { f: FormularioHorario }) {
   );
 }
 
+const ABR = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 const DIAS_DE_LUNES_A_DOMINGO = [1, 2, 3, 4, 5, 6, 0];
 const enHoras = (hm: string) => { const [h, m] = hm.split(":").map(Number); return h + m / 60; };
 
@@ -713,14 +703,11 @@ export default function HorariosPage() {
     if (error) { avisar("error", mensajeDeError(error)); return; }
     setEditando(null);
     await cargar();
-    let mensaje = "Horario guardado. Las tardanzas desde esa fecha se recalcularon.";
+    let mensaje = "Horario guardado.";
     try {
       const fechas = await turnosDesactualizadosPor(supabase, personaId);
       if (fechas.length > 0) {
-        const esUno = fechas.length === 1;
-        const turno = esUno ? "turno puntual" : "turnos puntuales";
-        const coincide = esUno ? "coincide" : "coinciden";
-        mensaje = `Horario guardado. Ojo: ${fechas.length} ${turno} de esta persona ya no ${coincide} con este horario (fechas: ${fechas.join(", ")}) — revísalos en Semana.`;
+        mensaje = `Horario guardado. ${fechas.length === 1 ? "Un turno puntual ya no coincide: revísalo" : `${fechas.length} turnos puntuales ya no coinciden: revísalos`} en Semana.`;
       }
     } catch {
       // El horario ya se guardó bien; solo no se pudo avisar del cruce con turnos.
@@ -893,11 +880,10 @@ export default function HorariosPage() {
               titulo="Cómo funcionan los horarios base"
               intro="El horario base es lo que le toca a cada persona una semana normal. Un turno puesto en Semana manda sobre él, solo ese día."
               secciones={[
-                { titulo: "Cada día", texto: "Puede tener una hora distinta (martes 8:00, miércoles 14:00…), con su refrigerio, y se repite cada semana." },
-                { titulo: "Tardanza", texto: "La hora de entrada define la tardanza: sin horario no hay contra qué medir y ese día no cuenta tardanza ni falta." },
-                { titulo: "Cambiar", texto: "Un cambio puede aplicarse desde una fecha determinada y conserva el historial. «Corregir días ya trabajados» reabre lo que se midió con el horario anterior." },
-                { titulo: "Horario por definir", texto: "Quien necesita horario y todavía no tiene uno sale arriba en rojo. Quienes cobran por recibo (RxH) dicen «sin horario fijo»: no tienen jornada ni horario (Reglamento, art. 2.5), y en Semana solo se anota cuándo se les necesita. El personal de dirección no lo requiere." },
-                { titulo: "Puesto base", texto: "En las tiendas, al editar a una persona se elige si de base trabaja en piso o en almacén, desde una fecha. Lo de un día suelto se elige en Semana y manda sobre esto. No cambia sus horas ni su pago." },
+                { titulo: "Cambiar", texto: "Toca a la persona o cualquiera de sus días. Rige desde la fecha que elijas y lo anterior se conserva." },
+                { titulo: "Tardanza", texto: "Se mide contra la hora de entrada. Sin horario, ese día no cuenta tardanza ni falta." },
+                { titulo: "Sin horario fijo", texto: "Quien cobra por recibo no tiene jornada, y a dirección no le corresponde horario." },
+                { titulo: "Días ya trabajados", texto: "Un cambio que ocurrió hace días se corrige desde el menú de la persona. Antes de guardar muestra qué jornadas cambian." },
               ]}
             />
           }
@@ -970,7 +956,10 @@ export default function HorariosPage() {
                 {rotuloDeSede(sede) !== sede && <span className="text-sm text-taupe">{sede}</span>}
               </h2>
 
-              {!celular && (
+              {celular ? (
+                // Pegadas arriba al bajar: sin su letra, un bloque no dice qué día es.
+                <div className="sticky top-16 z-[2] -mx-1 rounded-control bg-crema px-1 py-1.5"><SieteDias dias={DIAS_DE_LUNES_A_DOMINGO.map((d) => ({ abr: ABR[d] }))} /></div>
+              ) : (
                 <div aria-hidden className={`${COLUMNAS_BASE} pb-1 text-center text-xs text-taupe`}>
                   <span /><span />{["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((d) => <span key={d}>{d}</span>)}<span /><span />
                 </div>
@@ -1051,35 +1040,30 @@ export default function HorariosPage() {
           titulo={editando ? `Horario de ${editando.nombres} ${editando.apellidos}` : undefined}
           volverElFocoA={focoAlAbrir}
         >
-          <p className="mb-4 text-sm text-taupe">
-            Este horario será válido desde la fecha que elijas. El horario anterior se conserva para fechas
-            anteriores.
-          </p>
-
-          <div className="grid grid-cols-1 gap-3">
-            <Campo etiqueta="Vigente desde" type="date" min={hoy} value={desde} onChange={(e) => setDesde(e.target.value)} />
-            <BuscadorPersona
-              etiqueta="Copiar horario de →"
-              opciones={editables
-                .filter((x) => x.id !== editando?.id && horarios.has(x.id))
-                .map((x) => ({ id: x.id, nombre: `${x.nombres} ${x.apellidos}`, sede: sedes[x.sede_base_id] ?? null }))}
-              value={copiarDeId}
-              onChange={copiarDe}
-            />
+          <div className="flex items-end gap-1">
+            <Campo etiqueta="Rige desde" type="date" min={hoy} value={desde} onChange={(e) => setDesde(e.target.value)} />
+            <span className="pb-2.5"><Pista sobre="la fecha">
+              De hoy en adelante; lo anterior se conserva. Si el cambio ya ocurrió hace días, cierra esto y usa «Corregir días ya trabajados», en el menú de la persona.
+            </Pista></span>
           </div>
 
-          <p className="mt-2 text-xs text-taupe">
-            Un horario nuevo rige desde hoy en adelante. No se puede fechar
-            hacia atrás: eso recalcularía tardanzas de días ya juzgados con el
-            horario que de verdad regía entonces. Si el cambio ocurrió de
-            verdad hace unos días y recién se registra, cierra esto y usa
-            <span className="text-tinta"> Corregir días ya trabajados</span> — enseña antes
-            qué jornadas cambiarían.
-          </p>
+          <details className="mt-3 text-sm">
+            <summary className="cursor-pointer text-taupe">Copiar el horario de otra persona</summary>
+            <div className="mt-2">
+              <BuscadorPersona
+                etiqueta="Copiar de"
+                opciones={editables
+                  .filter((x) => x.id !== editando?.id && horarios.has(x.id))
+                  .map((x) => ({ id: x.id, nombre: `${x.nombres} ${x.apellidos}`, sede: sedes[x.sede_base_id] ?? null }))}
+                value={copiarDeId}
+                onChange={copiarDe}
+              />
+            </div>
+          </details>
 
           {historial.length > 1 && (
-            <details className="mt-3 rounded-control bg-hueso px-3 py-2 text-sm">
-              <summary className="cursor-pointer text-taupe">Historial de horario ({historial.length})</summary>
+            <details className="mt-2 text-sm">
+              <summary className="cursor-pointer text-taupe">Sus horarios anteriores ({historial.length - 1})</summary>
               <ul className="mt-2 flex flex-col gap-1.5">
                 {historial.map((t, i) => {
                   const at = analizar(t);
@@ -1118,19 +1102,16 @@ export default function HorariosPage() {
               const seExcede = form.totalSemana > maxLegal + 0.01;
               return (
                 <div className={`mt-4 rounded-control px-3 py-2 text-sm ${seExcede ? "bg-rojo/10" : "bg-sand/30"}`}>
-                  Total semana: <span className="font-medium text-tinta">{fmtH(form.totalSemana)}</span>
-                  <span className="text-taupe">, máximo legal {maxLegal} h ({editando?.practicante_modalidad})</span>
-                  {seExcede && (
-                    <span className="text-rojo"> — supera el máximo del art. 44, Ley 28518, por {fmtH(form.totalSemana - maxLegal)}</span>
-                  )}
+                  <span className="font-medium text-tinta">{fmtH(form.totalSemana)}</span>
+                  <span className="text-taupe"> de {maxLegal} h, su máximo legal</span>
+                  {seExcede && <span className="text-rojo">: se pasa por {fmtH(form.totalSemana - maxLegal)} (Ley 28518, art. 44)</span>}
                 </div>
               );
             }
             if (editando?.tipo_vinculo === "practicante") {
               return (
                 <div className="mt-4 rounded-control bg-ambar/10 px-3 py-2 text-sm text-ambar">
-                  Total semana: {fmtH(form.totalSemana)} — falta fijarle la modalidad en Equipo (preprofesional o
-                  profesional) para poder avisar si esto supera su máximo legal.
+                  {fmtH(form.totalSemana)} por semana. Falta su modalidad en Equipo para saber su máximo legal.
                 </div>
               );
             }
@@ -1138,12 +1119,13 @@ export default function HorariosPage() {
             const jornada = editando ? jornadas.get(editando.id) ?? null : null;
             const meta = jornada ?? META_SEMANA;
             return (
-              <div className="mt-4 rounded-control bg-sand/30 px-3 py-2 text-sm">
-                Total semana: <span className="font-medium text-tinta">{fmtH(form.totalSemana)}</span>
-                <span className="text-taupe">, {jornada !== null ? `su jornada: ${fmtH(jornada)}` : `meta ${META_SEMANA} h`}</span>
-                {form.totalSemana > meta + 0.01 && <span className="text-ambar"> (te pasas {fmtH(form.totalSemana - meta)})</span>}
-                {form.totalSemana < meta - 0.01 && <span className="text-taupe"> (faltan {fmtH(meta - form.totalSemana)})</span>}
-                {Math.abs(form.totalSemana - meta) <= 0.01 && <span className="text-verde">, cumple</span>}
+              <div className="mt-5">
+                <p className="flex items-baseline justify-between text-sm text-taupe">
+                  <span><strong className="text-lg text-tinta">{fmtH(form.totalSemana)}</strong> de {fmtH(meta)}</span>
+                  {form.totalSemana > meta + 0.01 && <span className="text-ambar">sobran {fmtH(form.totalSemana - meta)}</span>}
+                  {form.totalSemana < meta - 0.01 && <span className="text-ambar">faltan {fmtH(meta - form.totalSemana)}</span>}
+                </p>
+                <BarraDeHoras horas={form.totalSemana} tope={meta} className="mt-1.5" />
               </div>
             );
           })()}
@@ -1153,38 +1135,34 @@ export default function HorariosPage() {
             const programada = (bases.get(editando.id) ?? []).find((x) => x.vigente_desde > hoy) ?? null;
             const actual = desdeBase ? "almacen" : "piso";
             return (
-              <div className="mt-4 space-y-2 border-t border-sand pt-4">
-                <Rotulo como="h3">Puesto base</Rotulo>
-                <p className="text-xs text-taupe">
-                  Dónde trabaja todos los días que le toca, todo su turno: en piso o en almacén. Lo de un día suelto
-                  (o unas horas) se elige en Semana y manda sobre esto. No cambia sus horas, su turno ni su pago.
-                </p>
-                <p className="text-sm">
-                  Hoy: <strong>{desdeBase ? `almacén, desde el ${desdeBase.split("-").reverse().join("/")}` : "piso"}</strong>
-                  {programada && <span className="text-taupe"> (programado: almacén desde el {programada.vigente_desde.split("-").reverse().join("/")})</span>}
-                </p>
-                <div role="group" aria-label="Puesto base" className="flex flex-wrap gap-2">
+              <div className="mt-5 space-y-2 border-t border-sand pt-4">
+                <Rotulo como="h3" className="flex items-center">Puesto base
+                  <Pista sobre="el puesto base">Dónde trabaja todo su turno, todos los días. Lo de un día suelto se elige en Semana y manda sobre esto. No cambia sus horas ni su pago.</Pista>
+                </Rotulo>
+                <div role="group" aria-label="Puesto base" className="flex flex-wrap items-center gap-2">
                   <Filtro activo={puestoBaseSel === "piso"} onClick={() => setPuestoBaseSel("piso")}>Piso</Filtro>
                   <Filtro activo={puestoBaseSel === "almacen"} onClick={() => setPuestoBaseSel("almacen")}>Almacén</Filtro>
+                  {desdeBase && <span className="text-xs text-taupe">en almacén desde el {desdeBase.split("-").reverse().join("/")}</span>}
+                  {programada && <span className="text-xs text-taupe">programado: almacén desde el {programada.vigente_desde.split("-").reverse().join("/")}</span>}
                 </div>
-                <div className="flex flex-wrap items-end gap-3">
-                  <Campo etiqueta="Desde" type="date" min={hoy} value={puestoBaseDesde} onChange={(e) => setPuestoBaseDesde(e.target.value || hoy)} />
-                  <Boton variante="secundario" onClick={() => void guardarPuestoBase()} cargando={guardandoBase}
-                    disabled={guardandoBase || (puestoBaseSel === actual && !programada)}>
-                    Cambiar el puesto base
-                  </Boton>
-                </div>
+                {/* Solo si hay algo que guardar: con el puesto de siempre elegido, una fecha y un botón apagado sobran. */}
+                {(puestoBaseSel !== actual || programada) && (
+                  <div className="flex flex-wrap items-end gap-3">
+                    <Campo etiqueta="Desde" type="date" min={hoy} value={puestoBaseDesde} onChange={(e) => setPuestoBaseDesde(e.target.value || hoy)} />
+                    <Boton variante="secundario" onClick={() => void guardarPuestoBase()} cargando={guardandoBase} disabled={guardandoBase}>Cambiar el puesto</Boton>
+                  </div>
+                )}
               </div>
             );
           })()}
 
           <div className="mt-4">
             <AreaTexto
-              etiqueta="Motivo del cambio"
+              etiqueta="Motivo (obligatorio)"
               value={motivo}
               onChange={(e) => setMotivo(e.target.value)}
-              placeholder="Por qué cambia — quién lo pidió, para qué, qué operativa lo justifica…"
-              rows={4}
+              placeholder="Quién lo pidió y para qué"
+              rows={2}
               maxLength={MOTIVO_MAX}
             />
             <ContadorMotivo texto={motivo} />
@@ -1192,7 +1170,7 @@ export default function HorariosPage() {
 
           <div className="mt-5 flex justify-end gap-3">
             <Boton variante="secundario" onClick={() => setEditando(null)} disabled={guardando}>Cancelar</Boton>
-            <Boton variante="primario" onClick={guardar} cargando={guardando}>Guardar horario</Boton>
+            <Boton variante="primario" onClick={guardar} cargando={guardando} disabled={motivo.trim().length < MOTIVO_MIN}>Guardar horario</Boton>
           </div>
         </Drawer>
 
@@ -1204,12 +1182,7 @@ export default function HorariosPage() {
           titulo={`Asignar horario a ${seleccionados.size} persona${seleccionados.size === 1 ? "" : "s"}`}
           volverElFocoA={focoAlAbrirMasivo}
         >
-          <p className="mb-4 text-sm text-taupe">
-            Este horario será válido desde la fecha que elijas, para cada una de las personas seleccionadas. El
-            horario anterior de cada una se conserva para fechas anteriores.
-          </p>
-
-          <Campo etiqueta="Vigente desde" type="date" min={hoy} value={masivoDesde} onChange={(e) => setMasivoDesde(e.target.value)} />
+          <Campo etiqueta="Rige desde" type="date" min={hoy} value={masivoDesde} onChange={(e) => setMasivoDesde(e.target.value)} />
 
           <GrillaHorario f={formMasivo} />
 
@@ -1226,22 +1199,20 @@ export default function HorariosPage() {
               <div className={`mt-4 rounded-control px-3 py-2 text-sm ${excedidas.length ? "bg-rojo/10 text-rojo" : "bg-ambar/10 text-ambar"}`}>
                 {excedidas.length > 0
                   ? `Supera el máximo legal de ${excedidas.length} practicante${excedidas.length === 1 ? "" : "s"} seleccionada${excedidas.length === 1 ? "" : "s"}: ${excedidas.map((p) => `${p.nombres} ${p.apellidos}`).join(", ")}.`
-                  : `${practicantes.length} de las seleccionadas ${practicantes.length === 1 ? "es practicante" : "son practicantes"} — verifica su máximo legal por separado.`}
+                  : `${practicantes.length} de las seleccionadas ${practicantes.length === 1 ? "es practicante" : "son practicantes"} : revisa su máximo legal.`}
               </div>
             );
           })()}
 
-          <div className="mt-4 rounded-control bg-sand/30 px-3 py-2 text-sm">
-            Total semana: <span className="font-medium text-tinta">{fmtH(formMasivo.totalSemana)}</span>
-          </div>
+          <p className="mt-5 text-sm text-taupe"><strong className="text-lg text-tinta">{fmtH(formMasivo.totalSemana)}</strong> por semana</p>
 
           <div className="mt-4">
             <AreaTexto
-              etiqueta="Motivo del cambio"
+              etiqueta="Motivo (obligatorio)"
               value={masivoMotivo}
               onChange={(e) => setMasivoMotivo(e.target.value)}
-              placeholder="Por qué cambia — qué operativa lo justifica, por qué a este grupo…"
-              rows={4}
+              placeholder="Quién lo pidió y para qué"
+              rows={2}
               maxLength={MOTIVO_MAX}
             />
             <ContadorMotivo texto={masivoMotivo} />
@@ -1249,7 +1220,7 @@ export default function HorariosPage() {
 
           <div className="mt-5 flex justify-end gap-3">
             <Boton variante="secundario" onClick={() => setMasivoAbierto(false)} disabled={guardandoMasivo}>Cancelar</Boton>
-            <Boton variante="primario" onClick={guardarMasivo} cargando={guardandoMasivo}>Guardar para {seleccionados.size}</Boton>
+            <Boton variante="primario" onClick={guardarMasivo} cargando={guardandoMasivo} disabled={masivoMotivo.trim().length < MOTIVO_MIN}>Guardar para {seleccionados.size}</Boton>
           </div>
         </Drawer>
 
@@ -1265,24 +1236,19 @@ export default function HorariosPage() {
           ancho="lg"
           titulo={retro ? `Corregir días ya trabajados de ${retro.nombres} ${retro.apellidos}` : undefined}
         >
-          <p className="mb-4 text-sm text-taupe">
-            Para cuando el cambio de horario <strong className="text-tinta">de verdad ocurrió hace días</strong> y
-            recién se registra hoy. Antes de guardar, revisa qué jornadas cambiarían — esto queda auditado con tu
-            motivo.
-          </p>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="flex items-end gap-1">
             <Campo
-              etiqueta="Vigente desde (una fecha pasada)"
+              etiqueta="Rigió desde"
               type="date"
               max={ayerLima()}
               value={retroDesde}
               onChange={(e) => { setRetroDesde(e.target.value); setRetroPreview(null); }}
             />
+            <span className="pb-2.5"><Pista sobre="corregir días ya trabajados">Para un cambio que de verdad ocurrió hace días y recién se registra. Vuelve a medir esas jornadas y queda auditado con tu motivo.</Pista></span>
           </div>
           {rangoRetroDemasiadoLargo && (
             <p className="mt-1.5 text-xs text-rojo">
-              Eso es más de {MAX_DIAS_RETROACTIVO} días atrás — revisa que la fecha sea la correcta.
+              Más de {MAX_DIAS_RETROACTIVO} días atrás: revisa la fecha.
             </p>
           )}
 
@@ -1290,17 +1256,14 @@ export default function HorariosPage() {
             <GrillaHorario f={formRetro} />
           </div>
 
-          <div className="mt-4 rounded-control bg-sand/30 px-3 py-2 text-sm">
-            Total semana: <span className="font-medium text-tinta">{fmtH(formRetro.totalSemana)}</span>
-            <span className="text-taupe">, meta {META_SEMANA} h</span>
-          </div>
+          <p className="mt-5 text-sm text-taupe"><strong className="text-lg text-tinta">{fmtH(formRetro.totalSemana)}</strong> de {META_SEMANA} h</p>
 
           <div className="mt-4">
             <AreaTexto
               etiqueta="Motivo (obligatorio)"
               value={retroMotivo}
               onChange={(e) => { setRetroMotivo(e.target.value); }}
-              placeholder="Por qué se corrige con vigencia pasada — por ejemplo: el horario cambió el lunes en la sede, recién se registra hoy."
+              placeholder="El horario cambió el lunes y recién se registra hoy"
               maxLength={MOTIVO_MAX}
             />
             <ContadorMotivo texto={retroMotivo} />
@@ -1315,7 +1278,7 @@ export default function HorariosPage() {
           {retroPreview && (
             <div className="mt-4 border-t border-sand pt-4">
               {retroPreview.length === 0 ? (
-                <p className="text-sm text-taupe">No hay ninguna jornada en ese rango — no hay nada que recalcular.</p>
+                <p className="text-sm text-taupe">No hay jornadas que recalcular en esas fechas.</p>
               ) : (
                 <>
                   <p className="mb-2 text-sm">
@@ -1324,9 +1287,7 @@ export default function HorariosPage() {
                   </p>
                   {bloqueadoPorExpediente && (
                     <div className="mb-3 rounded-control bg-rojo/10 px-3 py-2 text-sm text-rojo">
-                      El {fechaCorta(bloqueadoPorExpediente.fecha)} ya tiene un expediente disciplinario firmado o
-                      entregado. No se puede confirmar esta corrección mientras ese expediente siga así — resuélvelo
-                      o anúlalo en Disciplina primero.
+                      El {fechaCorta(bloqueadoPorExpediente.fecha)} tiene un expediente firmado o entregado: resuélvelo o anúlalo en Disciplina primero.
                     </div>
                   )}
                   {filasConCambio.length > 0 && (
@@ -1362,8 +1323,7 @@ export default function HorariosPage() {
 
           {retroPreview !== null && !retroPreviewAlDia && (
             <p className="mt-3 text-xs text-ambar">
-              Cambiaste el horario o la fecha después de mirar la vista previa, así que lo de arriba ya no es lo
-              que se aplicaría. Vuelve a pulsar «Ver qué cambiaría».
+              Cambiaste algo: vuelve a pulsar «Ver qué cambiaría».
             </p>
           )}
 

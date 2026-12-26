@@ -5,7 +5,8 @@
 // Lo marcado de verdad en el terminal se dibuja aparte del plan, como una línea al pie de la barra: son dos cosas y
 // mezclarlas haría parecer cumplido lo que solo estaba planificado.
 
-import { Coffee, Package } from "lucide-react";
+import { Coffee, Moon, Package } from "lucide-react";
+import { Boton } from "@/components/ui/boton";
 import { cx } from "@/components/ui/cx";
 import type { CeldaConNombres } from "@/lib/admin/semana-con-nombres";
 import { enElEje, horaCorta, vozDeLaCelda, yaPaso, type Ahora, type DiaVista, type Eje } from "@/lib/admin/vista-horarios";
@@ -31,13 +32,15 @@ export interface BarraDelDia {
 
 const FILA = "grid grid-cols-[7.5rem_minmax(0,1fr)_3.25rem] items-center gap-2.5";
 
-export function BarrasDelDia({ dia, eje, ahora, elegida, alElegirHora, barras, alTocarPersona, alTocarBarra }: {
+export function BarrasDelDia({ dia, eje, ahora, elegida, alElegirHora, barras, descansan, alTocarPersona, alTocarBarra }: {
   dia: DiaVista;
   eje: Eje;
   ahora: Ahora;
   elegida: number | null;
   alElegirHora: (hora: number) => void;
   barras: BarraDelDia[];
+  /** Quien no viene: al tocarla se le pone turno. */
+  descansan: { id: string; nombre: string }[];
   alTocarPersona: (id: string) => void;
   /** Sin esto (quien solo mira) las barras no se tocan. */
   alTocarBarra?: (id: string) => void;
@@ -101,6 +104,14 @@ export function BarrasDelDia({ dia, eje, ahora, elegida, alElegirHora, barras, a
           </div>
         );
       })}
+      {descansan.length > 0 && (
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-taupe">
+          <Moon aria-hidden className="h-4 w-4" /><span className="sr-only">No vienen: </span>
+          {descansan.map((p) => alTocarBarra
+            ? <Boton key={p.id} variante="secundario" tamano="sm" title={`Ponerle turno a ${p.nombre}`} onClick={() => alTocarBarra(p.id)}>{p.nombre}</Boton>
+            : <span key={p.id}>{p.nombre}</span>)}
+        </div>
+      )}
     </div>
   );
 }

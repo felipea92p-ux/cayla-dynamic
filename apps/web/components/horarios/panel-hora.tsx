@@ -32,7 +32,7 @@ export function PanelHora({ dia, celda, ahora, descansan, alTocarPersona }: {
   /** Es la hora de ahora mismo. */
   ahora: boolean;
   /** Quienes no vienen ese día. */
-  descansan: string[];
+  descansan: { id: string; nombre: string }[];
   alTocarPersona: (id: string) => void;
 }) {
   const { piso, almuerzo, almacen } = genteDeLaHora(celda);
@@ -73,7 +73,7 @@ export function PanelHora({ dia, celda, ahora, descansan, alTocarPersona }: {
       )}
       {almuerzo.length > 0 && <Renglon icono={<Coffee aria-hidden className="h-4 w-4" />} nombre="Almorzando">{almuerzo.map((g) => g.nombre).join(", ")}</Renglon>}
       {almacen.length > 0 && <Renglon icono={<Package aria-hidden className="h-4 w-4" />} nombre="En almacén">{almacen.map((g) => g.nombre).join(", ")}</Renglon>}
-      {descansan.length > 0 && <Renglon icono={<Moon aria-hidden className="h-4 w-4" />} nombre="Descansan">{descansan.join(", ")}</Renglon>}
+      {descansan.length > 0 && <Renglon icono={<Moon aria-hidden className="h-4 w-4" />} nombre="Descansan">{descansan.map((p) => p.nombre).join(", ")}</Renglon>}
     </div>
   );
 }

@@ -59,7 +59,6 @@ const MODULOS: readonly Modulo[] = [
       `${WEB}/components/disponibilidad`,
       `${WEB}/lib/admin/borrador-semana.ts`,
       `${WEB}/lib/admin/calendario-ausencias.ts`,
-      `${WEB}/lib/admin/cobertura-tramos.ts`,
       `${WEB}/lib/admin/cobertura-turnos.ts`,
       `${WEB}/lib/admin/historial-correcciones.ts`,
       `${WEB}/lib/admin/incidencias.ts`,

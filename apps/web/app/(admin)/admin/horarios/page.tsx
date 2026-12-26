@@ -14,7 +14,10 @@ import { CabeceraHorarios } from "@/components/horarios/cabecera-horarios";
 import { BannerAviso } from "@/components/ui/banner-aviso";
 import { Boton } from "@/components/ui/boton";
 import { BotonIcono } from "@/components/ui/boton-icono";
-import { ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock, MoreHorizontal, UserRound } from "lucide-react";
+import { Conmutador } from "@/components/ui/conmutador";
+import { Pista } from "@/components/ui/pista";
+import { Rotulo } from "@/components/ui/rotulo";
 import { Menu, MenuItem } from "@/components/ui/menu";
 import { ParaAtender } from "@/components/ui/para-atender";
 import { TarjetaInfo } from "@/components/ui/tarjeta-info";
@@ -30,7 +33,6 @@ import { useAvisosHorarios } from "@/lib/admin/use-avisos-horarios";
 import { useAlDia } from "@/lib/tiempo-real";
 import { RUTA_HORARIOS } from "@/lib/admin/secciones-horarios";
 import { etiquetaSedeSinTurnos } from "@/lib/admin/cobertura-turnos";
-import { resumenDeLideres, resumenDelTramo, type TurnoDecimal } from "@/lib/admin/cobertura-tramos";
 import { celdaConNombres, horasDeLaSemana, type TurnoConNombre } from "@/lib/admin/semana-con-nombres";
 import { PISO, aHHMM, almacenConLoReal, argumentosDeGuardado, esPiso, problemaDeTramos, puestoDesdeFilas, sugerirTramo, textoPuesto, tramosEnAlmacen, type PuestoDelDia, type TramoDecimal } from "@/lib/admin/almacen";
 import { baseEsAlmacen, baseVigenteDesde, leerPuestosResueltos, type PeriodoBase } from "@/lib/puestos-resueltos";
@@ -38,7 +40,6 @@ import { avisoDeCopiar, conviveDarDescanso, cuerpoDelAviso, lineaDeSemana, TEXTO
 import { problemaDelAlmuerzo, tramoDelAlmuerzo } from "@/lib/admin/almuerzo-planificado";
 import type { FilaPrueba } from "@/lib/admin/pruebas";
 import type { CambioUbicacion, Ubicacion } from "@/lib/terminal/ubicacion";
-import { TarjetaGrupo, TarjetaTramo, type PersonaDelDia } from "./cobertura-por-tramos";
 import { RepeticionDelDia } from "./repeticion-del-dia";
 import { PropuestaDeLaSemana } from "./sugerencia-semana";
 import { BorradorDeLaSemana, type FilaComparativa } from "./borrador-de-la-semana";
@@ -113,11 +114,6 @@ const hhmm = (t?: string | null) => (t ? t.slice(0, 5) : "");
 // ── Línea de tiempo / mapa de calor de cobertura (7h–21h) ───────────────────
 const HORA_INICIO = 7;
 const HORA_FIN = FIN_DE_LA_LINEA; // también es hasta dónde dura un turno sin salida (planDelDia)
-// Vista Semana: franjas de 30 min ancladas a :15/:45 (7:45, 8:15, 8:45…), igual
-// que las horas de entrada reales del equipo — fijo, no automático (decisión
-// de Felipe: más simple y predecible que recalcularlo cada vez).
-const HORA_INICIO_SEMANA = 7.75; // 07:45
-const N_FRANJAS_SEMANA = 28; // 07:45 → 21:45 (28 franjas de 30 min; la operación máxima real)
 function horaADecimal(hm: string): number {
   const [h, m] = hm.split(":").map(Number);
   return (h ?? 0) + (m ?? 0) / 60;
@@ -132,41 +128,6 @@ function decimalAHHMM(dec: number): string {
 // La meta cambia a media tarde: hasta 14:15 es la meta de la MAÑANA, después la
 // de la TARDE (fijo por ahora, ambas sedes — decisión de Felipe).
 const CORTE_TARDE = 14.25; // 14:15
-// Resumen de OPERATIVAS: promedio de qué tan lleno corriste vs la meta del tramo
-// (topado a 100% por franja para que la tarde de sobra NO tape una mañana vacía),
-// más el motor de sugerencia: redistribuir (hay gente que mover) vs falta
-// personal (déficit sin sobra en ningún lado → contratar).
-//
-// `hayGente` = hay al menos una OPERATIVA programada ese día. Se llamaba
-// `hayTurnos`, y por eso «sin turnos» salía en días que tenían turnos de sobra:
-// quien está en un área que no es operativa tiene su turno y su barra, pero acá
-// no cuenta. Ver etiquetaCobertura, que es lo que traduce esto a una frase.
-function resumenOperativas(cov: number[], metaMan: number, metaTar: number, hi0: number, tam: number) {
-  const idx = cov.map((v, i) => (v > 0 ? i : -1)).filter((i) => i >= 0);
-  if (idx.length === 0) return { hayGente: false, sinMeta: false, pct: 0, supHoras: 0, sug: null as string | null, redistribuir: null as "adelantar" | "retrasar" | null };
-  let suma = 0, n = 0, defMan = 0, defTar = 0, supMan = 0, supTar = 0, supFr = 0;
-  for (let i = idx[0]; i <= idx[idx.length - 1]; i++) {
-    const tarde = hi0 + i * tam >= CORTE_TARDE;
-    const m = tarde ? metaTar : metaMan;
-    if (m <= 0) continue;
-    suma += Math.min(cov[i] / m, 1); n++;
-    if (cov[i] < m) { if (tarde) defTar++; else defMan++; }
-    else if (cov[i] > m) { if (tarde) supTar++; else supMan++; supFr++; }
-  }
-  if (n === 0) return { hayGente: true, sinMeta: true, pct: 0, supHoras: 0, sug: null, redistribuir: null };
-  const hayDef = defMan + defTar > 0, haySup = supMan + supTar > 0;
-  let sug: string | null = null;
-  let redistribuir: "adelantar" | "retrasar" | null = null;
-  if (hayDef && haySup) {
-    if (defMan > 0 && supTar > 0) { sug = "Sobra gente en la tarde y falta en la mañana."; redistribuir = "adelantar"; }
-    else if (defTar > 0 && supMan > 0) { sug = "Sobra gente en la mañana y falta en la tarde."; redistribuir = "retrasar"; }
-    else sug = "Reparte mejor: hay horas con exceso y otras con falta.";
-  } else if (hayDef && !haySup) {
-    sug = "Te falta personal ese día — ni moviendo turnos alcanza.";
-  }
-  return { hayGente: true, sinMeta: false, pct: Math.round((suma / n) * 100), supHoras: Math.round(supFr * tam * 10) / 10, sug, redistribuir };
-}
-
 // ── Diagnóstico: turnos que NO coinciden con el horario base ─────────────────
 // Un turno del día PISA el horario base (para tardanza y cobertura). Si un turno
 // quedó desactualizado respecto al horario (ej. era copia de un horario viejo y
@@ -278,7 +239,6 @@ function AlertaSobretiempo({ sedeSel, abierto, onConteo }: {
   }
   // Cargando, o nadie cerca del tope: la franja «Para decidir» lo dice; aquí no hay nada que dibujar.
   if (filas === null || filas.length === 0 || !abierto) return null;
-  const algunoEnExceso = filas.some((f) => f.ciclo.horas >= 48);
   return (
     <TarjetaInfo className="mb-4 overflow-hidden p-0 sm:p-0">
       <ul className="divide-y divide-sand">
@@ -287,13 +247,11 @@ function AlertaSobretiempo({ sedeSel, abierto, onConteo }: {
             <span>{f.nombre}</span>
             <span className={`tabular-nums font-medium ${f.ciclo.horas >= 48 ? "text-rojo" : "text-ambar"}`}>
               {f.ciclo.horas.toFixed(1)}/48 h, día {f.ciclo.dia} de 7
+              <Pista sobre="este ciclo">Siete días desde que empezó su racha sin descanso: no es la semana calendario.</Pista>
             </span>
           </li>
         ))}
       </ul>
-      <p className={`border-t border-sand px-4 py-2 text-xs ${algunoEnExceso ? "text-rojo-profundo" : "text-taupe"}`}>
-        Ciclo de 7 días desde que empezó su racha sin descanso — no es la semana calendario. Reorganiza el turno de quien esté más arriba antes de que siga sumando.
-      </p>
     </TarjetaInfo>
   );
 }
@@ -557,14 +515,13 @@ function RevisionTurnos({ sedeSel, onIrADia, abierto, onConteo, alDia, onCambio 
   return (
     <TarjetaInfo className="mb-4 overflow-hidden p-0 sm:p-0">
         <div>
-          <p className="px-4 py-2 text-xs leading-relaxed text-taupe">
-            El turno del día manda sobre el horario base. Decide cuál de los dos tiene la razón:{" "}
-            <strong className="text-tinta">Hacer permanente</strong> = la hora del turno pasa a ser su horario base desde esa fecha (úsalo si de verdad le cambiaron el horario).{" "}
-            <strong className="text-tinta">Usar el horario base</strong> = descarta el turno y vuelve a su horario (úsalo si el turno quedó viejo).
-            En un día que ya pasó, eso vuelve a medir su jornada contra el horario base: antes de aplicarlo te muestra a qué hora marcó.{" "}
-            Nada se borra solo: tú decides fila por fila.
+          <p className="flex items-center px-4 py-2 text-sm font-medium">
+            Distintos a su horario base
+            <Pista sobre="cada opción">
+              <strong>Hacer permanente:</strong> la hora del turno pasa a ser su horario base desde esa fecha. <strong>Usar el horario base:</strong> descarta el turno; si el día ya pasó, vuelve a medir su jornada y antes te muestra a qué hora marcó.
+              {notaSinBase && <span className="mt-2 block">{notaSinBase}</span>}
+            </Pista>
           </p>
-          {notaSinBase && <p className="border-t border-sand px-4 py-2 text-xs leading-relaxed text-taupe">{notaSinBase}</p>}
 
           {espejos.length > 0 && (
             <div className="border-t border-sand px-4 py-2">
@@ -579,10 +536,10 @@ function RevisionTurnos({ sedeSel, onIrADia, abierto, onConteo, alDia, onCambio 
                   <Boton variante="peligro" tamano="sm" disabled={procesando !== null} cargando={procesando === "bulk"} onClick={() => setConfirmarBulk(true)}>
                     Quitar los {espejos.length} espejos viejos
                   </Boton>
-                  <span className="text-[11px] text-taupe">
-                    Esto <strong>descarta</strong> esas horas. Si a esa gente le cambiaron el horario de verdad, usa <strong>Hacer permanente</strong> fila por fila.
-                    {espejosPasados > 0 && <> Los {espejosPasados} de días que ya pasaron no entran: van fila por fila, porque su jornada ya se midió.</>}
-                  </span>
+                  <Pista sobre="quitar los espejos viejos">
+                    Descarta esas horas. Si de verdad les cambiaron el horario, usa «Hacer permanente» en cada fila.
+                    {espejosPasados > 0 && <> Los {espejosPasados} de días que ya pasaron no entran: su jornada ya se midió.</>}
+                  </Pista>
                 </div>
               )}
             </div>
@@ -673,6 +630,8 @@ export default function TurnosPage() {
   // La hora que se mira, por su día y su hora y no por su posición: al ponerse al día la semana, las filas pueden correrse.
   // null = la automática (lugarInicial).
   const [horaElegida, setHoraElegida] = useState<{ iso: string; desde: number } | null>(null);
+  // La semana se mira por hora (el mapa) o por persona (sus turnos). Una a la vez: juntas cargaban la pantalla (Felipe, 2026-12-26).
+  const [modoVista, setModoVista] = useFiltroGuardado<"hora" | "persona">("horarios.vista", "hora");
   const [personaElegida, setPersonaElegida] = useState<string | null>(null);
   const celular = useEsCelular();
   // La hora de ahora, para saber qué faltas todavía se arreglan. Se redibuja sola cada minuto; no vuelve a pedir nada.
@@ -685,6 +644,7 @@ export default function TurnosPage() {
   function irARevisar(iso: string) {
     setLunes(lunesDeLaSemana(iso));
     setPersonaElegida(null);
+    setModoVista("hora");
     setDiaElegido(iso);
   }
 
@@ -1063,24 +1023,6 @@ export default function TurnosPage() {
     return lista.sort((x, y) => x.fecha.localeCompare(y.fecha) || x.nombre.localeCompare(y.nombre));
   }, [feriadosSemana, personas, celda, pruebaDeLaPersona]);
 
-  // Cuántas personas (según `filtro`) cubren cada franja del día — reusada para
-  // la franja del día abierto en Semana (operativas, 1h) y las 2 tablas de la Vista
-  // Semana (operativas y encargadas, 30 min ancladas a :15/:45).
-  const coberturaPorFranja = useCallback((fecha: string, horaInicio: number, nFranjas: number, tamHoras: number, filtro: (p: Persona) => boolean): number[] => {
-    const franjas = Array.from({ length: nFranjas }, () => 0);
-    for (const p of personas) {
-      if (!filtro(p)) continue;
-      const c = celda(p.id, fecha);
-      if (c.tipo !== "turno" && c.tipo !== "default") continue;
-      const e = horaADecimal(c.entrada);
-      const s = c.salida ? horaADecimal(c.salida) : HORA_FIN;
-      for (let i = 0; i < franjas.length; i++) {
-        const hi = horaInicio + i * tamHoras, hf = hi + tamHoras;
-        if (e < hf && s > hi) franjas[i]++;
-      }
-    }
-    return franjas;
-  }, [personas, celda]);
   // Quién cuenta como operativo y como líder es UNA definición
   // (packages/shared/src/cobertura-equipo.ts), la misma del Dashboard y del
   // Reporte de sede: depende del tipo de la sede que se está mirando. La marca
@@ -1116,55 +1058,14 @@ export default function TurnosPage() {
   // ¿Ese día la sede simplemente no se labora? (ver etiquetaSedeSinTurnos). «Nadie
   // tiene turno» se le pregunta a jornada-esperada.ts con TODAS las personas de la
   // grilla —no solo las del grupo medido—, y las tres metas son las que están en
-  // pantalla. null = el día se muestra como siempre. 
+  // pantalla. null = el día se muestra como siempre.
   const sedeSinTurnosEn = (iso: string) => {
     return etiquetaSedeSinTurnos(
       diaDeLaSedeDe(personas.map((p) => p.id), iso, (id) => turnos.get(`${id}|${iso}`) ?? null, (id) => horarios.get(id) ?? []),
       mtDe(iso),
     );
   };
-  // ── «Mañana y tarde»: la cobertura de un día dicha en dos tramos (ver lib/admin/cobertura-tramos.ts) ──
-  const turnosDecimalesDe = (iso: string, filtro: (p: Persona) => boolean): TurnoDecimal[] =>
-    personas.filter(filtro).flatMap((p) => {
-      const c = celda(p.id, iso);
-      if (c.tipo !== "turno" && c.tipo !== "default") return [];
-      return [{ id: p.id, entrada: horaADecimal(c.entrada), salida: c.salida ? horaADecimal(c.salida) : HORA_FIN }];
-    });
-  const tramosDelDia = (iso: string) => {
-    const mt = mtDe(iso);
-    const ops = turnosDecimalesDe(iso, esOperativa);
-    const lid = turnosDecimalesDe(iso, esEncargada);
-    return {
-      manana: resumenDelTramo({ turnos: ops, tramo: "manana", meta: mt.manana, inicioDia: HORA_INICIO, finDia: HORA_FIN }),
-      tarde: resumenDelTramo({ turnos: ops, tramo: "tarde", meta: mt.tarde, inicioDia: HORA_INICIO, finDia: HORA_FIN }),
-      lideres: resumenDeLideres(lid.length, mt.lideres),
-      idsLideres: new Set(lid.map((t) => t.id)),
-    };
-  };
-  const personaDelDia = (p: Persona, iso: string): PersonaDelDia => {
-    const c = celda(p.id, iso);
-    const detalle = c.tipo === "turno" || c.tipo === "default" ? `${c.entrada.slice(0, 5)}–${c.salida ? c.salida.slice(0, 5) : "…"}` : c.tipo === "descanso" ? "descanso" : "sin turno";
-    return { id: p.id, nombre: `${p.nombres} ${p.apellidos}`, detalle, aparte: !esOperativa(p) && !esEncargada(p) ? areaCorto(areas, p.funcion) : undefined };
-  };
   const nombrePersona = (id: string) => personas.find((x) => x.id === id);
-  // La sugerencia de siempre (redistribuir / falta personal), con el candidato concreto a mover.
-  const sugerenciaDe = (iso: string): string | null => {
-    const mt = mtDe(iso);
-    const r = resumenOperativas(coberturaPorFranja(iso, HORA_INICIO_SEMANA, N_FRANJAS_SEMANA, 0.5, esOperativa), mt.manana, mt.tarde, HORA_INICIO_SEMANA, 0.5);
-    if (!r.sug) return null;
-    let candidato = "";
-    const operativas = personas.filter(esOperativa);
-    if (r.redistribuir === "adelantar") {
-      const c = operativas.find((p) => { const cel = celda(p.id, iso); return (cel.tipo === "turno" || cel.tipo === "default") && horaADecimal(cel.entrada) >= CORTE_TARDE; });
-      if (c) candidato = ` Ej. adelanta a ${c.nombres}.`;
-    } else if (r.redistribuir === "retrasar") {
-      const c = operativas.find((p) => { const cel = celda(p.id, iso); return (cel.tipo === "turno" || cel.tipo === "default") && cel.salida !== null && cel.salida !== undefined && horaADecimal(cel.salida) <= CORTE_TARDE + 1; });
-      if (c) candidato = ` Ej. retrasa la salida de ${c.nombres}.`;
-    }
-    return `${r.redistribuir ? "↔" : "＋"} ${r.sug}${candidato}`;
-  };
-
-
   // El plan de piso/almacén de una persona un día (piso si no hay nada, o si no se pudo leer).
   const puestoDe = (personaId: string, iso: string): PuestoDelDia => puestos?.get(`${personaId}|${iso}`) ?? PISO;
   // El almacén de una persona un día. La Integrada usa SOLO el plan (planificar la semana); el día abierto en Semana usa
@@ -1730,13 +1631,11 @@ export default function TurnosPage() {
   // que trabaja en Semana tiene que ver el borrador que DO le dejó, porque publicarlo escribe encima de lo que ella
   // cambie esos días (fn_publicar_semana, 0586: on conflict … do update).
   function planDeLaSemana(): ReactNode {
-    const nombres = new Map(personas.map((p) => [p.id, `${p.nombres} ${p.apellidos ?? ""}`.trim()]));
     return (
       <>
         {propuestaVigente && filasDeLaPropuesta && (
           <PropuestaDeLaSemana
             propuesta={propuestaVigente.prop}
-            nombres={nombres}
             semana={`del ${etiquetaDia(dias[0]).num} al ${etiquetaDia(dias[6]).num}`}
             cambios={filasDeLaPropuesta.filas.length}
             publicando={publicandoSemana}
@@ -1773,22 +1672,9 @@ export default function TurnosPage() {
   }
 
   // ── El detalle de UN día ─────────────────────────────────────────────────────
-  // Lo que va debajo de las barras de un día (hasta el 2026-11-07, la vista Día): la repetición de un día que ya cerró, la línea de cada
-  // persona con lo marcado en el terminal, las tarjetas Mañana / Tarde / Líderes, la sugerencia y quién no tiene
-  // turno. Vive en una función para que Semana lo abra al tocar un día sin escribir una segunda copia.
+  // Lo que va debajo de las barras de un día: la repetición, si ya cerró. Hasta el 2026-12-26 iban también tres tarjetas —Mañana,
+  // Tarde, Líderes— que contaban por su lado: decían «completo» en un día en que el mapa, arriba, marcaba «Falta 1» y «Sin líder».
   function detalleDelDia(iso: string): ReactNode {
-    const t = tramosDelDia(iso);
-    const sinTurnos = sedeSinTurnosEn(iso);
-    const sug = sugerenciaDe(iso);
-    const trabajan = personas.filter((p) => { const c = celda(p.id, iso); return c.tipo === "turno" || c.tipo === "default"; });
-    const deLaMeta = (ids: Set<string>) => trabajan.filter((p) => ids.has(p.id));
-    const opsTrabajan = trabajan.filter(esOperativa);
-    const abrirChip = puedeVer ? (id: string) => abrir(id, iso) : undefined;
-    const lideresChips = t.lideres.n > 0 ? deLaMeta(t.idsLideres).map((p) => personaDelDia(p, iso)) : [];
-    const libres = personas.filter((p) => { const c = celda(p.id, iso); return c.tipo === "descanso" || c.tipo === "libre"; }).map((p) => personaDelDia(p, iso));
-    const otrasAreas = opsTrabajan.length + deLaMeta(t.idsLideres).length < trabajan.length
-      ? trabajan.filter((p) => !esOperativa(p) && !esEncargada(p)).map((p) => personaDelDia(p, iso))
-      : [];
     return (
       <>
         {/* LA REPETICIÓN de un día que ya cerró (2026-11-03): lo marcado de verdad, hora por hora, contra la
@@ -1829,36 +1715,6 @@ export default function TurnosPage() {
           );
         })()}
 
-        <details className="group rounded-superficie">
-          <summary className="flex cursor-pointer list-none items-center gap-1.5 py-1 text-sm font-medium text-taupe hover:text-tinta">
-            <ChevronRight aria-hidden className="h-4 w-4 transition-transform group-open:rotate-90" />
-            Metas del día y quién no tiene turno
-          </summary>
-          <div className="mt-3 space-y-4">
-        {sinTurnos ? (
-          <TarjetaInfo>
-            <p className="text-sm text-taupe"><strong>{sinTurnos.texto}.</strong> A nadie de la sede le toca este día.</p>
-          </TarjetaInfo>
-        ) : (
-          <>
-            <div className="grid gap-4 lg:grid-cols-2">
-              <TarjetaTramo titulo="Mañana" subtitulo="hasta las 14:15" {...t.manana} gente={t.manana.gente.map((g) => personaDelDia(nombrePersona(g.id)!, iso))} onAbrir={abrirChip} />
-              <TarjetaTramo titulo="Tarde" subtitulo="desde las 14:15" {...t.tarde} gente={t.tarde.gente.map((g) => personaDelDia(nombrePersona(g.id)!, iso))} onAbrir={abrirChip} />
-            </div>
-            <TarjetaTramo
-              titulo="Líderes" subtitulo="meta plana, todo el día" {...t.lideres} gente={lideresChips} onAbrir={abrirChip}
-            />
-            {sug && (
-              <p className="text-sm" style={{ color: sug.startsWith("↔") ? "var(--color-ambar)" : "var(--color-rojo)" }}>{sug}</p>
-            )}
-            <div className="grid gap-4 lg:grid-cols-2">
-              <TarjetaGrupo titulo="Sin turno ese día" nota={puedeVer ? "toca a alguien para ponerle turno" : undefined} gente={libres} onAbrir={abrirChip} vacio="Todos tienen turno." />
-              <TarjetaGrupo titulo="Otras áreas" nota="no suman a la meta" gente={otrasAreas} onAbrir={abrirChip} />
-            </div>
-          </>
-        )}
-          </div>
-        </details>
       </>
     );
   }
@@ -1868,7 +1724,7 @@ export default function TurnosPage() {
   const armarLaSemana = () => {
     setPersonaElegida(null);
     setDiaElegido(null);
-    if (semanaFutura) void sugerirLaSemana();
+    if (semanaFutura) { setModoVista("persona"); void sugerirLaSemana(); } // los cambios se ven persona por persona
     else setLunes(sumarDias(lunesDeLaSemana(hoyLima()), 7));
   };
   const irASemana = (l: string) => { setHoraElegida(null); setDiaElegido(null); setAtender(null); setConfirmarCopiar(false); setLunes(l); };
@@ -1886,7 +1742,7 @@ export default function TurnosPage() {
   // Se cuenta una vez (cuentaDeLaSemana) y de ahí leen el mapa, el panel, el día abierto, la tabla y el teléfono.
   function laSemana(): ReactNode {
     if (personas.length === 0) {
-      return <SinDatos texto="Todavía no hay nadie asignado a esta sede." pista="Ve a Equipo, abre a una persona y elige esta sede como su sede base." />;
+      return <SinDatos texto="Todavía no hay nadie asignado a esta sede." pista="Se asigna en Equipo, en la ficha de cada quien." />;
     }
     const { porDia, horas, celdas } = cuentaDeLaSemana();
     const contar = (iso: string, delDia: TurnoConNombre[]) =>
@@ -1937,7 +1793,7 @@ export default function TurnosPage() {
         marcado: d.iso <= ahora.iso ? marcadoDe(t.id, d.iso, { desde: t.entrada, hasta: t.salida }) : [],
         horas: horasDelDia(t, d.iso),
       }));
-    const descansanEl = (d: DiaVista) => personas.filter((p) => !d.turnos.some((t) => t.id === p.id)).map((p) => corto(p.id));
+    const descansanEl = (d: DiaVista) => personas.filter((p) => !d.turnos.some((t) => t.id === p.id)).map((p) => ({ id: p.id, nombre: corto(p.id) }));
 
     const nPedidos = avisosPorSede[sedeSel] ?? 0;
     // Quien necesita horario y no tiene uno en toda la semana: no hay contra qué medirle el día, y en el mapa no está.
@@ -1963,7 +1819,7 @@ export default function TurnosPage() {
           const nueva = atender === clave ? null : (clave as NonNullable<typeof atender>);
           setAtender(nueva);
           const primera = nueva === "falta" ? pide.falta[0] : nueva === "lider" ? pide.sinLider[0] : undefined;
-          if (primera) { setDiaElegido(null); setHoraElegida({ iso: dias[primera.dia], desde: horas[primera.hora] }); }
+          if (primera) { setModoVista("hora"); setDiaElegido(null); setHoraElegida({ iso: dias[primera.dia], desde: horas[primera.hora] }); }
         }}
       />
     );
@@ -1973,7 +1829,7 @@ export default function TurnosPage() {
         <div className="space-y-6">
           {celular && flechasDeSemana}
           {planDeLaSemana()}
-          <SinDatos texto="Nadie tiene turno ni horario esta semana en esta sede." pista={puedeVer ? "Toca el día de una persona para ponerle turno, o ponle su horario en Horario base." : undefined} />
+          <SinDatos texto="Nadie tiene turno esta semana." pista={undefined} />
           {!celular && tablaDeTurnos(vista, filas, tocarPersona)}
         </div>
       );
@@ -1984,14 +1840,14 @@ export default function TurnosPage() {
         <div className="space-y-3.5">
           {planDeLaSemana()}
           <VistaTelefono
-            dias={vista} horas={horas} ahora={ahora} elegida={lugar} alElegir={elegir} faltas={pide.falta} navegacion={flechasDeSemana}
+            modo={modoVista} dias={vista} horas={horas} ahora={ahora} elegida={lugar} alElegir={elegir} faltas={pide.falta} navegacion={flechasDeSemana}
             barras={barrasDe(vista[lugar.dia])} descansan={descansanEl(vista[lugar.dia])} alTocarPersona={tocarPersona}
             equipo={filas.map((f) => ({
               id: f.id, nombre: corto(f.id), horas: horasTexto(f.horas.horas), pasa48: f.horas.pasa48,
               turnos: vista.map((d) => { const t = d.turnos.find((x) => x.id === f.id); return t ? { entrada: t.entrada, salida: t.salida } : null; }),
             }))}
           />
-          {detalleDelDia(vista[lugar.dia].iso)}
+          {modoVista === "hora" && detalleDelDia(vista[lugar.dia].iso)}
           {Boolean(nBase || nTope) && pendientes}
         </div>
       );
@@ -1999,13 +1855,13 @@ export default function TurnosPage() {
 
     const diaDelPanel = vista[lugar.dia], celdaDelPanel = diaDelPanel.celdas[lugar.hora];
     return (
-      <div className="space-y-8">
-        <div className="space-y-4">
-          {planDeLaSemana()}
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 [&>*]:!mb-0">
-            {pendientes}
-            <LeyendaDeHoras />
-          </div>
+      <div className="space-y-4">
+        {planDeLaSemana()}
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 [&>*]:!mb-0">
+          {pendientes}
+          {modoVista === "hora" ? <LeyendaDeHoras /> : <LeyendaDeTurnos />}
+        </div>
+        {modoVista === "persona" ? tablaDeTurnos(vista, filas, tocarPersona) : (<>
           <div className="flex flex-wrap items-start gap-6">
             <div className="min-w-0 flex-[999_1_34rem]">
               <MapaSemana
@@ -2015,11 +1871,13 @@ export default function TurnosPage() {
                 alTocarDia={(i) => { if (i === iAbierto) { setDiaElegido(null); return; } setAtender(null); setDiaElegido(dias[i]); const h = vista[i].celdas[lugar.hora]?.fuera ? vista[i].celdas.findIndex((c) => !c.fuera) : lugar.hora; if (h >= 0) setHoraElegida({ iso: dias[i], desde: horas[h] }); }}
                 alVolver={() => setDiaElegido(null)}
               >
+                {iAbierto >= 0 && vista[iAbierto].turnos.length === 0 && <p className="py-4 text-sm text-taupe">{sedeSinTurnosEn(dias[iAbierto])?.texto ?? "Nadie tiene turno este día"}</p>}
                 {iAbierto >= 0 && (
                   <BarrasDelDia
                     dia={vista[iAbierto]} eje={eje} ahora={ahora} elegida={lugar.dia === iAbierto ? lugar.hora : null}
                     alElegirHora={(hora) => elegir({ dia: iAbierto, hora })} barras={barrasDe(vista[iAbierto])}
                     alTocarPersona={tocarPersona} alTocarBarra={puedeVer ? (id) => abrir(id, dias[iAbierto]) : undefined}
+                    descansan={descansanEl(vista[iAbierto])}
                   />
                 )}
               </MapaSemana>
@@ -2031,23 +1889,15 @@ export default function TurnosPage() {
               />
             </TarjetaInfo>
           </div>
-          {diaAbierto && <div className="space-y-4">{detalleDelDia(diaAbierto)}</div>}
-        </div>
-        {tablaDeTurnos(vista, filas, tocarPersona)}
+          {diaAbierto && detalleDelDia(diaAbierto)}
+        </>)}
       </div>
     );
   }
 
   function tablaDeTurnos(vista: DiaVista[], filas: FilaSemana[], tocarPersona: (id: string) => void): ReactNode {
     return (
-      <section aria-labelledby="titulo-turnos">
-        <div className="mb-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-          <h2 id="titulo-turnos" className="font-serif text-2xl">Turnos</h2>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <LeyendaDeTurnos />
-            {puedeVer && Boolean(copiarDisponibles) && !confirmarCopiar && <Boton variante="secundario" tamano="sm" onClick={() => setConfirmarCopiar(true)}>Copiar la semana anterior</Boton>}
-          </div>
-        </div>
+      <section aria-label="Turnos de la semana, por persona">
         <TablaSemana dias={vista} filas={filas} alTocarPersona={tocarPersona} alTocarCasilla={puedeVer ? abrir : undefined} />
       </section>
     );
@@ -2063,17 +1913,14 @@ export default function TurnosPage() {
           ayuda={
             <AyudaPantalla
               titulo="Cómo se arma la semana"
-              intro="Un turno puntual manda sobre el horario base de esa persona ese día, y de él depende si se le cuenta tardanza o falta."
+              intro="Un turno puntual manda sobre el horario base ese día, y de él depende si se cuenta tardanza o falta."
               secciones={[
-                { titulo: "Poner un turno", texto: "Toca la fila de una persona en un día: eliges su hora de entrada y salida, o la marcas de descanso." },
-                { titulo: "La meta", texto: "Va por rangos de hora, con su personal y sus líderes: «Metas de cobertura». Hay una predeterminada por día de la semana y excepciones para una campaña, un mes o un feriado, que rigen el tiempo que elijas; si dos se pisan, manda la más corta. Manda la meta: donde un rango no tiene número, en las tiendas manda lo que pide la venta; un 0 dice que ahí no se exige a nadie. La franja de abajo de cada día compara la gente de cada hora contra eso. Las cambian admin y DO." },
-                { titulo: "Quién suma", texto: "La cobertura solo cuenta a las áreas operativas de sede. Quien trabaja en otra área se ve en ámbar, con su área al lado, y no suma. Quien está en preselección tampoco suma hasta que deje de estarlo: da igual si es practicante o tiene otro cargo." },
-                { titulo: "El mapa", texto: "Cada casilla es cuántas hay en piso en el peor momento de esa hora, contra la meta. En rojo, las que todavía se pueden arreglar; las que ya pasaron se ven más claras. La esquina negra: en algún momento de esa hora no hay líder. Toca una casilla para ver quiénes están, o un día para verlo entero." },
-                { titulo: "Almuerzo", texto: "Al editar un turno que lleva refrigerio, elige a qué hora almuerza: en ese rato deja de contar en piso. Sin hora, se la cuenta en piso todo su turno. No cambia sus horas ni su pago." },
-                { titulo: "Piso o almacén", texto: "Al editar un turno de hoy en adelante, «¿Piso o almacén ese día?»: en piso, todo el turno en almacén o unas horas (con una sugerencia de cuándo el piso aguanta sin ella). Quien está en almacén no cuenta en piso." },
-                { titulo: "Sugerir la semana", texto: "En una semana que todavía no empieza, «Sugerir la semana» arma una propuesta: a qué hora entra y sale cada persona y qué día descansa, para cubrir la venta de cada hora (el promedio de las últimas 4 semanas). Respeta la disponibilidad aprobada, las ausencias y los horarios fijos, y cada una suma las horas de su jornada sin pasar de 48. Si no la publicas en el momento, «Guardar como borrador» la deja guardada sin publicar: la ven la líder, DO y administración, se compara con lo que hoy tiene cada persona (horas, días que cambian y si cumple su jornada) y se publica o descarta después. La líder de equipo también puede publicarse su propio turno si suma su jornada." },
-                { titulo: "Repetición de un día cerrado", texto: "Al abrir un día que ya pasó, debajo aparece su repetición: mueve la hora o dale «Reproducir» y se ve quién estaba en piso, en almacén, en refrigerio, por llegar o ya se había ido, con lo que se marcó de verdad en el terminal. En las tiendas, además, cuántas compras hubo en esa hora y cuánta gente pedía la venta: las compras ÷ el ritmo de la tienda, nunca menos que su mínimo (los dos se cambian en Parámetros)." },
-                { titulo: "Lo marcado en el terminal", texto: "Con un día abierto, la línea azul al pie de la barra es lo que la persona marcó en el terminal con «Voy a almacén». Hoy, la cobertura cuenta lo que pasó hasta la hora actual (la línea roja) y el plan de ahí en adelante; si alguien marca «Vuelvo a tienda» antes de tiempo, vuelve a contar en piso desde esa hora. El mapa de la semana muestra solo el plan." },
+                { titulo: "Los números", texto: "Cuántas hay en piso en el peor momento de esa hora, contra la meta. La esquina negra: en algún momento no hay líder." },
+                { titulo: "Quién suma", texto: "Solo las áreas operativas de la sede. Otras áreas y quien está en preselección salen punteadas y no suman." },
+                { titulo: "Almuerzo", texto: "Se pone al editar un turno. En ese rato la persona deja de contar en piso; sin hora, cuenta todo su turno." },
+                { titulo: "Almacén", texto: "Se pone al editar un turno. Quien está en almacén no cuenta en piso. La línea azul al pie de una barra es lo que marcó en el terminal." },
+                { titulo: "Sugerir la semana", texto: "Arma una propuesta con la venta de las últimas 4 semanas, la disponibilidad aprobada, las ausencias y la jornada de cada una. No publica nada hasta que lo decidas." },
+                { titulo: "Un día que ya pasó", texto: "Se puede repetir hora por hora con lo que se marcó de verdad. Hoy cuenta lo marcado hasta ahora y el plan de ahí en adelante." },
               ]}
             />
           }
@@ -2086,6 +1933,7 @@ export default function TurnosPage() {
           ) : (
             <div className="flex flex-wrap gap-2">
               {/* La meta de cobertura (0590). La cambian admin y DO; la líder la ve. */}
+              {Boolean(copiarDisponibles) && <Boton variante="secundario" disabled={cargando} onClick={() => setConfirmarCopiar(true)}>Copiar la anterior</Boton>}
               <Boton variante="secundario" disabled={cargando} onClick={() => setMetasAbierto(true)}>Metas</Boton>
               <Boton variante="primario" disabled={cargando || sugiriendo || Boolean(propuestaVigente)} onClick={armarLaSemana}
                 title={semanaFutura ? "Arma una propuesta con la venta de las últimas 4 semanas, la disponibilidad aprobada y la jornada de cada una" : undefined}>
@@ -2095,20 +1943,16 @@ export default function TurnosPage() {
           ))}
           controles={
             <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 sm:w-auto">
+              {!personaElegida && (
+                <Conmutador etiqueta="Cómo ver la semana" valor={modoVista} alCambiar={(v) => { setModoVista(v); setDiaElegido(null); setAtender(null); }} className="w-full sm:w-auto"
+                  opciones={[{ valor: "hora", texto: "Por hora", icono: <Clock aria-hidden /> }, { valor: "persona", texto: "Por persona", icono: <UserRound aria-hidden /> }]} />
+              )}
               {!celular && flechasDeSemana}
               {esAdmin && (
                 <div className="w-full sm:w-44">
                   {/* El nombre, no el código: quien arma turnos piensa en «Tienda LIM», no en «003». */}
                   <CampoSelect tamano="sm" aria-label="Sede" value={sedeSel} onChange={(e) => { setSedeSel(e.target.value); setPersonaElegida(null); setHoraElegida(null); }}>
                     {sedes.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
-                  </CampoSelect>
-                </div>
-              )}
-              {!celular && (
-                <div className="w-44">
-                  <CampoSelect tamano="sm" aria-label="Ver a" value={personaElegida ?? ""} onChange={(e) => setPersonaElegida(e.target.value || null)}>
-                    <option value="">Todo el equipo</option>
-                    {personas.map((x) => <option key={x.id} value={x.id}>{x.nombres} {x.apellidos}</option>)}
                   </CampoSelect>
                 </div>
               )}
@@ -2131,8 +1975,7 @@ export default function TurnosPage() {
             No frena nada; cada fila abre el editor de ese día, donde está «Dar descanso». */}
         {!cargando && pruebaEnFeriado.length > 0 && (
           <BannerAviso enLinea variante="advertencia" className="mb-4 text-sm">
-            <p className="mb-1 font-medium">Alguien en preselección queda trabajando un feriado.</p>
-            <p className="mb-2 text-xs">Un feriado trabajado sin día libre a cambio se paga más. Lo recomendable es darle descanso; si debe venir, confírmalo al abrir el día.</p>
+            <p className="mb-1 font-medium">En preselección y con turno en feriado<Pista sobre="este aviso">Un feriado trabajado sin día libre a cambio se paga más. Lo recomendable es darle descanso; si debe venir, confírmalo al abrir el día.</Pista></p>
             <ul className="space-y-1">
               {pruebaEnFeriado.map((x) => (
                 <li key={`${x.personaId}|${x.fecha}`} className="flex flex-wrap items-center gap-2 text-xs">
@@ -2146,8 +1989,7 @@ export default function TurnosPage() {
 
         {funcionesFallo && !cargando && (
           <div className="mb-4 max-w-2xl rounded-lg bg-rojo/10 px-4 py-3 text-sm text-rojo">
-            No se pudo cargar el área del personal: la cobertura está contando a <strong>todos</strong> como
-            operativos y puede marcar de más. <Boton variante="enlace" onClick={() => void cargar()}>Reintentar</Boton>
+            No se pudo leer el área de cada quien: el mapa puede contar de más. <Boton variante="enlace" onClick={() => void cargar()}>Reintentar</Boton>
           </div>
         )}
 
@@ -2179,7 +2021,6 @@ export default function TurnosPage() {
           if (!p || (c.tipo !== "turno" && c.tipo !== "default")) return null;
           const turno: TramoDecimal = { desde: horaADecimal(c.entrada), hasta: c.salida ? horaADecimal(c.salida) : HORA_FIN };
           const { abr, num } = etiquetaDia(fecha);
-          const dia = diaSemana(fecha);
           const metaEn = metaHoraDe(fecha);
           const delDia = turnosConNombreDe(fecha);
           const otras = delDia.filter((x) => x.id !== personaId);
@@ -2213,43 +2054,34 @@ export default function TurnosPage() {
           };
           return (
             <Modal abierto onCerrar={() => setAlmacenEdit(null)} bloqueado={guardandoAlmacen} ancho="sm"
-              titulo={`¿Dónde trabaja ${p.nombres} el ${abr} ${num}?`}>
+              titulo={`${p.nombres}, ${abr} ${num}`}>
               <div className="space-y-4">
-                <p className="text-sm text-taupe">
-                  Su turno es de {decimalAHHMM(turno.desde)} a {decimalAHHMM(turno.hasta)}. Esto no cambia su turno, sus horas ni su pago:
-                  solo dice si está en piso o en almacén. Lo ve en «Mis turnos».
+                <p className="text-sm tabular-nums text-taupe">
+                  {decimalAHHMM(turno.desde)}–{decimalAHHMM(turno.hasta)}
+                  <Pista sobre="piso o almacén">Solo dice dónde está: no cambia su turno, sus horas ni su pago. Lo ve en «Mis turnos».</Pista>
                   {baseDesde && <> Su puesto base es el <strong>almacén</strong> desde el {etiquetaDia(baseDesde).abr} {etiquetaDia(baseDesde).num}.</>}
                 </p>
                 {puestos === null && (
                   <BannerAviso variante="advertencia" className="text-sm">
-                    No se pudo leer el plan de almacén. Si la migración 0579 todavía no está pegada, aún no se puede guardar.
+                    No se pudo leer el plan de almacén: ahora no se puede guardar.
                   </BannerAviso>
                 )}
                 <div role="group" aria-label="Dónde trabaja" className="flex flex-wrap gap-2">
                   <Filtro activo={modo === "piso"} onClick={() => setAlmacenSel(PISO)}>En piso</Filtro>
-                  <Filtro activo={modo === "todo"} onClick={() => setAlmacenSel({ todoElTurno: true, tramos: [] })}>Todo el turno en almacén</Filtro>
+                  <Filtro activo={modo === "todo"} onClick={() => setAlmacenSel({ todoElTurno: true, tramos: [] })}>Almacén</Filtro>
                   <Filtro activo={modo === "tramos"} onClick={() => setAlmacenSel({ todoElTurno: false, tramos: almacenSel.tramos.length ? almacenSel.tramos : sugerido ? [sugerido] : [{ desde: turno.desde, hasta: Math.min(turno.hasta, turno.desde + 2) }] })}>
-                    Unas horas en almacén
+                    Unas horas
                   </Filtro>
                 </div>
                 {ofreceSiempre && (
                   <div className="space-y-1">
                     <div role="group" aria-label="Hasta cuándo" className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs text-taupe">¿Hasta cuándo?</span>
-                      <Filtro activo={!almacenSiempre || modo === "tramos"} onClick={() => setAlmacenSiempre(false)}>Solo este día</Filtro>
+                                            <Filtro activo={!almacenSiempre || modo === "tramos"} onClick={() => setAlmacenSiempre(false)}>Solo este día</Filtro>
                       <Filtro activo={almacenSiempre && modo !== "tramos"} disabled={modo === "tramos"} onClick={() => setAlmacenSiempre(true)}>
                         Siempre, desde este día
                       </Filtro>
+                      <Pista sobre="siempre">Cambia su puesto base desde ese día, hasta que se cambie de nuevo. Los días que ya tienen otro plan lo conservan. Es para el turno entero, no para unas horas.</Pista>
                     </div>
-                    <p className="text-xs text-taupe">
-                      {modo === "tramos"
-                        ? "Unas horas en almacén es solo para este día. «Siempre» es el turno entero."
-                        : almacenSiempre
-                          ? modo === "todo"
-                            ? `Desde el ${abr} ${num}, su puesto base pasa a ser el almacén: todos los días que trabaje, hasta que se cambie. Los días que ya tienen otro plan lo conservan.`
-                            : `Desde el ${abr} ${num}, su puesto base vuelve a ser el piso, hasta que se cambie. Los días que ya tienen otro plan lo conservan.`
-                          : "Solo cambia este día. Su puesto base sigue igual."}
-                    </p>
                   </div>
                 )}
                 {modo === "tramos" && (
@@ -2269,22 +2101,18 @@ export default function TurnosPage() {
                         </Boton>
                       )}
                     </div>
-                    <p className="text-xs text-taupe">
-                      {sugerido
-                        ? `Sugerido: de ${decimalAHHMM(sugerido.desde)} a ${decimalAHHMM(sugerido.hasta)}, las dos horas de su turno en que el piso queda más holgado sin ella.`
-                        : "Ninguna franja de dos horas de su turno deja el piso con su meta sin ella: si va igual, el piso queda corto."}
-                    </p>
+                    {!sugerido && <p className="text-xs text-ambar">A cualquier hora que vaya, el piso queda corto.</p>}
                     {problema && <p role="alert" className="text-sm text-rojo-profundo">{problema}</p>}
                   </div>
                 )}
                 {!esPiso(almacenSel) && peor && (
                   peor.n < peor.meta ? (
                     <BannerAviso variante="advertencia" className="text-sm">
-                      El piso queda corto: a las {String(peor.hora).padStart(2, "0")}:00 quedan {peor.n} en piso y la meta es {peor.meta}.
+                      A las {String(peor.hora).padStart(2, "0")}:00 quedan {peor.n} en piso y la meta es {peor.meta}.
                     </BannerAviso>
                   ) : (
                     <p className="text-sm text-taupe">
-                      En el peor momento de su turno quedan {peor.n} en piso (meta {peor.meta}), a las {String(peor.hora).padStart(2, "0")}:00.
+                      Alcanza: como mínimo quedan {peor.n} en piso (meta {peor.meta}).
                     </p>
                   )
                 )}
@@ -2343,8 +2171,8 @@ export default function TurnosPage() {
                     )}
                   </div>
                   {minutosDeAlmuerzo > 0 && (
-                    <p role={problemaAlmuerzo ? "alert" : undefined} className={`mt-1 text-xs ${problemaAlmuerzo ? "text-rojo-profundo" : "text-taupe"}`}>
-                      {problemaAlmuerzo ?? `${minutosDeAlmuerzo} minutos. Solo para este día; no cambia sus horas ni su pago.`}
+                    <p role={problemaAlmuerzo ? "alert" : undefined} className={`mt-1 flex items-center text-xs ${problemaAlmuerzo ? "text-rojo-profundo" : "text-taupe"}`}>
+                      {problemaAlmuerzo ?? <>{minutosDeAlmuerzo} min<Pista sobre="la hora de almuerzo">Solo para este día. En ese rato no cuenta en piso; no cambia sus horas ni su pago.</Pista></>}
                     </p>
                   )}
                   {/* Una persona que está en el borrador guardado: publicarlo escribe sus días (fn_publicar_semana, on
@@ -2352,22 +2180,20 @@ export default function TurnosPage() {
                       aviso no depende de que el día «cambie hoy». Solo los días que faltan: lo que ya pasó no se publica. */}
                   {edit.fecha > hoyLima() && semanaBorrador?.[edit.personaId] && (
                     <BannerAviso enLinea variante="informativo" className="mt-3 text-xs">
-                      Este día está en el borrador de la semana, que lo deja en{" "}
-                      <strong>{textoTurno(semanaBorrador?.[edit.personaId]?.[edit.fecha] ?? null)}</strong>. Si guardas aquí y después
-                      se publica el borrador, se queda lo del borrador.
+                      El borrador deja este día en <strong>{textoTurno(semanaBorrador?.[edit.personaId]?.[edit.fecha] ?? null)}</strong> y, si se publica, manda.
                     </BannerAviso>
                   )}
                   {hayAviso && (
                     // receta-propia: es la caja de antes del vidrio; con él encendido CajaDeAviso ya es <BannerAviso>
                     <CajaDeAviso variante="advertencia" clase="mt-3 space-y-1 rounded-lg border border-ambar/40 bg-ambar/[0.06] px-3 py-2 text-xs text-ambar">
                       {avisoDescansoAntes && (
-                        <p>Deja solo {descansoAntes!.toFixed(1)} h de descanso desde la salida del día anterior (mínimo recomendado: {DESCANSO_MINIMO_HORAS} h).</p>
+                        <p>Solo {descansoAntes!.toFixed(1)} h de descanso desde el día anterior (mínimo {DESCANSO_MINIMO_HORAS} h).</p>
                       )}
                       {avisoDescansoDespues && (
-                        <p>Deja solo {descansoDespues!.toFixed(1)} h de descanso hasta la entrada del día siguiente (mínimo recomendado: {DESCANSO_MINIMO_HORAS} h).</p>
+                        <p>Solo {descansoDespues!.toFixed(1)} h de descanso hasta el día siguiente (mínimo {DESCANSO_MINIMO_HORAS} h).</p>
                       )}
                       {avisoCiclo && (
-                        <p>Esta persona ya lleva {cicloEdit!.horas.toFixed(1)}/48 h en su ciclo de 7 días vigente hoy (día {cicloEdit!.dia} de 7) — antes de guardar, revisa si le conviene más descanso.</p>
+                        <p>Lleva {cicloEdit!.horas.toFixed(1)} de 48 h (día {cicloEdit!.dia} de 7 sin descanso).</p>
                       )}
                     </CajaDeAviso>
                   )}
@@ -2384,30 +2210,27 @@ export default function TurnosPage() {
                   )}
                   {/* La pregunta que evita que una excepción se coma la regla:
                       ¿es solo por hoy, o de ahora en adelante? Lo decide quien sabe. */}
-                  <div className="mt-5 rounded-lg border border-sand p-3">
-                    <p className="mb-2 text-xs text-taupe">¿Este cambio es solo por este día, o de ahora en adelante?</p>
-                    <div className="flex flex-wrap gap-2">
-                      <Boton variante="primario" disabled={guardando || faltaConfirmar} onClick={guardarTurno}>
-                        {guardando ? "…" : "Solo este día"}
-                      </Boton>
-                      <Boton variante="secundario" disabled={guardando || faltaConfirmar} onClick={guardarDesdeAqui}>
-                        De aquí en adelante
-                      </Boton>
-                    </div>
-                    <p className="mt-2 text-[11px] leading-relaxed text-taupe">
-                      <strong>Solo este día</strong> deja un turno puntual (no toca su horario).{" "}
-                      <strong>De aquí en adelante</strong> cambia su horario base de los {DIAS_PLURAL[diaSemana(edit.fecha)]} desde esta fecha y no deja turno puntual.
-                    </p>
+                  <Rotulo className="mt-5 flex items-center">Guardar para
+                    <Pista sobre="la diferencia">
+                      <strong>Solo este día</strong> no toca su horario base. <strong>De aquí en adelante</strong> cambia su horario base de los {DIAS_PLURAL[diaSemana(edit.fecha)]}.
+                    </Pista>
+                  </Rotulo>
+                  <div className="mt-1.5 flex flex-wrap gap-2">
+                    <Boton variante="primario" disabled={guardando || faltaConfirmar} onClick={guardarTurno}>
+                      {guardando ? "…" : "Solo este día"}
+                    </Boton>
+                    <Boton variante="secundario" disabled={guardando || faltaConfirmar} onClick={guardarDesdeAqui}>
+                      De aquí en adelante
+                    </Boton>
                   </div>
                   {/* Desde la Integrada, tocar un nombre abre este editor: de aquí se llega al almacén de ese día. */}
                   {(() => {
                     const ce = celda(edit.personaId, edit.fecha);
                     if ((ce.tipo !== "turno" && ce.tipo !== "default") || edit.fecha < hoyLima()) return null;
                     return (
-                      <p className="mt-3 text-sm">
-                        <Boton variante="enlace" disabled={guardando} onClick={() => { const e = edit; setEdit(null); abrirAlmacen(e.personaId, e.fecha); }}>
-                          ¿Piso o almacén ese día? Ahora: {textoPuesto(puestoDe(edit.personaId, edit.fecha))}
-                        </Boton>
+                      <p className="mt-4 text-sm">
+                        Trabaja en {textoPuesto(puestoDe(edit.personaId, edit.fecha)).toLowerCase()}{" "}
+                        <Boton variante="enlace" disabled={guardando} onClick={() => { const e = edit; setEdit(null); abrirAlmacen(e.personaId, e.fecha); }}>Cambiar</Boton>
                       </p>
                     );
                   })()}

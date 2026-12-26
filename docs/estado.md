@@ -9,8 +9,8 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 ## 2026-12-26 — Un solo módulo de Horarios · migración **0647 SIN PEGAR** · rama `claude/peaceful-bohr-z17yq7` · **sin subir: Felipe pidió ver solo capturas**
 
 **Qué cambia.** Turnos, Horarios, Disponibilidad y Cambios de horario son una pantalla con cuatro secciones: Semana, Horario base,
-Disponibilidad e Historial. Las direcciones viejas redirigen. Semana junta el mapa por hora y la fila de cada persona; el teléfono tiene
-su propio diseño. Qué se decidió y por qué: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md).
+Disponibilidad e Historial. Las direcciones viejas redirigen. Semana se mira por hora o por persona, con un interruptor; el teléfono tiene
+su propio diseño, y las explicaciones van detrás de un «ⓘ». Qué se decidió y por qué: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md).
 
 **0647 — la hora de almuerzo se planifica.** Tabla nueva `almuerzos_planificados` y `fn_set_almuerzo_del_dia`. No reescribe ninguna
 función ni toca horas, turnos o pago. **Se pega antes de fusionar.** Si faltara, Semana cuenta como hoy y el campo no aparece.

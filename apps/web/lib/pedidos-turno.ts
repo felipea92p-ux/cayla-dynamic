@@ -35,7 +35,7 @@ export const PROPUESTAS: readonly { valor: PropuestaPedido; label: string; ella:
 
 /** Lo que puede contestar su líder o DO. `cambio_companera` llega con la entrega 4. */
 export const RESOLUCIONES: readonly { valor: Exclude<ResolucionPedido, "cambio_companera">; label: string; pideTexto: boolean }[] = [
-  { valor: "acepta", label: "Le calza: lo cambio en Horarios", pideTexto: false },
+  { valor: "acepta", label: "Sí, se lo cambio", pideTexto: false },
   { valor: "se_mantiene", label: "El turno se mantiene", pideTexto: true },
   { valor: "otro", label: "Otra solución", pideTexto: true },
 ];

@@ -12,10 +12,10 @@
 
 import { useState } from "react";
 import { AreaTexto } from "@/components/ui/area-texto";
-import { BannerAviso } from "@/components/ui/banner-aviso";
 import { Boton } from "@/components/ui/boton";
-import { Cifra } from "@/components/ui/cifra";
 import { Insignia } from "@/components/ui/insignia";
+import { Pista } from "@/components/ui/pista";
+import { Rotulo } from "@/components/ui/rotulo";
 import { Fila, Tabla, TablaEncabezado, Th } from "@/components/ui/tabla";
 import { TarjetaInfo } from "@/components/ui/tarjeta-info";
 import { textoCumple, type Cumple } from "@/lib/admin/borrador-semana";
@@ -96,30 +96,37 @@ export function BorradorDeLaSemana({
   const noCumplen = filas.filter((f) => f.cumple.estado === "faltan" || f.cumple.estado === "sobra").length;
   const haySugerido = filas.some((f) => f.sugerido !== null);
 
-  return (
-    <TarjetaInfo className="space-y-3" titulo={`Borrador de la semana ${semana}`}>
-      <p className="text-sm text-taupe">
-        Guardado {guardado}. <strong className="text-tinta">Todavía no está publicado</strong>: el equipo sigue viendo sus turnos de
-        siempre hasta que lo publiques. Lo ven solo la líder de equipo de la sede, DO y administración.
-      </p>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Cifra etiqueta="Días que cambian" valor={String(porPublicar)}
-          detalle={yaLlegaron > 0 ? `y ${yaLlegaron} que ya llegaron: esos no se publican` : undefined} />
-        <Cifra etiqueta="No cumplen su jornada" valor={String(noCumplen)} tono={noCumplen > 0 ? "advertencia" : "positivo"}
-          detalle={noCumplen > 0 ? "les faltan o les sobran horas" : "todas suman sus horas"} />
-        <Cifra etiqueta="Personas en el borrador" valor={String(filas.length)} />
+  const accionesDelBorrador = (
+      <div className="flex flex-wrap items-center gap-2">
+        <Boton variante="primario" disabled={publicando || porPublicar === 0} onClick={onPublicar}>
+          {publicando ? "Publicando…" : porPublicar === 0 ? "Sin cambios" : "Publicar"}
+        </Boton>
+        <Boton variante="secundario" onClick={onVer}>{viendo ? "Ver lo publicado" : "Verlo"}</Boton>
+        <Boton variante="secundario" disabled={publicando} onClick={onDescartar}>Descartar</Boton>
       </div>
+  );
+
+  return (
+    <TarjetaInfo como="section" aria-label={`Borrador de la semana ${semana}`} className="flex flex-wrap items-center gap-x-5 gap-y-3">
+      <h2 className="flex items-center font-serif text-xl">Borrador
+        <Pista sobre="el borrador">Guardado {guardado}. El equipo sigue viendo sus turnos de siempre hasta que lo publiques; este solo lo ven la líder, DO y administración.</Pista>
+      </h2>
+      <div className="flex flex-1 flex-wrap items-center gap-2">
+        <Insignia variante="informativo">{porPublicar} {porPublicar === 1 ? "turno cambia" : "turnos cambian"}</Insignia>
+        {yaLlegaron > 0 && <Insignia variante="neutral">{yaLlegaron} de días que ya llegaron, no se publican</Insignia>}
+        {noCumplen > 0 && <Insignia variante="advertencia">{noCumplen} sin su jornada exacta</Insignia>}
+      </div>
+      {accionesDelBorrador}
       {(hayAvisos || noVa) && (
-        <BannerAviso variante="advertencia" titulo="Lo que conviene mirar antes de publicar">
-          <ul className="list-disc space-y-0.5 pl-4">
-            {noVa && <li>{noVa}</li>}
-            {filas.filter((f) => f.cumple.pasa48).map((f) => <li key={`48-${f.id}`}>{f.nombre} pasa de 48 h, el máximo legal de la semana.</li>)}
-            {filas.filter((f) => f.cumple.diasCortos.length > 0).map((f) => (
-              <li key={`4-${f.id}`}>{f.nombre} tiene un día de menos de 4 h: por debajo de 4 h diarias la jornada se considera a tiempo parcial.</li>
-            ))}
-          </ul>
-        </BannerAviso>
+        <ul className="w-full list-disc space-y-0.5 pl-5 text-sm text-ambar">
+          {noVa && <li>{noVa}</li>}
+          {filas.filter((f) => f.cumple.pasa48).map((f) => <li key={`48-${f.id}`}>{f.nombre} pasa de 48 h, el máximo legal.</li>)}
+          {filas.filter((f) => f.cumple.diasCortos.length > 0).map((f) => <li key={`4-${f.id}`}>{f.nombre} tiene un día de menos de 4 h.</li>)}
+        </ul>
       )}
+      <details className="w-full text-sm">
+        <summary className="cursor-pointer text-taupe">Comparar con lo de ahora{notas.length > 0 ? " y notas" : ""}</summary>
+        <div className="mt-3 space-y-4">
       <Tabla>
         <TablaEncabezado>
           <Th>Persona</Th>
@@ -144,10 +151,9 @@ export function BorradorDeLaSemana({
       </Tabla>
       {notas.length > 0 && (
         <div className="space-y-2">
-          <p className="text-sm text-taupe">
-            Notas de la semana. Para quien factura por recibo por honorarios no se arma horario: aquí se anota cuándo se la
-            necesita. No se publica y la persona no la ve.
-          </p>
+          <Rotulo como="h3" className="flex items-center">Notas
+            <Pista sobre="las notas">Para quien cobra por recibo no se arma horario: aquí anotas cuándo se la necesita. No se publica y ella no la ve.</Pista>
+          </Rotulo>
           <div className="grid gap-3 sm:grid-cols-2">
             {notas.map((n) => (
               <AreaTexto key={n.id} etiqueta={n.nombre} rows={2} maxLength={300}
@@ -163,13 +169,8 @@ export function BorradorDeLaSemana({
           )}
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        <Boton variante="primario" disabled={publicando || porPublicar === 0} onClick={onPublicar}>
-          {publicando ? "Publicando…" : porPublicar === 0 ? "No hay cambios que publicar" : `Publicar el borrador (${porPublicar} ${porPublicar === 1 ? "día" : "días"})`}
-        </Boton>
-        <Boton variante="secundario" onClick={onVer}>{viendo ? "Ver lo publicado en la grilla" : "Ver el borrador en la grilla"}</Boton>
-        <Boton variante="secundario" disabled={publicando} onClick={onDescartar}>Descartar el borrador</Boton>
-      </div>
+        </div>
+      </details>
     </TarjetaInfo>
   );
 }

@@ -26,11 +26,11 @@ export interface DiaDePersona {
 
 export const TOPE_SEMANAL = 48;
 
-/** Las horas de la semana contra el tope legal de 48. */
-export function BarraDeHoras({ horas, className }: { horas: number; className?: string }) {
+/** Las horas de la semana contra el tope legal de 48, o contra su jornada. Rojo solo si pasa de 48. */
+export function BarraDeHoras({ horas, tope = TOPE_SEMANAL, className }: { horas: number; /** Su jornada, si no son las 48. */ tope?: number; className?: string }) {
   return (
     <span aria-hidden className={cx("block h-1.5 overflow-hidden rounded-full bg-sand", className)}>
-      <span className={cx("block h-full rounded-full", horas > TOPE_SEMANAL ? "bg-rojo" : "bg-turno-tarde")} style={{ width: `${Math.min(100, (horas / TOPE_SEMANAL) * 100)}%` }} />
+      <span className={cx("block h-full rounded-full", horas > TOPE_SEMANAL ? "bg-rojo" : horas > tope + 0.01 ? "bg-ambar" : "bg-turno-tarde")} style={{ width: `${Math.min(100, (horas / tope) * 100)}%` }} />
     </span>
   );
 }

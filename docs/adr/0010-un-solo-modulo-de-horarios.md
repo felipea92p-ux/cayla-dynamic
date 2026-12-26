@@ -18,8 +18,9 @@ piso a quien estaba almorzando: en el horario de diciembre, 47 de las 68 casilla
 
 1. **Una pantalla, cuatro secciones en una sola fila:** Semana, Horario base, Disponibilidad, Historial. Cada una tiene su dirección
    (`lib/admin/secciones-horarios.ts`); las viejas redirigen y conservan sus parámetros. No hay un segundo nivel de pestañas.
-2. **Semana abre con lo que hay que arreglar.** Arriba el mapa y debajo la fila de cada persona, en la misma página. Un día abierto
-   ocupa el lugar del mapa, y una persona, el de todo.
+2. **Semana se mira por hora o por persona, una a la vez.** Abre por hora, que es donde se ve lo que hay que arreglar, y un interruptor
+   (`<Conmutador>`) pasa a la fila de cada persona. Juntas en la misma página cargaban la pantalla (Felipe, 2026-12-26, al ver las
+   capturas). Un día abierto ocupa el lugar del mapa, y una persona, el de todo.
 3. **El color dice el estado, no la cantidad.** Rojo lleno: falta gente y todavía se puede arreglar. Rojo pálido: faltó y ya pasó.
    Papel: justo. Celeste: de más. Una esquina negra: sin líder.
 4. **Tres colores para el tipo de turno** (`lib/turno-color.ts`): mañana, día largo, tarde. Los mismos en todas partes. Nunca van solos:
@@ -29,9 +30,14 @@ piso a quien estaba almorzando: en el horario de diciembre, 47 de las 68 casilla
 7. **Una sola cuenta.** El mapa, el panel, el día, la tabla y el teléfono leen las celdas de `celdaConNombres`. Lo que pide atención sale
    de `lib/admin/vista-horarios.ts`. Ninguna pieza cuenta por su lado.
 
+8. **El texto mínimo.** La pantalla dice lo que hace falta para actuar; la explicación va detrás de un «ⓘ» (`<Pista>`). Lo que avisa de
+   una consecuencia —un pago que cambia, un expediente firmado, horas de más— se queda a la vista: escondido no lo lee nadie.
+
 ## Lo que se descartó
 
 - **Pestañas dentro de Turnos.** Es lo que ya había, y Felipe pidió que no.
+- **Las tarjetas Mañana, Tarde y Líderes del día.** Contaban por su lado: decían «completo» en un día en que el mapa marcaba «Falta 1» y
+  «Sin líder». Se quitaron con su cálculo (`cobertura-tramos.ts`).
 - **Suponer el almuerzo** (por ejemplo, la mitad del turno). Un número inventado en el mapa es peor que uno que se sabe incompleto.
 - **Una tabla con desplazamiento lateral en el teléfono.** Con siete columnas en 390 px no se lee ni la hora de entrada.
 

@@ -5,7 +5,7 @@
 //   · Arriba, los siete días con una raya cada uno: rojo donde falta gente. Es la semana de un vistazo.
 //   · El día es un gráfico: cada bloque es una persona, y un bloque vacío rojo es quien falta. Se toca o se arrastra.
 //   · Debajo, cada quien con su barra SOBRE EL MISMO EJE del gráfico: una sola franja cruza todo y dice quién está.
-//   · Al final, el equipo en la semana, por color y por altura (arriba mañana, abajo tarde): no depende solo del color.
+//   · Aparte, el equipo en la semana, por color y por altura (arriba mañana, abajo tarde): no depende solo del color.
 //
 // Los números son los mismos del mapa del escritorio: recibe las mismas celdas ya contadas.
 
@@ -40,7 +40,8 @@ export interface PersonaDeLaSemana {
   pasa48: boolean;
 }
 
-export function VistaTelefono({ dias, horas, ahora, elegida, alElegir, faltas, navegacion, barras, descansan, equipo, alTocarPersona }: {
+export function VistaTelefono({ modo, dias, horas, ahora, elegida, alElegir, faltas, navegacion, barras, descansan, equipo, alTocarPersona }: {
+  modo: "hora" | "persona";
   dias: DiaVista[];
   horas: number[];
   ahora: Ahora;
@@ -50,7 +51,7 @@ export function VistaTelefono({ dias, horas, ahora, elegida, alElegir, faltas, n
   /** Las flechas de semana, que son las mismas del escritorio. */
   navegacion: ReactNode;
   barras: BarraDelDia[];
-  descansan: string[];
+  descansan: { id: string; nombre: string }[];
   equipo: PersonaDeLaSemana[];
   alTocarPersona: (id: string) => void;
 }) {
@@ -83,6 +84,25 @@ export function VistaTelefono({ dias, horas, ahora, elegida, alElegir, faltas, n
     const primera = dias[d].celdas.findIndex((c) => !c.fuera);
     alElegir({ dia: d, hora: sirve || primera < 0 ? elegida.hora : primera });
   };
+
+  if (modo === "persona") {
+    return (
+      <TarjetaInfo como="section" aria-label="El equipo en la semana" className="!px-3 !pb-1.5 !pt-2">
+        {navegacion}
+        <div className="mb-1 mt-2 grid grid-cols-[minmax(0,5.5rem)_minmax(0,1fr)_3.1rem] items-end gap-2">
+          <span />
+          <SieteDias dias={dias} marcado={dias.findIndex((d) => d.hoy)} />
+        </div>
+        {equipo.map((p) => (
+          <button key={p.id} type="button" onClick={() => alTocarPersona(p.id)} aria-label={`${p.nombre}, ${p.horas} esta semana`} className="grid min-h-12 w-full grid-cols-[minmax(0,5.5rem)_minmax(0,1fr)_3.1rem] items-center gap-2 text-left text-[15px]">
+            <span className="truncate">{p.nombre}</span>
+            <BloquesDeLaSemana turnos={p.turnos} />
+            <span className={cx("text-right text-sm font-semibold tabular-nums", p.pasa48 ? "text-rojo-profundo" : "text-taupe")}>{p.horas}</span>
+          </button>
+        ))}
+      </TarjetaInfo>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -156,21 +176,7 @@ export function VistaTelefono({ dias, horas, ahora, elegida, alElegir, faltas, n
             );
           })}
         </div>
-        {descansan.length > 0 && <p className="flex items-start gap-2.5 border-t border-sand py-3 text-sm text-taupe"><Moon aria-hidden className="mt-0.5 h-4 w-4 shrink-0" /><span><span className="sr-only">Descansan: </span>{descansan.join(", ")}</span></p>}
-      </TarjetaInfo>
-
-      <TarjetaInfo como="section" aria-label="El equipo en la semana" className="!px-3 !pb-1.5 !pt-4">
-        <div className="mb-1 grid grid-cols-[minmax(0,5.5rem)_minmax(0,1fr)_3.1rem] items-end gap-2">
-          <h2 className="font-serif text-xl">Equipo</h2>
-          <SieteDias dias={dias} marcado={elegida.dia} />
-        </div>
-        {equipo.map((p) => (
-          <button key={p.id} type="button" onClick={() => alTocarPersona(p.id)} aria-label={`${p.nombre}, ${p.horas} esta semana`} className="grid min-h-12 w-full grid-cols-[minmax(0,5.5rem)_minmax(0,1fr)_3.1rem] items-center gap-2 text-left text-[15px]">
-            <span className="truncate">{p.nombre}</span>
-            <BloquesDeLaSemana turnos={p.turnos} />
-            <span className={cx("text-right text-sm font-semibold tabular-nums", p.pasa48 ? "text-rojo-profundo" : "text-taupe")}>{p.horas}</span>
-          </button>
-        ))}
+        {descansan.length > 0 && <p className="flex items-start gap-2.5 border-t border-sand py-3 text-sm text-taupe"><Moon aria-hidden className="mt-0.5 h-4 w-4 shrink-0" /><span><span className="sr-only">Descansan: </span>{descansan.map((p) => p.nombre).join(", ")}</span></p>}
       </TarjetaInfo>
     </div>
   );
