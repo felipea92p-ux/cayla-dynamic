@@ -6,20 +6,21 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-12-26 — Un solo módulo de Horarios · migración **0647 SIN PEGAR** · rama `claude/peaceful-bohr-z17yq7` · **Felipe lo vio en capturas y pidió subirlo el 2026-12-26; sin fusionar**
+## 2026-12-26 — Un solo módulo de Horarios · migración **0647 PEGADA Y VERIFICADA (2026-12-26)** · rama `claude/peaceful-bohr-z17yq7` · **Felipe lo vio en capturas y pidió subirlo el 2026-12-26; sin fusionar**
 
 **Qué cambia.** Turnos, Horarios, Disponibilidad y Cambios de horario son una pantalla con cuatro secciones: Semana, Horario base,
 Disponibilidad e Historial. Las direcciones viejas redirigen. Semana se mira por hora o por persona, con un interruptor; el teléfono tiene
 su propio diseño, y las explicaciones van detrás de un «ⓘ». Qué se decidió y por qué: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md).
 
 **0647 — la hora de almuerzo se planifica.** Tabla nueva `almuerzos_planificados` y `fn_set_almuerzo_del_dia`. No reescribe ninguna
-función ni toca horas, turnos o pago. **Se pega antes de fusionar.** Si faltara, Semana cuenta como hoy y el campo no aparece.
+función ni toca horas, turnos o pago. **Pegada en producción el 2026-12-26** por una sesión, a pedido
+de Felipe («Pégala tú»), con el conector de Supabase: todo en `true` y la función con el mismo md5 que el repo (`05ea47fa…`).
 
 **Verificado en local, con datos inventados:** la suite entera de vitest, typecheck, linter de lo agregado; pgTAP 531, 491 y 470, con el control
 de la 531 en rojo; y las cuatro secciones en escritorio, tableta y teléfono, en claro y en oscuro. Datos para verlo:
 `scripts/local/datos-horarios.sql`.
 
-**No verificado:** nada corrió contra producción ni con la suite pgTAP completa (la corre el CI al subir).
+**No verificado:** la pantalla no se probó contra producción; allá solo está la tabla y la función, todavía sin filas.
 
 **Queda para después.** «Lo mío» todavía no le muestra a cada quien su hora de almuerzo; «Copiar la semana anterior» no copia los
 almuerzos; los cinco colores nuevos hay que proponerlos en Retail.
