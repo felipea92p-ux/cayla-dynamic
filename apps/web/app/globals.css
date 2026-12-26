@@ -97,6 +97,16 @@
      turno terminado—; es un azul franco. */
   --color-azul: #2f5f9e; /* en pausa: trámite, médico, personal… */
   --color-ceniza: #635f58; /* turno terminado */
+  /* Tres colores de DATO y la letra del tercero (2026-12-26, ADR 0010): el tipo de turno en Horarios. Salieron del
+     horario de diciembre que Felipe armó aparte y aprobó, y dicen una sola cosa en todas partes: mañana, día largo o
+     tarde (lib/turno-color.ts). No son estados: que falte gente se dice con `rojo` y con su palabra.
+     Medido como se pinta, letra sobre el relleno: mañana 9.7:1 (claro) · 7.8:1 (oscuro), largo 9.3 · 7.3, tarde
+     7.9 · 7.3. El color no va solo: la tarde se separa de las otras dos también por claridad, y cada
+     bloque lleva su hora escrita. Pendiente: Retail manda en los colores, así que falta sumarlos allá. */
+  --color-turno-manana: #eeb95a;
+  --color-turno-largo: #a9c4ae;
+  --color-turno-tarde: #34506e;
+  --color-sobre-tarde: #fbf8f2; /* la letra sobre la tarde; sobre las otras dos va `tinta-fija` */
 
   /* ── Radios ───────────────────────────────────────────────────
      Antes convivían 7 escalas (rounded, rounded-md, rounded-lg, rounded-xl,
@@ -177,6 +187,10 @@
     --color-pizarra: #9db0c2;
     --color-azul: #9bbbe8;
     --color-ceniza: #aaa59b;
+    --color-turno-manana: #d9a443;
+    --color-turno-largo: #8fb096;
+    --color-turno-tarde: #86a9cf;
+    --color-sobre-tarde: #14181d;
     --firma-fondo: var(--color-crema-fija);
     --firma-aire: 0.25rem 0.5rem;
     /* Sin esto, el calendario de <input type="date">, la lista de <select>,
@@ -201,6 +215,10 @@
   --color-pizarra: #9db0c2;
   --color-azul: #9bbbe8;
   --color-ceniza: #aaa59b;
+  --color-turno-manana: #d9a443;
+  --color-turno-largo: #8fb096;
+  --color-turno-tarde: #86a9cf;
+  --color-sobre-tarde: #14181d;
   --firma-fondo: var(--color-crema-fija);
   --firma-aire: 0.25rem 0.5rem;
   color-scheme: dark;
@@ -837,6 +855,10 @@
     --color-pizarra: #4c5d6e;
     --color-azul: #2f5f9e;
     --color-ceniza: #635f58;
+    --color-turno-manana: #eeb95a;
+    --color-turno-largo: #a9c4ae;
+    --color-turno-tarde: #34506e;
+    --color-sobre-tarde: #fbf8f2;
     --firma-fondo: transparent;
     --firma-aire: 0;
     color-scheme: light;
