@@ -72,7 +72,7 @@ export function MetasDeCobertura({
   puedeEditar: boolean;
   /** Lo que pide la venta (personas) un día de la semana (0 = domingo) a una hora entera; null si no se pudo leer. */
   ventaDe: ((dia: number, hora: number) => number | null) | null;
-  /** El lunes de la semana que se mira en Turnos: de ahí arranca una excepción nueva. */
+  /** El lunes de la semana que se mira en Horarios: de ahí arranca una excepción nueva. */
   lunes: string;
   onCerrar: () => void;
   onGuardado: () => void;

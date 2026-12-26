@@ -26,7 +26,9 @@ import { cuentaEnCobertura, esRolEncargada, fechaLima, horaLima, hoyLima, leCorr
 import { diaDeLaSedeDe, esperadoDelDia, esTurnoEspejoViejo, horarioVigente, refrigerioDelDia, type HorarioTramo, type TurnoDia } from "@/lib/admin/jornada-esperada";
 import { cicloVigente, type DiaTrabajado } from "@/lib/admin/ciclo-sobretiempo";
 import { consecuenciaDeUsarBase as consecuenciaDeUsarBaseLib } from "@/lib/admin/revision-turnos";
+import { useAvisosHorarios } from "@/lib/admin/use-avisos-horarios";
 import { useAlDia } from "@/lib/tiempo-real";
+import { RUTA_HORARIOS } from "@/lib/admin/secciones-horarios";
 import { etiquetaSedeSinTurnos } from "@/lib/admin/cobertura-turnos";
 import { resumenDeLideres, resumenDelTramo, type TurnoDecimal } from "@/lib/admin/cobertura-tramos";
 import { celdaConNombres, horasDeLaSemana, type TurnoConNombre } from "@/lib/admin/semana-con-nombres";
@@ -82,7 +84,7 @@ function etiquetaDia(iso: string): { abr: string; num: string } {
   return { abr: DIAS_ABR[d.getUTCDay()], num: `${d.getUTCDate()} ${MESES[d.getUTCMonth()]}` };
 }
 
-interface Persona { id: string; nombres: string; apellidos: string; rol: string; funcion: string; esEncargadaPiso: boolean; tipoVinculo: string | null; }
+interface Persona { id: string; nombres: string; apellidos: string; rol: string; funcion: string; esEncargadaPiso: boolean; tipoVinculo: string | null; personal_direccion: boolean | null; }
 /** «María V.»: en una casilla o un círculo no cabe el completo, y con la inicial del apellido dos «Diana» se distinguen. */
 const nombreCorto = (p: { nombres: string; apellidos?: string | null }) => `${p.nombres.split(" ")[0]}${p.apellidos ? ` ${p.apellidos[0]}.` : ""}`;
 
@@ -656,6 +658,7 @@ export default function TurnosPage() {
   const [nEspejos, setNEspejos] = useState(0);
   const [nTope, setNTope] = useState<number | null>(null);
   const [topeGrave, setTopeGrave] = useState(false);
+  const { porSede: avisosPorSede } = useAvisosHorarios();
   const [atender, setAtender] = useState<"falta" | "lider" | "base" | "tope" | null>(null);
   const conteoBase = useCallback((n: number | null, espejos: number) => { setNBase(n); setNEspejos(espejos); }, []);
   const conteoTope = useCallback((n: number | null, grave: boolean) => { setNTope(n); setTopeGrave(grave); }, []);
@@ -819,7 +822,7 @@ export default function TurnosPage() {
       // decisión de Felipe (2026-09-12) — así que entra a la grilla con el
       // mismo `OR` puntual, sin tocar `en_planilla` ni el escalafón
       // disciplinario, que siguen igual para las demás pantallas.
-      supabase.from("personas").select("id, nombres, apellidos, rol")
+      supabase.from("personas").select("id, nombres, apellidos, rol, personal_direccion")
         .eq("sede_base_id", sedeSel).eq("estado", "activo").eq("cuenta_de_servicio", false)
         .or("en_planilla.eq.true,tipo_vinculo.eq.practicante")
         .eq("sueldo_fijo", false).order("nombres"),
@@ -1933,6 +1936,11 @@ export default function TurnosPage() {
       }));
     const descansanEl = (d: DiaVista) => personas.filter((p) => !d.turnos.some((t) => t.id === p.id)).map((p) => corto(p.id));
 
+    const nPedidos = avisosPorSede[sedeSel] ?? 0;
+    // Quien necesita horario y no tiene uno en toda la semana: no hay contra qué medirle el día, y en el mapa no está.
+    const tieneDias = (h: Horario | null) => h !== null && (h.horario_por_dia ? Object.keys(h.horario_por_dia) : h.dias_laborables ?? []).length > 0;
+    const sinHorario = personas.filter((p) => leCorrespondeHorario(p.tipoVinculo, p.personal_direccion)
+      && !dias.some((d) => tieneDias(horarioVigente(horarios.get(p.id) ?? [], d)))).length;
     const pendientes = (
       <ParaAtender
         items={[
@@ -1940,11 +1948,15 @@ export default function TurnosPage() {
             { clave: "falta", texto: `Falta gente en ${pide.falta.length} hora${pide.falta.length === 1 ? "" : "s"}`, n: pide.falta.length, tono: "rojo" as const },
             { clave: "lider", texto: `${pide.sinLider.length} hora${pide.sinLider.length === 1 ? "" : "s"} sin líder`, n: pide.sinLider.length, tono: "ambar" as const },
           ]),
+          { clave: "pedidos", texto: `${nPedidos} por responder`, n: nPedidos, tono: "pizarra" as const },
+          { clave: "sin", texto: `${sinHorario} sin horario`, n: sinHorario, tono: "ambar" as const },
           { clave: "base", texto: `${nBase} distinto${nBase === 1 ? "" : "s"} a su horario base${nEspejos > 0 ? `, ${nEspejos} por limpiar` : ""}`, n: nBase ?? 0, tono: "ambar" },
           { clave: "tope", texto: `${nTope} cerca de las 48 h`, n: nTope ?? 0, tono: topeGrave ? "rojo" : "ambar" },
         ]}
         activa={atender}
         alTocar={(clave) => {
+          if (clave === "pedidos") return router.push(RUTA_HORARIOS.disponibilidad);
+          if (clave === "sin") return router.push(RUTA_HORARIOS.base);
           const nueva = atender === clave ? null : (clave as NonNullable<typeof atender>);
           setAtender(nueva);
           const primera = nueva === "falta" ? pide.falta[0] : nueva === "lider" ? pide.sinLider[0] : undefined;

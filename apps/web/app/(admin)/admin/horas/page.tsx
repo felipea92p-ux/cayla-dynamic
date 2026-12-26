@@ -540,7 +540,7 @@ function DetallePersona({ f, meta, anio, mes, mesEnCurso, sel, onDia, enCajon = 
           minutos dicen más de lo que falta registrar que de la persona — mira la columna «medido contra» antes
           de conversarlo.{" "}
           <Link href={`/admin/horarios?fecha=${diasSospechosos[0].fecha}`} className="text-rojo underline">
-            Ir a Turnos, en la semana del {fechaLarga(diasSospechosos[0].fecha)} →
+            Ir a la semana del {fechaLarga(diasSospechosos[0].fecha)} →
           </Link>
         </BannerAviso>
       )}
@@ -975,7 +975,7 @@ function DesempenoContenido() {
         // o "legacy" pueden ser sospechosos — "turno" es la referencia correcta
         // y "sin_horario" no tiene con qué medir una tardanza. Y solo lo que
         // sigue en pie: una tardanza ya justificada no tiene nada que revisar
-        // en Turnos. Antes contaba también esas, y la tarjeta decía «10» al
+        // en Horarios. Antes contaba también esas, y la tarjeta decía «10» al
         // lado de «Tardanzas 4» sin que se entendiera de dónde salía la
         // diferencia (eran las justificadas y las salidas anticipadas).
         if ((esperado.origen === "horario" || esperado.origen === "legacy") &&
@@ -1340,7 +1340,7 @@ function DesempenoContenido() {
             { clave: "faltas", texto: `${totales.faltas} falta${totales.faltas === 1 ? "" : "s"}`, n: totales.faltas, tono: "rojo" },
             { clave: "tardanzas", texto: `${totales.tardanzas} tardanza${totales.tardanzas === 1 ? "" : "s"}${totales.peor > 0 ? `, la peor de ${formatoMinutos(totales.peor)}` : ""}`, n: totales.tardanzas, tono: totales.peor >= TARDANZA_SERIA_MIN ? "rojo" : "ambar" },
             { clave: "revisar", texto: `${totales.porRevisar} por revisar`, n: totales.porRevisar, tono: "pizarra" },
-            // Neutral y no en rojo: no es un dato sobre las personas sino sobre lo que falta cargar en Turnos.
+            // Neutral y no en rojo: no es un dato sobre las personas sino sobre lo que falta cargar en Horarios.
             { clave: "sin_turno", texto: `${totales.sospechosas} medida${totales.sospechosas === 1 ? "" : "s"} sin turno`, n: totales.sospechosas, tono: "neutro" },
           ]}
           activa={foco}

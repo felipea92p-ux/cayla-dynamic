@@ -5,7 +5,7 @@
 import type { ReactNode } from "react";
 import { cx } from "@/components/ui/cx";
 import { CLASE_DEL_TURNO, NOMBRE_DEL_TURNO, TIPOS_DE_TURNO, type TipoDeTurno } from "@/lib/turno-color";
-import { iniciales } from "@/lib/admin/vista-horarios";
+import { horaCorta, iniciales } from "@/lib/admin/vista-horarios";
 import type { CeldaConNombres } from "@/lib/admin/semana-con-nombres";
 import { tonoDeHora } from "@/lib/admin/semana-por-persona";
 
@@ -28,6 +28,20 @@ export function Circulo({ nombre, turno, lider, aparte, grande = false }: {
     >
       {iniciales(nombre)}
     </span>
+  );
+}
+
+/** Una casilla de turno en una fila de siete días: la usan Semana y Horario base. */
+export const CASILLA = "flex h-10 w-full min-w-0 flex-col items-center justify-center rounded-[9px] px-1 text-[13px] font-semibold leading-tight tabular-nums transition-[filter]";
+
+/** «7:45–14:15» en una línea; en una fila angosta (tableta), la entrada sobre la salida. La fila de afuera lleva `@container`. */
+export function HorasDelTurno({ entrada, salida }: { entrada: number; salida: number | null }) {
+  const fin = salida === null ? "…" : horaCorta(salida);
+  return (
+    <>
+      <span className="hidden whitespace-nowrap @[52rem]:inline">{horaCorta(entrada)}–{fin}</span>
+      <span className="flex flex-col text-center @[52rem]:hidden"><span>{horaCorta(entrada)}</span><span>{fin}</span></span>
+    </>
   );
 }
 

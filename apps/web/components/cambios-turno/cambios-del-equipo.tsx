@@ -57,7 +57,7 @@ export function CambiosDelEquipo({ supabase, personas, yoId, avisar }: {
     <section className="flex flex-col gap-3" aria-label="Cambios entre compañeras">
       <h2 className="font-serif text-lg">Cambios entre compañeras</h2>
       <p className="text-sm text-taupe">Las dos ya están de acuerdo. Al aprobar, se intercambian sus turnos de ese día.</p>
-      <ul className="flex flex-col gap-3">
+      <ul className="grid items-start gap-3 lg:grid-cols-2">
         {cambios.map((c) => (
           <Cambio key={c.id} c={c} nombre={(id) => nombre.get(id) ?? "Una compañera"}
             esDeEllas={c.solicitante_id === yoId || c.companera_id === yoId}
@@ -99,7 +99,7 @@ function Cambio({ c, nombre, esDeEllas, supabase, avisar, onListo }: {
         </p>
         {c.comentario && <p className="italic">«{c.comentario}»</p>}
         <BannerAviso variante="informativo" enLinea>
-          El piso o almacén de ese día no se intercambia: revísalo en Turnos después de aprobar.
+          El piso o almacén de ese día no se intercambia: revísalo en Horarios después de aprobar.
         </BannerAviso>
         {esDeEllas ? (
           <p className="text-taupe">Es un cambio tuyo: lo aprueba Desarrollo Organizacional.</p>
@@ -156,7 +156,7 @@ export function ProponerCambioDesdePedido({ supabase, pedidoId, personaId, fecha
     <div className="flex flex-col gap-2">
       <span className="text-sm text-taupe">¿Con quién? (su tienda, ese día, un turno distinto del mismo largo)</span>
       {candidatas === null ? <span className="text-sm text-taupe">Buscando…</span>
-        : candidatas.length === 0 ? <span className="text-sm text-taupe">Ese día no hay con quién: cámbialo en Turnos.</span>
+        : candidatas.length === 0 ? <span className="text-sm text-taupe">Ese día no hay con quién: cámbialo en Horarios.</span>
         : (
           <div className="flex flex-wrap gap-2">
             {candidatas.map((k) => (

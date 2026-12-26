@@ -17,8 +17,8 @@ import { Cargando } from "@/components/cargando";
 import { CabeceraHorarios } from "@/components/horarios/cabecera-horarios";
 import { BannerAviso } from "@/components/ui/banner-aviso";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
+import { CampoSelect } from "@/components/ui/campo";
 import { Filtro } from "@/components/ui/filtro";
-import { TarjetaInfo } from "@/components/ui/tarjeta-info";
 import { TIPOS, type TipoCambio } from "@/lib/historial-horario";
 import { ListaHistorial, useHistorialHorario } from "@/components/historial-horario/historial-horario";
 
@@ -30,8 +30,6 @@ const PERIODOS = [
   { dias: 365, label: "Último año" },
 ];
 
-const selectClase = "rounded-control border border-borde-control bg-hueso px-3 py-2 text-sm text-tinta";
-
 export default function CambiosDeHorario() {
   const supabase = useMemo(() => createAdminSupabaseClient(), []);
   const yo = usePersonaActual();
@@ -40,8 +38,21 @@ export default function CambiosDeHorario() {
   const [personas, setPersonas] = useState<Persona[] | null>(null);
   const [nombres, setNombres] = useState<Map<string, string>>(new Map());
   const [personaId, setPersonaId] = useState<string>("todas");
-  const [tipos, setTipos] = useState<Set<TipoCambio>>(new Set(TIPOS.map((t) => t.valor)));
+  const [tipo, setTipo] = useState<TipoCambio | "todo">("todo");
   const [dias, setDias] = useState(30);
+
+  // Se llega con ?persona= desde su semana: se abre en ella y en su sede.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("persona");
+    if (!id) return;
+    let vivo = true;
+    void supabase.from("personas").select("id, sede_base_id").eq("id", id).maybeSingle().then(({ data }) => {
+      if (!vivo || !data) return;
+      setSedeId(data.sede_base_id);
+      setPersonaId(data.id);
+    });
+    return () => { vivo = false; };
+  }, [supabase]);
 
   const sedeElegida = sedeId ?? yo?.sedeBaseId ?? null;
   const desdeIso = rangoDelDiaLima(sumarDias(hoyLima(), -dias)).inicio;
@@ -63,7 +74,6 @@ export default function CambiosDeHorario() {
         if (!vivo) return;
         const ps = (data as Persona[]) ?? [];
         setPersonas(ps);
-        setPersonaId("todas");
       });
     return () => { vivo = false; };
   }, [supabase, sedeElegida]);
@@ -93,53 +103,45 @@ export default function CambiosDeHorario() {
     return <BannerAviso variante="informativo">Esta pantalla es de la líder de equipo y de Desarrollo Organizacional.</BannerAviso>;
   }
 
-  const visibles = historial.entradas.filter((e) => tipos.has(e.tipo));
+  const visibles = tipo === "todo" ? historial.entradas : historial.entradas.filter((e) => e.tipo === tipo);
   const nombreDe = (id: string) => nombres.get(id) ?? "Desarrollo Organizacional";
-  const alternar = (t: TipoCambio) => setTipos((s) => {
-    const n = new Set(s);
-    if (n.has(t)) n.delete(t); else n.add(t);
-    return n.size === 0 ? new Set([t]) : n;
-  });
 
   return (
     <div className="flex flex-1 flex-col">
-      <main className="flex flex-1 flex-col gap-5 p-6">
+      <main className="flex-1 p-4 sm:p-6">
         <CabeceraHorarios
           seccion="historial"
           descripcion="Todo lo que cambió en el horario de una persona o del equipo: quién, cuándo, de qué a qué."
-        />
-
-        <TarjetaInfo>
-          <div className="flex flex-col gap-3">
-            {sedes.length > 1 && (
-              <div role="group" aria-label="Sede" className="flex flex-wrap gap-2">
-                {sedes.map((s) => (
-                  <Filtro key={s.id} tamano="sm" activo={s.id === sedeElegida} onClick={() => setSedeId(s.id)}>{s.nombre}</Filtro>
-                ))}
-              </div>
-            )}
-            <div className="flex flex-wrap items-end gap-3">
-              <label className="flex flex-col gap-1">
-                <span className="text-sm text-taupe">Persona</span>
-                <select className={selectClase} value={personaId} onChange={(e) => setPersonaId(e.target.value)}>
+          controles={
+            <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+              {sedes.length > 1 && (
+                <div className="w-full sm:w-40">
+                  <CampoSelect tamano="sm" aria-label="Sede" value={sedeElegida ?? ""} onChange={(e) => { setPersonaId("todas"); setSedeId(e.target.value); }}>
+                    {sedes.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+                  </CampoSelect>
+                </div>
+              )}
+              <div className="min-w-0 flex-1 sm:w-44 sm:flex-none">
+                <CampoSelect tamano="sm" aria-label="Persona" value={personaId} onChange={(e) => setPersonaId(e.target.value)}>
                   <option value="todas">Todo el equipo</option>
                   {(personas ?? []).map((p) => <option key={p.id} value={p.id}>{p.nombres} {p.apellidos}</option>)}
-                </select>
-              </label>
-              <label className="flex flex-col gap-1">
-                <span className="text-sm text-taupe">Período</span>
-                <select className={selectClase} value={dias} onChange={(e) => setDias(Number(e.target.value))}>
+                </CampoSelect>
+              </div>
+              <div className="min-w-0 flex-1 sm:w-40 sm:flex-none">
+                <CampoSelect tamano="sm" aria-label="Período" value={dias} onChange={(e) => setDias(Number(e.target.value))}>
                   {PERIODOS.map((p) => <option key={p.dias} value={p.dias}>{p.label}</option>)}
-                </select>
-              </label>
+                </CampoSelect>
+              </div>
             </div>
-            <div role="group" aria-label="Qué cambios ver" className="flex flex-wrap gap-2">
-              {TIPOS.map((t) => (
-                <Filtro key={t.valor} tamano="sm" activo={tipos.has(t.valor)} onClick={() => alternar(t.valor)}>{t.label}</Filtro>
-              ))}
-            </div>
-          </div>
-        </TarjetaInfo>
+          }
+        />
+
+        <div role="group" aria-label="Qué cambios ver" className="mb-5 flex flex-wrap gap-2">
+          <Filtro tamano="sm" activo={tipo === "todo"} onClick={() => setTipo("todo")}>Todo</Filtro>
+          {TIPOS.map((t) => (
+            <Filtro key={t.valor} tamano="sm" activo={tipo === t.valor} onClick={() => setTipo(t.valor)}>{t.label}</Filtro>
+          ))}
+        </div>
 
         {historial.error && <BannerAviso variante="alerta" role="alert">{historial.error}</BannerAviso>}
         {(!personas || (historial.cargando && personas.length > 0)) && !historial.error && <Cargando />}

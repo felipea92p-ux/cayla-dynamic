@@ -151,6 +151,13 @@ export function desdeDisponibilidad(d: FilaDisponibilidad, quien: "tu" | "ella" 
   return out;
 }
 
+/** «a → b», partido para dibujar lo de antes tachado y lo nuevo resaltado. null si el detalle no es un antes y un después. */
+export function antesYDespues(e: EntradaHistorial): { antes: string; luego: string } | null {
+  if (e.tipo === "disponibilidad") return null;
+  const partes = e.detalle.split(" → ");
+  return partes.length === 2 && partes[0] && partes[1] ? { antes: partes[0], luego: partes[1] } : null;
+}
+
 /** Todo junto, de lo más reciente a lo más viejo; los empates, por clave (estable). */
 export function armarHistorial(
   auditoria: FilaAuditoria[], disponibilidades: FilaDisponibilidad[], quien: "tu" | "ella" = "ella",

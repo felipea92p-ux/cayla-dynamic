@@ -6,6 +6,7 @@ import { MoreHorizontal } from "lucide-react";
 import { createAdminSupabaseClient } from "@cayla-dynamic/database";
 import { useAlDia } from "@/lib/tiempo-real";
 import { usePersonaActual } from "@/lib/admin/use-rol";
+import { useEsCelular } from "@/lib/use-vidrio-lateral";
 import { Cargando } from "@/components/cargando";
 import { useToast } from "@/components/toast";
 import { mensajeDeError } from "@/lib/admin/mensaje-error";
@@ -14,8 +15,9 @@ import { AyudaPantalla } from "@/components/ui/ayuda-pantalla";
 import { BotonIcono } from "@/components/ui/boton-icono";
 import { Menu, MenuItem } from "@/components/ui/menu";
 import { ParaAtender } from "@/components/ui/para-atender";
-import { TarjetaInfo } from "@/components/ui/tarjeta-info";
 import { CabeceraHorarios } from "@/components/horarios/cabecera-horarios";
+import { COLUMNAS_BASE, FilaBase } from "@/components/horarios/fila-base";
+import { LeyendaDeTurnos } from "@/components/horarios/piezas";
 import { Filtro } from "@/components/ui/filtro";
 import { Campo, CampoSelect, CampoCasilla } from "@/components/ui/campo";
 import { BuscadorPersona } from "@/components/ui/buscador-persona";
@@ -41,7 +43,6 @@ import { ROLES_DO, etiquetaDeSede, hoyLima, puedeOperarEquipo, maximoSemanalPrac
 // una practicante.
 import { horasEntre as horasDia, esTurnoEspejoViejo, type HorarioTramo } from "@/lib/admin/jornada-esperada";
 import { opcionesRefrigerio, etiquetaRefrigerio, yaLlegaAlmorzada, diasQueYaLlegaAlmorzada } from "@/lib/admin/refrigerio";
-import { interruptoresVidrio } from "@/lib/vidrio";
 
 const META_SEMANA = 45; // horas objetivo por semana (7.5h × 6 días)
 // El 2026-09-14 se pidió un mínimo de 250 caracteres para forzar un motivo
@@ -369,24 +370,8 @@ function GrillaHorario({ f }: { f: FormularioHorario }) {
   );
 }
 
-// La semana visual de "Ver semana →" — un horario que varía por día no dice
-// nada con solo la etiqueta; esto es a lo que expande, en la tabla (fila
-// nueva) o en la ficha de teléfono (dentro de la misma tarjeta).
-function SemanaMini({ a }: { a: ReturnType<typeof analizar> }) {
-  return (
-    <div className="grid grid-cols-4 gap-2 rounded-control bg-hueso p-3 text-xs sm:grid-cols-7">
-      {DIAS.map((d) => {
-        const dd = a.porDia[d.v];
-        return (
-          <div key={d.v} className="flex flex-col items-center gap-1 rounded px-1 py-1.5 text-center">
-            <span className="font-medium uppercase tracking-wide text-taupe">{NOMBRE_DIA[d.v].slice(0, 3)}</span>
-            {dd ? <span className="tabular-nums text-tinta">{dd.e}–{dd.s}</span> : <span className="text-taupe">Desc.</span>}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
+const DIAS_DE_LUNES_A_DOMINGO = [1, 2, 3, 4, 5, 6, 0];
+const enHoras = (hm: string) => { const [h, m] = hm.split(":").map(Number); return h + m / 60; };
 
 export default function HorariosPage() {
   const router = useRouter();
@@ -429,7 +414,8 @@ export default function HorariosPage() {
   const [seleccionados, setSeleccionados] = useState<Set<string>>(new Set());
 
   // ── Fila con "Ver semana →" expandida (una sola a la vez) ──
-  const [semanaExpandida, setSemanaExpandida] = useState<string | null>(null);
+  const celular = useEsCelular();
+  const personaPedida = useRef(false);
 
   // ── Drawer de una persona ──
   const [editando, setEditando] = useState<Persona | null>(null);
@@ -512,6 +498,13 @@ export default function HorariosPage() {
         return { ...x, tipo_vinculo: v?.tipo_vinculo ?? "planilla", practicante_modalidad: v?.practicante_modalidad ?? null };
       }),
     );
+    // Se llega con ?persona= desde su semana: la lista abre filtrada en ella, una sola vez.
+    if (!personaPedida.current) {
+      personaPedida.current = true;
+      const id = new URLSearchParams(window.location.search).get("persona");
+      const x = id ? (p ?? []).find((y) => y.id === id) : undefined;
+      if (x) setBusca(`${x.nombres} ${x.apellidos}`);
+    }
     const abiertos = (h as Horario[]) ?? [];
     setHorarios(new Map(abiertos.map((x) => [x.persona_id, x])));
     const filasSede = (s as { id: string; codigo: string; nombre: string; tipo: string | null; ciudad: string | null }[] | null) ?? [];
@@ -862,10 +855,7 @@ export default function HorariosPage() {
   // Resumen superior: sobre `editables` (todo lo que puedes ver), no sobre
   // `filtrados` — si no, los números cambiarían con el filtro que ellos
   // mismos activan, y dejarían de servir como ancla.
-  const totalPersonas = editables.length;
-  const conHorarioHoy = editables.filter((p) => estadoDeHoy(p).con).length;
   const sinHorarioHoy = editables.filter((p) => !estadoDeHoy(p).con && leCorresponde(p)).length;
-  const noRequierenHorario = totalPersonas - conHorarioHoy - sinHorarioHoy;
   const programadosCount = editables.filter((p) => {
     const abierto = horarios.get(p.id);
     return !!abierto && abierto.vigente_desde > hoy;
@@ -893,7 +883,7 @@ export default function HorariosPage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <main className="flex-1 p-6">
+      <main className="flex-1 p-4 sm:p-6">
         <CabeceraHorarios
           seccion="base"
           descripcion="Jornada semanal y descansos de cada integrante. Un cambio conserva el historial."
@@ -909,6 +899,27 @@ export default function HorariosPage() {
                 { titulo: "Puesto base", texto: "En las tiendas, al editar a una persona se elige si de base trabaja en piso o en almacén, desde una fecha. Lo de un día suelto se elige en Semana y manda sobre esto. No cambia sus horas ni su pago." },
               ]}
             />
+          }
+          controles={
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+              <div className="w-full sm:w-44">
+                <Campo tamano="sm" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar persona" aria-label="Buscar persona" />
+              </div>
+              <div className="min-w-0 flex-1 sm:w-40 sm:flex-none">
+                <CampoSelect tamano="sm" value={filtroSede} onChange={(e) => setFiltroSede(e.target.value)} aria-label="Filtrar por sede">
+                  <option value="">Todas las sedes</option>
+                  {todasLasSedes.map((sd) => <option key={sd} value={sd}>{etiquetas.get(sd)?.texto ?? sd}</option>)}
+                </CampoSelect>
+              </div>
+              <div className="min-w-0 flex-1 sm:w-36 sm:flex-none">
+                <CampoSelect tamano="sm" value={filtroTipoHorario} onChange={(e) => setFiltroTipoHorario(e.target.value as typeof filtroTipoHorario)} aria-label="Filtrar por tipo de horario">
+                  <option value="">Cualquier tipo</option>
+                  <option value="fijo">Rango fijo</option>
+                  <option value="varia">Varía por día</option>
+                </CampoSelect>
+              </div>
+              {hayFiltrosActivos && <Boton variante="enlace" className="text-xs text-taupe" onClick={limpiarFiltros}>Limpiar</Boton>}
+            </div>
           }
         />
 
@@ -933,32 +944,10 @@ export default function HorariosPage() {
                 </Boton>
               ) : undefined}
             />
-
-            {/* ── Buscador y filtros, compactos ── */}
-            <TarjetaInfo className="mb-4 flex flex-wrap items-center gap-2 p-3 sm:p-3">
-              <div className="min-w-48 flex-1">
-                <Campo tamano="sm" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar persona" aria-label="Buscar persona" />
-              </div>
-              <div className="w-full sm:w-44">
-                <CampoSelect tamano="sm" value={filtroSede} onChange={(e) => setFiltroSede(e.target.value)} aria-label="Filtrar por sede">
-                  <option value="">Todas las sedes</option>
-                  {todasLasSedes.map((sd) => <option key={sd} value={sd}>{etiquetas.get(sd)?.texto ?? sd}</option>)}
-                </CampoSelect>
-              </div>
-              <div className="w-full sm:w-44">
-                <CampoSelect tamano="sm" value={filtroTipoHorario} onChange={(e) => setFiltroTipoHorario(e.target.value as typeof filtroTipoHorario)} aria-label="Filtrar por tipo de horario">
-                  <option value="">Cualquier tipo</option>
-                  <option value="fijo">Rango fijo</option>
-                  <option value="varia">Varía por día</option>
-                </CampoSelect>
-              </div>
-              {hayFiltrosActivos && <Boton variante="enlace" className="text-xs text-taupe" onClick={limpiarFiltros}>Limpiar</Boton>}
-              {noRequierenHorario > 0 && (
-                <span className="ml-auto text-xs text-taupe">{noRequierenHorario} no requiere{noRequierenHorario === 1 ? "" : "n"} horario (dirección o recibo)</span>
-              )}
-            </TarjetaInfo>
           </>
         )}
+
+        {!cargando && porSede.length > 0 && <LeyendaDeTurnos className="mb-4" />}
 
         {/* ── Selección múltiple: solo aparece cuando hay algo elegido ── */}
         {seleccionados.size > 0 && (
@@ -974,228 +963,81 @@ export default function HorariosPage() {
         ) : porSede.map((sede) => {
           const deSede = filtrados.filter((p) => (sedes[p.sede_base_id] ?? "?") === sede);
           return (
-            <section key={sede} className="mb-8">
+            <section key={sede} className="@container mb-8">
               <h2 className="mb-2 flex items-baseline gap-2">
                 <span className="font-serif text-lg">{rotuloDeSede(sede)}</span>
                 {rotuloDeSede(sede) !== sede && <span className="text-sm text-taupe">{sede}</span>}
               </h2>
 
-              {/* Escritorio y tablet: tabla. Cabecera fija dentro de su propia
-                  sede si crece lo suficiente (alturaMaxima es lo que activa
-                  el sticky de TablaEncabezado — ver components/ui/tabla.tsx).
-                  Con ~30 personas en 4 sedes esto casi nunca llega a hacer
-                  scroll propio; cuando una sede sí crezca, ya está listo. */}
-              <div className="hidden sm:block">
-                {/* table-fixed con los mismos anchos en todas las sedes: cada
-                    sede es su propia tabla, y con el ancho automático cada una
-                    repartía las columnas a su manera — «Horario» caía en un
-                    sitio distinto en cada sede. Horario se queda con lo que
-                    sobra; Nombre lleva un porcentaje para no quedar en 70 px
-                    cuando la ventana es angosta, y Horas semanales mide lo
-                    que su insignia más larga («falta su modalidad», ~131 px):
-                    con 96 px se montaba sobre la fecha de al lado. */}
-                <Tabla className="[font-variant-numeric:tabular-nums] [&>table]:table-fixed" alturaMaxima="60vh">
-                  <TablaEncabezado>
-                    <Th className="w-9">{null}</Th>
-                    <Th className="w-[22%]">Nombre</Th>
-                    <Th>Horario</Th>
-                    <Th className="w-[10.5rem]">Horas semanales</Th>
-                    <Th className="w-[7.5rem]">Vigente desde</Th>
-                    <Th className="w-40">{null}</Th>
-                  </TablaEncabezado>
-                  <tbody>
-                    {deSede.map((p) => {
-                      const abierto = horarios.get(p.id);
-                      const programado = !!abierto && abierto.vigente_desde > hoy;
-                      const h = horarioDeHoy(p);
-                      const a = h ? analizar(h) : null;
-                      const semana = a ? a.dias.reduce((acc, d) => acc + horasDia(a.porDia[d].e, a.porDia[d].s, a.porDia[d].r), 0) : 0;
-                      // Máximo legal de una practicante (0324, art. 44 Ley 28518). `null`
-                      // para cualquiera que no sea practicante, o que lo sea pero sin
-                      // modalidad fijada todavía — en los dos casos no hay contra qué avisar.
-                      const maxLegal = maximoSemanalPracticante(p.tipo_vinculo, p.practicante_modalidad);
-                      const seExcede = maxLegal !== null && a && a.dias.length > 0 && semana > maxLegal + 0.01;
-                      const aFuturo = programado ? analizar(abierto) : null;
-                      const resumenFuturo = aFuturo
-                        ? (aFuturo.dias.length === 0 ? "sin días" : aFuturo.uniforme ? `${aFuturo.e}–${aFuturo.s}` : "varía por día")
-                        : "";
-                      const expandida = semanaExpandida === p.id;
-                      return (
-                        <Fragment key={p.id}>
-                          <Fila>
-                            <td className="px-2 py-2">
-                              <input
-                                type="checkbox"
-                                checked={seleccionados.has(p.id)}
-                                onChange={() => toggleSeleccion(p.id)}
-                                className="size-4 accent-tinta"
-                                aria-label={`Seleccionar a ${p.nombres} ${p.apellidos}`}
-                              />
-                            </td>
-                            <td className="px-4 py-2">
-                              {p.nombres} {p.apellidos}<EtiquetaPrueba fila={pruebas.get(p.id)} className="ml-2" />
-                              {bases && baseEsAlmacen(bases.get(p.id) ?? [], hoy) && (
-                                <Insignia variante="neutral" tamano="sm" className="ml-2">almacén de base</Insignia>
-                              )}
-                            </td>
-                            <td className="px-4 py-2">
-                              {(!a || a.dias.length === 0) && !leCorresponde(p) ? (
-                                p.tipo_vinculo === "rxh" ? (
-                                  <span className="text-taupe" title="Por honorarios: no tiene jornada ni horario (Reglamento, art. 2.5). En Semana solo se anota cuándo se la necesita.">sin horario fijo</span>
-                                ) : (
-                                  <span className="text-taupe" title="Personal de dirección o sin vínculo de trabajo: no le corresponde horario">no requiere horario</span>
-                                )
-                              ) : !a || a.dias.length === 0 ? (
-                                <span className="text-taupe" title="Le corresponde horario y todavía no tiene uno">horario por definir{programado ? " hoy" : ""}</span>
-                              ) : a.uniforme ? (
-                                `${a.e}–${a.s}`
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => setSemanaExpandida((x) => (x === p.id ? null : p.id))}
-                                  className="text-pizarra hover:text-tinta"
-                                >
-                                  varía por día <span className="ml-1 underline underline-offset-2">{expandida ? "Ocultar" : "Ver semana →"}</span>
-                                </button>
-                              )}
-                              {a && a.dias.length > 0 && (
-                                <p className="mt-0.5 text-xs text-taupe">{textoDescanso(a.dias) === "sin descanso" ? "sin descanso" : `descansa ${textoDescanso(a.dias)}`}</p>
-                              )}
-                              {programado && (
-                                <p className="mt-1 flex items-center gap-1.5 text-xs text-taupe">
-                                  <Insignia variante="informativo" tamano="sm">Programado</Insignia>
-                                  <span>desde {fechaCorta(abierto!.vigente_desde)} → {resumenFuturo}</span>
-                                </p>
-                              )}
-                            </td>
-                            <td className="px-4 py-2 text-taupe">
-                              {a && a.dias.length ? fmtH(semana) : "—"}
-                              {seExcede && (
-                                // El título con la cita legal se conserva envolviendo la
-                                // Insignia: el primitivo no reenvía props sueltas como
-                                // `title` (ver components/ui/insignia.tsx).
-                                <span title={`Supera el máximo legal de ${maxLegal} h/semana de una practicante ${p.practicante_modalidad} (art. 44, Ley 28518)`}>
-                                  <Insignia variante="alerta" className="ml-1.5">supera {maxLegal} h legales</Insignia>
-                                </span>
-                              )}
-                              {maxLegal === null && p.tipo_vinculo === "practicante" && !p.practicante_modalidad && (
-                                <span title="Sin modalidad fijada en Equipo, no se puede avisar de su máximo legal">
-                                  <Insignia variante="advertencia" className="ml-1.5">falta su modalidad</Insignia>
-                                </span>
-                              )}
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-2 text-taupe">{h ? fechaCorta(h.vigente_desde) : "—"}</td>
-                            <td className="px-4 py-2">
-                              <div className="flex items-center justify-end gap-2">
-                                {/* Un solo botón visible: Asignar (si no tiene) o Cambiar. «Corregir días ya trabajados» —que
-                                    vuelve a medir días ya pagados— vive en «•••», con el nombre que dice la diferencia con
-                                    «Cambiar» (de hoy en adelante). */}
-                                <Boton variante={abierto ? "secundario" : "primario"} tamano="sm" onClick={(e) => abrirEdicion(p, e.currentTarget)}>
-                                  {abierto ? "Cambiar" : "Asignar"}
-                                </Boton>
-                                {h && (
-                                  <Menu trigger={({ alternar }) => (
-                                    <BotonIcono etiqueta={`Más acciones para ${p.nombres} ${p.apellidos}`} icono={<MoreHorizontal aria-hidden />} onClick={alternar} />
-                                  )}>
-                                    {a && !a.uniforme && a.dias.length > 0 && (
-                                      <MenuItem onClick={() => setSemanaExpandida((x) => (x === p.id ? null : p.id))}>
-                                        {expandida ? "Ocultar la semana" : "Ver la semana"}
-                                      </MenuItem>
-                                    )}
-                                    <MenuItem onClick={() => abrirRetro(p)}>Corregir días ya trabajados…</MenuItem>
-                                  </Menu>
-                                )}
-                              </div>
-                            </td>
-                          </Fila>
-                          {expandida && a && (
-                            <Fila className="bg-hueso/50 hover:bg-hueso/50">
-                              <td colSpan={6} className="px-4 py-3">
-                                <SemanaMini a={a} />
-                              </td>
-                            </Fila>
-                          )}
-                        </Fragment>
-                      );
-                    })}
-                  </tbody>
-                </Tabla>
-              </div>
-
-              {/* Teléfono: cada persona como ficha, no una tabla comprimida —
-                  mismo criterio que ya usan Contratos y Dashboard. */}
-              <div className="flex flex-col divide-y divide-sand border-t border-sand sm:hidden">
+              {!celular && (
+                <div aria-hidden className={`${COLUMNAS_BASE} pb-1 text-center text-xs text-taupe`}>
+                  <span /><span />{["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((d) => <span key={d}>{d}</span>)}<span /><span />
+                </div>
+              )}
+              <ul>
                 {deSede.map((p) => {
                   const abierto = horarios.get(p.id);
                   const programado = !!abierto && abierto.vigente_desde > hoy;
                   const h = horarioDeHoy(p);
                   const a = h ? analizar(h) : null;
+                  const conSemana = a !== null && a.dias.length > 0;
                   const semana = a ? a.dias.reduce((acc, d) => acc + horasDia(a.porDia[d].e, a.porDia[d].s, a.porDia[d].r), 0) : 0;
+                  // Máximo legal de una practicante (0324, art. 44 Ley 28518). `null` para cualquiera que no sea practicante, o que
+                  // lo sea pero sin modalidad fijada todavía: en los dos casos no hay contra qué avisar.
+                  const maxLegal = maximoSemanalPracticante(p.tipo_vinculo, p.practicante_modalidad);
+                  const seExcede = maxLegal !== null && conSemana && semana > maxLegal + 0.01;
+                  const faltaModalidad = maxLegal === null && p.tipo_vinculo === "practicante" && !p.practicante_modalidad;
                   const aFuturo = programado ? analizar(abierto) : null;
-                  const resumenFuturo = aFuturo
-                    ? (aFuturo.dias.length === 0 ? "sin días" : aFuturo.uniforme ? `${aFuturo.e}–${aFuturo.s}` : "varía por día")
-                    : "";
-                  const expandida = semanaExpandida === p.id;
+                  const almacen = bases !== null && baseEsAlmacen(bases.get(p.id) ?? [], hoy);
+                  const prueba = pruebas.get(p.id);
                   return (
-                    <div key={p.id} className="flex flex-col gap-2 p-4">
-                      <div className="flex items-start justify-between gap-2">
-                        <label className="flex items-start gap-2">
-                          <input
-                            type="checkbox"
-                            checked={seleccionados.has(p.id)}
-                            onChange={() => toggleSeleccion(p.id)}
-                            className="mt-0.5 size-4 accent-tinta"
-                            aria-label={`Seleccionar a ${p.nombres} ${p.apellidos}`}
-                          />
-                          <span>
-                            <span className="block text-sm font-medium text-tinta">{p.nombres} {p.apellidos}<EtiquetaPrueba fila={pruebas.get(p.id)} className="ml-2" /></span>
-                            <span className="block text-xs text-taupe">{rotuloDeSede(sede)}</span>
-                          </span>
-                        </label>
-                        <Boton variante="secundario" tamano="sm" onClick={(e) => abrirEdicion(p, e.currentTarget)}>
-                          {abierto ? "Cambiar" : "Asignar"}
-                        </Boton>
-                      </div>
-                      <p className="text-sm">
-                        {(!a || a.dias.length === 0) && !leCorresponde(p) ? (
-                          <span className="text-taupe">{p.tipo_vinculo === "rxh" ? "sin horario fijo" : "no requiere horario"}</span>
-                        ) : !a || a.dias.length === 0 ? (
-                          <span className="text-taupe">horario por definir{programado ? " hoy" : ""}</span>
-                        ) : a.uniforme ? (
-                          `${a.e}–${a.s}`
-                        ) : (
-                          <button type="button" onClick={() => setSemanaExpandida((x) => (x === p.id ? null : p.id))} className="text-pizarra">
-                            varía por día <span className="ml-1 underline underline-offset-2">{expandida ? "Ocultar" : "Ver semana →"}</span>
-                          </button>
-                        )}
-                      </p>
-                      {interruptoresVidrio().panel && !a ? null : (
-                      <p className="flex flex-wrap gap-x-3 text-xs text-taupe">
-                        <span>{a && a.dias.length ? fmtH(semana) : "—"}</span>
-                        <span>Descanso: {a ? textoDescanso(a.dias) : "—"}</span>
-                      </p>
+                    <FilaBase
+                      key={p.id}
+                      celular={celular}
+                      nombre={`${p.nombres} ${p.apellidos}`}
+                      corto={`${p.nombres.split(" ")[0]}${p.apellidos ? ` ${p.apellidos[0]}.` : ""}`}
+                      elegida={seleccionados.has(p.id)}
+                      alElegir={() => toggleSeleccion(p.id)}
+                      semana={conSemana ? DIAS_DE_LUNES_A_DOMINGO.map((d) => (a.porDia[d] ? { entrada: enHoras(a.porDia[d].e), salida: enHoras(a.porDia[d].s) } : null)) : null}
+                      horas={conSemana ? fmtH(semana) : null}
+                      detalle={conSemana && h ? `desde ${fechaCorta(h.vigente_desde)}` : null}
+                      alCambiar={(boton) => abrirEdicion(p, boton)}
+                      sinSemana={leCorresponde(p) ? (
+                        <Boton variante="primario" tamano="sm" onClick={(e) => abrirEdicion(p, e.currentTarget)}>{programado ? "Hoy no tiene horario: cambiar" : "Asignar horario"}</Boton>
+                      ) : (
+                        <span className="text-sm text-taupe" title={p.tipo_vinculo === "rxh"
+                          ? "Por honorarios: no tiene jornada ni horario (Reglamento, art. 2.5). En Semana solo se anota cuándo se la necesita."
+                          : "Personal de dirección o sin vínculo de trabajo: no le corresponde horario"}>
+                          {p.tipo_vinculo === "rxh" ? "Sin horario fijo" : "No requiere horario"}
+                        </span>
                       )}
-                      {interruptoresVidrio().panel && !h ? null : (
-                      <p className="text-xs text-taupe">
-                        Vigente desde {h ? fechaCorta(h.vigente_desde) : "—"}
-                        {h && (
-                          <Boton variante="enlace" tamano="sm" className="ml-2" onClick={() => abrirRetro(p)}>
-                            Corregir días ya trabajados
-                          </Boton>
-                        )}
-                      </p>
-                      )}
-                      {programado && (
-                        <p className="flex items-center gap-1.5 text-xs text-taupe">
-                          <Insignia variante="informativo" tamano="sm">Programado</Insignia>
-                          <span>desde {fechaCorta(abierto!.vigente_desde)} → {resumenFuturo}</span>
-                        </p>
-                      )}
-                      {expandida && a && <SemanaMini a={a} />}
-                    </div>
+                      marcas={prueba || almacen || programado || seExcede || faltaModalidad ? (
+                        <>
+                          <EtiquetaPrueba fila={prueba} />
+                          {almacen && <Insignia variante="neutral" tamano="sm">Almacén de base</Insignia>}
+                          {programado && aFuturo && (
+                            <>
+                              <Insignia variante="informativo" tamano="sm">Programado</Insignia>
+                              <span>desde {fechaCorta(abierto.vigente_desde)}: {aFuturo.dias.length === 0 ? "sin días" : aFuturo.uniforme ? `${aFuturo.e}–${aFuturo.s}` : "varía por día"}</span>
+                            </>
+                          )}
+                          {seExcede && <span title={`Supera el máximo legal de ${maxLegal} h/semana de una practicante ${p.practicante_modalidad} (art. 44, Ley 28518)`}><Insignia variante="alerta" tamano="sm">supera {maxLegal} h legales</Insignia></span>}
+                          {faltaModalidad && <span title="Sin modalidad fijada en Equipo, no se puede avisar de su máximo legal"><Insignia variante="advertencia" tamano="sm">falta su modalidad</Insignia></span>}
+                        </>
+                      ) : undefined}
+                      menu={
+                        <Menu trigger={({ alternar }) => (
+                          <BotonIcono etiqueta={`Más acciones para ${p.nombres} ${p.apellidos}`} icono={<MoreHorizontal aria-hidden />} onClick={alternar} />
+                        )}>
+                          <MenuItem onClick={() => abrirEdicion(p)}>{abierto ? "Cambiar el horario" : "Asignar horario"}</MenuItem>
+                          {/* Vuelve a medir días que quizá ya se pagaron: por eso va aparte y con su nombre. */}
+                          {h && <MenuItem onClick={() => abrirRetro(p)}>Corregir días ya trabajados…</MenuItem>}
+                        </Menu>
+                      }
+                    />
                   );
                 })}
-              </div>
+              </ul>
             </section>
           );
         })}

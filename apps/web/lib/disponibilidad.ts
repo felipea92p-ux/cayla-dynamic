@@ -350,6 +350,59 @@ export function avisoDeHoras(libres: number | null, jornada: number | null, quie
     : `Con lo que marcó quedan ${h(libres)} disponibles a la semana y su jornada es de ${h(jornada)}.`;
 }
 
+// ── Un día, para dibujarlo ───────────────────────────────────────────────────
+
+export interface TrozoDelDia {
+  desde: number;
+  hasta: number;
+  estado: "puede" | "prefiere_no" | "no_puede";
+}
+
+/**
+ * El día partido en trozos seguidos, en minutos y dentro de [abre, cierra]: qué puede, qué prefiere que no y qué no puede.
+ * «Prefiere trabajar» se dibuja como puede. Si dos tramos se pisan manda el más restrictivo.
+ *
+ * La disponibilidad se marca de media en media hora y las tiendas abren 7:45: «no puede de 8:00 a 14:00» deja 15 minutos libres
+ * que nadie ofreció. Un trozo de menos de media hora se suma al de al lado.
+ */
+export function trozosDelDia(dia: DiaTipo | undefined, abre: number, cierra: number): TrozoDelDia[] {
+  if (cierra <= abre) return [];
+  if (!dia || dia.modo === "puede") return [{ desde: abre, hasta: cierra, estado: "puede" }];
+  if (dia.modo !== "horas") return [{ desde: abre, hasta: cierra, estado: dia.modo }];
+  const cortes = [...new Set([abre, cierra, ...dia.tramos.flatMap((t) => [aMinutos(t.desde), aMinutos(t.hasta)])])]
+    .filter((m) => m >= abre && m <= cierra).sort((a, b) => a - b);
+  const out: TrozoDelDia[] = [];
+  for (let i = 0; i + 1 < cortes.length; i++) {
+    const [desde, hasta] = [cortes[i], cortes[i + 1]];
+    const aca = dia.tramos.filter((t) => aMinutos(t.desde) <= desde && aMinutos(t.hasta) >= hasta).map((t) => t.estado);
+    const estado = aca.includes("no_puede") ? "no_puede" : aca.includes("prefiere_no") ? "prefiere_no" : "puede";
+    const ult = out[out.length - 1];
+    if (ult && ult.estado === estado) ult.hasta = hasta;
+    else out.push({ desde, hasta, estado });
+  }
+  while (out.length > 1) {
+    const i = out.findIndex((t) => t.hasta - t.desde < 30);
+    if (i < 0) break;
+    const junto = out[i > 0 ? i - 1 : 1];
+    junto.desde = Math.min(junto.desde, out[i].desde);
+    junto.hasta = Math.max(junto.hasta, out[i].hasta);
+    out.splice(i, 1);
+  }
+  return out;
+}
+
+const horaDe = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+
+/** Lo que se escribe encima: «hasta 16:30», «desde 14:00», «9:00–13:00». null si puede todo, nada o por partes: el dibujo ya lo dice. */
+export function textoDelDia(trozos: readonly TrozoDelDia[]): string | null {
+  const libres = trozos.filter((t) => t.estado !== "no_puede");
+  if (libres.length === 0 || libres.length === trozos.length) return null;
+  const abre = trozos[0].desde, cierra = trozos[trozos.length - 1].hasta;
+  const desde = libres[0].desde, hasta = libres[libres.length - 1].hasta;
+  if (trozos.some((t) => t.estado === "no_puede" && t.desde > desde && t.hasta < hasta)) return null;
+  return desde === abre ? `hasta ${horaDe(hasta)}` : hasta === cierra ? `desde ${horaDe(desde)}` : `${horaDe(desde)}–${horaDe(hasta)}`;
+}
+
 // ── En palabras ──────────────────────────────────────────────────────────────
 
 export function diaMes(iso: string): string {

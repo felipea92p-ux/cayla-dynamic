@@ -12,6 +12,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { CalendarCheck2, CalendarDays, Clock, History, type LucideIcon } from "lucide-react";
 import { CabeceraPagina } from "@/components/ui/cabecera-pagina";
+import { useAvisosHorarios } from "@/lib/admin/use-avisos-horarios";
 import { Pestanas } from "@/components/ui/pestanas";
 import { cx } from "@/components/ui/cx";
 import { sobretituloDeHoy } from "@/lib/admin/sobretitulo";
@@ -30,7 +31,6 @@ export function CabeceraHorarios({
   ayuda,
   accion,
   controles,
-  avisos,
 }: {
   seccion: SeccionHorarios;
   descripcion: string;
@@ -38,9 +38,9 @@ export function CabeceraHorarios({
   accion?: ReactNode;
   /** Lo que cambia QUÉ se ve de esta sección (sede, semana, persona), a la derecha de las pestañas. */
   controles?: ReactNode;
-  /** Cuántas cosas esperan respuesta en cada sección. */
-  avisos?: Partial<Record<SeccionHorarios, number>>;
 }) {
+  // Lo que espera respuesta, a la vista desde cualquiera de las cuatro: es lo único de otra sección que no puede esperar.
+  const avisos: Partial<Record<SeccionHorarios, number>> = { disponibilidad: useAvisosHorarios().total };
   return (
     <>
       <CabeceraPagina sobretitulo={sobretituloDeHoy("Asistencia")} titulo="Horarios" descripcion={descripcion} ayuda={ayuda} accion={accion} />
@@ -50,13 +50,13 @@ export function CabeceraHorarios({
             etiqueta="Secciones de Horarios"
             enBarra
             activa={seccion}
-            pestanas={SECCIONES_HORARIOS.map((s) => ({ clave: s, texto: NOMBRE_SECCION[s], href: RUTA_HORARIOS[s], aviso: avisos?.[s] }))}
+            pestanas={SECCIONES_HORARIOS.map((s) => ({ clave: s, texto: NOMBRE_SECCION[s], href: RUTA_HORARIOS[s], aviso: avisos[s] }))}
           />
         </div>
         <nav aria-label="Secciones de Horarios" className="grid w-full grid-cols-4 gap-0.5 rounded-superficie border border-sand p-1 sm:hidden">
           {SECCIONES_HORARIOS.map((s) => {
             const Icono = ICONO[s];
-            const n = avisos?.[s] ?? 0;
+            const n = avisos[s] ?? 0;
             return (
               <Link
                 key={s}

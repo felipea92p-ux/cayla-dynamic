@@ -22,7 +22,7 @@ import {
  * QUÉ PROMETE · que su líder de equipo vea los pedidos abiertos de su sede, con
  *               cuánto falta para que pasen a DO, y los responda; y que DO vea
  *               todos, con los que ya pasaron las 48 h arriba. Responder no
- *               cambia el turno: si le calza, el turno se cambia en Turnos.
+ *               cambia el turno: si le calza, el turno se cambia en Horarios.
  * QUÉ ASUME   · la RLS de la 0587 (la líder, su sede; DO, todo) y que
  *               `fn_turno_pedido_responder` decide quién responde. La pantalla
  *               esconde los botones que la base igual rechazaría.
@@ -69,7 +69,7 @@ export function PedidosDelEquipo({ supabase, personas, yoId, esDO, avisar }: {
         Pidieron cambiar el turno de un día. Mientras nadie responda, el turno sigue igual.
         {esDO && deDo > 0 ? ` ${deDo} ya ${deDo === 1 ? "pasó" : "pasaron"} las 48 h sin respuesta de su líder.` : ""}
       </p>
-      <ul className="flex flex-col gap-3">
+      <ul className="grid items-start gap-3 lg:grid-cols-2">
         {orden.map((p) => {
           const persona = porId.get(p.persona_id);
           if (!persona) return null;
@@ -102,7 +102,7 @@ function Pedido({ pedido, persona, puedeResponder, supabase, avisar, onListo }: 
     setEnviando(false);
     if (error) return avisar("error", mensajeDeError(error));
     avisar("ok", resolucion === "acepta"
-      ? "Listo: le llega tu respuesta. Ahora cambia su turno de ese día en Turnos."
+      ? "Listo: le llega tu respuesta. Ahora cambia su turno de ese día en Horarios."
       : "Listo: le llega tu respuesta a su Bandeja.");
     onListo();
   };
@@ -125,7 +125,7 @@ function Pedido({ pedido, persona, puedeResponder, supabase, avisar, onListo }: 
               etiqueta={pide ? `Explícale por qué (al menos ${MIN_RESPUESTA} caracteres)` : "Mensaje para ella (opcional)"}
               value={respuesta} rows={2} maxLength={500} onChange={(e) => setRespuesta(e.target.value)} />
             {resolucion === "acepta" && (
-              <BannerAviso variante="informativo" enLinea>Responder no cambia el turno: después, cámbialo en Turnos.</BannerAviso>
+              <BannerAviso variante="informativo" enLinea>Responder no cambia el turno: después, cámbialo en Horarios.</BannerAviso>
             )}
             <Boton variante="primario" className="self-start" cargando={enviando}
               disabled={!respuestaValida(resolucion, respuesta)} onClick={() => void responder()}>

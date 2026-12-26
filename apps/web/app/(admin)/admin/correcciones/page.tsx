@@ -1239,11 +1239,11 @@ export default function CorreccionesPage() {
                       tardanza real. No reemplaza el aviso de la tarjeta "Entrada
                       esperada", se suma — aquella dice DE DÓNDE sale la hora
                       esperada, este dice que esa fuente puede estar desactualizada.
-                      Solo señala: la corrección sigue siendo manual, en Turnos. */}
+                      Solo señala: la corrección sigue siendo manual, en Horarios. */}
                   {esperado?.origen === "turno" && esEspejoViejo && (
                     <BannerAviso enLinea titulo="Ojo: este turno coincide con un horario que esta persona ya no tiene." className="mb-4 leading-relaxed">
                       <span className="text-taupe">
-                        Puede ser un espejo viejo que quedó desactualizado cuando cambió su horario base. Revísalo en Turnos.
+                        Puede ser un espejo viejo que quedó desactualizado cuando cambió su horario base. Revísalo en Horarios.
                       </span>
                     </BannerAviso>
                   )}
@@ -1340,7 +1340,7 @@ export default function CorreccionesPage() {
                               href={`/admin/horarios?fecha=${fecha}`}
                               className="inline-flex w-fit items-center gap-1 text-xs text-rojo underline decoration-rojo/40 underline-offset-2 hover:decoration-rojo"
                             >
-                              Ver en Turnos <ArrowUpRight size={12} strokeWidth={2} aria-hidden />
+                              Ver en Horarios <ArrowUpRight size={12} strokeWidth={2} aria-hidden />
                             </a>
                           )}
                         </span>

@@ -14,7 +14,7 @@
 
 import { Coffee, Package } from "lucide-react";
 import { BarraDeHoras, horasTexto } from "@/components/horarios/semana-persona";
-import { Circulo } from "@/components/horarios/piezas";
+import { CASILLA, Circulo, HorasDelTurno } from "@/components/horarios/piezas";
 import { cx } from "@/components/ui/cx";
 import { textoCumple, type Cumple } from "@/lib/admin/borrador-semana";
 import { aDecimal } from "@/lib/admin/almacen";
@@ -67,7 +67,7 @@ export function TablaSemana({ dias, filas, alTocarPersona, alTocarCasilla }: {
   // `sort` es estable: dentro de cada grupo queda el orden por nombre con que llegan.
   const ordenadas = [...filas].sort((a, b) => orden(a) - orden(b));
   return (
-    <div role="table" aria-label="Turnos de la semana, por persona" className="flex flex-col">
+    <div role="table" aria-label="Turnos de la semana, por persona" className="@container flex flex-col">
       <div role="row" className={cx(COLUMNAS, "pb-1 text-xs text-taupe")}>
         <span role="columnheader"><span className="sr-only">Persona</span></span>
         {dias.map((d) => <span key={d.iso} role="columnheader" className={cx("text-center", d.hoy && "font-semibold text-tinta")}>{d.abr} {d.num}</span>)}
@@ -101,7 +101,7 @@ export function TablaSemana({ dias, filas, alTocarPersona, alTocarCasilla }: {
                   aria-label={`${f.nombre}, ${d.abr} ${d.num}: ${texto}${aviso}`}
                   title={c.enBorrador ? "El borrador de la semana cambia este día: si lo cambias aquí y después se publica el borrador, se queda lo del borrador." : texto}
                   className={cx(
-                    "flex h-10 w-full flex-col items-center justify-center rounded-[9px] px-1 text-[13px] font-semibold leading-tight tabular-nums transition-[filter] enabled:hover:brightness-95 disabled:cursor-default",
+                    CASILLA, "enabled:hover:brightness-95 disabled:cursor-default",
                     turno ? CLASE_DEL_TURNO[tipoDeTurno(turno.entrada, turno.salida ?? HASTA_EL_CIERRE)] : "bg-sand/40 text-taupe",
                     turno && f.aparte && "opacity-60",
                     // Lo que cambia la propuesta o el borrador: el borde de «en revisión».
@@ -109,13 +109,13 @@ export function TablaSemana({ dias, filas, alTocarPersona, alTocarCasilla }: {
                   )}
                 >
                   <span className="flex items-center gap-1 whitespace-nowrap">
-                    {turno && <>{horaCorta(turno.entrada)}–{turno.salida === null ? "…" : horaCorta(turno.salida)}</>}
-                    {c.tipo === "turno" && c.almacen && <Package aria-hidden className="h-3.5 w-3.5 shrink-0" />}
+                    {turno && <HorasDelTurno entrada={turno.entrada} salida={turno.salida} />}
+                    {c.tipo === "turno" && c.almacen && <Package aria-hidden className="hidden h-3.5 w-3.5 shrink-0 @[52rem]:block" />}
                   </span>
                   {c.tipo === "turno" && c.almuerzo && c.antes === undefined && (
-                    <span className="flex items-center gap-0.5 text-[11px] font-normal"><Coffee aria-hidden className="h-3 w-3" />{horaCorta(aDecimal(c.almuerzo))}</span>
+                    <span className="hidden items-center gap-0.5 text-[11px] font-normal @[52rem]:flex"><Coffee aria-hidden className="h-3 w-3" />{horaCorta(aDecimal(c.almuerzo))}</span>
                   )}
-                  {c.antes !== undefined && <span className="text-[11px] font-normal line-through">{c.antes}</span>}
+                  {c.antes !== undefined && <span className="hidden text-[11px] font-normal line-through @[52rem]:inline">{c.antes}</span>}
                 </button>
               </div>
             );
