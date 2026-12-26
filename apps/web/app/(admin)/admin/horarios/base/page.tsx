@@ -34,7 +34,7 @@ import { baseEsAlmacen, baseVigenteDesde, type PeriodoBase } from "@/lib/puestos
 // cinco columnas por jornada, y esa no se lee en una columna estrecha con
 // scroll horizontal — va en Modal ancho="lg".
 import { Modal } from "@/components/ui/modal";
-import { ROLES_DO, etiquetaDeSede, hoyLima, puedeOperarEquipo, maximoSemanalPracticante, leCorrespondeHorario, type EtiquetaDeSede } from "@cayla-dynamic/shared";
+import { ROLES_DO, esRolEncargada, etiquetaDeSede, hoyLima, puedeOperarEquipo, maximoSemanalPracticante, leCorrespondeHorario, type EtiquetaDeSede } from "@cayla-dynamic/shared";
 // horasDia() reimplementaba (salida − entrada) − refrigerio a mano, sin el
 // ajuste "si la salida no es posterior a la entrada, el turno cruza
 // medianoche" que horasEntre() ya resuelve (turnos/page.tsx también la
@@ -543,13 +543,14 @@ export default function HorariosPage() {
     setCargando(false);
   }, [router, avisar]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- lee la base al entrar: el estado cambia cuando contesta
   useEffect(() => { void cargar(); }, [cargar]);
   // Al instante (2026-11-07, 0604): si alguien cambia un horario o una persona —en otra pestaña, otra computadora u
   // otra sede—, la base avisa y la lista se pone al día sola. Turnos se entera igual, por su lado.
   useAlDia(["horarios", "personas"], useCallback(() => { void cargar(true); }, [cargar]));
 
   const puedeEditar = puedeOperarEquipo(rol);
-  const esSupervisor = rol === "supervisor_sede";
+  const esSupervisor = esRolEncargada(rol);
   const editables = useMemo(() => {
     if (!esSupervisor || !yo) return personas;
     return personas.filter((p) => p.id !== yo.id && !ROLES_DO.includes(p.rol));

@@ -31,6 +31,14 @@ export function Circulo({ nombre, turno, lider, aparte, grande = false }: {
   );
 }
 
+const TAMANO = { dia: "text-2xl", horas: "text-3xl", hora: "text-4xl tracking-tight" } as const;
+
+/** El número de un día, una hora o un total, en serif. Uno solo: iba escrito en ocho sitios. */
+export function Grande({ children, tam = "dia", className }: { children: ReactNode; tam?: keyof typeof TAMANO; className?: string }) {
+  // receta-propia: es una fecha o una hora dentro de un botón o un título; <Cifra> es una tarjeta con su etiqueta
+  return <span className={cx("block font-serif font-semibold leading-none tabular-nums", TAMANO[tam], className)}>{children}</span>;
+}
+
 /** Una casilla de turno en una fila de siete días: la usan Semana y Horario base. */
 export const CASILLA = "flex h-10 w-full min-w-0 flex-col items-center justify-center rounded-[9px] px-1 text-[13px] font-semibold leading-tight tabular-nums transition-[filter]";
 

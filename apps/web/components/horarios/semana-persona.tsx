@@ -13,6 +13,7 @@ import { RUTA_HORARIOS } from "@/lib/admin/secciones-horarios";
 import { enElEje, horaCorta, type Eje } from "@/lib/admin/vista-horarios";
 import { CLASE_DEL_TURNO, tipoDeTurno } from "@/lib/turno-color";
 import type { Tramo } from "./barras-del-dia";
+import { Grande } from "./piezas";
 
 export interface DiaDePersona {
   iso: string;
@@ -58,7 +59,7 @@ export function SemanaPersona({ id, nombre, lider, horas, dias, eje, alVolver, a
         </div>
         <div className="w-full sm:w-64" title={textoCumple(horas)}>
           <p className="flex items-baseline justify-between text-sm text-taupe">
-            <strong className={cx("font-serif text-3xl font-semibold leading-none tabular-nums", horas.pasa48 ? "text-rojo-profundo" : "text-tinta")}>{horasTexto(horas.horas)}</strong>
+            <Grande tam="horas" className={horas.pasa48 ? "text-rojo-profundo" : "text-tinta"}>{horasTexto(horas.horas)}</Grande>
             de {TOPE_SEMANAL} h
           </p>
           <BarraDeHoras horas={horas.horas} className="mt-2" />
@@ -69,7 +70,7 @@ export function SemanaPersona({ id, nombre, lider, horas, dias, eje, alVolver, a
         {dias.map((d) => (
           <li key={d.iso} className="flex flex-col gap-2">
             <p className={cx("rounded-xl py-1 text-center text-xs leading-tight", d.hoy && "bg-papel ring-1 ring-inset ring-borde-control")}>
-              {d.abr}<span className="block font-serif text-2xl font-semibold leading-none tabular-nums">{d.num}</span>
+              {d.abr}<Grande>{d.num}</Grande>
             </p>
             <div className="relative h-96 rounded-xl bg-papel">
               {d.turno ? (
@@ -92,7 +93,7 @@ export function SemanaPersona({ id, nombre, lider, horas, dias, eje, alVolver, a
         {dias.map((d) => (
           <li key={d.iso} className="border-t border-sand">
             <button type="button" disabled={!alTocarDia} onClick={() => alTocarDia?.(d.iso)} className="grid min-h-16 w-full grid-cols-[2.75rem_minmax(0,1fr)] items-center gap-3 text-left disabled:cursor-default">
-              <span className={cx("text-xs leading-tight", d.hoy ? "font-semibold text-tinta" : "text-taupe")}>{d.abr}<span className="block font-serif text-2xl font-semibold leading-none tabular-nums text-tinta">{d.num}</span></span>
+              <span className={cx("text-xs leading-tight", d.hoy ? "font-semibold text-tinta" : "text-taupe")}>{d.abr}<Grande className="text-tinta">{d.num}</Grande></span>
               {d.turno ? (
                 <span>
                   <span className="mb-1.5 flex justify-between text-[15px] font-semibold tabular-nums">{horaCorta(d.turno.entrada)} – {horaCorta(d.turno.salida)}<span className="text-sm font-normal text-taupe">{d.turno.horas}</span></span>

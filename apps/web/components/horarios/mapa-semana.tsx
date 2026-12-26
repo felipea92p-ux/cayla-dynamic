@@ -15,7 +15,7 @@ import { BotonIcono } from "@/components/ui/boton-icono";
 import { cx } from "@/components/ui/cx";
 import { horaCorta, vozDeLaCelda, yaPaso, type Ahora, type DiaVista, type Lugar } from "@/lib/admin/vista-horarios";
 import { tonoDeHora } from "@/lib/admin/semana-por-persona";
-import { EsquinaSinLider, claseDeHora } from "./piezas";
+import { EsquinaSinLider, Grande, claseDeHora } from "./piezas";
 
 const COLUMNAS = "grid grid-cols-[3.25rem_repeat(7,minmax(0,1fr))] gap-1";
 
@@ -45,7 +45,6 @@ export function MapaSemana({
         {dias.map((d, i) => {
           const vienen = new Set(d.turnos.map((t) => t.id)).size;
           return (
-            // receta-propia: es la cabecera de una columna que abre su día, no un filtro de una lista
             <button
               key={d.iso}
               type="button"
@@ -54,11 +53,12 @@ export function MapaSemana({
               onClick={() => alTocarDia(i)}
               className={cx(
                 "flex flex-col items-center gap-0.5 rounded-xl py-2 leading-tight transition-colors",
+                // receta-propia: es la cabecera de una columna que abre su día, no un filtro de una lista
                 diaAbierto === i ? "bg-tinta text-crema" : d.hoy ? "bg-papel ring-1 ring-inset ring-borde-control hover:bg-hueso" : "hover:bg-hueso",
               )}
             >
               <span className="text-xs">{d.abr}</span>
-              <span className="font-serif text-2xl font-semibold leading-none tabular-nums">{d.num}</span>
+              <Grande>{d.num}</Grande>
               <span className="inline-flex items-center gap-1 text-xs font-medium tabular-nums"><UserRound aria-hidden className="h-3 w-3" strokeWidth={2.4} />{vienen}</span>
             </button>
           );

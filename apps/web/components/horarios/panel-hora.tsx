@@ -9,7 +9,7 @@ import { Insignia } from "@/components/ui/insignia";
 import type { CeldaConNombres } from "@/lib/admin/semana-con-nombres";
 import { cuentaEnPalabras, genteDeLaHora, horaCorta, notaDeLaHora, puntos, type DiaVista, type Punto } from "@/lib/admin/vista-horarios";
 import { tipoDeTurno } from "@/lib/turno-color";
-import { Circulo } from "./piezas";
+import { Circulo, Grande } from "./piezas";
 
 const PUNTO: Record<Punto, string> = {
   en_piso: "bg-turno-tarde",
@@ -43,7 +43,7 @@ export function PanelHora({ dia, celda, ahora, descansan, alTocarPersona }: {
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="text-sm text-taupe">{ahora ? "Ahora, " : ""}{ahora ? dia.largo.toLowerCase() : dia.largo} {dia.num}</p>
-          <p className="font-serif text-4xl font-semibold leading-none tracking-tight tabular-nums">{horaCorta(celda.desde)}</p>
+          <Grande tam="hora">{horaCorta(celda.desde)}</Grande>
         </div>
         {celda.sinLider && <Insignia variante="alerta">Sin líder</Insignia>}
       </div>

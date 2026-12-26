@@ -18,6 +18,7 @@ import { tonoDeHora } from "@/lib/admin/semana-por-persona";
 import { cuentaEnPalabras, ejeDe, enElEje, horaCorta, puntos, vozDeLaCelda, yaPaso, type Ahora, type DiaVista, type Lugar, type Punto } from "@/lib/admin/vista-horarios";
 import { CLASE_DEL_TURNO, tipoDeTurno } from "@/lib/turno-color";
 import type { BarraDelDia } from "./barras-del-dia";
+import { Grande } from "./piezas";
 import { BarraAcostada } from "./semana-persona";
 
 const BLOQUE: Record<Punto, string> = {
@@ -89,12 +90,12 @@ export function VistaTelefono({ dias, horas, ahora, elegida, alElegir, faltas, n
         {navegacion}
         <div className="grid grid-cols-7 gap-0.5">
           {dias.map((d, i) => (
-            // receta-propia: es un día de la tira de la semana, no un filtro de una lista
             <button key={d.iso} type="button" aria-current={i === elegida.dia ? "date" : undefined} onClick={() => irAlDia(i)}
               aria-label={`${d.largo} ${d.num}${d.hoy ? ", hoy" : ""}${faltas.some((l) => l.dia === i) ? ", falta gente" : ""}`}
+              // receta-propia: es un día de la tira de la semana, no un filtro de una lista
               className={cx("flex flex-col items-center gap-0.5 rounded-xl py-2 text-xs leading-tight", i === elegida.dia ? "bg-tinta text-crema" : d.hoy && "ring-1 ring-inset ring-borde-control")}>
               {d.abr}
-              <span className="font-serif text-2xl font-semibold leading-none tabular-nums">{d.num}</span>
+              <Grande>{d.num}</Grande>
               <span aria-hidden className="mt-1 flex h-1.5 w-8 overflow-hidden rounded-full">
                 {d.celdas.map((c) => (
                   <span key={c.desde} className={cx("flex-1", tonoDeHora(c) === "falta" ? (yaPaso(d.iso, c.hasta, ahora) ? "bg-rojo/40" : "bg-rojo") : i === elegida.dia ? "bg-crema/30" : "bg-sand")} />
@@ -107,7 +108,7 @@ export function VistaTelefono({ dias, horas, ahora, elegida, alElegir, faltas, n
 
       {faltas.length > 0 && (
         <button type="button" onClick={() => alElegir(faltas[0])} className="flex min-h-13 items-center gap-3 rounded-superficie bg-rojo px-4 py-2 text-left text-crema">
-          <span className="font-serif text-2xl font-semibold leading-none tabular-nums">{faltas.length}</span>
+          <Grande>{faltas.length}</Grande>
           <span className="flex-1 text-[15px] font-semibold">Falta gente: {dias[faltas[0].dia].abr.toLowerCase()} {dias[faltas[0].dia].num}, {horaCorta(horas[faltas[0].hora])}</span>
           <ChevronRight aria-hidden className="h-5 w-5 shrink-0" />
         </button>
@@ -118,7 +119,7 @@ export function VistaTelefono({ dias, horas, ahora, elegida, alElegir, faltas, n
         <div className="sticky top-16 z-[2] -mx-2.5 rounded-t-superficie bg-papel px-2.5 pt-3.5">
           <div className="flex items-baseline justify-between gap-2">
             <p className="flex items-baseline gap-2">
-              <span className="font-serif text-4xl font-semibold leading-none tracking-tight tabular-nums">{horaCorta(celda.desde)}</span>
+              <Grande tam="hora">{horaCorta(celda.desde)}</Grande>
               <span className="text-sm text-taupe">{esAhora ? "ahora" : `${dia.largo.toLowerCase()} ${dia.num}`}</span>
             </p>
             <span className="flex items-center gap-2">

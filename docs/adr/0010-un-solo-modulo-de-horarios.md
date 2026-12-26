@@ -1,0 +1,47 @@
+# ADR 0010 — Un solo módulo de Horarios
+
+**Fecha:** 2026-12-26. **Estado:** construido y verificado en local; sin publicar.
+**Decide:** Felipe aprobó las dos maquetas (escritorio y teléfono) el 2026-12-26, después de comparar con el horario de diciembre de
+Tienda TRU que armó aparte. Pidió juntar las pantallas «sin pestañas sobre pestañas», más visual y sin texto que explique de más, y un
+diseño propio para el teléfono.
+
+## El problema
+
+Había cuatro pantallas para una sola pregunta —quién trabaja y cuándo—: Turnos, Horarios, Disponibilidad y Cambios de horario. Quien
+armaba la semana saltaba entre ellas, y dentro de Turnos había además dos vistas (Integrada y Semana) que hacían falta a la vez: se
+cambia un turno mirando una y se comprueba si alcanza mirando la otra.
+
+El mapa por hora pintaba «más gente = más oscuro», así que la hora con menos gente de la semana era la casilla más pálida. Y contaba en
+piso a quien estaba almorzando: en el horario de diciembre, 47 de las 68 casillas de 12 a 16 h decían más gente de la que había.
+
+## Lo decidido
+
+1. **Una pantalla, cuatro secciones en una sola fila:** Semana, Horario base, Disponibilidad, Historial. Cada una tiene su dirección
+   (`lib/admin/secciones-horarios.ts`); las viejas redirigen y conservan sus parámetros. No hay un segundo nivel de pestañas.
+2. **Semana abre con lo que hay que arreglar.** Arriba el mapa y debajo la fila de cada persona, en la misma página. Un día abierto
+   ocupa el lugar del mapa, y una persona, el de todo.
+3. **El color dice el estado, no la cantidad.** Rojo lleno: falta gente y todavía se puede arreglar. Rojo pálido: faltó y ya pasó.
+   Papel: justo. Celeste: de más. Una esquina negra: sin líder.
+4. **Tres colores para el tipo de turno** (`lib/turno-color.ts`): mañana, día largo, tarde. Los mismos en todas partes. Nunca van solos:
+   cada bloque lleva su hora escrita o, en el teléfono, su altura en el día.
+5. **La hora de almuerzo se planifica** (`almuerzos_planificados`, 0647) y el mapa la descuenta. No toca horas, turnos ni pago.
+6. **El teléfono es otro diseño, no el mismo encogido:** un día a la vez, con la gente dibujada sobre el eje del gráfico.
+7. **Una sola cuenta.** El mapa, el panel, el día, la tabla y el teléfono leen las celdas de `celdaConNombres`. Lo que pide atención sale
+   de `lib/admin/vista-horarios.ts`. Ninguna pieza cuenta por su lado.
+
+## Lo que se descartó
+
+- **Pestañas dentro de Turnos.** Es lo que ya había, y Felipe pidió que no.
+- **Suponer el almuerzo** (por ejemplo, la mitad del turno). Un número inventado en el mapa es peor que uno que se sabe incompleto.
+- **Una tabla con desplazamiento lateral en el teléfono.** Con siete columnas en 390 px no se lee ni la hora de entrada.
+
+## Se rompe si
+
+- Alguien vuelve a contar gente en una de las piezas: dos partes de la misma pantalla se contradicen.
+- Un color de turno se usa para un estado, o al revés.
+- Se agrega un color nuevo al tema oscuro y no al de impresión: lo caza `tests/vidrio-papel.test.ts`.
+
+## Pendiente
+
+Los cinco colores nuevos (`turno-manana`, `turno-largo`, `turno-tarde`, `sobre-tarde`, `de-mas`) hay que proponerlos en Retail, que manda
+en el diseño.

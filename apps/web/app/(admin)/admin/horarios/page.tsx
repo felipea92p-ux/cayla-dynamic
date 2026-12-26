@@ -358,7 +358,7 @@ function RevisionTurnos({ sedeSel, onIrADia, abierto, onConteo, alDia, onCambio 
       .eq("sueldo_fijo", false);
     if (eP) { if (!enSilencio) setError(true); return; }
     const ids = (personas ?? []).map((p) => p.id);
-    const nombre = new Map((personas ?? []).map((p: any) => [p.id, `${p.nombres} ${p.apellidos}`]));
+    const nombre = new Map((personas ?? []).map((p) => [p.id, `${p.nombres} ${p.apellidos}`]));
     if (ids.length === 0) { setDivs([]); return; }
     const [{ data: turnos, error: eT }, { data: horarios, error: eH }, { data: jornadas, error: eJ }] = await Promise.all([
       supabase.from("turnos").select("persona_id, fecha, hora_entrada, hora_salida, es_descanso").in("persona_id", ids).gte("fecha", desde).order("fecha"),
@@ -379,7 +379,7 @@ function RevisionTurnos({ sedeSel, onIrADia, abierto, onConteo, alDia, onCambio 
     tramosRef.current = hMap;
     const res: Divergencia[] = [];
     let nSinBase = 0;
-    for (const t of (turnos as any[]) ?? []) {
+    for (const t of turnos ?? []) {
       const tramos = hMap.get(t.persona_id);
       const tramo = horarioVigente(tramos ?? [], t.fecha);
       const base = tramo ? esperadoDelDia(t.fecha, null, tramo) : null;
@@ -419,6 +419,7 @@ function RevisionTurnos({ sedeSel, onIrADia, abierto, onConteo, alDia, onCambio 
     setDivs(res);
   }, [sedeSel, supabase]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- lee la base al entrar: el estado cambia cuando contesta
   useEffect(() => { void cargar(); }, [cargar]);
   // Algo cambió fuera de este panel: se vuelve a mirar en silencio. Al cambiar
   // de sede no hace falta (el efecto de arriba ya carga), por eso se compara
@@ -616,6 +617,7 @@ function RevisionTurnos({ sedeSel, onIrADia, abierto, onConteo, alDia, onCambio 
                     </Boton>
                   </div>
                   {confirmarBase === clave && (
+                    // receta-propia: es la caja de antes del vidrio; con él encendido CajaDeAviso ya es <BannerAviso>
                     <CajaDeAviso variante="alerta" clase="mt-2 rounded-lg border border-rojo/30 bg-rojo/[0.06] px-3 py-2 text-xs leading-relaxed">
                       <p className="text-tinta">{consecuenciaDeUsarBase(d)}</p>
                       <p className="mt-1 text-taupe">Si el turno era lo que de verdad se le había indicado, déjalo como está.</p>
@@ -881,7 +883,7 @@ export default function TurnosPage() {
       mapH.set(x.persona_id, arr);
     }
     setHorarios(mapH);
-    setTurnos(new Map(((t as any[]) ?? []).map((x) => [`${x.persona_id}|${x.fecha}`, { es_descanso: x.es_descanso, hora_entrada: x.hora_entrada, hora_salida: x.hora_salida }])));
+    setTurnos(new Map((t ?? []).map((x) => [`${x.persona_id}|${x.fecha}`, { es_descanso: x.es_descanso, hora_entrada: x.hora_entrada, hora_salida: x.hora_salida }])));
     if (pueErr) {
       setPuestos(null);
     } else {
@@ -940,6 +942,7 @@ export default function TurnosPage() {
     // `recarga` no se lee dentro: está en las dependencias para que pedir una recarga haga correr el efecto que ya llama a cargar().
   }, [supabase, sedeSel, lunes, avisar, recarga]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- lee la base al entrar: el estado cambia cuando contesta
   useEffect(() => { void cargar(); }, [cargar]);
 
   // ── Al día sin recargar (2026-11-02; al instante desde 2026-11-07, 0604) ──
@@ -1626,7 +1629,7 @@ export default function TurnosPage() {
     return () => { vivo = false; };
   }, [edit, supabase]);
 
-  async function ejecutar(fn: () => PromiseLike<{ error: any }>) {
+  async function ejecutar(fn: () => PromiseLike<{ error: { message: string } | null }>) {
     setGuardando(true);
     const { error } = await fn();
     setGuardando(false);
@@ -2354,6 +2357,7 @@ export default function TurnosPage() {
                     </BannerAviso>
                   )}
                   {hayAviso && (
+                    // receta-propia: es la caja de antes del vidrio; con él encendido CajaDeAviso ya es <BannerAviso>
                     <CajaDeAviso variante="advertencia" clase="mt-3 space-y-1 rounded-lg border border-ambar/40 bg-ambar/[0.06] px-3 py-2 text-xs text-ambar">
                       {avisoDescansoAntes && (
                         <p>Deja solo {descansoAntes!.toFixed(1)} h de descanso desde la salida del día anterior (mínimo recomendado: {DESCANSO_MINIMO_HORAS} h).</p>
