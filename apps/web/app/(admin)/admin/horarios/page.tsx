@@ -660,7 +660,7 @@ export default function TurnosPage() {
   const [nEspejos, setNEspejos] = useState(0);
   const [nTope, setNTope] = useState<number | null>(null);
   const [topeGrave, setTopeGrave] = useState(false);
-  const { porSede: avisosPorSede } = useAvisosHorarios();
+  const { porSede: avisosPorSede, total: porResponder } = useAvisosHorarios();
   const [atender, setAtender] = useState<"falta" | "lider" | "base" | "tope" | null>(null);
   const conteoBase = useCallback((n: number | null, espejos: number) => { setNBase(n); setNEspejos(espejos); }, []);
   const conteoTope = useCallback((n: number | null, grave: boolean) => { setNTope(n); setTopeGrave(grave); }, []);
@@ -2058,6 +2058,7 @@ export default function TurnosPage() {
       <main className="flex-1 p-4 sm:p-6">
         <CabeceraHorarios
           seccion="semana"
+          porResponder={porResponder}
           descripcion="Quién trabaja y a qué hora, y si alcanza. Toca una hora, un día, una persona o un turno."
           ayuda={
             <AyudaPantalla

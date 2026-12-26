@@ -30,7 +30,7 @@ import { Modal } from "@/components/ui/modal";
 import { ChevronRight } from "lucide-react";
 import { Circulo } from "@/components/horarios/piezas";
 import { CasillasDisponibles, LeyendaDisponible } from "@/components/horarios/semana-disponible";
-import { useAvisosHorarios } from "@/lib/admin/use-avisos-horarios";
+import { avisarRespondido, useAvisosHorarios } from "@/lib/admin/use-avisos-horarios";
 import { useEsCelular } from "@/lib/use-vidrio-lateral";
 import { useToast } from "@/components/toast";
 import { mensajeDeError } from "@/lib/admin/mensaje-error";
@@ -96,7 +96,7 @@ export default function DisponibilidadDelEquipo() {
   const [sedes, setSedes] = useState<{ id: string; nombre: string }[]>([]);
   const [sedeId, setSedeId] = useState<string | null>(null);
   const [abierta, setAbierta] = useState<string | null>(null);
-  const { porSede } = useAvisosHorarios();
+  const { porSede, total: porResponder } = useAvisosHorarios();
   const [personas, setPersonas] = useState<Persona[] | null>(null);
   const [disps, setDisps] = useState<Disp[]>([]);
   const [ventana, setVentana] = useState<Ventana[]>([]);
@@ -185,6 +185,7 @@ export default function DisponibilidadDelEquipo() {
     <main className="flex-1 p-4 sm:p-6">
       <CabeceraHorarios
         seccion="disponibilidad"
+        porResponder={porResponder}
         descripcion="Qué días u horas puede trabajar cada persona. Lo que apruebas es lo que usa la sugerencia de turnos."
         controles={sedes.length > 1 && (
           <div className="w-full sm:w-52">
@@ -206,7 +207,7 @@ export default function DisponibilidadDelEquipo() {
             <ul aria-label="Disponibilidad por aprobar" className="grid items-start gap-3 lg:grid-cols-2">
               {pendientes.map((p) => (
                 <PorAprobar key={p.id} persona={p} pendiente={disps.find((d) => d.persona_id === p.id && d.estado === "enviada")!} ventana={ventana}
-                  puedeResolver={p.id !== yo.id && (esDO || esRolIntegrante(p.rol))} supabase={supabase} onCambio={recargar} avisar={toast.avisar} />
+                  puedeResolver={p.id !== yo.id && (esDO || esRolIntegrante(p.rol))} supabase={supabase} onCambio={() => { recargar(); avisarRespondido(); }} avisar={toast.avisar} />
               ))}
             </ul>
           )}
@@ -241,7 +242,7 @@ export default function DisponibilidadDelEquipo() {
 
       {registrando && (
         <ModalRegistrar persona={registrando} ventana={ventana} supabase={supabase}
-          onCerrar={() => setRegistrando(null)} onListo={() => { setRegistrando(null); recargar(); }} avisar={toast.avisar} />
+          onCerrar={() => setRegistrando(null)} onListo={() => { setRegistrando(null); recargar(); avisarRespondido(); }} avisar={toast.avisar} />
       )}
       {jornadaDe && (
         <ModalJornada persona={jornadaDe} supabase={supabase}

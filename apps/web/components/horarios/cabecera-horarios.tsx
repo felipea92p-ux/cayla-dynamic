@@ -31,6 +31,7 @@ export function CabeceraHorarios({
   ayuda,
   accion,
   controles,
+  porResponder,
 }: {
   seccion: SeccionHorarios;
   descripcion: string;
@@ -38,9 +39,12 @@ export function CabeceraHorarios({
   accion?: ReactNode;
   /** Lo que cambia QUÉ se ve de esta sección (sede, semana, persona), a la derecha de las pestañas. */
   controles?: ReactNode;
+  /** Lo que espera en Disponibilidad, si la sección ya lo contó; si no, lo cuenta la cabecera. */
+  porResponder?: number;
 }) {
+  const propios = useAvisosHorarios(porResponder === undefined);
   // Lo que espera respuesta, a la vista desde cualquiera de las cuatro: es lo único de otra sección que no puede esperar.
-  const avisos: Partial<Record<SeccionHorarios, number>> = { disponibilidad: useAvisosHorarios().total };
+  const avisos: Partial<Record<SeccionHorarios, number>> = { disponibilidad: porResponder ?? propios.total };
   return (
     <>
       <CabeceraPagina sobretitulo={sobretituloDeHoy("Asistencia")} titulo="Horarios" descripcion={descripcion} ayuda={ayuda} accion={accion} />

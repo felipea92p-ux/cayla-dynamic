@@ -7,6 +7,7 @@ import { Boton } from "@/components/ui/boton";
 import { AreaTexto } from "@/components/ui/area-texto";
 import { Insignia } from "@/components/ui/insignia";
 import { BannerAviso } from "@/components/ui/banner-aviso";
+import { avisarRespondido } from "@/lib/admin/use-avisos-horarios";
 import { mensajeDeError } from "@/lib/admin/mensaje-error";
 import { diaMes } from "@/lib/disponibilidad";
 import { horasParaDo, pasoADo } from "@/lib/pedidos-turno";
@@ -61,7 +62,7 @@ export function CambiosDelEquipo({ supabase, personas, yoId, avisar }: {
         {cambios.map((c) => (
           <Cambio key={c.id} c={c} nombre={(id) => nombre.get(id) ?? "Una compañera"}
             esDeEllas={c.solicitante_id === yoId || c.companera_id === yoId}
-            supabase={supabase} avisar={avisar} onListo={() => setRecarga((n) => n + 1)} />
+            supabase={supabase} avisar={avisar} onListo={() => { setRecarga((n) => n + 1); avisarRespondido(); }} />
         ))}
       </ul>
     </section>

@@ -9,6 +9,7 @@ import { Filtro } from "@/components/ui/filtro";
 import { AreaTexto } from "@/components/ui/area-texto";
 import { Insignia } from "@/components/ui/insignia";
 import { BannerAviso } from "@/components/ui/banner-aviso";
+import { avisarRespondido } from "@/lib/admin/use-avisos-horarios";
 import { mensajeDeError } from "@/lib/admin/mensaje-error";
 import { ProponerCambioDesdePedido } from "@/components/cambios-turno/cambios-del-equipo";
 import {
@@ -76,7 +77,7 @@ export function PedidosDelEquipo({ supabase, personas, yoId, esDO, avisar }: {
           return (
             <Pedido key={p.id} pedido={p} persona={persona}
               puedeResponder={p.persona_id !== yoId && (esDO || esRolIntegrante(persona.rol))}
-              supabase={supabase} avisar={avisar} onListo={() => setRecarga((n) => n + 1)} />
+              supabase={supabase} avisar={avisar} onListo={() => { setRecarga((n) => n + 1); avisarRespondido(); }} />
           );
         })}
       </ul>
