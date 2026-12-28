@@ -167,8 +167,8 @@ export async function POST(req: Request) {
   if (!yo || yo.estado !== "activo" || !puedeGestionarCatalogos(yo.rol)) {
     return NextResponse.json({ error: "solo un administrador puede gestionar cuentas" }, { status: 403 });
   }
-  // Y que su rol no tenga apagado el módulo Cuentas (0649). Se le pregunta a la base con SU sesión: la llave de servicio
-  // no es nadie. Si no contesta vale el nivel, como antes de la 0649.
+  // Y que su rol no tenga apagado el módulo Cuentas (0650). Se le pregunta a la base con SU sesión: la llave de servicio
+  // no es nadie. Si no contesta vale el nivel, como antes de la 0650.
   const miAcceso = await createUserClient(token)?.rpc("fn_mi_acceso");
   if (!veModulo(miAcceso?.data?.[0]?.modulos, yo.rol, "cuentas")) {
     return NextResponse.json({ error: "tu rol no tiene el módulo Cuentas; pídeselo a la dirección" }, { status: 403 });

@@ -4,10 +4,10 @@
 -- Se corre así, en esta Mac:   npx supabase test db
 -- Lo que sí se pega vive en supabase/migrations/ y scripts/sql-manual/.
 -- ============================================================================
--- 533_roles_de_acceso.test.sql  (migración 0649)
+-- 534_roles_de_acceso.test.sql  (migración 0650)
 -- ============================================================================
 -- Quién puede tocar qué rol, qué pasa al asignarlo, y que pegarla no le quita
--- nada a nadie. Lo que la base CIERRA cuando un módulo está apagado es la 534.
+-- nada a nadie. Lo que la base CIERRA cuando un módulo está apagado es la 535.
 -- ============================================================================
 begin;
 select plan(52);
@@ -20,7 +20,7 @@ delete from roles_acceso where not es_sistema;
 update roles_acceso set version = 1, pantalla_al_entrar = null;
 
 -- ── Gente de laboratorio ─────────────────────────────────────────────────────
-insert into sedes (id, codigo, nombre, activa) values ('00000000-0000-0000-0000-00000053300a', 'ZZ533', 'Sede 533', true);
+insert into sedes (id, codigo, nombre, activa) values ('00000000-0000-0000-0000-00000053300a', 'ZZ533', 'Sede 534', true);
 insert into auth.users (id, email)
 select ('00000000-0000-0000-0000-0000005330a' || n)::uuid, 'lab533-' || n || '@dynamic.local' from generate_series(1, 7) n;
 set session_replication_role = replica;

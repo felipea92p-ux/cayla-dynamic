@@ -60,7 +60,7 @@ export type ModuloBandeja =
  */
 export const MODULOS_BANDEJA: readonly {
   clave: ModuloBandeja; etiqueta: string; puedeVer: (rol: string | null | undefined) => boolean;
-  /** De qué módulo del panel sale (0649): apagado allá, tampoco se pide ni se muestra aquí. Con varios, basta uno encendido. */
+  /** De qué módulo del panel sale (0650): apagado allá, tampoco se pide ni se muestra aquí. Con varios, basta uno encendido. */
   panel: readonly ClaveModulo[];
 }[] = [
   { clave: "contratos", etiqueta: "Contratos", puedeVer: puedeGestionarContratos, panel: ["contratos"] },
@@ -87,7 +87,7 @@ export const MODULOS_BANDEJA: readonly {
 
 export const ETIQUETA_MODULO = Object.fromEntries(MODULOS_BANDEJA.map((m) => [m.clave, m.etiqueta])) as Record<ModuloBandeja, string>;
 
-/** `encendidos`: los módulos que su rol tiene (0649). Sin decirlos, vale solo el nivel. */
+/** `encendidos`: los módulos que su rol tiene (0650). Sin decirlos, vale solo el nivel. */
 export function modulosDeLaBandeja(rol: string | null | undefined, encendidos?: ModulosEncendidos): ModuloBandeja[] {
   return MODULOS_BANDEJA.filter((m) => m.puedeVer(rol) && m.panel.some((c) => veModulo(encendidos, rol, c))).map((m) => m.clave);
 }
@@ -481,7 +481,7 @@ export async function traerFuentesBandeja(
     : { ...FUENTES_VACIAS, fallidas: [], porReintentar: [] };
   const toca = (clave: ClaveFuente) =>
     !parcial || parcial.solo.has(clave) || parcial.anterior.porReintentar.includes(clave);
-  // La Bandeja junta lo de los demás módulos: lo que su rol tiene apagado no se pide (la base lo negaría igual, 0650).
+  // La Bandeja junta lo de los demás módulos: lo que su rol tiene apagado no se pide (la base lo negaría igual, 0651).
   const suyos = new Set(modulosDeLaBandeja(rol, encendidos));
   const tareas: PromiseLike<void>[] = [];
   /** Esta fuente no contestó: la lectura siguiente la vuelve a pedir, sea del tema que sea. */

@@ -1,6 +1,6 @@
 "use client";
 
-// /admin/roles — qué ve cada rol, y quién lo tiene (0649, 2026-12-28).
+// /admin/roles — qué ve cada rol, y quién lo tiene (0650, 2026-12-28).
 //
 // Es «Roles y accesos» de Retail en Dynamic: los roles a la izquierda; a la derecha, el elegido con un interruptor por
 // módulo y su menú como quedaría. Lo que se toca es un borrador hasta guardar, y cada rol guarda el suyo: se puede ir a
@@ -9,7 +9,7 @@
 // QUIÉN ENTRA: la dirección y Desarrollo Organizacional, y a cada quien se le ofrece solo lo que puede cambiar
 // (`motivoParaNoTocar`, `controlDe`). La base vuelve a exigirlo todo.
 //
-// SI LA 0649 TODAVÍA NO ESTÁ PEGADA: la pantalla lo dice. El resto del panel no la necesita: sin respuesta vale el nivel.
+// SI LA 0650 TODAVÍA NO ESTÁ PEGADA: la pantalla lo dice. El resto del panel no la necesita: sin respuesta vale el nivel.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -118,7 +118,7 @@ export default function RolesPage() {
   if (!puedeEntrar) return marco(<BannerAviso variante="advertencia">Solo la dirección y Desarrollo Organizacional ven los roles.</BannerAviso>);
   if (problema === "sin-migracion") {
     return marco(
-      <BannerAviso variante="informativo" titulo="Falta pegar las migraciones 0649 y 0650">
+      <BannerAviso variante="informativo" titulo="Falta pegar las migraciones 0650 y 0651">
         La pantalla ya está lista, pero la base todavía no guarda los roles. Mientras tanto, cada quien ve lo de siempre.
       </BannerAviso>,
     );

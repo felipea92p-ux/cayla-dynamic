@@ -112,7 +112,7 @@ export default function CuentasPage() {
   const router = useRouter();
   const yo = usePersonaActual();
   const rol = yo?.rol ?? null;
-  // Sin el módulo Cuentas (0649) queda lo de cualquiera: cambiar la propia contraseña.
+  // Sin el módulo Cuentas (0650) queda lo de cualquiera: cambiar la propia contraseña.
   const acceso = useAcceso();
   const esAdmin = puedeGestionarCatalogos(rol) && acceso.ve("cuentas");
 

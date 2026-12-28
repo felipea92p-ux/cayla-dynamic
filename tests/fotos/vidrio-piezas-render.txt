@@ -916,76 +916,26 @@ button bg-papel border border-sand duration-150 font-medium hover:border-taupe p
 button bg-tinta border border-tinta duration-150 font-medium px-3 py-1.5 rounded-control shrink-0 text-crema text-sm transition-colors whitespace-nowrap
 ## Filtro activo=true tamano=sm
 button bg-tinta border border-tinta duration-150 font-medium px-3 py-1 rounded-control shrink-0 text-crema text-xs transition-colors whitespace-nowrap
+## Interruptor activo=false disabled=false
+button disabled:opacity-50 flex focus-visible:outline-offset-0 gap-3 items-center justify-between min-h-11 rounded-control text-left text-sm text-tinta w-full
+  span bg-hueso border border-borde-control duration-150 h-6 inline-block relative rounded-full shrink-0 transition-colors w-10
+    span absolute bg-borde-control duration-150 left-px rounded-full size-5 top-px transition-[left,background-color]
+## Interruptor activo=false disabled=true
+button disabled:opacity-50 flex focus-visible:outline-offset-0 gap-3 items-center justify-between min-h-11 rounded-control text-left text-sm text-tinta w-full
+  span bg-hueso border border-borde-control duration-150 h-6 inline-block relative rounded-full shrink-0 transition-colors w-10
+    span absolute bg-borde-control duration-150 left-px rounded-full size-5 top-px transition-[left,background-color]
+## Interruptor activo=true disabled=false
+button disabled:opacity-50 flex focus-visible:outline-offset-0 gap-3 items-center justify-between min-h-11 rounded-control text-left text-sm text-tinta w-full
+  span bg-verde border border-verde duration-150 h-6 inline-block relative rounded-full shrink-0 transition-colors w-10
+    span absolute bg-papel duration-150 left-[17px] rounded-full size-5 top-px transition-[left,background-color]
+## Interruptor activo=true disabled=true
+button disabled:opacity-50 flex focus-visible:outline-offset-0 gap-3 items-center justify-between min-h-11 rounded-control text-left text-sm text-tinta w-full
+  span bg-verde border border-verde duration-150 h-6 inline-block relative rounded-full shrink-0 transition-colors w-10
+    span absolute bg-papel duration-150 left-[17px] rounded-full size-5 top-px transition-[left,background-color]
 ## Conmutador
 div auto-cols-fr bg-sand gap-0.5 grid-flow-col inline-grid p-0.5 rounded-pildora
   button [&amp;_svg]:h-4 [&amp;_svg]:w-4 bg-tinta duration-150 font-medium gap-1.5 inline-flex items-center justify-center min-h-8 px-3.5 rounded-pildora text-[13px] text-crema transition-colors whitespace-nowrap
   button [&amp;_svg]:h-4 [&amp;_svg]:w-4 duration-150 font-medium gap-1.5 hover:bg-crema/60 inline-flex items-center justify-center min-h-8 px-3.5 rounded-pildora text-[13px] text-tinta transition-colors whitespace-nowrap
-## Interruptor encendido=true deshabilitado=undefined detalle=undefined
-button disabled:opacity-60 duration-150 flex gap-3 interruptor items-center py-2.5 text-left transition-colors w-full
-  span flex-1 min-w-0
-    span font-medium text-sm text-tinta
-    span
-  span bg-verde border border-verde duration-150 h-6 inline-block relative rounded-pildora shrink-0 transition-colors w-10
-    span -translate-y-1/2 absolute bg-papel duration-150 left-[1.125rem] rounded-pildora size-4 top-1/2 transition-[left]
-## Interruptor encendido=true deshabilitado=undefined detalle=x
-button disabled:opacity-60 duration-150 flex gap-3 interruptor items-center py-2.5 text-left transition-colors w-full
-  span flex-1 min-w-0
-    span font-medium text-sm text-tinta
-    span
-      span block leading-snug text-[13px] text-taupe
-  span bg-verde border border-verde duration-150 h-6 inline-block relative rounded-pildora shrink-0 transition-colors w-10
-    span -translate-y-1/2 absolute bg-papel duration-150 left-[1.125rem] rounded-pildora size-4 top-1/2 transition-[left]
-## Interruptor encendido=true deshabilitado=true detalle=undefined
-button disabled:opacity-60 duration-150 flex gap-3 interruptor items-center py-2.5 text-left transition-colors w-full
-  span flex-1 min-w-0
-    span font-medium text-sm text-tinta
-    span
-  span bg-verde border border-verde duration-150 h-6 inline-block relative rounded-pildora shrink-0 transition-colors w-10
-    span -translate-y-1/2 absolute bg-papel duration-150 left-[1.125rem] rounded-pildora size-4 top-1/2 transition-[left]
-## Interruptor encendido=true deshabilitado=true detalle=x
-button disabled:opacity-60 duration-150 flex gap-3 interruptor items-center py-2.5 text-left transition-colors w-full
-  span flex-1 min-w-0
-    span font-medium text-sm text-tinta
-    span
-      span block leading-snug text-[13px] text-taupe
-  span bg-verde border border-verde duration-150 h-6 inline-block relative rounded-pildora shrink-0 transition-colors w-10
-    span -translate-y-1/2 absolute bg-papel duration-150 left-[1.125rem] rounded-pildora size-4 top-1/2 transition-[left]
-## Interruptor encendido=false deshabilitado=undefined detalle=undefined
-button disabled:opacity-60 duration-150 flex gap-3 interruptor items-center py-2.5 text-left transition-colors w-full
-  span flex-1 min-w-0
-    span font-medium text-sm text-tinta
-    span
-  span bg-hueso border border-borde-control duration-150 h-6 inline-block relative rounded-pildora shrink-0 transition-colors w-10
-    span -translate-y-1/2 absolute bg-taupe duration-150 left-0.5 rounded-pildora size-4 top-1/2 transition-[left]
-## Interruptor encendido=false deshabilitado=undefined detalle=x
-button disabled:opacity-60 duration-150 flex gap-3 interruptor items-center py-2.5 text-left transition-colors w-full
-  span flex-1 min-w-0
-    span font-medium text-sm text-tinta
-    span
-      span block leading-snug text-[13px] text-taupe
-  span bg-hueso border border-borde-control duration-150 h-6 inline-block relative rounded-pildora shrink-0 transition-colors w-10
-    span -translate-y-1/2 absolute bg-taupe duration-150 left-0.5 rounded-pildora size-4 top-1/2 transition-[left]
-## Interruptor encendido=false deshabilitado=true detalle=undefined
-button disabled:opacity-60 duration-150 flex gap-3 interruptor items-center py-2.5 text-left transition-colors w-full
-  span flex-1 min-w-0
-    span font-medium text-sm text-tinta
-    span
-  span bg-hueso border border-borde-control duration-150 h-6 inline-block relative rounded-pildora shrink-0 transition-colors w-10
-    span -translate-y-1/2 absolute bg-taupe duration-150 left-0.5 rounded-pildora size-4 top-1/2 transition-[left]
-## Interruptor encendido=false deshabilitado=true detalle=x
-button disabled:opacity-60 duration-150 flex gap-3 interruptor items-center py-2.5 text-left transition-colors w-full
-  span flex-1 min-w-0
-    span font-medium text-sm text-tinta
-    span
-      span block leading-snug text-[13px] text-taupe
-  span bg-hueso border border-borde-control duration-150 h-6 inline-block relative rounded-pildora shrink-0 transition-colors w-10
-    span -translate-y-1/2 absolute bg-taupe duration-150 left-0.5 rounded-pildora size-4 top-1/2 transition-[left]
-## PistaDelInterruptor encendido=true
-span bg-verde border border-verde duration-150 h-6 inline-block relative rounded-pildora shrink-0 transition-colors w-10
-  span -translate-y-1/2 absolute bg-papel duration-150 left-[1.125rem] rounded-pildora size-4 top-1/2 transition-[left]
-## PistaDelInterruptor encendido=false
-span bg-hueso border border-borde-control duration-150 h-6 inline-block relative rounded-pildora shrink-0 transition-colors w-10
-  span -translate-y-1/2 absolute bg-taupe duration-150 left-0.5 rounded-pildora size-4 top-1/2 transition-[left]
 ## Pista
 button -my-2 align-middle duration-150 hover:bg-sand/60 hover:text-tinta inline-flex items-center justify-center rounded-pildora shrink-0 size-8 text-taupe transition-colors
   svg size-4

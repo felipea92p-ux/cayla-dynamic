@@ -119,7 +119,7 @@ export default function AdminLoginPage() {
       return;
     }
 
-    // A dónde entra lo dice su rol (0649): la pantalla elegida para él o la primera que ve. Si no contesta, lo de siempre.
+    // A dónde entra lo dice su rol (0650): la pantalla elegida para él o la primera que ve. Si no contesta, lo de siempre.
     const rol = (yo as { rol?: string } | null)?.rol;
     const acceso = await traerMiAcceso(supabase);
     setCargando(false);

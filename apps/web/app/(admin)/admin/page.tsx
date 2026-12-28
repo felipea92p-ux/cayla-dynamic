@@ -19,7 +19,7 @@ export default function AdminIndexPage() {
       .getSession()
       .then(async ({ data }) => {
         if (!data.session) return "/admin/login";
-        // Si su rol eligió otra pantalla para entrar (0649), esa. Lo demás lo resuelve el marco: al Dashboard, y de ahí
+        // Si su rol eligió otra pantalla para entrar (0650), esa. Lo demás lo resuelve el marco: al Dashboard, y de ahí
         // a la primera de su menú si no lo tiene.
         const acceso = await traerMiAcceso(supabase);
         return acceso?.pantallaAlEntrar ? aterrizajeDe(acceso.nivel, acceso.modulos, acceso.pantallaAlEntrar) : "/admin/dashboard";

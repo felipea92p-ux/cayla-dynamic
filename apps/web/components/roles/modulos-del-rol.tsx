@@ -97,15 +97,19 @@ function Area({ grupo, modulos, rol, borrador, prende, apaga, yo, abierta, alAlt
               return (
                 <li key={m.clave}>
                   {control.tipo === "interruptor" ? (
-                    <Interruptor
-                      className={cx("px-4", prende.includes(m.clave) ? "bg-verde/10" : apaga.includes(m.clave) ? "bg-rojo/[0.06]" : "hover:bg-sand/20")}
-                      encendido={encendido}
-                      alCambiar={(v) => alPoner([m.clave], v)}
-                      etiqueta={m.nombre}
-                      detalle={m.incluye}
-                      icono={icono}
-                      marca={prende.includes(m.clave) ? <Marca tono="verde">se enciende al guardar</Marca> : apaga.includes(m.clave) ? <Marca tono="rojo">se apaga al guardar</Marca> : null}
-                    />
+                    // El nombre y lo que incluye van por separado para el lector de pantalla: «Horarios, interruptor, encendido».
+                    <Interruptor activo={encendido} alCambiar={(v) => alPoner([m.clave], v)} aria-labelledby={`mod-${m.clave}`} aria-describedby={`mod-${m.clave}-d`}
+                      className={cx("rounded-none px-4 py-2.5", prende.includes(m.clave) ? "bg-verde/10" : apaga.includes(m.clave) ? "bg-rojo/[0.06]" : "hover:bg-sand/20")}>
+                      {icono}
+                      <span className="min-w-0 flex-1">
+                        <span id={`mod-${m.clave}`} className="font-medium">{m.nombre}</span>
+                        <span id={`mod-${m.clave}-d`}>
+                          {prende.includes(m.clave) && <Marca tono="verde">se enciende al guardar</Marca>}
+                          {apaga.includes(m.clave) && <Marca tono="rojo">se apaga al guardar</Marca>}
+                          <span className="block text-[13px] leading-snug text-taupe">{m.incluye}</span>
+                        </span>
+                      </span>
+                    </Interruptor>
                   ) : (
                     <div className="flex items-center gap-3 px-4 py-2.5">
                       {icono}

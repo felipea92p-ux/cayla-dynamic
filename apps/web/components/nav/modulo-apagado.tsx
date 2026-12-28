@@ -1,6 +1,6 @@
 "use client";
 
-// Lo que se ve al abrir, con un enlace guardado o escribiendo la dirección, un módulo que su rol tiene apagado (0649).
+// Lo que se ve al abrir, con un enlace guardado o escribiendo la dirección, un módulo que su rol tiene apagado (0650).
 // Dice qué pasó, quién lo cambia y a dónde ir: nunca una pantalla vacía ni un error.
 
 import { useRouter } from "next/navigation";

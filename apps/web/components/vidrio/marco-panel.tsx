@@ -31,7 +31,7 @@ export function MarcoPanelVidrio({
   children,
 }: {
   persona: PersonaActual | null;
-  /** El nombre de su rol a medida (0649), o `null` si tiene el del sistema. */
+  /** El nombre de su rol a medida (0650), o `null` si tiene el del sistema. */
   rolNombre: string | null;
   /** A dónde lleva el logo: la primera pantalla que su rol ve. */
   inicio: string;

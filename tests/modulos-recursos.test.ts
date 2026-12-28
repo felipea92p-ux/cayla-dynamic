@@ -6,7 +6,7 @@ import { GRUPOS } from "@/app/(admin)/admin/nav-items";
 import { MODULOS_BANDEJA } from "@/lib/admin/bandeja-fuentes";
 
 // ============================================================================
-// Lo que llama cada pantalla contra lo que la base cree que llama (0650)
+// Lo que llama cada pantalla contra lo que la base cree que llama (0651)
 // ============================================================================
 // Un módulo apagado se cierra en la base función por función, según la lista `modulos_panel_recursos`. Si una pantalla
 // empieza a usar una función que en la lista es solo de OTRO módulo, a quien tenga el primero encendido y el segundo

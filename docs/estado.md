@@ -6,20 +6,47 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-12-28 — Roles: cada rol enciende y apaga sus módulos, como en Retail · migraciones **0649 y 0650 SIN PEGAR** · pruebas 533 y 534 · rama `claude/bold-cerf-u9ayrv` · **solo commits locales: Felipe lo mira antes de subir**
+## 2026-12-28 — Roles: cada rol enciende y apaga sus módulos, como en Retail · migraciones **0650 y 0651 SIN PEGAR** · pruebas 534 y 535 · rama `claude/bold-cerf-u9ayrv` · **solo commits locales: Felipe lo mira antes de subir**
 
 **Qué cambia.** Pantalla nueva en Configuración, «Roles»: un interruptor por módulo, el menú como quedaría, la pantalla al entrar, y crear,
 duplicar, renombrar, archivar y dar un rol. La ven Admin y Líder DO; cada quien toca solo lo que está por debajo de su nivel. Con todo
 encendido, que es como nace, nadie nota nada. Qué se decidió y qué no cierra: [ADR 0012](adr/0012-roles-con-interruptores.md).
 
-**Lo que hay que hacer, en este orden.** 1) Verla. 2) Pegar la 0649 y después la 0650, **antes de fusionar**. La 0650 comprueba el md5 de
+**Lo que hay que hacer, en este orden.** 1) Verla. 2) Pegar la 0650 y después la 0651, **antes de fusionar**. La 0651 comprueba el md5 de
 `fn_rol_actual` (`a14223b8…`, igual en producción el 2026-12-28) y PARA si cambió. 3) Fusionar.
 
 **Si algo sale mal con un permiso:** `delete from roles_acceso_recursos_apagados;` reabre la base en el acto, sin perder lo configurado.
 
-**Verificado en local, con datos inventados:** la suite pgTAP entera (436 archivos), la de vitest, typecheck y linter; la 534 con su control (sin la puerta
+**Verificado en local, con datos inventados:** la suite pgTAP entera (436 archivos), la de vitest, typecheck y linter; la 535 con su control (sin la puerta
 nueva fallan 14); los cuatro niveles contra los 467 recursos, sin una diferencia con todo encendido; la API de verdad negando un módulo apagado; el
 costo en once consultas pesadas (de nada a 4 ms). **No verificado:** nada corrió contra producción ni en un teléfono de verdad.
+## 2026-12-28 — Un turno puede no llevar almuerzo · migración **0649 PEGADA Y VERIFICADA (2026-12-28)** · prueba 533 · rama `claude/practical-ramanujan-15xx42` · **PUBLICADO el 2026-12-28 (#798)**
+
+**Qué cambia.** Al editar un turno en Horarios hay un interruptor, «Almuerza en su turno» (pedido de Felipe). Apagado, el turno es corrido: no
+se le descuenta el refrigerio y cuenta en piso todo el rato. Encendido sirve también al revés, el día que se queda más tiempo y su horario
+no lleva almuerzo. Vale para «Solo este día» y para «De aquí en adelante» (este cambia el refrigerio de ese día en el horario base). Lo
+leen Horarios, Desempeño, «Mis días» y «Tu semana», que dice «sin refrigerio».
+
+**0649 — toca plata para quien tiene jornada pactada.** `almuerzos_planificados` gana `minutos` (null = lo dice su horario, 0 = no almuerza),
+`fn_set_almuerzo_del_dia` un cuarto argumento con valor por defecto, y `fn_horas_programadas_dia` pregunta primero por esos minutos. Sin
+eso, un turno de 07:45 a 14:15 sobre un horario con 60 min se contaba de 5.5 h, y a quien tiene pacto (0642) no se le descontaban 30 min de
+tarde: S/ 1,300.00 en vez de 1,295.97 en el caso de la prueba. Para todos los demás el pago sale de lo marcado y no se mueve.
+md5 de partida (producción, 2026-12-28): `0451efc3…` y `05ea47fa…`; de llegada: `a57721e5…` y `00789ee2…`, iguales a los del repo.
+
+**Se fusionó antes de pegarla.** El #798 entró a las 17:53:50 (hora de Lima) con la cuenta de Felipe, ocho segundos después de quedar en verde y
+sin rastro de fusión automática; no se sabe si fue él u otra sesión, y no quedó el comentario `cayla:fusion-sesion`. La 0649 la pegó una
+sesión a las 17:57:43, a pedido de Felipe («Pega tú la 0649»), con el conector de Supabase, y él la repegó en el SQL Editor a las
+17:58:29: quedó idéntica al repo. En esos cuatro minutos Horarios no ofrecía la hora de almuerzo; no se perdió nada, porque no había ninguna planificada. Ese día producción no tenía ningún pacto de jornada cargado.
+
+**Verificado en local, con datos inventados:** pgTAP entera (435 archivos, 6803 pruebas), vitest entero, typecheck, la 533 con su control en
+rojo sin la migración, la 0649 repegada sin error, y el flujo completo en el navegador como líder mirando la base después de cada guardado;
+escritorio, teléfono, claro, oscuro y teclado. **No verificado:** Safari, ni la pantalla contra producción.
+
+**Queda para después.** «Copiar la semana anterior» no copia los almuerzos (ya pasaba con la hora) y tampoco el «no almuerza». Publicar el
+turno propio de una líder (`fn_publicar_semana`) sigue contando el refrigerio del horario. Al marcar la salida, el terminal sigue
+preguntando si tomó refrigerio. La ley pide 45 min de refrigerio en horario corrido: la pantalla dice cuántas horas dura el turno corrido,
+pero no avisa si es largo. El interruptor (`components/ui/interruptor.tsx`) hay que proponerlo en Retail; «Solo alertas» del Dashboard en
+el teléfono todavía dibuja el suyo.
 
 ## 2026-12-27 — La disponibilidad se marca tocando · migración **0648 PEGADA Y VERIFICADA (2026-12-28)** · prueba 532 · rama `claude/suspicious-williams-e49306` · **PR #797**
 

@@ -1,5 +1,5 @@
 -- ============================================================================
--- 0649 · Roles de acceso: qué módulos ve cada rol se enciende y se apaga
+-- 0650 · Roles de acceso: qué módulos ve cada rol se enciende y se apaga
 -- ============================================================================
 --
 -- QUÉ PROMETE
@@ -78,7 +78,7 @@
 --
 -- LO QUE ESTO TODAVÍA NO HACE
 --   Cerrar la base. Con esta migración un módulo apagado desaparece del menú y
---   su pantalla no abre; que la base también lo niegue es la 0650, aparte porque
+--   su pantalla no abre; que la base también lo niegue es la 0651, aparte porque
 --   reescribe `fn_rol_actual`, de la que cuelgan todos los permisos.
 --
 -- ORDEN
@@ -101,7 +101,7 @@
 --     fn_rol_acceso_asignar(uuid, uuid), fn_rol_acceso_exigir_tocar(uuid), fn_rol_acceso_exigir_mio(text[]),
 --     fn_rol_acceso_nombre_libre(text, uuid), fn_modulos_de_rol(uuid), fn_rol_acceso_de(uuid, rol_usuario) cascade;
 --   drop table if exists roles_acceso_historial, roles_acceso_personas, roles_acceso_apagados, roles_acceso, modulos_panel cascade;
---   Si ya se pegó la 0650, primero se revierte ella.
+--   Si ya se pegó la 0651, primero se revierte ella.
 -- ============================================================================
 
 set local lock_timeout = '3s';
@@ -117,7 +117,7 @@ create table if not exists modulos_panel (
   fijo         boolean not null default false
 );
 comment on table modulos_panel is
-  'Qué se puede encender o apagar en un rol de acceso (0649). Un módulo es una entrada del menú del panel; lo de adentro no es otro módulo. Sus textos viven en packages/shared/src/modulos.ts.';
+  'Qué se puede encender o apagar en un rol de acceso (0650). Un módulo es una entrada del menú del panel; lo de adentro no es otro módulo. Sus textos viven en packages/shared/src/modulos.ts.';
 
 create table if not exists roles_acceso (
   id                 uuid primary key default gen_random_uuid(),
@@ -137,7 +137,7 @@ create table if not exists roles_acceso (
 create unique index if not exists roles_acceso_uno_de_sistema_por_nivel on roles_acceso (nivel) where es_sistema;
 create unique index if not exists roles_acceso_nombre_vigente on roles_acceso (lower(btrim(nombre))) where archivado_at is null;
 comment on table roles_acceso is
-  'Los roles del panel (0649): cuatro del sistema, uno por nivel de personas.rol, y los que se crean a medida. El nivel es el techo; los módulos apagados lo recortan.';
+  'Los roles del panel (0650): cuatro del sistema, uno por nivel de personas.rol, y los que se crean a medida. El nivel es el techo; los módulos apagados lo recortan.';
 
 create table if not exists roles_acceso_apagados (
   rol_id uuid not null references roles_acceso(id) on delete cascade,
@@ -145,7 +145,7 @@ create table if not exists roles_acceso_apagados (
   primary key (rol_id, modulo)
 );
 comment on table roles_acceso_apagados is
-  'Rol + módulo = apagado (0649). Se guarda lo que se QUITA: vacía, todo el mundo ve lo que su nivel permite.';
+  'Rol + módulo = apagado (0650). Se guarda lo que se QUITA: vacía, todo el mundo ve lo que su nivel permite.';
 
 create table if not exists roles_acceso_personas (
   persona_id   uuid primary key references personas(id) on delete cascade,
@@ -155,7 +155,7 @@ create table if not exists roles_acceso_personas (
 );
 create index if not exists roles_acceso_personas_rol on roles_acceso_personas (rol_id);
 comment on table roles_acceso_personas is
-  'Quién tiene un rol a medida (0649). Sin fila, a la persona le toca el rol del sistema de su nivel.';
+  'Quién tiene un rol a medida (0650). Sin fila, a la persona le toca el rol del sistema de su nivel.';
 
 create table if not exists roles_acceso_historial (
   id         bigint generated always as identity primary key,
@@ -167,7 +167,7 @@ create table if not exists roles_acceso_historial (
 );
 create index if not exists roles_acceso_historial_reciente on roles_acceso_historial (hecho_at desc, id desc);
 comment on table roles_acceso_historial is
-  'Quién creó, cambió, renombró o archivó un rol, y qué encendió o apagó (0649). Quién recibió un rol va a correcciones_auditoria, como todo cambio sobre una persona.';
+  'Quién creó, cambió, renombró o archivó un rol, y qué encendió o apagó (0650). Quién recibió un rol va a correcciones_auditoria, como todo cambio sobre una persona.';
 
 -- Sin políticas a propósito: nadie las lee ni las escribe directo, ni DO. Todo
 -- pasa por las funciones de abajo.
@@ -695,16 +695,16 @@ grant execute on function
   to authenticated;
 
 insert into migraciones_aplicadas (numero, nombre)
-values (649, 'roles_de_acceso_con_modulos_que_se_encienden_y_se_apagan')
+values (650, 'roles_de_acceso_con_modulos_que_se_encienden_y_se_apagan')
 on conflict (numero) do update set nombre = excluded.nombre, aplicada_at = now();
 
 -- ── Comprobación ─────────────────────────────────────────────────────────────
 -- Esperado: modulos 35 · fijos 4 · roles_del_sistema 4 · apagados 0 (nadie pierde
--- nada al pegar) · personas_sin_rol 0 · registro «649 · …».
+-- nada al pegar) · personas_sin_rol 0 · registro «650 · …».
 select
   (select count(*) from modulos_panel) as modulos,
   (select count(*) from modulos_panel where fijo) as fijos,
   (select count(*) from roles_acceso where es_sistema) as roles_del_sistema,
   (select count(*) from roles_acceso_apagados) as apagados,
   (select count(*) from personas p where fn_rol_acceso_de(p.id, p.rol) is null) as personas_sin_rol,
-  (select numero || ' · ' || nombre from migraciones_aplicadas where numero = 649) as registro;
+  (select numero || ' · ' || nombre from migraciones_aplicadas where numero = 650) as registro;

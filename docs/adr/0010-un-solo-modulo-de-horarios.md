@@ -33,6 +33,9 @@ piso a quien estaba almorzando: en el horario de diciembre, 47 de las 68 casilla
 8. **El texto mínimo.** La pantalla dice lo que hace falta para actuar; la explicación va detrás de un «ⓘ» (`<Pista>`). Lo que avisa de
    una consecuencia —un pago que cambia, un expediente firmado, horas de más— se queda a la vista: escondido no lo lee nadie.
 
+9. **Si almuerza se decide con un interruptor en el editor del turno** (2026-12-28, 0649, pedido de Felipe). Mover la HORA del almuerzo sigue
+   siendo solo un plan. Decidir SI almuerza cambia las horas que le tocan ese día, y por eso pide lo mismo que cambiar un turno.
+
 ## Lo que se descartó
 
 - **Pestañas dentro de Turnos.** Es lo que ya había, y Felipe pidió que no.

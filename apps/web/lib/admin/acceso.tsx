@@ -5,10 +5,10 @@
 // ============================================================================
 // PROMETE: una respuesta por pestaña a «¿esta cuenta ve este módulo?», la misma
 //          para el menú, el buscador, la Bandeja y cada pantalla.
-// ASUME:   que la base manda. Lo apagado ya está cerrado allá (0650); esto evita
+// ASUME:   que la base manda. Lo apagado ya está cerrado allá (0651); esto evita
 //          dibujar lo que va a fallar.
 //
-// CUANDO ALGO FALLA. Sin respuesta (sin red, o la 0649 todavía no está pegada),
+// CUANDO ALGO FALLA. Sin respuesta (sin red, o la 0650 todavía no está pegada),
 //   `modulos` queda en null y vale el nivel, como antes de que hubiera roles a
 //   medida: ver `veModulo`. Se espera como mucho ESPERA_MAXIMA_MS: un menú vacío
 //   por una consulta lenta es peor que un renglón de más por un segundo.

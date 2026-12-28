@@ -9,7 +9,7 @@ import { aterrizajeDe, GRUPOS, moduloApagadoEn, moduloEncendido } from "@/app/(a
 
 // El catálogo de módulos vive en cuatro sitios que tienen que decir lo mismo: `modulos.ts` (cómo se lee), la tabla
 // `modulos_panel` (qué existe para la base), el menú (dónde se abre) y `modulos_panel_recursos` (qué se cierra). Esta
-// prueba compara los tres primeros; el cuarto, tests/modulos-recursos.test.ts y la pgTAP 534.
+// prueba compara los tres primeros; el cuarto, tests/modulos-recursos.test.ts y la pgTAP 535.
 
 const DIR = "supabase/migrations";
 const sql = readdirSync(DIR).filter((f) => f.endsWith(".sql")).sort()
@@ -101,7 +101,7 @@ describe("a dónde entra cada quien", () => {
   });
 });
 
-// ── Las reglas de la pantalla «Roles»: lo mismo que exige la base (pgTAP 533) ──
+// ── Las reglas de la pantalla «Roles»: lo mismo que exige la base (pgTAP 534) ──
 const rol = (x: Partial<RolAcceso>): RolAcceso => ({
   id: "r", nombre: "Rol", descripcion: null, nivel: "supervisor_sede", esSistema: false, archivado: false, modulos: [], pantallaAlEntrar: null, version: 1, ...x,
 });

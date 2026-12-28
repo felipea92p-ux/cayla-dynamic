@@ -64,6 +64,7 @@ import {
   esJornadaEnCurso, cuentaEnLoQueLeTocaba,
   type Esperado, type EstadoDia, type HorarioTramo, type JornadaDelDia, type TurnoDia,
 } from "@/lib/admin/jornada-esperada";
+import { leerAlmuerzosDecididos } from "@/lib/almuerzos-decididos";
 import { colorDelDia, colorTardanza, MUESTRA, TARDANZA_SERIA_MIN } from "@/lib/admin/color-del-dia";
 import { Insignia } from "@/components/ui/insignia";
 import { EtiquetaPrueba, usePruebasPorPersona } from "@/components/pruebas/etiqueta-prueba";
@@ -795,6 +796,7 @@ function DesempenoContenido() {
       { data: turnosData, error: errTurnos },
       { data: areasData, error: areasError },
       { data: ausenciasResumenData, error: errAusencias },
+      almuerzoPor,
     ] = await Promise.all([
       supabase.from("personas")
         .select("id, nombres, apellidos, estado, funcion, fecha_ingreso, jornada_semanal_horas, sedes:sede_base_id(codigo)")
@@ -822,6 +824,7 @@ function DesempenoContenido() {
         .gte("fecha", desde).lte("fecha", hasta),
       supabase.rpc("fn_areas"),
       supabase.rpc("fn_ausencias_resumen", { p_desde: desde, p_hasta: hasta }),
+      leerAlmuerzosDecididos(supabase, desde, hasta),
     ]);
 
     // Cualquiera de estas siete puede fallar sin que Supabase lance una
@@ -918,7 +921,7 @@ function DesempenoContenido() {
 
       for (const fecha of listaFechas) {
         const clave = `${pid}|${fecha}`;
-        const esperado = esperadoDelDia(fecha, turnoPor.get(clave) ?? null, horarioVigente(tramos, fecha));
+        const esperado = esperadoDelDia(fecha, turnoPor.get(clave) ?? null, horarioVigente(tramos, fecha), almuerzoPor.get(clave) ?? null);
         const j = jornadaPor.get(clave) ?? null;
         const falta = faltaPor.get(clave) ?? null;
         const levantada = levPor.get(clave) ?? null;
