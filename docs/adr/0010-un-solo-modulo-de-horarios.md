@@ -36,7 +36,7 @@ piso a quien estaba almorzando: en el horario de diciembre, 47 de las 68 casilla
 9. **Si almuerza se decide con un interruptor en el editor del turno** (2026-12-28, 0649, pedido de Felipe). Mover la HORA del almuerzo sigue
    siendo solo un plan. Decidir SI almuerza cambia las horas que le tocan ese día, y por eso pide lo mismo que cambiar un turno.
 
-10. **El contrato delimita el horario** (2026-12-28, 0651, pedido de Felipe). Desde y hasta cuándo trabaja cada quien sale de Contratos —el
+10. **El contrato delimita el horario** (2026-12-28, 0653, pedido de Felipe). Desde y hasta cuándo trabaja cada quien sale de Contratos —el
     pase a planilla, la fecha de fin, la decisión de renovar y el contrato que sigue— por una sola función, `fn_horarios_ventanas`. Quien
     todavía no entra o ya terminó no sale en esa semana, no cuenta en el mapa y no recibe turno al copiar ni al sugerir. DO decide «hasta
     cuándo se queda» desde aquí, pero es la misma decisión de Contratos, no una fecha aparte. La líder ve las fechas y no el motivo.

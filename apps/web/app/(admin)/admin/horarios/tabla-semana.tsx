@@ -25,7 +25,7 @@ export type CasillaSemana = (
   | { tipo: "turno"; entrada: string; salida: string | null; almacen: string | null; /** «13:00», si se sabe. */ almuerzo?: string | null }
   | { tipo: "descanso" }
   | { tipo: "sin_turno" }
-  /** Ese día todavía no entra, o ya terminó su contrato (0651): no se le pone turno. */
+  /** Ese día todavía no entra, o ya terminó su contrato (0653): no se le pone turno. */
   | { tipo: "fuera"; cuando: "antes" | "despues" }
 ) & {
   /** Con la propuesta o el borrador a la vista: lo que esta casilla dice hoy, que lo nuevo reemplaza. */

@@ -1,5 +1,5 @@
 -- ============================================================================
--- 0651 — El contrato dice desde y hasta cuándo va cada quien en Horarios
+-- 0653 — El contrato dice desde y hasta cuándo va cada quien en Horarios
 -- ============================================================================
 --
 -- QUÉ PROMETE
@@ -71,7 +71,7 @@
 -- CÓMO SE REVIERTE
 --   Volver a pegar fn_copiar_semana_anterior de la 0439 (misma firma), y después
 --   drop function if exists fn_horarios_ventanas(uuid);
---   delete from migraciones_aplicadas where numero = 651;
+--   delete from migraciones_aplicadas where numero = 653;
 --   La pantalla aguanta sin la función: vuelve a mostrar a todos sin fechas.
 --
 -- CÓMO SE COMPRUEBA
@@ -83,10 +83,10 @@
 do $$
 begin
   if to_regclass('public.pases_a_planilla') is null or to_regclass('public.renovaciones_decision') is null then
-    raise exception '0651 · PARA. Falta la 0633 (renovaciones) o la 0639 (pase a planilla). No se aplicó nada.';
+    raise exception '0653 · PARA. Falta la 0633 (renovaciones) o la 0639 (pase a planilla). No se aplicó nada.';
   end if;
   if exists (select 1 from migraciones_aplicadas
-              where numero = 651 and nombre = 'el_contrato_dice_desde_y_hasta_cuando_va_en_horarios') then
+              where numero = 653 and nombre = 'el_contrato_dice_desde_y_hasta_cuando_va_en_horarios') then
     return; -- se está repegando: el cuerpo de partida ya no es el de la 0439
   end if;
   if not exists (
@@ -94,7 +94,7 @@ begin
      where n.nspname = 'public' and p.proname = 'fn_copiar_semana_anterior'
        and md5(replace(p.prosrc, chr(13), '')) = 'ecc751ab836022cecbdf95e8c15e8814')
   then
-    raise exception E'0651 · PARA. Producción no tiene el cuerpo de fn_copiar_semana_anterior del que se copió esta migración (0439).\nCorre ./scripts/donde-vive.sh fn_copiar_semana_anterior. (Nada se ha modificado.)';
+    raise exception E'0653 · PARA. Producción no tiene el cuerpo de fn_copiar_semana_anterior del que se copió esta migración (0439).\nCorre ./scripts/donde-vive.sh fn_copiar_semana_anterior. (Nada se ha modificado.)';
   end if;
 end
 $$;
@@ -190,14 +190,14 @@ $fn$;
 
 comment on function fn_horarios_ventanas(uuid) is
   'Desde y hasta qué día trabaja cada persona, para Horarios: sale del pase a planilla (0639), la fecha de fin, la decisión de renovación '
-  '(0633) y el contrato que sigue. La líder de equipo recibe solo su sede y solo las fechas. 0651.';
+  '(0633) y el contrato que sigue. La líder de equipo recibe solo su sede y solo las fechas. 0653.';
 
 revoke all on function fn_horarios_ventanas(uuid) from public, anon;
 grant execute on function fn_horarios_ventanas(uuid) to authenticated;
 
 
 -- ── 2 · Copiar la semana no pasa de esas fechas ──────────────────────────────
--- El cuerpo es el de la 0439; lo que cambia va marcado «CAMBIO 0651».
+-- El cuerpo es el de la 0439; lo que cambia va marcado «CAMBIO 0653».
 create or replace function fn_copiar_semana_anterior(p_sede_id uuid, p_lunes_destino date)
 returns table(persona_id uuid, fecha date, resultado text)
 language plpgsql
@@ -228,7 +228,7 @@ begin
              select 1 from turnos t2
               where t2.persona_id = p.id and t2.fecha = t.fecha + 7
            ) as ya_tiene,
-           -- CAMBIO 0651 — ese día todavía no entra, o ya terminó su contrato.
+           -- CAMBIO 0653 — ese día todavía no entra, o ya terminó su contrato.
            coalesce(t.fecha + 7 < v.desde or t.fecha + 7 > v.hasta, false) as fuera
       from personas p
       join turnos t on t.persona_id = p.id
@@ -238,7 +238,7 @@ begin
        and t.fecha between p_lunes_destino - 7 and p_lunes_destino - 1
      order by p.nombres, t.fecha
   loop
-    -- CAMBIO 0651 — va antes que «ya tenía turno»: es la razón que explica el día.
+    -- CAMBIO 0653 — va antes que «ya tenía turno»: es la razón que explica el día.
     if r.fuera then
       persona_id := r.pid; fecha := r.fecha_destino;
       resultado := 'fuera: ese día no está en su contrato';
@@ -274,14 +274,31 @@ end;
 $function$;
 
 comment on function fn_copiar_semana_anterior(uuid, date) is
-  'Copia los turnos puntuales de la semana anterior (mismos 7 días de calendario, una semana atrás) a la semana que empieza en p_lunes_destino, para cada persona activa de p_sede_id — salvo los días donde el destino YA tiene un turno puntual propio, y los que caen fuera de las fechas de su contrato (fn_horarios_ventanas, 0651). Reusa fn_set_turno/fn_set_descanso, así que cada copia queda en correcciones_auditoria igual que una edición manual (0439).';
+  'Copia los turnos puntuales de la semana anterior (mismos 7 días de calendario, una semana atrás) a la semana que empieza en p_lunes_destino, para cada persona activa de p_sede_id — salvo los días donde el destino YA tiene un turno puntual propio, y los que caen fuera de las fechas de su contrato (fn_horarios_ventanas, 0653). Reusa fn_set_turno/fn_set_descanso, así que cada copia queda en correcciones_auditoria igual que una edición manual (0439).';
 
 grant execute on function fn_copiar_semana_anterior(uuid, date) to authenticated;
 revoke execute on function fn_copiar_semana_anterior(uuid, date) from public, anon;
 
 
--- ── 3 · Registro ─────────────────────────────────────────────────────────────
-insert into migraciones_aplicadas (numero, nombre) values (651, 'el_contrato_dice_desde_y_hasta_cuando_va_en_horarios')
+-- ── 3 · De qué módulo es cada una (0652) ─────────────────────────────────────
+-- La 0652 cierra en la base los módulos que un rol tiene apagados, y para eso cada función que usa una pantalla se anota en su
+-- módulo. Horarios usa ahora estas tres; las dos de renovar siguen siendo también de Contratos. Viaja en otro PR el mismo día:
+-- si todavía no está pegada, aquí no pasa nada y DESPUÉS de pegarla se corre este insert (o se repega esta migración).
+do $$
+begin
+  if to_regclass('public.modulos_panel_recursos') is not null then
+    insert into modulos_panel_recursos (modulo, recurso) values
+      ('horarios', 'rpc/fn_horarios_ventanas'),
+      ('horarios', 'rpc/fn_renovacion_decidir'),
+      ('horarios', 'rpc/fn_renovacion_deshacer')
+    on conflict do nothing;
+  end if;
+end
+$$;
+
+
+-- ── 4 · Registro ─────────────────────────────────────────────────────────────
+insert into migraciones_aplicadas (numero, nombre) values (653, 'el_contrato_dice_desde_y_hasta_cuando_va_en_horarios')
 on conflict (numero) do update set nombre = excluded.nombre, aplicada_at = now();
 
 notify pgrst, 'reload schema';
@@ -289,6 +306,6 @@ notify pgrst, 'reload schema';
 select
   has_function_privilege('authenticated', 'fn_horarios_ventanas(uuid)', 'EXECUTE')                     as el_panel_la_lee,
   not has_function_privilege('anon', 'fn_horarios_ventanas(uuid)', 'EXECUTE')                          as anon_no,
-  (select prosrc like '%CAMBIO 0651%' from pg_proc where proname = 'fn_copiar_semana_anterior')        as copiar_respeta_las_fechas,
+  (select prosrc like '%CAMBIO 0653%' from pg_proc where proname = 'fn_copiar_semana_anterior')        as copiar_respeta_las_fechas,
   (select count(*) from pg_proc where proname in ('fn_horarios_ventanas', 'fn_copiar_semana_anterior')) = 2 as una_sola_version_de_cada_una,
-  (select numero || ' · ' || nombre from migraciones_aplicadas where numero = 651)                     as registro;
+  (select numero || ' · ' || nombre from migraciones_aplicadas where numero = 653)                     as registro;

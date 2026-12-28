@@ -373,7 +373,7 @@ export default function HorariosPage() {
   const yo = usePersonaActual();
   const rol = yo?.rol ?? null;
   const [personas, setPersonas] = useState<Persona[]>([]);
-  // Desde y hasta cuándo trabaja cada quien (0651): quien pasa de honorarios a planilla ya puede recibir su horario.
+  // Desde y hasta cuándo trabaja cada quien (0653): quien pasa de honorarios a planilla ya puede recibir su horario.
   const [ventanas, setVentanas] = useState<Ventanas>(new Map());
   const [horarios, setHorarios] = useState<Map<string, Horario>>(new Map());
   // Cuando el tramo abierto de `horarios` empieza a futuro, este mapa trae el

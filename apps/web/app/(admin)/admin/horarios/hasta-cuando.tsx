@@ -1,7 +1,7 @@
 "use client";
 
 // ============================================================================
-// HastaCuando — hasta cuándo se queda una persona, decidido desde Horarios (0651). Solo DO.
+// HastaCuando — hasta cuándo se queda una persona, decidido desde Horarios (0653). Solo DO.
 // ============================================================================
 // No es una fecha propia de Horarios: es la MISMA decisión que «Renovar» y «No renovar» de Contratos (0633), y «Deshacer» es la
 // de la 0638. Una fecha aparte dejaría a la persona terminando un día para el horario y otro para su contrato y su pago.

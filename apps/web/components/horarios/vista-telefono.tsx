@@ -36,7 +36,7 @@ export interface PersonaDeLaSemana {
   nombre: string;
   /** Su turno de cada día, o null. */
   turnos: ({ entrada: number; salida: number } | null)[];
-  /** Los días en que todavía no entra o ya terminó su contrato (0651). */
+  /** Los días en que todavía no entra o ya terminó su contrato (0653). */
   fuera?: boolean[];
   /** «hasta el 31 dic». */
   fechas?: string;

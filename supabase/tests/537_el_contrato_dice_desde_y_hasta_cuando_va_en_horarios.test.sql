@@ -2,7 +2,7 @@
 -- Es una PRUEBA: usa pgTAP, que solo existe en el Postgres local.
 -- Se corre así:   npx supabase test db
 -- ============================================================================
--- 535_el_contrato_dice_desde_y_hasta_cuando_va_en_horarios.test.sql — la 0651
+-- 537_el_contrato_dice_desde_y_hasta_cuando_va_en_horarios.test.sql — la 0653
 -- ============================================================================
 -- Lo que hay que proteger:
 -- (a) quien cobra por honorarios y tiene su pase a planilla programado sale desde la

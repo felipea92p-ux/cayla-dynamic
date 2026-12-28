@@ -1,9 +1,9 @@
 // ============================================================================
-// ventanas-horario.ts — desde y hasta cuándo trabaja cada quien, para Horarios (0651)
+// ventanas-horario.ts — desde y hasta cuándo trabaja cada quien, para Horarios (0653)
 // ============================================================================
 // PROMETE: con lo que contesta `fn_horarios_ventanas`, decir si a una persona se la programa un día, quién entra y quién
 //          sale en la semana que se mira (y de cuántas a cuántas personas pasa la sede), y decirlo en palabras.
-// ASUME:   que la regla de las fechas vive en la base (0651): pase a planilla, fecha de fin, decisión de renovar y contrato
+// ASUME:   que la regla de las fechas vive en la base (0653): pase a planilla, fecha de fin, decisión de renovar y contrato
 //          que sigue. Aquí no se calcula ninguna. Sin fila, sin límite: si la lectura falla, se ve a todos como antes.
 // NO HACE: leer la base ni decidir una renovación. Sin React ni Supabase, para probarlo con vitest.
 // ============================================================================

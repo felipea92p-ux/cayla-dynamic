@@ -1,6 +1,6 @@
 "use client";
 
-// Quién entra, quién sale y de quién falta decidir, en Horarios · Semana (0651). Lo abre la pastilla de «Para atender».
+// Quién entra, quién sale y de quién falta decidir, en Horarios · Semana (0653). Lo abre la pastilla de «Para atender».
 // Solo dibuja: las fechas las dice la base y las frases, lib/admin/ventanas-horario.ts.
 
 import Link from "next/link";

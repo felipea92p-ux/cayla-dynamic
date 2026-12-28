@@ -21,7 +21,7 @@ export interface DiaDePersona {
   abr: string;
   num: string;
   hoy: boolean;
-  /** Ese día todavía no entra, o ya terminó su contrato (0651). */
+  /** Ese día todavía no entra, o ya terminó su contrato (0653). */
   fuera?: "antes" | "despues" | null;
   /** null = no trabaja ese día. */
   turno: { entrada: number; salida: number; almuerzo: Tramo | null; almacen: Tramo[]; horas: string } | null;

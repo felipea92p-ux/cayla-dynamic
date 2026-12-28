@@ -116,7 +116,7 @@ type Celda =
   | { tipo: "default"; entrada: string; salida: string | null; refrigerio?: number }
   | { tipo: "descanso" }
   | { tipo: "libre" }
-  /** Ese día todavía no entra, o ya terminó su contrato (0651). */
+  /** Ese día todavía no entra, o ya terminó su contrato (0653). */
   | { tipo: "fuera"; cuando: "antes" | "despues" };
 const SIN_VENTANAS: Ventanas = new Map();
 
@@ -268,7 +268,7 @@ function consecuenciaDeUsarBase(d: Divergencia): string {
 
 function RevisionTurnos({ sedeSel, ventanas, onIrADia, abierto, onConteo, alDia, onCambio }: {
   sedeSel: string;
-  /** Desde y hasta cuándo trabaja cada quien (0651): un turno fuera de esas fechas no se compara con nada. */
+  /** Desde y hasta cuándo trabaja cada quien (0653): un turno fuera de esas fechas no se compara con nada. */
   ventanas: Ventanas;
   onIrADia: (iso: string) => void;
   /** El detalle se abre desde «Para decidir», no desde un encabezado propio. */
@@ -591,7 +591,7 @@ export default function TurnosPage() {
     setDiaElegido(iso);
   }
 
-  // Todo el equipo de la sede, y desde y hasta cuándo trabaja cada quien (0651). `null` = no se pudo leer: se ve a todos, como
+  // Todo el equipo de la sede, y desde y hasta cuándo trabaja cada quien (0653). `null` = no se pudo leer: se ve a todos, como
   // antes, y la pantalla lo dice. `personas` (abajo, con `dias`) es el equipo de la semana que se mira.
   const [equipo, setEquipo] = useState<Persona[]>([]);
   const [ventanasLeidas, setVentanas] = useState<Ventanas | null>(SIN_VENTANAS);

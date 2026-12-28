@@ -4,7 +4,7 @@ import {
   semanaCortada, textoDelCambio, type SituacionDeVentana, type Ventana,
 } from "@/lib/admin/ventanas-horario";
 
-// La 0651 decide las fechas; aquí se prueba lo que la pantalla hace con ellas. Los casos son los de Tienda TRU a fin de 2026:
+// La 0653 decide las fechas; aquí se prueba lo que la pantalla hace con ellas. Los casos son los de Tienda TRU a fin de 2026:
 // tres personas pasan de honorarios a planilla el 1 de enero y dos terminan el 31 de diciembre.
 
 const LUNES = "2026-12-28";
@@ -90,7 +90,7 @@ describe("lo que se lee", () => {
     expect(fraseDeFechas(v("a"), "2026-12-28")).toBe("");
   });
   it("lo que la líder recibe no dice que alguien no continúa ni que falta una firma", () => {
-    // La base le manda siempre «contrato» o «sin_fecha» (prueba 535).
+    // La base le manda siempre «contrato» o «sin_fecha» (prueba 537).
     const deLider = v("a", { hasta: "2026-12-31", situacion: "contrato" });
     expect(fraseDeFechas(deLider, "2026-12-28")).toBe("Contrato hasta el 31 dic.");
     expect(pendienteDeSuContrato(deLider)).toBe("");
