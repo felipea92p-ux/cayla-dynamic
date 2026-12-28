@@ -6,6 +6,19 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
+## 2026-12-28 — Poner turno en un día libre · sin migración · rama `claude/charming-lovelace-wd9lhs` · **SIN SUBIR: espera que Felipe lo vea**
+
+**Qué pasaba.** El editor de Horarios abría los días libres con las dos horas vacías, y Safari pinta una hora vacía como «12:30 p. m.». Felipe
+escribió 03, vio «03:30 p. m.» y no lo dejaba guardar. Peor con la **salida** a medias: no avisaba y guardaba el turno sin hora de salida.
+
+**Qué cambia.** Un día libre se abre con las horas que esa persona más repite esa semana (`turno-habitual.ts`). Una hora a medias se dice en
+su campo (`problemaDeHoras`, con `validity.badInput`). En un día libre, «Almuerza en su turno» sale de cuánto dura el turno comparado con sus
+días con almuerzo; si alguien toca el interruptor, manda eso. Los días que ya tienen turno abren como antes.
+
+**Verificado en local, con datos inventados:** el flujo entero en WebKitGTK 2.52 (el motor de Safari) mirando la base después de cada guardado,
+con el control en el código anterior reproduciendo los dos defectos; vitest entero y typecheck; escritorio, teléfono, claro y oscuro.
+**No verificado:** el Safari de una Mac ni un iPhone, y si en producción quedó algún turno sin salida por esto.
+
 ## 2026-12-28 — Un turno puede no llevar almuerzo · migración **0649 PEGADA Y VERIFICADA (2026-12-28)** · prueba 533 · rama `claude/practical-ramanujan-15xx42` · **PUBLICADO el 2026-12-28 (#798)**
 
 **Qué cambia.** Al editar un turno en Horarios hay un interruptor, «Almuerza en su turno» (pedido de Felipe). Apagado, el turno es corrido: no

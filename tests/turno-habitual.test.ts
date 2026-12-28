@@ -47,7 +47,7 @@ describe("problemaDeHoras", () => {
 
   it("el caso que lo originó: la entrada se ve «03:30 p.m.» y está a medias", () => {
     expect(problemaDeHoras({ entrada: A_MEDIAS, salida: A_MEDIAS, almuerzo: VACIA }, false)).toEqual({
-      campo: "entrada", texto: "Escríbela completa aunque ya se vea: hora, minutos y a. m. o p. m.",
+      campo: "entrada", texto: "Escríbela completa aunque ya se vea: hora, minutos y a.\u00a0m. o p.\u00a0m.",
     });
   });
   it("una salida o un almuerzo a medias no se guardan como si no estuvieran", () => {
