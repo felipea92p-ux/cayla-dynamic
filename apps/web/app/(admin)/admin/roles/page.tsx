@@ -100,16 +100,18 @@ export default function RolesPage() {
     return () => window.removeEventListener("beforeunload", avisarAlSalir);
   }, [hayBorrador]);
 
-  const cabecera = (accion?: React.ReactNode) => (
-    <CabeceraPagina
-      sobretitulo={interruptoresVidrio().panel ? sobretituloDeHoy("Configuración") : undefined}
-      titulo="Roles"
-      descripcion="Enciende o apaga lo que cada rol puede abrir en el panel, y decide quién lo tiene."
-      accion={accion}
-    />
-  );
   const marco = (contenido: React.ReactNode, accion?: React.ReactNode) => (
-    <div className="flex flex-1 flex-col"><main className="flex-1 p-6">{cabecera(accion)}{contenido}</main></div>
+    <div className="flex flex-1 flex-col">
+      <main className="flex-1 p-6">
+        <CabeceraPagina
+          sobretitulo={interruptoresVidrio().panel ? sobretituloDeHoy("Configuración") : undefined}
+          titulo="Roles"
+          descripcion="Enciende o apaga lo que cada rol puede abrir en el panel, y decide quién lo tiene."
+          accion={accion}
+        />
+        {contenido}
+      </main>
+    </div>
   );
 
   if (!persona || !acceso.listo) return marco(<Cargando />);
