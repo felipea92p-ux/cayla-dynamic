@@ -55,10 +55,13 @@ type Fila =
 
 export function BuscadorGlobal({
   grupos,
+  conPersonas = true,
   abierto,
   onCerrar,
 }: {
   grupos: Array<{ label?: string; items: Item[] }>;
+  /** Sin el módulo Equipo no se ofrecen personas: su ficha no abriría. */
+  conPersonas?: boolean;
   abierto: boolean;
   onCerrar: () => void;
 }) {
@@ -90,7 +93,7 @@ export function BuscadorGlobal({
   // simplemente vuelve vacío, y esa es la única regla de permiso que hace falta
   // acá — no se vuelve a decidir el rol.
   useEffect(() => {
-    if (!abierto || personasEstado !== "sin-cargar") return;
+    if (!abierto || !conPersonas || personasEstado !== "sin-cargar") return;
     let vivo = true;
     void createAdminSupabaseClient()
       .from("personas")
@@ -103,7 +106,7 @@ export function BuscadorGlobal({
         setPersonasEstado("ok");
       });
     return () => { vivo = false; };
-  }, [abierto, personasEstado]);
+  }, [abierto, conPersonas, personasEstado]);
 
   useEffect(() => {
     if (!abierto) return;
@@ -120,7 +123,7 @@ export function BuscadorGlobal({
   // Sin nada escrito: todas las pantallas, para hojear — y ninguna persona,
   // que con ~30 nombres sin filtrar no ayuda a nadie a llegar más rápido.
   const pantallasFiltradas = q ? pantallas.filter((it) => coincidePantalla(it, q)) : pantallas;
-  const personasFiltradas = q ? personas.filter((p) => sinTildes(`${p.nombres} ${p.apellidos}`).includes(q)) : [];
+  const personasFiltradas = q && conPersonas ? personas.filter((p) => sinTildes(`${p.nombres} ${p.apellidos}`).includes(q)) : [];
 
   const filas: Fila[] = [
     ...(esPalabraDelColibri(consulta) ? [{ tipo: "juego" } as const] : []),
@@ -229,7 +232,7 @@ export function BuscadorGlobal({
               );
             })
           )}
-          {q && personasEstado === "sin-cargar" && (
+          {q && conPersonas && personasEstado === "sin-cargar" && (
             <p className="px-3 py-2 text-xs text-taupe">Buscando en el equipo…</p>
           )}
           {/* Sin esto, un error de red se leía igual que "no existe": la

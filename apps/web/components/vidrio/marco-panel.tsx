@@ -8,7 +8,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createAdminSupabaseClient } from "@cayla-dynamic/database";
-import { ROL_LABELS, ROLES_CON_PANEL, ROLES_DO } from "@cayla-dynamic/shared";
+import { ROL_LABELS, ROLES_DO } from "@cayla-dynamic/shared";
 import { esActivo, type Grupo } from "@/app/(admin)/admin/nav-items";
 import type { Contadores } from "@/components/nav/panel-navegacion";
 import type { PersonaActual } from "@/lib/admin/use-rol";
@@ -21,6 +21,8 @@ const NOTA_DE_LA_SUMA = "Ya están contados en Bandeja";
 
 export function MarcoPanelVidrio({
   persona,
+  rolNombre,
+  inicio,
   grupos,
   pathname,
   contadores,
@@ -29,6 +31,10 @@ export function MarcoPanelVidrio({
   children,
 }: {
   persona: PersonaActual | null;
+  /** El nombre de su rol a medida (0649), o `null` si tiene el del sistema. */
+  rolNombre: string | null;
+  /** A dónde lleva el logo: la primera pantalla que su rol ve. */
+  inicio: string;
   /** Ya filtrados por rol. */
   grupos: Grupo[];
   pathname: string;
@@ -79,8 +85,7 @@ export function MarcoPanelVidrio({
   const activa = grupos.flatMap((g) => g.items).find((it) => esActivo(pathname, it.href))?.href ?? null;
 
   const rol = persona?.rol ?? "";
-  const rolEnPantalla = persona ? (ROL_LABELS[rol] ?? "Integrante") : "";
-  const conPanel = ROLES_CON_PANEL.some((r) => r === rol);
+  const rolEnPantalla = persona ? (rolNombre ?? ROL_LABELS[rol] ?? "Integrante") : "";
 
   return (
     <MarcoVidrio
@@ -88,7 +93,7 @@ export function MarcoPanelVidrio({
       activa={activa}
       etiquetaMenu="Navegación principal"
       notaDeSuma={NOTA_DE_LA_SUMA}
-      hrefInicio={conPanel ? "/admin/dashboard" : "/mio"}
+      hrefInicio={grupos.some((g) => g.items.some((i) => i.href === "/admin/dashboard")) ? "/admin/dashboard" : inicio}
       persona={
         persona
           ? {
