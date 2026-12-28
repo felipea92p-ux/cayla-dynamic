@@ -25,7 +25,7 @@ dos internas. No reescribe ninguna función ni toca filas: no hay md5 de partida
 sin ella). Sin la 0650, las dos opciones nuevas y «Hacer permanente» dicen que falta una migración; «Solo este día» no depende de ella.
 Lo único que llega al pago es el almuerzo, y solo al de quien tiene jornada pactada (`fn_horas_programadas_dia`): está en la prueba 534.
 
-**Verificado en local, con datos inventados:** PGTAP_PENDIENTE; el control de la 534 (lo que hacía antes) falla en los dos defectos; vitest entero y
+**Verificado en local, con datos inventados:** pgTAP entera sobre una base limpia (436 archivos, 6 869 pruebas); el control de la 534 (lo que hacía antes) falla en los dos defectos; vitest entero y
 typecheck; en el navegador, escritorio y teléfono, claro y oscuro, mirando la base después de guardar. **No verificado:** cuál de las causas le
 tocó a la persona que vio Felipe (eso está en producción), ni Safari.
 
