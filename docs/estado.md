@@ -6,7 +6,7 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-12-28 — Poner turno en un día libre · sin migración · rama `claude/charming-lovelace-wd9lhs` · **SIN SUBIR: espera que Felipe lo vea**
+## 2026-12-28 — Poner turno en un día libre · sin migración · rama `claude/charming-lovelace-wd9lhs` · **RAMA SUBIDA, SIN PR: espera que Felipe lo vea**
 
 **Qué pasaba.** El editor de Horarios abría los días libres con las dos horas vacías, y Safari pinta una hora vacía como «12:30 p. m.». Felipe
 escribió 03, vio «03:30 p. m.» y no lo dejaba guardar. Peor con la **salida** a medias: no avisaba y guardaba el turno sin hora de salida.
