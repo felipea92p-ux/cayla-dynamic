@@ -6,6 +6,27 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
+## 2026-12-28 — Un horario nuevo cambia todos los días que siguen, y puede ir de una fecha a otra · migración **0649 SIN PEGAR** · prueba 533 · rama `claude/stoic-carson-95hsvm` · **sin PR**
+
+**De dónde sale.** Felipe: «cuando le doy de aquí en adelante con un horario nuevo, no se guarda». Reproducido en local, dos defectos: (1) cambiaba el
+horario base y retiraba el turno puntual solo del día abierto, así que un lunes siguiente ya puesto seguía con la hora vieja, sin decirlo; (2)
+con un horario ya cargado para más adelante, `fn_set_horario_semanal` lo borraba entero.
+
+**Qué cambia.** La ventana de editar un turno, en Horarios · Semana: se elige «Solo este día», «De aquí en adelante» o «Entre fechas» y se guarda
+con «Guardar» (antes cada opción guardaba al tocarla y parecían un interruptor). En las dos últimas se marcan varios días de la semana, y la ventana
+dice antes de guardar qué días cambian y cuáles se quedan. Los descansos ya puestos se quedan salvo que se marque la casilla; un feriado sin
+turno no recibe uno. El error se lee en la misma ventana, y si el periodo ya está pagado dice desde qué fecha se puede.
+
+**0649.** Dos funciones nuevas, `fn_horario_en_fechas_plan` (solo lectura) y `fn_set_horario_en_fechas` (recorre ese plan, todo o nada, por las
+puertas de siempre). No reescribe ninguna función ni toca filas: no hay md5 de partida. **Se pega antes de fusionar:** sin ella, las dos opciones
+nuevas dicen que falta una migración; «Solo este día» no depende de ella.
+
+**Verificado en local, con datos inventados:** pgTAP entera sobre una base limpia (435 archivos, 6 815 pruebas); el control de la 533 (lo que hacía antes) falla en los dos defectos; vitest entero (4 869) y
+typecheck; en el navegador, escritorio y teléfono, claro y oscuro. **No verificado:** cuál de las causas le tocó a la persona que vio Felipe (eso
+está en producción), ni Safari.
+
+**Queda igual, a propósito.** «Hacer permanente» (Para atender) y Horario base siguen reemplazando lo que esté cargado para después.
+
 ## 2026-12-27 — La disponibilidad se marca tocando · migración **0648 PEGADA Y VERIFICADA (2026-12-28)** · prueba 532 · rama `claude/suspicious-williams-e49306` · **PR #797**
 
 **Qué cambia.** En «Lo mío», «Mi disponibilidad» dibuja la semana: un toque marca la mañana o la tarde, deslizar marca horas exactas, y un
