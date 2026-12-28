@@ -699,7 +699,7 @@ export default function TurnosPage() {
   const [entrada, setEntrada] = useState("");
   const [salida, setSalida] = useState("");
   const [almuerzo, setAlmuerzo] = useState("");
-  /** Para qué días es el cambio: solo el abierto, su horario de aquí en adelante, o de una fecha a otra (0649). */
+  /** Para qué días es el cambio: solo el abierto, su horario de aquí en adelante, o de una fecha a otra (0650). */
   const [alcance, setAlcance] = useState<Alcance>("dia");
   const [guardando, setGuardando] = useState(false);
   // Ciclo de 48h de la persona que se está editando — mismo cálculo que

@@ -1,4 +1,4 @@
-// Lo que la ventana de Horarios dice antes de guardar un cambio «de aquí en adelante» o «entre fechas» (0649).
+// Lo que la ventana de Horarios dice antes de guardar un cambio «de aquí en adelante» o «entre fechas» (0650).
 import { describe, expect, it } from "vitest";
 import { diaYFecha, hastaPorDefecto, losDias, resumenDelPlan as resumenTalCual, type FilaDelPlan } from "@/lib/admin/horario-en-fechas";
 

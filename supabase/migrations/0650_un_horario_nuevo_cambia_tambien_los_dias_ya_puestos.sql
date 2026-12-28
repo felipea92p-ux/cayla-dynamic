@@ -1,5 +1,5 @@
 -- ============================================================================
--- 0649 — Un horario nuevo cambia también los días que ya estaban puestos
+-- 0650 — Un horario nuevo cambia también los días que ya estaban puestos
 -- ============================================================================
 --
 -- QUÉ PROMETE
@@ -72,7 +72,7 @@
 -- CÓMO SE REVIERTE
 --   drop function if exists fn_set_horario_en_fechas(uuid, int[], time, time, date, date, date, boolean);
 --   drop function if exists fn_horario_en_fechas_plan(uuid, int[], time, time, date, date, date, boolean);
---   delete from migraciones_aplicadas where numero = 649;
+--   delete from migraciones_aplicadas where numero = 650;
 --   (Antes hay que volver la pantalla a su versión anterior: la nueva las llama.)
 --
 -- CÓMO SE COMPRUEBA
@@ -204,7 +204,7 @@ $$;
 
 comment on function fn_horario_en_fechas_plan(uuid, int[], time, time, date, date, date, boolean) is
   'Solo lectura: qué cambiaría, día por día, si esas horas rigieran en esos días de la semana desde una fecha (y hasta otra, si se da). '
-  'Lo muestra la ventana de Horarios antes de guardar, y es lo que recorre fn_set_horario_en_fechas. 0649.';
+  'Lo muestra la ventana de Horarios antes de guardar, y es lo que recorre fn_set_horario_en_fechas. 0650.';
 
 revoke all on function fn_horario_en_fechas_plan(uuid, int[], time, time, date, date, date, boolean) from public, anon;
 grant execute on function fn_horario_en_fechas_plan(uuid, int[], time, time, date, date, date, boolean) to authenticated;
@@ -293,13 +293,13 @@ $$;
 comment on function fn_set_horario_en_fechas(uuid, int[], time, time, date, date, date, boolean) is
   'Cambia, todo o nada, la hora de unos días de la semana: desde una fecha en adelante (horario base, en cada tramo que viene, y retira los '
   'turnos puntuales que decían otra cosa) o de una fecha a otra (turnos puntuales). Recorre fn_horario_en_fechas_plan y escribe solo por las '
-  'puertas de siempre. 0649.';
+  'puertas de siempre. 0650.';
 
 revoke all on function fn_set_horario_en_fechas(uuid, int[], time, time, date, date, date, boolean) from public, anon;
 grant execute on function fn_set_horario_en_fechas(uuid, int[], time, time, date, date, date, boolean) to authenticated;
 
 -- ── 3 · Registro ─────────────────────────────────────────────────────────────
-insert into migraciones_aplicadas (numero, nombre) values (649, 'un_horario_nuevo_cambia_tambien_los_dias_ya_puestos')
+insert into migraciones_aplicadas (numero, nombre) values (650, 'un_horario_nuevo_cambia_tambien_los_dias_ya_puestos')
 on conflict (numero) do update set nombre = excluded.nombre, aplicada_at = now();
 
 notify pgrst, 'reload schema';
@@ -309,4 +309,4 @@ select
   has_function_privilege('authenticated', 'fn_set_horario_en_fechas(uuid,int[],time,time,date,date,date,boolean)', 'EXECUTE')  as el_panel_guarda,
   not has_function_privilege('anon', 'fn_set_horario_en_fechas(uuid,int[],time,time,date,date,date,boolean)', 'EXECUTE')       as anon_no,
   (select count(*) from pg_proc where proname in ('fn_horario_en_fechas_plan', 'fn_set_horario_en_fechas')) = 2         as una_sola_version_de_cada_una,
-  (select numero || ' · ' || nombre from migraciones_aplicadas where numero = 649)                                      as registro;
+  (select numero || ' · ' || nombre from migraciones_aplicadas where numero = 650)                                      as registro;

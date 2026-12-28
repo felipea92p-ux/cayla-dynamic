@@ -4,9 +4,9 @@
 -- Se corre así:   npx supabase test db
 -- Lo que sí se pega vive en supabase/migrations/ y scripts/sql-manual/.
 -- ============================================================================
--- 533_un_horario_nuevo_cambia_tambien_los_dias_ya_puestos.test.sql
+-- 534_un_horario_nuevo_cambia_tambien_los_dias_ya_puestos.test.sql
 -- ============================================================================
--- La 0649. Los dos casos que la motivaron: un lunes siguiente que ya tenía turno
+-- La 0650. Los dos casos que la motivaron: un lunes siguiente que ya tenía turno
 -- se quedaba con la hora vieja, y el horario de enero ya cargado se borraba. Y lo
 -- que NO puede pasar: quitarle a alguien un descanso o ponerle turno un feriado.
 --
@@ -17,21 +17,21 @@ begin;
 select plan(43);
 
 insert into sedes (id, codigo, nombre, activa, tipo) values
-  ('00000000-0000-0000-0000-000000053300', 'ZZHOR', 'Sede de laboratorio', true, 'tienda'),
-  ('00000000-0000-0000-0000-000000053301', 'ZZHO2', 'Otra sede de laboratorio', true, 'tienda');
+  ('00000000-0000-0000-0000-000000053400', 'ZZHOR', 'Sede de laboratorio', true, 'tienda'),
+  ('00000000-0000-0000-0000-000000053401', 'ZZHO2', 'Otra sede de laboratorio', true, 'tienda');
 
 set session_replication_role = replica;
 insert into personas (id, nombres, apellidos, sede_base_id, rol, pin_hash, auth_user_id, fecha_ingreso, estado, tipo_vinculo) values
-  ('00000000-0000-0000-0000-000000053311', 'HorLider', 'Lab', '00000000-0000-0000-0000-000000053300', 'supervisor_sede', 'x', '00000000-0000-0000-0000-0000000533a1', '2024-01-01', 'activo', 'planilla'),
-  ('00000000-0000-0000-0000-000000053312', 'HorX', 'Lab', '00000000-0000-0000-0000-000000053300', 'integrante', 'x', null, '2024-01-01', 'activo', 'planilla'),
-  ('00000000-0000-0000-0000-000000053313', 'HorY', 'Lab', '00000000-0000-0000-0000-000000053300', 'integrante', 'x', null, '2024-01-01', 'activo', 'planilla'),
-  ('00000000-0000-0000-0000-000000053314', 'HorOtra', 'Lab', '00000000-0000-0000-0000-000000053301', 'integrante', 'x', null, '2024-01-01', 'activo', 'planilla');
+  ('00000000-0000-0000-0000-000000053411', 'HorLider', 'Lab', '00000000-0000-0000-0000-000000053400', 'supervisor_sede', 'x', '00000000-0000-0000-0000-0000000534a1', '2024-01-01', 'activo', 'planilla'),
+  ('00000000-0000-0000-0000-000000053412', 'HorX', 'Lab', '00000000-0000-0000-0000-000000053400', 'integrante', 'x', null, '2024-01-01', 'activo', 'planilla'),
+  ('00000000-0000-0000-0000-000000053413', 'HorY', 'Lab', '00000000-0000-0000-0000-000000053400', 'integrante', 'x', null, '2024-01-01', 'activo', 'planilla'),
+  ('00000000-0000-0000-0000-000000053414', 'HorOtra', 'Lab', '00000000-0000-0000-0000-000000053401', 'integrante', 'x', null, '2024-01-01', 'activo', 'planilla');
 set session_replication_role = origin;
 delete from feriados where fecha between fn_hoy_lima() and fn_hoy_lima() + 120;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000533a1', true);
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000534a1', true);
 
-create function pg_temp.x() returns uuid language sql as $$ select '00000000-0000-0000-0000-000000053312'::uuid $$;
-create function pg_temp.y() returns uuid language sql as $$ select '00000000-0000-0000-0000-000000053313'::uuid $$;
+create function pg_temp.x() returns uuid language sql as $$ select '00000000-0000-0000-0000-000000053412'::uuid $$;
+create function pg_temp.y() returns uuid language sql as $$ select '00000000-0000-0000-0000-000000053413'::uuid $$;
 /** El lunes de la semana n (0 = dentro de tres semanas), más d días. */
 create function pg_temp.f(n int, d int default 0) returns date language sql as $$ select date_trunc('week', fn_hoy_lima())::date + 21 + n * 7 + d $$;
 create function pg_temp.turno(p uuid, f date) returns text language sql as $$
@@ -116,15 +116,15 @@ select is((select string_agg(que, ',') from fn_horario_en_fechas_plan(pg_temp.y(
 select throws_like($$ select fn_set_horario_en_fechas(pg_temp.y(), '{1}', '10:00', '18:00', fn_hoy_lima() - 1) $$, '%ya pasó%', 'no cambia días que ya pasaron');
 select throws_ok($$ select fn_set_horario_en_fechas(pg_temp.y(), '{1}', '18:00', '10:00', pg_temp.f(0)) $$, 'P0001', 'La salida va después de la entrada.', 'la salida va después de la entrada');
 select throws_ok($$ select fn_set_horario_en_fechas(pg_temp.y(), '{1}', '10:00', '18:00', pg_temp.f(0, 1), pg_temp.f(0, 3)) $$, 'P0001', 'Entre esas dos fechas no cae ninguno de los días elegidos.', 'un rango sin ninguno de esos días lo dice');
-select throws_ok($$ select fn_set_horario_en_fechas('00000000-0000-0000-0000-000000053311', '{1}', '10:00', '18:00', pg_temp.f(0)) $$, 'P0001', null, 'una líder no se cambia su propio horario');
-select throws_ok($$ select fn_horario_en_fechas_plan('00000000-0000-0000-0000-000000053314', '{1}', '10:00', '18:00', pg_temp.f(0)) $$, 'P0001', null, 'ni mira el de otra sede');
+select throws_ok($$ select fn_set_horario_en_fechas('00000000-0000-0000-0000-000000053411', '{1}', '10:00', '18:00', pg_temp.f(0)) $$, 'P0001', null, 'una líder no se cambia su propio horario');
+select throws_ok($$ select fn_horario_en_fechas_plan('00000000-0000-0000-0000-000000053414', '{1}', '10:00', '18:00', pg_temp.f(0)) $$, 'P0001', null, 'ni mira el de otra sede');
 select ok(not has_function_privilege('anon', 'fn_set_horario_en_fechas(uuid,int[],time,time,date,date,date,boolean)', 'EXECUTE')
       and not has_function_privilege('anon', 'fn_horario_en_fechas_plan(uuid,int[],time,time,date,date,date,boolean)', 'EXECUTE'), 'sin sesión no se puede ni mirar');
 
 -- ── 41-43 · Un periodo pagado: dice desde cuándo sí, y no deja nada a medias ─
 insert into periodos_planilla (id, fecha_ini, fecha_fin, estado)
-values ('00000000-0000-0000-0000-000000053390', pg_temp.f(9, 1), pg_temp.f(12), 'abierto');
-insert into periodo_grupo_pago (periodo_id, grupo, estado, pagado_at) values ('00000000-0000-0000-0000-000000053390', 'planilla', 'pagado', now());
+values ('00000000-0000-0000-0000-000000053490', pg_temp.f(9, 1), pg_temp.f(12), 'abierto');
+insert into periodo_grupo_pago (periodo_id, grupo, estado, pagado_at) values ('00000000-0000-0000-0000-000000053490', 'planilla', 'pagado', now());
 select throws_ok($$ select fn_set_horario_en_fechas(pg_temp.y(), '{1}', '11:00', '19:00', pg_temp.f(9), pg_temp.f(13)) $$, 'P0001',
   'La planilla que llega hasta el ' || to_char(pg_temp.f(12), 'DD/MM/YYYY') || ' ya está pagada. Elige una fecha desde el ' || to_char(pg_temp.f(12) + 1, 'DD/MM/YYYY') || '.',
   'con un periodo pagado en medio, dice desde qué fecha se puede');

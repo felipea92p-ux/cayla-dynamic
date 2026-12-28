@@ -1,5 +1,5 @@
 // ============================================================================
-// horario-en-fechas.ts — cambiar una hora «de aquí en adelante» o «entre fechas» (0649)
+// horario-en-fechas.ts — cambiar una hora «de aquí en adelante» o «entre fechas» (0650)
 // ============================================================================
 // PROMETE: decir en palabras, ANTES de guardar, qué va a cambiar y qué se queda como está.
 // ASUME:   que el plan viene de fn_horario_en_fechas_plan. Qué cambia lo decide la base, una sola vez, y es lo mismo que
@@ -13,7 +13,7 @@ import { diaMes, lista as unir } from "@/lib/disponibilidad";
 
 export type Alcance = "dia" | "adelante" | "fechas";
 
-/** Una fila de fn_horario_en_fechas_plan. Qué significa cada `que` está en la 0649. */
+/** Una fila de fn_horario_en_fechas_plan. Qué significa cada `que` está en la 0650. */
 export interface FilaDelPlan {
   dia: string;
   que: string;
