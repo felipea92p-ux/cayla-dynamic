@@ -23,6 +23,7 @@ import { ImprimibleAparte } from "@/components/ui/imprimible-aparte";
 import { Insignia } from "@/components/ui/insignia";
 import { LineaDeDatos } from "@/components/ui/linea-de-datos";
 import { MapPin } from "../apps/web/node_modules/lucide-react";
+import { Interruptor } from "@/components/ui/interruptor";
 import { ItemObjetivo } from "@/components/ui/item-objetivo";
 import { Menu, MenuItem } from "@/components/ui/menu";
 import { Modal } from "@/components/ui/modal";
@@ -178,6 +179,7 @@ variantes("RotuloEstado", RotuloEstado, { tono: [undefined, ...TONOS_PUNTO] });
 variantes("ItemObjetivo", ItemObjetivo, { cumplido: BOOLEANO, indicaciones: [undefined, X] }, { descripcion: X }, null);
 
 variantes("Filtro", Filtro, { activo: BOOLEANO, tamano: ["md", "sm"] });
+variantes("Interruptor", Interruptor, { activo: BOOLEANO, disabled: BOOLEANO }, { alCambiar: nada });
 variantes("Conmutador", Conmutador, {}, { etiqueta: X, valor: "a", alCambiar: nada, opciones: [{ valor: "a", texto: X }, { valor: "b", texto: X }] }, null);
 variantes("Pista", Pista, {}, { sobre: X });
 const ITEMS_ATENDER = (["pizarra", "rojo", "ambar", "neutro"] as const).map((tono) => ({ clave: tono, texto: X, n: 1, tono }));

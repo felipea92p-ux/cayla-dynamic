@@ -68,6 +68,7 @@ import {
   esperadoDelDia, horarioVigente, fechasDelRango, dowDe, estadoDelDia, esJornadaEnCurso,
   type Esperado, type EstadoDia, type HorarioTramo, type TurnoDia,
 } from "@/lib/admin/jornada-esperada";
+import { leerAlmuerzosDecididos } from "@/lib/almuerzos-decididos";
 import { colorDelDia, MUESTRA } from "@/lib/admin/color-del-dia";
 import { loQueNoSePudo } from "@/lib/admin/lo-que-no-se-pudo";
 import { compartirMientrasVuela } from "@/lib/compartir-mientras-vuela";
@@ -838,6 +839,8 @@ export default function MioPage() {
   const [perdonadas, setPerdonadas] = useState<Set<string>>(new Set());
   const [tramos, setTramos] = useState<HorarioTramo[]>([]);
   const [turnos, setTurnos] = useState<Map<string, TurnoDia>>(new Map());
+  /** Los días en que se decidió cuánto almuerza (0649), por «persona|fecha». */
+  const [almuerzos, setAlmuerzos] = useState<Map<string, number>>(new Map());
   const [faltas, setFaltas] = useState<Map<string, { justificada: boolean; motivo: string | null }>>(new Map());
   const [objetivos, setObjetivos] = useState<ObjetivoItem[]>([]);
   const [ausencias, setAusencias] = useState<Ausencia[]>([]);
@@ -1037,7 +1040,7 @@ export default function MioPage() {
     const [
       { data: js, error: errJornadas }, { data: perd }, { data: hs, error: errHs }, { data: ts, error: errTs },
       { data: fl }, { data: objs }, { data: aus }, { data: tipos },
-      { data: per }, { data: fer }, { data: revs, error: errRevs },
+      { data: per }, { data: fer }, { data: revs, error: errRevs }, alms,
     ] = await Promise.all([
       supabase.from("jornadas")
         .select("fecha, entrada_ts, salida_final_ts, horas_trabajadas, minutos_tarde, estado")
@@ -1090,6 +1093,7 @@ export default function MioPage() {
       supabase.from("revisiones_pedidas")
         .select("fecha, comentario, atendida_at, respuesta")
         .eq("persona_id", yo.id),         // ← explícito, como todo lo de acá
+      leerAlmuerzosDecididos(supabase, desde, hasta, yo.id),
     ]);
 
     // Estas tres alimentan las tarjetas y la cuadrícula de «Tu mes». Si alguna
@@ -1107,6 +1111,7 @@ export default function MioPage() {
     setPerdonadas(new Set(((perd as { fecha: string }[]) ?? []).map((t) => t.fecha)));
     setTramos((hs as unknown as HorarioTramo[]) ?? []);
     setTurnos(new Map(((ts as unknown as (TurnoDia & { fecha: string })[]) ?? []).map((t) => [t.fecha, t])));
+    setAlmuerzos(alms);
     setFaltas(new Map(
       ((fl as { persona_id: string; fecha: string; justificada: boolean; motivo: string | null }[] | null) ?? [])
         .filter((f) => f.persona_id === yo.id)   // explícito, igual que todo lo demás de acá
@@ -1432,7 +1437,7 @@ export default function MioPage() {
     const porFecha = new Map(jornadas.map((j) => [j.fecha, j]));
     return fechasDelRango(desde, hasta).map((fecha) => {
       const j = porFecha.get(fecha) ?? null;
-      const esperado = esperadoDelDia(fecha, turnos.get(fecha) ?? null, horarioVigente(tramos, fecha));
+      const esperado = esperadoDelDia(fecha, turnos.get(fecha) ?? null, horarioVigente(tramos, fecha), almuerzos.get(`${yo.id}|${fecha}`) ?? null);
       const horas = j?.horas_trabajadas ?? null;
       const agregado = (horas ?? 0) > 24;
       const falta = faltas.get(fecha) ?? null;
@@ -1447,7 +1452,7 @@ export default function MioPage() {
         }),
       };
     });
-  }, [yo, desde, hasta, jornadas, turnos, tramos, faltas, perdonadas]);
+  }, [yo, desde, hasta, jornadas, turnos, tramos, almuerzos, faltas, perdonadas]);
 
   // «Día por día»: solo los días con marcaje, lo más nuevo primero. Un descanso o un feriado no ocupan una ficha vacía.
   const diasMarcados = useMemo(() => [...dias].reverse().filter((d) => d.jornada !== null), [dias]);
