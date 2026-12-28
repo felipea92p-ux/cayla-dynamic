@@ -1,9 +1,10 @@
 import { describe, it, expect } from "vitest";
 import {
   aBloques, aplicarAtajo, avisoDeHoras, copiarDia, ESTADOS_DE_TRAMO, hayRestriccion, MOTIVOS, MOTIVOS_A_ELEGIR, desdeBloques, horasDisponibles, opcionesHora,
-  cambiarTramo, cerrarRelevo, conFecha, dentroDeVigencia, desdeSugerido, diaDeFecha, diaEnPalabras, estadoDeFranja, inicialDe, juntar, pintar, pisanElRelevo, queRige,
-  rangoDeslizado, rangoVisible, soloLoQueAgrega, soltarRelevo, tramosDe,
-  resumenEnPalabras, semanaSinRestricciones, semanaVacia, tocarFranja, vaDiaEntero, validar, type DiaTipo, type EstadoBloque, type Franja, type Ventana,
+  ajustarTramo, conFecha, dentroDeVigencia, deslizar, desdeSugerido, diaDeFecha, diaDeFilas, diaEnPalabras, estadoDeFranja, fechasQueCuentan, inicialDe, juntar, laQueRige,
+  loQueSeQuita, pintar, pisaElRelevo, queHay, rangoDeslizado, rangoVisible, soltarRelevo, tieneHorarioFijo, tocarDia, tramosDe, vigenciaInicial,
+  resumenEnPalabras, semanaSinRestricciones, semanaVacia, tocarFranja, vaDiaEntero, validar,
+  type Bloque, type DiaTipo, type EstadoBloque, type FilaDisponibilidad, type Franja, type SemanaTipo, type Tramo, type Ventana,
 } from "@/lib/disponibilidad";
 
 // La ventana de TRU: lunes a sábado 08:30–20:15; domingo 10:00–18:15.
@@ -275,33 +276,56 @@ describe("tocar media jornada y deslizar horas", () => {
   it("deslizar justo una mitad es esa mitad: pasarse de la raya no prohíbe el otro turno", () => {
     expect(rangoDeslizado(R.abre, 14 * 60, R)).toEqual({ desde: 360, hasta: 840 });
     expect(rangoDeslizado(R.cierra - 30, 14 * 60, R)).toEqual({ desde: 870, hasta: 1440 });
-    const { desde, hasta } = rangoDeslizado(R.abre, 14 * 60, R);
-    expect(cerrarRelevo(pintar(tocarFranja(puedo, "tarde", "no_puede", R), desde, hasta, "no_puede"))).toEqual(noPuedo);
+    expect(deslizar(tocarFranja(puedo, "tarde", "no_puede", R), R.abre, 14 * 60, "no_puede", R)).toEqual(noPuedo);
+  });
+  it("deslizar una mitad deja lo mismo que tocarla, también al borrar y con los otros pinceles", () => {
+    const manana = [R.abre, 14 * 60] as const, tarde = [R.cierra - 30, 14 * 60] as const;
+    for (const [f, [a, b]] of [["manana", manana], ["tarde", tarde]] as const) {
+      expect(deslizar(noPuedo, a, b, null, R), `borrar ${f}`).toEqual(tocarFranja(noPuedo, f, "no_puede", R));
+      for (const e of ["prefiere_no", "prefiere_trabajar"] as const) expect(deslizar(noPuedo, a, b, e, R)).toEqual(tocarFranja(noPuedo, f, e, R));
+    }
+    expect(choca(deslizar(noPuedo, ...manana, null, R), ...MANANA)).toBe(false);
+    expect(choca(deslizar(noPuedo, ...tarde, null, R), ...TARDE)).toBe(false);
+  });
+  it("tocar una mitad no le quita nada a un «No puedo» de la otra: si pisa el relevo, se pregunta", () => {
+    const clase = pintar(puedo, 14 * 60, 16 * 60, "no_puede"), viaje = pintar(puedo, 10 * 60, 14 * 60 + 30, "no_puede");
+    expect(tocarFranja(clase, "manana", "prefiere_trabajar", R).tramos).toContainEqual({ desde: "14:00", hasta: "16:00", estado: "no_puede" });
+    expect(pisaElRelevo(tocarFranja(clase, "manana", "prefiere_trabajar", R), R)).toBe("manana");
+    expect(tocarFranja(viaje, "tarde", "prefiere_no", R).tramos).toContainEqual({ desde: "10:00", hasta: "14:30", estado: "no_puede" });
+    expect(pisaElRelevo(tocarFranja(viaje, "tarde", "prefiere_no", R), R)).toBe("tarde");
+  });
+  it("un «No puedo» justo en el relevo no se borra al marcar a los dos lados", () => {
+    const recoge = pintar(puedo, 14 * 60, 14 * 60 + 30, "no_puede");
+    const d = deslizar(deslizar(recoge, 12 * 60, 13 * 60 + 30, "prefiere_no", R), 14 * 60 + 30, 16 * 60 + 30, "prefiere_no", R);
+    expect(d.tramos.map((t) => `${t.desde} ${t.estado}`)).toEqual(["12:00 prefiere_no", "14:00 no_puede", "14:30 prefiere_no"]);
   });
   it("«Solo mañanas» guardado con el corte viejo se detecta y se suelta; lo nuevo no avisa", () => {
-    const vieja = { ...semanaVacia(), 2: { modo: "horas" as const, tramos: [{ desde: "14:00", hasta: "21:00", estado: "no_puede" as const }] } };
-    expect(pisanElRelevo(vieja, R)).toEqual({ manana: [2], tarde: [] });
-    const nueva = soltarRelevo(vieja, [2]);
-    expect(choca(vieja[2], ...MANANA)).toBe(true);
-    expect(choca(nueva[2], ...MANANA)).toBe(false);
-    for (const s of [nueva, aplicarAtajo(semanaVacia(), "solo_mananas"), aplicarAtajo(semanaVacia(), "solo_tardes"), aplicarAtajo(semanaVacia(), "no_domingos")])
-      expect(pisanElRelevo(s, R)).toEqual({ manana: [], tarde: [] });
-    // El día entero no es un relevo pisado: ahí no hay otra mitad que cuidar.
-    expect(pisanElRelevo({ ...semanaVacia(), 1: pintar(tocarFranja(puedo, "manana", "no_puede", R), 840, 1440, "no_puede") }, R)).toEqual({ manana: [], tarde: [] });
-  });
-  it("«Horas exactas»: de abrir a cerrar es el día entero, y «Solo mañanas» después no lo pisa", () => {
-    const d = cambiarTramo(cambiarTramo(pintar(puedo, 600, 720, "no_puede"), 0, { desde: "06:00" }), 0, { hasta: "24:00" });
-    expect(d).toEqual(noPuedo);
-    expect(aplicarAtajo({ ...semanaVacia(), 0: d }, "solo_mananas")[0]).toEqual(noPuedo);
+    const vieja: DiaTipo = { modo: "horas", tramos: [{ desde: "14:00", hasta: "21:00", estado: "no_puede" }] };
+    expect(pisaElRelevo(vieja, R)).toBe("manana");
+    expect(choca(vieja, ...MANANA)).toBe(true);
+    expect(choca(soltarRelevo(vieja), ...MANANA)).toBe(false);
+    for (const d of [soltarRelevo(vieja), noPuedo, ...(["solo_mananas", "solo_tardes", "no_domingos"] as const).map((a) => aplicarAtajo(semanaVacia(), a)[0])])
+      expect(pisaElRelevo(d, R)).toBeNull();
+    // Si esa mitad ya no se puede por otra cosa, no hay nada que preguntar.
+    expect(pisaElRelevo(vieja, R, noPuedo)).toBeNull();
   });
   it("«Horas exactas»: al revés se corre entero, y si pisa a otro manda el que se tocó", () => {
-    const d = pintar(puedo, 600, 720, "no_puede");
-    expect(cambiarTramo(d, 0, { desde: "16:00" }).tramos).toEqual([{ desde: "16:00", hasta: "18:00", estado: "no_puede" }]);
-    expect(cambiarTramo(d, 0, { hasta: "08:00" }).tramos).toEqual([{ desde: "06:00", hasta: "08:00", estado: "no_puede" }]);
-    expect(cambiarTramo(pintar(d, 840, 960, "prefiere_no"), 0, { hasta: "15:00" }).tramos).toEqual([
-      { desde: "10:00", hasta: "15:00", estado: "no_puede" }, { desde: "15:00", hasta: "16:00", estado: "prefiere_no" }]);
+    const t: Tramo = { desde: "10:00", hasta: "12:00", estado: "no_puede" };
+    expect(ajustarTramo(t, { desde: "16:00" })).toEqual({ ...t, desde: "16:00", hasta: "18:00" });
+    expect(ajustarTramo(t, { hasta: "08:00" })).toEqual({ ...t, desde: "06:00", hasta: "08:00" });
+    expect(ajustarTramo(ajustarTramo(t, { desde: "06:00" }), { hasta: "24:00" })).toEqual({ ...t, desde: "06:00", hasta: "24:00" });
+    const otro: Tramo = { desde: "14:00", hasta: "16:00", estado: "prefiere_no" };
+    expect(diaDeFilas([{ ...t, hasta: "15:00" }, otro], 0).tramos).toEqual([{ ...t, hasta: "15:00" }, { ...otro, desde: "15:00" }]);
+    expect(diaDeFilas([{ ...t, hasta: "15:00" }, otro], 1).tramos).toEqual([{ ...t, hasta: "14:00" }, otro]);
+    expect(diaDeFilas([{ desde: "06:00", hasta: "24:00", estado: "no_puede" }])).toEqual(noPuedo);
+  });
+  it("«Horas exactas»: mover un horario en dos pasos no se come al de al lado", () => {
+    let filas: Tramo[] = [{ desde: "08:00", hasta: "10:00", estado: "no_puede" }, { desde: "12:00", hasta: "14:00", estado: "no_puede" }];
+    for (const cambio of [{ desde: "10:00" }, { hasta: "11:00" }]) filas = [ajustarTramo(filas[0], cambio), filas[1]];
+    expect(diaDeFilas(filas, 0).tramos).toEqual([{ desde: "10:00", hasta: "11:00", estado: "no_puede" }, { desde: "12:00", hasta: "14:00", estado: "no_puede" }]);
   });
   it("tocar dos veces deja el día como estaba", () => {
+    for (const e of ["no_puede", "prefiere_no"] as const) expect(tocarDia(tocarDia(puedo, e, R), e, R)).toEqual(puedo);
     for (const f of ["manana", "tarde"] as Franja[]) for (const e of ESTADOS_DE_TRAMO)
       expect(tocarFranja(tocarFranja(puedo, f, e, R), f, e, R)).toEqual(puedo);
   });
@@ -333,11 +357,12 @@ describe("tocar media jornada y deslizar horas", () => {
       const horas = opcionesHora();
       const que = azar(4), n = tramosDe(d).length;
       if (que === 0) d = tocarFranja(d, azar(2) ? "manana" : "tarde", ESTADOS_DE_TRAMO[azar(3)], R);
-      else if (que === 1 && n > 0) d = cambiarTramo(d, azar(n), azar(2) ? { desde: horas[azar(horas.length - 1)] } : { hasta: horas[1 + azar(horas.length - 1)] });
-      else {
+      else if (que === 1 && n > 0) {
+        const i = azar(n), filas = tramosDe(d);
+        d = diaDeFilas(filas.map((t, j) => (j !== i ? t : ajustarTramo(t, azar(2) ? { desde: horas[azar(horas.length - 1)] } : { hasta: horas[1 + azar(horas.length - 1)] }))), i);
+      } else {
         const celdas = (R.cierra - R.abre) / 30;
-        const { desde, hasta } = rangoDeslizado(R.abre + azar(celdas) * 30, R.abre + azar(celdas) * 30, R);
-        d = cerrarRelevo(pintar(d, desde, hasta, pinceles[azar(4)]));
+        d = deslizar(d, R.abre + azar(celdas) * 30, R.abre + azar(celdas) * 30, pinceles[azar(4)], R);
       }
       expect(validar({ ...semanaVacia(), 1: d }, [])).toBeNull();
       expect(d.modo === "horas").toBe(d.tramos.length > 0);
@@ -348,6 +373,7 @@ describe("tocar media jornada y deslizar horas", () => {
 });
 
 describe("las fechas distintas y desde cuándo rige", () => {
+  const puedo: DiaTipo = { modo: "puede", tramos: [] };
   it("una fecha va y vuelve, y «Puedo» la quita", () => {
     const R = rangoVisible([]);
     const d = tocarFranja({ modo: "puede", tramos: [] }, "tarde", "no_puede", R);
@@ -357,37 +383,29 @@ describe("las fechas distintas y desde cuándo rige", () => {
     expect(conFecha(xs, "2027-01-12", { modo: "no_puede", tramos: [] })).toEqual([{ fecha: "2027-01-12", desde: null, hasta: null, estado: "no_puede" }]);
     expect(conFecha(xs, "2027-01-12", { modo: "puede", tramos: [] })).toEqual([]);
   });
-  it("en una fecha también vale lo de la semana: se junta para mostrarla, y solo se guarda lo que agrega", () => {
-    const puedo: DiaTipo = { modo: "puede", tramos: [] };
-    const prefiereNo: DiaTipo = { modo: "prefiere_no", tramos: [] };
+  it("en una fecha también vale lo de la semana: se junta para mostrarla, y pesa lo más restrictivo", () => {
     const examen = pintar(puedo, 600, 720, "no_puede");
-    expect(diaEnPalabras(juntar(examen, prefiereNo), "tu")).toBe("prefieres no antes de las 10:00, no puedes de 10:00 a 12:00 y prefieres no desde las 12:00");
-    expect(soloLoQueAgrega(examen, prefiereNo)).toEqual(examen);
-    // Marcar encima de lo que la semana ya prohíbe no tendría efecto: no se manda a la líder algo que se contradice.
+    expect(diaEnPalabras(juntar(examen, { modo: "prefiere_no", tramos: [] }), "tu"))
+      .toBe("prefieres no antes de las 10:00, no puedes de 10:00 a 12:00 y prefieres no desde las 12:00");
     const sinTardes = aplicarAtajo(semanaVacia(), "solo_mananas")[1];
-    expect(soloLoQueAgrega(pintar(puedo, 960, 1110, "prefiere_trabajar"), sinTardes)).toEqual(puedo);
-    expect(soloLoQueAgrega({ modo: "no_puede", tramos: [] }, sinTardes).tramos).toEqual([{ desde: "06:00", hasta: "14:30", estado: "no_puede" }]);
     expect(juntar(puedo, sinTardes)).toEqual(sinTardes);
     expect(diaEnPalabras(puedo, "ella")).toBe("puede todo el día");
   });
-  it("a fin de mes hay dos aprobadas: la que rige hoy y la que está por empezar", () => {
-    const vieja = { id: "v", estado: "aprobada", vigente_desde: "2026-10-01", vigente_hasta: "2026-12-31" };
-    const nueva = { id: "n", estado: "aprobada", vigente_desde: "2027-01-01", vigente_hasta: null };
-    const otra = { id: "e", estado: "enviada", vigente_desde: "2027-02-01", vigente_hasta: null };
-    const ids = (hoy: string, filas = [nueva, otra, vieja]) => { const q = queRige(filas, hoy); return [q.vigente?.id, q.proxima?.id]; };
-    expect(ids("2026-12-29")).toEqual(["v", "n"]);
-    expect(ids("2027-01-01")).toEqual(["n", undefined]);
-    expect(ids("2026-12-29", [nueva])).toEqual([undefined, "n"]);
-    expect(ids("2027-05-01", [vieja, otra])).toEqual([undefined, undefined]);
+  it("un viaje marcado «todo el día» sigue siendo todo el día aunque después suelte la semana", () => {
+    const viaje = conFecha([], "2027-01-12", tocarDia(puedo, "no_puede", rangoVisible([])));
+    const conClases = aplicarAtajo(semanaVacia(), "solo_mananas");
+    for (const s of [conClases, semanaVacia()]) expect(fechasQueCuentan(viaje, s)).toEqual([{ fecha: "2027-01-12", desde: null, hasta: null, estado: "no_puede" }]);
   });
-  it("al reabrir vuelve todo: la semana, las fechas, el motivo, hasta cuándo y lo que escribió", () => {
-    expect(inicialDe({
-      motivo: "otro", nota: "Cuido a alguien", vigente_desde: "2026-12-27", vigente_hasta: "2027-03-31",
-      disponibilidad_bloques: [{ dia_semana: 2, desde: "14:30:00", hasta: "24:00:00", estado: "no_puede" }],
-    })).toEqual({
-      semana: { ...semanaVacia(), 2: { modo: "horas", tramos: [{ desde: "14:30", hasta: "24:00", estado: "no_puede" }] } },
-      excepciones: [], motivo: "otro", nota: "Cuido a alguien", desde: "2026-12-27", hasta: "2027-03-31",
-    });
+  it("«Prefiero trabajar» donde la semana dice que no puede no se envía: no tendría efecto y confunde a su líder", () => {
+    const xs = conFecha([], "2027-01-12", tocarFranja(puedo, "tarde", "prefiere_trabajar", rangoVisible([])));
+    expect(fechasQueCuentan(xs, aplicarAtajo(semanaVacia(), "solo_mananas"))).toEqual([]);
+    expect(fechasQueCuentan(xs, semanaVacia())).toEqual(xs);
+  });
+  it("más de 60 horarios se dicen antes de enviar, no después", () => {
+    const xs = Array.from({ length: 31 }, (_, i) => `2027-01-${String(i + 1).padStart(2, "0")}`)
+      .flatMap((fecha) => [["08:00", "10:00"], ["16:00", "18:00"]].map(([desde, hasta]) => ({ fecha, desde, hasta, estado: "no_puede" as const })));
+    expect(validar(semanaVacia(), xs)).toContain("entran 60");
+    expect(validar(semanaVacia(), xs.slice(0, 60))).toBeNull();
   });
   it("lo que cae fuera de la vigencia no se envía", () => {
     const xs = ["2026-12-30", "2027-01-05", "2027-03-01"].map((fecha) => ({ fecha, desde: null, hasta: null, estado: "no_puede" as const }));
@@ -404,5 +422,76 @@ describe("las fechas distintas y desde cuándo rige", () => {
     expect(resumenEnPalabras(aplicarAtajo(semanaVacia(), "solo_mananas"), [])).toEqual(["No puedes: todos los días desde las 14:30."]);
     expect(resumenEnPalabras(aplicarAtajo(aplicarAtajo(semanaVacia(), "no_domingos"), "solo_tardes"), []))
       .toEqual(["No puedes: los lunes, martes, miércoles, jueves, viernes y sábados antes de las 14:00 y los domingos todo el día."]);
+  });
+});
+
+describe("lo guardado: qué rige, qué viene, qué espera y qué se pierde", () => {
+  const HOY = "2026-12-27";
+  const martesTarde: Bloque[] = [{ dia_semana: 2, desde: "14:30:00", hasta: "24:00:00", estado: "no_puede" }];
+  let n = 0;
+  const fila = (x: Partial<FilaDisponibilidad>): FilaDisponibilidad => ({
+    id: `f${++n}`, estado: "aprobada", creada_at: `2026-12-01T10:00:${String(n % 60).padStart(2, "0")}Z`, motivo: "estudios", nota: null,
+    vigente_desde: "2026-10-01", vigente_hasta: null, horario_fijo: false, disponibilidad_bloques: martesTarde, ...x,
+  });
+  const nueva = (semana: SemanaTipo, desde: string, hasta: string | null = null) => ({ semana, excepciones: [], desde, hasta });
+
+  it("todas las aprobadas por empezar, no solo la primera", () => {
+    const rige = fila({ vigente_hasta: "2026-12-31" }), enero = fila({ vigente_desde: "2027-01-01", vigente_hasta: "2027-01-31" }), febrero = fila({ vigente_desde: "2027-02-01" });
+    const q = queHay([febrero, rige, enero], HOY);
+    expect([q.vigente, ...q.proximas]).toEqual([rige, enero, febrero]);
+    expect(queHay([febrero, rige, enero], "2027-01-15").vigente).toBe(enero);
+    expect(queHay([fila({ vigente_hasta: "2026-12-26" })], HOY)).toEqual({ vigente: null, proximas: [], pendiente: null, conversar: null });
+  });
+  it("«quiere conversarlo» se muestra solo si es lo último que pasó", () => {
+    const conversar = fila({ estado: "conversar", creada_at: "2026-12-10T10:00:00Z" });
+    expect(queHay([fila({ creada_at: "2026-11-01T10:00:00Z" }), conversar], HOY).conversar).toBe(conversar);
+    expect(queHay([fila({ creada_at: "2026-12-20T10:00:00Z" }), conversar], HOY).conversar).toBeNull();
+    expect(queHay([fila({ estado: "enviada", creada_at: "2026-12-20T10:00:00Z" }), conversar], HOY).conversar).toBeNull();
+  });
+  it("el horario fijo lo pone quien aprueba: se parte del que tiene, no de «no»", () => {
+    const enviada = fila({ estado: "enviada" });
+    expect(tieneHorarioFijo([enviada, fila({ horario_fijo: true })], HOY)).toBe(true);
+    expect(tieneHorarioFijo([enviada, fila({ horario_fijo: true, vigente_hasta: "2026-12-31" }), fila({ vigente_desde: "2027-01-01" })], HOY)).toBe(false);
+    expect(tieneHorarioFijo([enviada], HOY)).toBe(false);
+  });
+  it("al reabrir vuelve todo: la semana, las fechas, el motivo, hasta cuándo y lo que escribió", () => {
+    expect(inicialDe(fila({ id: "x", motivo: "otro", nota: "Cuido a alguien", vigente_desde: HOY, vigente_hasta: "2027-03-31" }))).toEqual({
+      id: "x", semana: { ...semanaVacia(), 2: { modo: "horas", tramos: [{ desde: "14:30", hasta: "24:00", estado: "no_puede" }] } },
+      excepciones: [], motivo: "otro", nota: "Cuido a alguien", desde: HOY, hasta: "2027-03-31",
+    });
+  });
+  it("lo temporal nunca se vuelve permanente al reabrirlo", () => {
+    const v = (desde: string, hasta: string | null, hoy = HOY) => vigenciaInicial({ desde, hasta }, hoy);
+    expect(vigenciaInicial(undefined, HOY)).toEqual({ desde: "2027-01-01", hasta: null });
+    expect(v("2027-02-01", "2027-02-10")).toEqual({ desde: "2027-02-01", hasta: "2027-02-10" });
+    expect(v("2026-10-01", null)).toEqual({ desde: "2027-01-01", hasta: null });
+    expect(v("2026-10-01", "2027-03-31")).toEqual({ desde: "2027-01-01", hasta: "2027-03-31" });
+    // Termina antes del día 1 que se propondría: se cambia desde hoy.
+    expect(v("2026-10-01", "2026-12-31")).toEqual({ desde: HOY, hasta: "2026-12-31" });
+    // Ya terminó: vuelve como algo de un mes.
+    expect(v("2026-12-06", "2026-12-15")).toEqual({ desde: "2027-01-01", hasta: "2027-01-31" });
+    expect(v("2026-12-06", "2026-12-08", "2026-12-10")).toEqual({ desde: "2026-12-10", hasta: "2026-12-31" });
+  });
+  it("cuál vale cada día, para dibujar los de antes de que empiece lo nuevo", () => {
+    const [rige, enero] = [inicialDe(fila({ vigente_hasta: "2026-12-31" })), inicialDe(fila({ vigente_desde: "2027-01-01" }))];
+    expect(laQueRige([rige, enero], "2026-12-30")).toBe(rige);
+    expect(laQueRige([rige, enero], "2027-01-01")).toBe(enero);
+    expect(laQueRige([enero], "2026-12-30")).toBeNull();
+  });
+  it("lo que deja de valer: solo lo que se cruza y solo lo que la nueva no dice ya", () => {
+    const rige = inicialDe(fila({ vigente_hasta: "2026-12-31" })), enero = inicialDe(fila({ vigente_desde: "2027-01-01" }));
+    // Cambiar solo lo que queda de diciembre no toca enero.
+    expect(loQueSeQuita(enero, nueva(semanaVacia(), HOY, "2026-12-31"))).toBeNull();
+    expect(loQueSeQuita(rige, nueva(semanaVacia(), "2027-01-01"))).toBeNull();
+    // Sin fecha de fin sí, y dice qué y desde cuándo.
+    const q = loQueSeQuita(enero, nueva(semanaVacia(), HOY))!;
+    expect([q.desde, ...resumenEnPalabras(q.semana, q.excepciones)]).toEqual(["2027-01-01", "No puedes: los martes desde las 14:30."]);
+    expect(loQueSeQuita(enero, nueva(enero.semana, HOY))).toBeNull();
+    expect(loQueSeQuita(enero, nueva(aplicarAtajo(semanaVacia(), "solo_mananas"), HOY))).toBeNull();
+  });
+  it("lo que deja de valer incluye las fechas ya aprobadas, y no las que ya pasaron", () => {
+    const rige = inicialDe(fila({ vigente_hasta: "2026-12-31", disponibilidad_bloques: ["2026-12-24", "2026-12-30"].map((fecha) => ({ fecha, desde: null, hasta: null, estado: "no_puede" })) }));
+    expect(loQueSeQuita(rige, nueva(semanaVacia(), HOY))!.excepciones.map((x) => x.fecha)).toEqual(["2026-12-30"]);
+    expect(loQueSeQuita(rige, { ...nueva(semanaVacia(), HOY), excepciones: conFecha([], "2026-12-30", { modo: "no_puede", tramos: [] }) })).toBeNull();
   });
 });

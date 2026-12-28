@@ -21,8 +21,8 @@ import { Filtro } from "@/components/ui/filtro";
 import { cx } from "@/components/ui/cx";
 import { MOVIMIENTO_MINIMO } from "@/lib/hoja-gesto";
 import {
-  FIN_DIA, FIN_MANANA, INICIO_DIA, INICIO_TARDE, aHora, aMinutos, cambiarTramo, cerrarRelevo, diaDeTramos, estadoDeFranja, estadoEntre, juntar, opcionesHora, pintar,
-  rangoDeslizado, soloLoQueAgrega, textoDeTramo, tocarFranja, tramosDe, vaDiaEntero,
+  FIN_MANANA, INICIO_TARDE, aHora, aMinutos, ajustarTramo, deslizar, diaDeFilas, estadoDeFranja, estadoEntre, juntar, opcionesHora,
+  rangoDeslizado, textoDeTramo, tocarDia, tocarFranja, tramosDe, vaDiaEntero,
   type DiaTipo, type EstadoBloque, type EstadoFranja, type Franja, type Rango, type Tramo,
 } from "@/lib/disponibilidad";
 
@@ -105,7 +105,6 @@ export function BarraDelDia({ nombre, corto, dia, fijo, rango, pincel, quien, al
   const [conHoras, setConHoras] = useState(false);
   /** Lo que se ve y se dice: en una fecha, lo suyo más lo que ya vale por la semana. */
   const visto = fijo ? juntar(dia, fijo) : dia;
-  const guardar = (d: DiaTipo) => alCambiar(fijo ? soloLoQueAgrega(d, fijo) : d);
 
   // Safari puede empezar a bajar la página a mitad de un deslizamiento de lado, y ahí se pierde lo marcado. React registra `onTouchMove` como
   // pasivo y no deja frenarlo: por eso va a mano.
@@ -153,8 +152,7 @@ export function BarraDelDia({ nombre, corto, dia, fijo, rango, pincel, quien, al
     dejar();
     if (!g.desliza) return;
     soltadoEn.current = e.timeStamp;
-    const v = rangoDe(e, g.x);
-    guardar(v.borra ? pintar(dia, v.desde, v.hasta, null) : cerrarRelevo(pintar(dia, v.desde, v.hasta, pincel)));
+    alCambiar(deslizar(dia, celdaEn(g.x), celdaEn(e.clientX), rangoDe(e, g.x).borra ? null : pincel, rango));
   };
 
   const mitades = (["manana", "tarde"] as Franja[]).map((f) => ({
@@ -182,7 +180,7 @@ export function BarraDelDia({ nombre, corto, dia, fijo, rango, pincel, quien, al
       <div className="grid grid-cols-[2.75rem_1fr_2.75rem] items-center gap-1">
         {/* «Prefiero trabajar» no va por día entero (Felipe, 2026-11-03): con ese pincel el nombre no marca. */}
         <button type="button" aria-label={`${nombre}, todo el día: ${palabra(entero)}`} title="Todo el día" disabled={!vaDiaEntero(pincel)}
-          onClick={() => guardar(estadoEntre(dia, rango.abre, rango.cierra) === pincel ? { modo: "puede", tramos: [] } : pintar(dia, INICIO_DIA, FIN_DIA, pincel))}
+          onClick={() => alCambiar(tocarDia(dia, pincel, rango))}
           className="min-h-11 rounded-control text-left text-sm font-medium first-letter:uppercase enabled:hover:bg-hueso">{corto}</button>
 
         <div ref={barra} className="relative h-12 touch-pan-y touch-pinch-zoom select-none"
@@ -199,7 +197,7 @@ export function BarraDelDia({ nombre, corto, dia, fijo, rango, pincel, quien, al
             return (
               <button key={f} type="button"
                 aria-label={`${nombre} en la ${f === "manana" ? "mañana" : "tarde"}: ${suelto ? `${ESTADO_UI[suelto.estado][quien]} ${textoDeTramo(suelto.desde, suelto.hasta)}` : palabra(estado)}${deSemana ? porSemana : ""}`}
-                onClick={(e) => { if (e.detail === 0 || e.timeStamp - soltadoEn.current > CLICK_TARDIO) guardar(tocarFranja(dia, f, pincel, rango)); }}
+                onClick={(e) => { if (e.detail === 0 || e.timeStamp - soltadoEn.current > CLICK_TARDIO) alCambiar(tocarFranja(dia, f, pincel, rango)); }}
                 style={{ width: `${f === "manana" ? pct(MITAD) : 100 - pct(MITAD)}%` }}
                 className={cx("flex h-full items-center justify-center gap-1 rounded-md px-1 text-xs leading-tight text-tinta", estado === "puede" ? "font-normal" : "font-semibold")}>
                 {Icono && <Icono aria-hidden className="h-3.5 w-3.5 shrink-0" />}
@@ -231,50 +229,66 @@ export function BarraDelDia({ nombre, corto, dia, fijo, rango, pincel, quien, al
         </button>
       </div>
 
-      {conHoras && <HorasExactas nombre={nombre} dia={dia} visto={visto} pincel={pincel} quien={quien} alCambiar={guardar} alCopiar={alCopiar} />}
+      {conHoras && <HorasExactas nombre={nombre} dia={dia} visto={visto} pincel={pincel} quien={quien} alCambiar={alCambiar} alCopiar={alCopiar} />}
     </div>
   );
 }
 
-/** Lo mismo que deslizar, con listas: para quien usa teclado, lector de pantalla o quiere afinar media hora. */
+/**
+ * Lo mismo que deslizar, con listas: para quien usa teclado, lector de pantalla o quiere afinar media hora.
+ *
+ * Mientras está abierto, cada horario es una fila SUYA: no se funde con el de al lado ni cambia de lugar. Antes las filas salían del día ya
+ * armado, y a mitad de un cambio (primero «Desde», después «Hasta») el horario tocaba a otro, quedaban en una sola fila y el segundo se perdía.
+ */
 function HorasExactas({ nombre, dia, visto, pincel, quien, alCambiar, alCopiar }: {
   nombre: string; dia: DiaTipo; visto: DiaTipo; pincel: EstadoBloque; quien: Quien; alCambiar: (d: DiaTipo) => void; alCopiar?: () => void;
 }) {
   const horas = opcionesHora();
-  const tramos = tramosDe(dia);
+  const [edicion, setEdicion] = useState(() => ({ filas: tramosDe(dia), da: dia }));
+  // Si el día cambió desde fuera (un toque en la barra, «Deshacer»), las filas vuelven a ser las del día.
+  const filas = JSON.stringify(edicion.da) === JSON.stringify(dia) ? edicion.filas : tramosDe(dia);
+  const cambiar = (xs: Tramo[], tocada?: number) => {
+    const da = diaDeFilas(xs, tocada);
+    setEdicion({ filas: xs, da });
+    alCambiar(da);
+  };
+  const ajustar = (i: number, cambio: Partial<Tramo>) => cambiar(filas.map((t, j) => (j === i ? ajustarTramo(t, cambio) : t)), i);
   // El horario nuevo va en el primer hueco de dos horas: así nunca tapa otro.
   const hueco = [10 * 60, 16 * 60, ...horas.slice(0, -4).map(aMinutos)].find((ini) => estadoEntre(visto, ini, ini + 120) === "puede");
   const lista = "min-h-11 sm:min-h-9";
   return (
     <div role="group" aria-label={`Horas exactas, ${nombre}`} className="my-2 ml-12 flex flex-col gap-2 border-l-2 border-sand pl-3">
       {/* Mide lo mismo que un horario: con el panel abierto, marcar en la barra no corre los días de abajo. */}
-      {tramos.length === 0 && (
+      {filas.length === 0 && (
         <p className="flex min-h-24 items-center text-sm text-taupe sm:min-h-20">{quien === "tu" ? "No has marcado horas aquí." : "No hay horas marcadas aquí."}</p>
       )}
-      {tramos.map((t, i) => (
+      {filas.map((t, i) => (
         <div key={i} className="grid min-h-24 grid-cols-[1fr_auto] items-center gap-2 text-sm sm:min-h-20">
-          <CampoSelect tamano="sm" aria-label="Qué marcas" className={lista} value={t.estado} onChange={(e) => alCambiar(cambiarTramo(dia, i, { estado: e.target.value as EstadoBloque }))}>
+          <CampoSelect tamano="sm" aria-label="Qué marcas" className={lista} value={t.estado} onChange={(e) => ajustar(i, { estado: e.target.value as EstadoBloque })}>
             {PINCELES.map((e) => <option key={e} value={e}>{ESTADO_UI[e][quien]}</option>)}
           </CampoSelect>
-          <BotonIcono etiqueta={`Quitar ${textoDeTramo(t.desde, t.hasta)}`} icono={<X aria-hidden />} tamano="lg" onClick={() => alCambiar(diaDeTramos(tramos.filter((_, j) => j !== i)))} />
+          <BotonIcono etiqueta={`Quitar ${textoDeTramo(t.desde, t.hasta)}`} icono={<X aria-hidden />} tamano="lg" onClick={() => cambiar(filas.filter((_, j) => j !== i))} />
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-            <CampoSelect tamano="sm" aria-label="Desde" className={lista} value={t.desde} onChange={(e) => alCambiar(cambiarTramo(dia, i, { desde: e.target.value }))}>
+            <CampoSelect tamano="sm" aria-label="Desde" className={lista} value={t.desde} onChange={(e) => ajustar(i, { desde: e.target.value })}>
               {horas.slice(0, -1).map((h, j) => <option key={h} value={h}>{j === 0 ? "Al abrir" : h}</option>)}
             </CampoSelect>
             <span>a</span>
-            <CampoSelect tamano="sm" aria-label="Hasta" className={lista} value={t.hasta} onChange={(e) => alCambiar(cambiarTramo(dia, i, { hasta: e.target.value }))}>
+            <CampoSelect tamano="sm" aria-label="Hasta" className={lista} value={t.hasta} onChange={(e) => ajustar(i, { hasta: e.target.value })}>
               {horas.slice(1).map((h, j) => <option key={h} value={h}>{j === horas.length - 2 ? "Al cierre" : h}</option>)}
             </CampoSelect>
           </div>
+          {estadoEntre(dia, aMinutos(t.desde), aMinutos(t.hasta)) !== t.estado && (
+            <p className="col-span-2 text-taupe">Se cruza con otro horario de este día: ahí vale el que cambiaste al último.</p>
+          )}
         </div>
       ))}
       <div className="flex flex-wrap gap-x-4 gap-y-1">
         {hueco !== undefined && (
-          <Boton variante="enlace" className="min-h-9 text-sm" onClick={() => alCambiar(pintar(dia, hueco, hueco + 120, pincel))}>
+          <Boton variante="enlace" className="min-h-9 text-sm" onClick={() => cambiar([...filas, { desde: aHora(hueco), hasta: aHora(hueco + 120), estado: pincel }], filas.length)}>
             <Plus aria-hidden className="mr-1 inline h-3.5 w-3.5" />Agregar horas
           </Boton>
         )}
-        {alCopiar && tramos.length > 0 && (
+        {alCopiar && filas.length > 0 && (
           <Boton variante="enlace" className="min-h-9 text-sm" onClick={alCopiar}><Copy aria-hidden className="mr-1 inline h-3.5 w-3.5" />Copiar a toda la semana</Boton>
         )}
       </div>

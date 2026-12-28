@@ -10,8 +10,9 @@ import { Filtro } from "@/components/ui/filtro";
 import { BannerAviso } from "@/components/ui/banner-aviso";
 import { cx } from "@/components/ui/cx";
 import {
-  ATAJOS, MOTIVOS_A_ELEGIR, NOMBRE_DIA, ORDEN_DIAS, PLURAL_DIA, aBloques, aplicarAtajo, avisoDeHoras, copiarDia, dentroDeVigencia, desdeSugerido, diaDeFecha,
-  diaEnPalabras, diaMes, hayRestriccion, horasDisponibles, lista, pisanElRelevo, primeroDelMesSiguiente, rangoVisible, resumenEnPalabras, semanaVacia, soltarRelevo, validar,
+  ATAJOS, MOTIVOS_A_ELEGIR, NOMBRE_DIA, ORDEN_DIAS, PLURAL_DIA, aBloques, aplicarAtajo, avisoDeHoras, conFecha, copiarDia, dentroDeVigencia, diaDeFecha,
+  diaEnPalabras, diaMes, fechasDe, fechasQueCuentan, hayRestriccion, horasDisponibles, laQueRige, lista, loQueSeQuita, loQueVale, pisaElRelevo,
+  primeroDelMesSiguiente, rangoVisible, resumenEnPalabras, semanaVacia, soltarRelevo, validar, vigenciaInicial,
   type Bloque, type DisponibilidadInicial, type EstadoBloque, type Excepcion, type Franja, type Motivo, type SemanaTipo, type Ventana,
 } from "@/lib/disponibilidad";
 import { BarraDelDia, Pinceles, type Quien } from "./barra-del-dia";
@@ -74,15 +75,20 @@ function Paso({ n, titulo, ref, children }: { n: number; titulo: string; ref?: R
 }
 
 export function EditorDisponibilidad({
-  inicial, ventana, jornada, quien = "tu", textoBoton, enviando, onEnviar,
+  inicial, aprobadas = [], ventana, jornada, quien = "tu", textoBoton, enviando, onEnviar, onCambiarLoQueRige,
 }: {
+  /** Con lo que abre: lo último que dijo. */
   inicial?: DisponibilidadInicial;
+  /** Todo lo que ya tiene aprobado: sirve para decir qué vale antes de que empiece esto y qué deja de valer cuando empiece. */
+  aprobadas?: readonly DisponibilidadInicial[];
   ventana: Ventana[];
   jornada: number | null;
   quien?: Quien;
   textoBoton: string;
   enviando: boolean;
   onEnviar: (e: EnvioDisponibilidad) => void;
+  /** Abrir en su lugar la que rige hoy, cuando no es esta. */
+  onCambiarLoQueRige?: () => void;
 }) {
   const hoy = hoyLima();
   const tu = quien === "tu";
@@ -94,11 +100,12 @@ export function EditorDisponibilidad({
   // «preferencia» no se elige: la pone esta pantalla cuando no hay nada que justificar (0591).
   const [motivo, setMotivo] = useState<Motivo | null>(inicial?.motivo === "preferencia" ? null : inicial?.motivo ?? null);
   // Lo guardado vuelve con sus fechas; si ya empezó, se propone desde cuándo cambia.
-  const [desde, setDesde] = useState(() => (inicial && inicial.desde >= hoy ? inicial.desde : desdeSugerido(hoy)));
+  const [vigencia] = useState(() => vigenciaInicial(inicial, hoy));
+  const [desde, setDesde] = useState(vigencia.desde);
   const proximo = primeroDelMesSiguiente(hoy);
   const [otraFecha, setOtraFecha] = useState(desde !== hoy && desde !== proximo);
-  const [conFin, setConFin] = useState(!!inicial?.hasta && inicial.hasta >= desde);
-  const [hastaFecha, setHastaFecha] = useState(conFin ? inicial!.hasta! : sumarDias(hoy, 90));
+  const [conFin, setConFin] = useState(vigencia.hasta !== null);
+  const [hastaFecha, setHastaFecha] = useState(vigencia.hasta ?? sumarDias(hoy, 90));
   const [nota, setNota] = useState(inicial?.nota ?? "");
   const [intentos, setIntentos] = useState(0);
   /** Lo último que cambió, para quien usa lector de pantalla: una sola frase corta por toque. */
@@ -120,10 +127,23 @@ export function EditorDisponibilidad({
     setAntes((a) => a.slice(0, -1));
     setDicho("Se deshizo lo último.");
   };
+  /**
+   * Cambia desde cuándo rige. Si ahora empieza antes, se traen las fechas que ya tenía aprobadas en esos días: la que las guarda se corta al
+   * aprobar esta, y un examen ya aprobado se perdía por adelantar el inicio.
+   */
+  const empezarEl = (f: string) => {
+    if (f < desde) {
+      const traer = aprobadas.flatMap((a) => a.excepciones.filter((x) => x.fecha >= f && x.fecha < desde && laQueRige(aprobadas, x.fecha) === a));
+      const con = (xs: Excepcion[]) => fechasDe(traer).filter((x) => !xs.some((y) => y.fecha === x)).reduce((zs, x) => conFecha(zs, x, diaDeFecha(traer, x)), xs);
+      setExcepciones(con);
+      setAntes((a) => a.map((h) => ({ ...h, excepciones: con(h.excepciones) })));
+    }
+    setDesde(f);
+  };
 
   const rango = rangoVisible(ventana);
   const hasta = conFin ? hastaFecha : null;
-  const fechas = dentroDeVigencia(excepciones, desde, hasta);
+  const fechas = dentroDeVigencia(fechasQueCuentan(excepciones, semana), desde, hasta);
   const bloques = aBloques(semana, fechas);
   const parcial = bloques.length > 0;
   const conRestriccion = hayRestriccion(bloques);
@@ -132,8 +152,30 @@ export function EditorDisponibilidad({
   const aviso = avisoDeHoras(libres, jornada, quien);
   const h = (x: number) => `${Number.isInteger(x) ? x : x.toFixed(1).replace(".", ",")} h`;
   const sinFinDeSemana = [6, 0].every((d) => semana[d].modo === "no_puede");
-  const pisan = pisanElRelevo(semana, rango);
-  const tenia = inicial ? aBloques(inicial.semana, inicial.excepciones.filter((x) => x.fecha >= hoy)).length > 0 : false;
+  // El relevo se pregunta también en las fechas: ahí nadie lo decía, y la mitad de al lado se veía verde sin poder tocarle.
+  const relevos = (["manana", "tarde"] as Franja[]).map((f) => ({
+    f,
+    dias: ORDEN_DIAS.filter((d) => pisaElRelevo(semana[d], rango) === f),
+    fechas: fechasDe(fechas).filter((x) => pisaElRelevo(diaDeFecha(fechas, x), rango, loQueVale({ semana, excepciones: fechas }, x)) === f),
+  }));
+  const relevo = (f: Franja, titulo: string, soltar: () => void) => (
+    <BannerAviso key={f} variante="advertencia" titulo={titulo}>
+      <div className="flex flex-col items-start gap-2">
+        <span>{RELEVO[f][quien]}</span>
+        <Boton tamano="sm" className="min-h-9" onClick={soltar}>{f === "manana" ? "Sí, hasta las 14:30" : "Sí, desde las 14:00"}</Boton>
+      </div>
+    </BannerAviso>
+  );
+  // Lo que deja de valer cuando aprueben esto. De la que está cambiando solo si la deja vacía: lo demás lo acaba de quitar ella misma.
+  const quita = aprobadas.filter((a) => !parcial || a.id !== inicial?.id)
+    .flatMap((a) => loQueSeQuita(a, { semana, excepciones: fechas, desde, hasta }) ?? []);
+  const mandado = !parcial && inicial && !aprobadas.some((a) => a.id === inicial.id)
+    && aBloques(inicial.semana, inicial.excepciones.filter((x) => x.fecha >= hoy)).length > 0 ? inicial : null;
+  // Al terminar no revive la de antes: si después no hay otra aprobada, figura que puede todo.
+  const siguiente = hasta === null ? null : aprobadas.map((a) => a.desde).filter((d) => d > hasta).sort()[0] ?? null;
+  const despues = hasta === null || !conRestriccion ? ""
+    : siguiente === sumarDias(hasta, 1) ? ` Después vale lo aprobado desde el ${diaMes(siguiente)}.`
+    : ` Después${siguiente ? `, y hasta el ${diaMes(sumarDias(siguiente, -1))},` : ""} ${tu ? "figura que puedes" : "figura que puede"} cualquier día y hora.`;
   const faltaPorque = conRestriccion && (!motivo || (motivo === "otro" && !nota.trim()));
   const bloqueo = validar(semana, fechas)
     ?? (conRestriccion && !motivo ? (tu ? "Falta el paso 3: elige por qué no puedes." : "Falta el paso 3: elige el motivo.") : null)
@@ -195,16 +237,8 @@ export function EditorDisponibilidad({
           )}
         </div>
 
-        {(["manana", "tarde"] as Franja[]).filter((f) => pisan[f].length > 0).map((f) => (
-          <BannerAviso key={f} variante="advertencia" titulo={`Los ${lista(pisan[f].map((d) => PLURAL_DIA[d]))}`}>
-            <div className="flex flex-col items-start gap-2">
-              <span>{RELEVO[f][quien]}</span>
-              <Boton tamano="sm" className="min-h-9" onClick={() => cambiar(soltarRelevo(semana, pisan[f]), excepciones, "Cambiado.")}>
-                {f === "manana" ? "Sí, hasta las 14:30" : "Sí, desde las 14:00"}
-              </Boton>
-            </div>
-          </BannerAviso>
-        ))}
+        {relevos.map(({ f, dias }) => dias.length > 0 && relevo(f, `Los ${lista(dias.map((d) => PLURAL_DIA[d]))}`,
+          () => cambiar({ ...semana, ...Object.fromEntries(dias.map((d) => [d, soltarRelevo(semana[d])])) }, excepciones, "Cambiado.")))}
 
         {total !== null && libres !== null && (
           <div>
@@ -227,9 +261,13 @@ export function EditorDisponibilidad({
 
       <Paso n={2} titulo="Fechas distintas (si hay)">
         <p className="text-sm text-taupe">Un examen, una cita, un viaje. Toca la fecha y márcala igual que arriba.</p>
-        <CalendarioFechas semana={semana} excepciones={excepciones} hoy={hoy} desde={desde} hasta={hasta} rango={rango} pincel={pincel} quien={quien} pinceles={pinceles}
-          alEmpezarHoy={() => { setOtraFecha(false); setDesde(hoy); }}
-          alCambiar={(xs, f) => cambiar(semana, xs, `${diaMes(f)}: ${diaEnPalabras(diaDeFecha(xs, f), quien)}`)} />
+        <CalendarioFechas semana={semana} excepciones={excepciones} aprobadas={aprobadas} hoy={hoy} desde={desde} hasta={hasta} rango={rango} pincel={pincel} quien={quien} pinceles={pinceles}
+          alEmpezarHoy={() => { setOtraFecha(false); empezarEl(hoy); }}
+          // Con cambios hechos no se ofrece: abrir la otra los perdería.
+          alCambiarLoQueRige={antes.length === 0 ? onCambiarLoQueRige : undefined}
+          alCambiar={(xs, f) => cambiar(semana, xs, `${diaMes(f)}: ${diaEnPalabras(loQueVale({ semana, excepciones: xs }, f), quien)}`)} />
+        {relevos.map(({ f, fechas: fs }) => fs.length > 0 && relevo(f, `El ${lista(fs.map(diaMes))}`,
+          () => cambiar(semana, fs.reduce((xs, x) => conFecha(xs, x, soltarRelevo(diaDeFecha(xs, x))), excepciones), "Cambiado.")))}
       </Paso>
 
       <Paso n={3} ref={porque} titulo={conRestriccion ? (tu ? "¿Por qué no puedes?" : "¿Por qué no puede?") : "¿Algo que contar?"}>
@@ -252,11 +290,11 @@ export function EditorDisponibilidad({
 
       <Paso n={4} titulo="Desde cuándo">
         <div role="group" aria-label="Desde cuándo" className="flex flex-wrap gap-2">
-          <Filtro activo={!otraFecha && desde === proximo} className="min-h-11" onClick={() => { setOtraFecha(false); setDesde(proximo); }}>Desde el {diaMes(proximo)}</Filtro>
-          <Filtro activo={!otraFecha && desde === hoy} className="min-h-11" onClick={() => { setOtraFecha(false); setDesde(hoy); }}>Desde hoy</Filtro>
+          <Filtro activo={!otraFecha && desde === proximo} className="min-h-11" onClick={() => { setOtraFecha(false); empezarEl(proximo); }}>Desde el {diaMes(proximo)}</Filtro>
+          <Filtro activo={!otraFecha && desde === hoy} className="min-h-11" onClick={() => { setOtraFecha(false); empezarEl(hoy); }}>Desde hoy</Filtro>
           <Filtro activo={otraFecha} className="min-h-11" onClick={() => setOtraFecha(true)}>Otra fecha</Filtro>
         </div>
-        {otraFecha && <Campo etiqueta="Desde" type="date" value={desde} min={hoy} onChange={(e) => e.target.value && setDesde(e.target.value)} />}
+        {otraFecha && <Campo etiqueta="Desde" type="date" value={desde} min={hoy} onChange={(e) => e.target.value && empezarEl(e.target.value)} />}
         <div role="group" aria-label="Hasta cuándo" className="flex flex-wrap gap-2">
           <Filtro activo={!conFin} className="min-h-11" onClick={() => setConFin(false)}>Sin fecha de fin</Filtro>
           <Filtro activo={conFin} className="min-h-11" onClick={() => setConFin(true)}>Termina en una fecha</Filtro>
@@ -268,11 +306,14 @@ export function EditorDisponibilidad({
         <div className="rounded-control bg-hueso p-3 text-sm">
           <p className="font-medium">{tu ? "Lo que vas a enviar" : "Lo que queda registrado"}</p>
           {resumenEnPalabras(semana, fechas, quien).map((l) => <p key={l}>{l}</p>)}
-          <p className="text-taupe">Desde el {diaMes(desde)}{hasta ? ` hasta el ${diaMes(hasta)}` : ", sin fecha de fin"}.</p>
+          <p className="text-taupe">Desde el {diaMes(desde)}{hasta ? ` hasta el ${diaMes(hasta)}` : ", sin fecha de fin"}.{despues}</p>
         </div>
-        {tenia && !parcial && (
+        {(quita.length > 0 || mandado) && (
           <BannerAviso variante="advertencia">
-            {tu ? "Vas a quitar lo que tenías: " : "Vas a quitar lo que tenía: "}{resumenEnPalabras(inicial!.semana, inicial!.excepciones, quien).join(" ")}
+            {mandado && <p>{tu ? "Vas a quitar lo que mandaste" : "Se quita lo que mandó"}: «{resumenEnPalabras(mandado.semana, mandado.excepciones, quien).join(" ")}»</p>}
+            {quita.map((q) => (
+              <p key={q.desde}>Desde el {diaMes(q.desde)} deja de valer lo que {tu ? "tienes" : "tiene"} aprobado: «{resumenEnPalabras(q.semana, q.excepciones, quien).join(" ")}»</p>
+            ))}
           </BannerAviso>
         )}
         {tu && (

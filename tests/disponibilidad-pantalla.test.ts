@@ -3,7 +3,10 @@ import { createElement } from "../apps/web/node_modules/react";
 import { renderToStaticMarkup } from "../apps/web/node_modules/react-dom/server.node.js";
 import { BarraDelDia } from "@/components/disponibilidad/barra-del-dia";
 import { EditorDisponibilidad } from "@/components/disponibilidad/editor-disponibilidad";
-import { aplicarAtajo, inicialDe, rangoVisible, semanaVacia, type DiaTipo, type DisponibilidadInicial, type EstadoBloque } from "@/lib/disponibilidad";
+import {
+  aplicarAtajo, inicialDe, rangoVisible, semanaVacia,
+  type Bloque, type DiaTipo, type DisponibilidadInicial, type EstadoBloque, type FilaDisponibilidad,
+} from "@/lib/disponibilidad";
 
 // Lo que encontró la revisión del 2026-12-27 sobre el HTML que ella ve: el color decía una cosa y la palabra otra, lo guardado no volvía
 // completo, y a fin de mes no se podía tocar una fecha de lo que queda del mes.
@@ -30,12 +33,13 @@ describe("una fecha dice lo que ya vale por la semana", () => {
 describe("el editor", () => {
   beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date("2026-12-27T17:00:00Z")); });
   afterEach(() => { vi.useRealTimers(); });
-  const editor = (inicial?: DisponibilidadInicial, quien: "tu" | "ella" = "tu") => renderToStaticMarkup(createElement(EditorDisponibilidad, {
-    inicial, quien, ventana: [], jornada: null, textoBoton: "Enviar", enviando: false, onEnviar: () => {},
+  const editor = (inicial?: DisponibilidadInicial, quien: "tu" | "ella" = "tu", aprobadas: DisponibilidadInicial[] = []) => renderToStaticMarkup(createElement(EditorDisponibilidad, {
+    inicial, aprobadas, quien, ventana: [], jornada: null, textoBoton: "Enviar", enviando: false, onEnviar: () => {},
   }));
-  const guardada = {
-    motivo: "otro" as const, nota: "Cuido a alguien", vigente_desde: "2026-12-27", vigente_hasta: "2027-03-31",
-    disponibilidad_bloques: [{ dia_semana: 2, desde: "14:30:00", hasta: "24:00:00", estado: "no_puede" as const }],
+  const guardada: FilaDisponibilidad = {
+    id: "a", estado: "aprobada", creada_at: "2026-12-01T10:00:00Z", horario_fijo: false,
+    motivo: "otro", nota: "Cuido a alguien", vigente_desde: "2026-12-27", vigente_hasta: "2027-03-31",
+    disponibilidad_bloques: [{ dia_semana: 2, desde: "14:30:00", hasta: "24:00:00", estado: "no_puede" }],
   };
 
   it("reabre con la fecha de fin y lo que escribió: enviar sin tocar nada no cambia nada", () => {
@@ -44,9 +48,38 @@ describe("el editor", () => {
     expect(html).toContain("Desde el 27 dic hasta el 31 mar.");
     expect(html).not.toContain("disponibilidad-falta");
   });
-  it("si ya venía rigiendo, propone el 1 del mes siguiente, y una fecha de fin que ya pasó no vuelve", () => {
+  it("si ya venía rigiendo, propone el 1 del mes siguiente; si termina antes, hoy y con su fin", () => {
     expect(editor(inicialDe({ ...guardada, vigente_desde: "2026-10-01" }))).toContain("Desde el 1 ene hasta el 31 mar.");
-    expect(editor(inicialDe({ ...guardada, vigente_desde: "2026-10-01", vigente_hasta: "2026-12-31" }))).toContain("Desde el 1 ene, sin fecha de fin.");
+    expect(editor(inicialDe({ ...guardada, vigente_desde: "2026-10-01", vigente_hasta: "2026-12-31" }))).toContain("Desde el 27 dic hasta el 31 dic.");
+  });
+  it("con fecha de fin dice qué pasa después", () => {
+    const diciembre = inicialDe({ ...guardada, vigente_hasta: "2026-12-31" });
+    expect(editor(diciembre, "tu", [diciembre])).toContain("Después figura que puedes cualquier día y hora.");
+    expect(editor(diciembre, "tu", [diciembre, inicialDe({ ...guardada, id: "b", vigente_desde: "2027-01-01", vigente_hasta: null })])).toContain("Después vale lo aprobado desde el 1 ene.");
+  });
+  it("avisa lo aprobado que deja de valer, y calla si no se pierde nada", () => {
+    const enero = inicialDe({ ...guardada, id: "b", vigente_desde: "2027-01-01", vigente_hasta: null });
+    const mandada = inicialDe({ ...guardada, id: "c", disponibilidad_bloques: [], vigente_hasta: null });
+    expect(editor(mandada, "tu", [enero])).toContain("Desde el 1 ene deja de valer lo que tienes aprobado: «No puedes: los martes desde las 14:30.»");
+    expect(editor(enero, "tu", [enero])).not.toContain("deja de valer");
+  });
+  it("los días de antes de que empiece se dibujan con lo ya aprobado", () => {
+    const conFecha: Bloque[] = [{ fecha: "2026-12-30", desde: null, hasta: null, estado: "no_puede" }];
+    const rige = inicialDe({ ...guardada, id: "r", vigente_desde: "2026-10-01", vigente_hasta: "2026-12-31", disponibilidad_bloques: conFecha });
+    const enero = inicialDe({ ...guardada, id: "b", vigente_desde: "2026-12-29", vigente_hasta: null });
+    // Empieza el 29: el calendario abre en diciembre y el 28 es de la que rige.
+    expect(etiquetas(editor(enero, "tu", [{ ...rige, hasta: "2026-12-28", semana: { ...semanaVacia(), 1: { modo: "no_puede", tramos: [] } } }, enero])))
+      .toContain("lunes 28 dic: no puedes todo el día");
+    // Una fecha ya aprobada, de antes de lo que se está cambiando, no se ofrece como si faltara enviarla.
+    const sinFin = inicialDe({ ...guardada, id: "s", vigente_desde: "2026-10-01", vigente_hasta: null, disponibilidad_bloques: conFecha });
+    const html = editor(sinFin, "tu", [sinFin]);
+    expect(html).toContain("Ya está aprobado.");
+    expect(html).not.toContain("Quitar el 30 dic");
+  });
+  it("pregunta el relevo también en una fecha", () => {
+    const html = editor(inicialDe({ ...guardada, disponibilidad_bloques: [{ fecha: "2027-01-12", desde: "10:00:00", hasta: "14:30:00", estado: "no_puede" }] }));
+    expect(html).toContain("El 12 ene");
+    expect(html).toContain("Sí, desde las 14:00");
   });
   it("a fin de mes se puede volver a este mes: «Mes anterior» no nace apagado", () => {
     const boton = editor().match(/<button[^>]*aria-label="Mes anterior"[^>]*>/)![0];
