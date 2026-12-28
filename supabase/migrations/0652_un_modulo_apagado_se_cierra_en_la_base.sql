@@ -1,15 +1,15 @@
 -- ============================================================================
--- 0651 · Un módulo apagado también se cierra en la base
+-- 0652 · Un módulo apagado también se cierra en la base
 -- ============================================================================
 --
 -- QUÉ PROMETE
---   · Que apagar un módulo en Roles (0650) no sea solo esconder su renglón: las
+--   · Que apagar un módulo en Roles (0651) no sea solo esconder su renglón: las
 --     funciones de ese módulo tratan a la cuenta como a una integrante. Ni desde
 --     la dirección directa, ni llamando a la API a mano, se puede hacer lo que su
 --     rol tiene apagado.
 --   · Que PEGARLA NO CAMBIE NADA mientras no haya un módulo apagado. Con la tabla
 --     de apagados vacía, `fn_rol_actual` devuelve lo mismo que hoy, siempre
---     (prueba 535, que compara las dos versiones cuenta por cuenta).
+--     (prueba 536, que compara las dos versiones cuenta por cuenta).
 --
 -- CÓMO
 --   Todos los permisos de la base salen de UNA función: `fn_rol_actual`.
@@ -66,7 +66,7 @@
 -- md5 DE PARTIDA (PRODUCCIÓN, 2026-12-28): fn_rol_actual a14223b8ccd048dc8d033cd7ba4ef0c9,
 --   83 caracteres: idéntica a la de la 0374. Se comprueba al pegar.
 --
--- ORDEN: después de la 0650 y ANTES de fusionar. Se niega a correr sin ella.
+-- ORDEN: después de la 0651 y ANTES de fusionar. Se niega a correr sin ella.
 --
 -- CÓMO SE ABRE TODO DE URGENCIA, sin revertir nada ni perder lo configurado:
 --   delete from roles_acceso_recursos_apagados;
@@ -85,12 +85,12 @@ declare
   v_md5 text;
 begin
   if to_regclass('public.roles_acceso_apagados') is null then
-    raise exception '0651 · PARA. Falta la 0650: pégala primero. No se aplicó nada.';
+    raise exception '0652 · PARA. Falta la 0651: pégala primero. No se aplicó nada.';
   end if;
   select md5(replace(prosrc, chr(13), '')) into v_md5 from pg_proc
-   where oid = 'public.fn_rol_actual()'::regprocedure and position('(0651)' in prosrc) = 0;
+   where oid = 'public.fn_rol_actual()'::regprocedure and position('(0652)' in prosrc) = 0;
   if v_md5 is not null and v_md5 <> 'a14223b8ccd048dc8d033cd7ba4ef0c9' then
-    raise exception '0651 · PARA. fn_rol_actual no es la de la 0374 (md5 %). Alguien la cambió: hay que partir de esa. No se aplicó nada.', v_md5;
+    raise exception '0652 · PARA. fn_rol_actual no es la de la 0374 (md5 %). Alguien la cambió: hay que partir de esa. No se aplicó nada.', v_md5;
   end if;
 end;
 $$;
@@ -103,7 +103,7 @@ create table if not exists modulos_panel_recursos (
   primary key (recurso, modulo)
 );
 comment on table modulos_panel_recursos is
-  'Qué función o tabla usa cada módulo del panel (0651). Una función nueva que pregunta por el rol se anota aquí: la prueba 535 falla si falta, y tests/modulos-recursos.test.ts compara esta lista con lo que llama cada pantalla.';
+  'Qué función o tabla usa cada módulo del panel (0652). Una función nueva que pregunta por el rol se anota aquí: la prueba 536 falla si falta, y tests/modulos-recursos.test.ts compara esta lista con lo que llama cada pantalla.';
 
 create table if not exists roles_acceso_recursos_apagados (
   recurso text not null,
@@ -111,7 +111,7 @@ create table if not exists roles_acceso_recursos_apagados (
   primary key (recurso, rol_id)
 );
 comment on table roles_acceso_recursos_apagados is
-  'DERIVADA (0651): qué recursos están apagados para cada rol. La mantienen los triggers sobre roles_acceso_apagados y modulos_panel_recursos; no se escribe a mano.';
+  'DERIVADA (0652): qué recursos están apagados para cada rol. La mantienen los triggers sobre roles_acceso_apagados y modulos_panel_recursos; no se escribe a mano.';
 
 alter table modulos_panel_recursos enable row level security;
 alter table roles_acceso_recursos_apagados enable row level security;
@@ -366,13 +366,13 @@ on conflict do nothing;
 
 -- ── 2. La puerta ─────────────────────────────────────────────────────────────
 
--- (0651) Mismo contrato que siempre: el nivel de la cuenta, o null si no es una
+-- (0652) Mismo contrato que siempre: el nivel de la cuenta, o null si no es una
 -- persona activa. Lo único nuevo es el recorte.
 create or replace function fn_rol_actual()
 returns rol_usuario
 language plpgsql stable security definer set search_path = public as $$
 declare
-  -- (0651)
+  -- (0652)
   v_id      uuid;
   v_nivel   rol_usuario;
   v_recurso text;
@@ -403,7 +403,7 @@ begin
   -- Primero si ALGÚN rol lo tiene apagado, que casi nunca; solo entonces, qué rol tiene
   -- esta persona. Es la misma cuenta de `fn_rol_acceso_de`, escrita aquí porque llamarla
   -- costaba 150 µs por vez: a una función SQL Postgres le rehace el plan en cada consulta,
-  -- y a esta se le guarda. La prueba 535 compara las dos.
+  -- y a esta se le guarda. La prueba 536 compara las dos.
   if exists (select 1 from roles_acceso_recursos_apagados where recurso = v_recurso) then
     select r.id into v_rol from roles_acceso_personas rp join roles_acceso r on r.id = rp.rol_id
      where rp.persona_id = v_id and r.nivel = v_nivel;
@@ -457,17 +457,17 @@ begin
     select count(*) into v_veces from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public' and p.proname = split_part(c.funcion, '(', 1);
     if v_veces <> 1 then
-      raise exception '0651 · PARA. Esperaba una sola % y hay %. No se aplicó nada.', split_part(c.funcion, '(', 1), v_veces;
+      raise exception '0652 · PARA. Esperaba una sola % y hay %. No se aplicó nada.', split_part(c.funcion, '(', 1), v_veces;
     end if;
     select pg_get_functiondef(p.oid) into v_def from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public' and p.proname = split_part(c.funcion, '(', 1);
     if position(c.despues in v_def) > 0 then
-      raise notice '0651 · % ya preguntaba a fn_rol_actual.', c.funcion;
+      raise notice '0652 · % ya preguntaba a fn_rol_actual.', c.funcion;
       continue;
     end if;
     v_veces := (length(v_def) - length(replace(v_def, c.antes, ''))) / length(c.antes);
     if v_veces <> 1 then
-      raise exception '0651 · PARA. En % el fragmento a cambiar aparece % veces y esperaba 1. No se aplicó nada.', c.funcion, v_veces;
+      raise exception '0652 · PARA. En % el fragmento a cambiar aparece % veces y esperaba 1. No se aplicó nada.', c.funcion, v_veces;
     end if;
     execute replace(v_def, c.antes, c.despues);
   end loop;
@@ -480,18 +480,18 @@ grant execute on function fn_rol_actual() to authenticated;
 select fn_roles_acceso_recalcular();
 
 insert into migraciones_aplicadas (numero, nombre)
-values (651, 'un_modulo_apagado_se_cierra_en_la_base')
+values (652, 'un_modulo_apagado_se_cierra_en_la_base')
 on conflict (numero) do update set nombre = excluded.nombre, aplicada_at = now();
 
 -- ── Comprobación ─────────────────────────────────────────────────────────────
 -- Esperado: recursos 467 · la_puerta true · las_ocho 8 · recortados 0 si nadie
--- apagó nada todavía · registro «651 · …».
+-- apagó nada todavía · registro «652 · …».
 select
   (select count(distinct recurso) from modulos_panel_recursos) as recursos,
-  (select position('(0651)' in prosrc) > 0 from pg_proc where oid = 'public.fn_rol_actual()'::regprocedure) as la_puerta,
+  (select position('(0652)' in prosrc) > 0 from pg_proc where oid = 'public.fn_rol_actual()'::regprocedure) as la_puerta,
   (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prosrc ~ 'fn_rol_actual\(\)'
       and p.proname in ('fn_verificar_corrector', 'fn_puede_resolver_disponibilidad', 'fn_set_puesto_base', 'fn_set_almacen_del_dia',
                         'fn_set_almuerzo_del_dia', 'fn_publicar_semana', 'fn_turnos_borrador_puede', 'fn_renovaciones_de_mi_sede')) as las_ocho,
   (select count(*) from roles_acceso_recursos_apagados) as recortados,
-  (select numero || ' · ' || nombre from migraciones_aplicadas where numero = 651) as registro;
+  (select numero || ' · ' || nombre from migraciones_aplicadas where numero = 652) as registro;

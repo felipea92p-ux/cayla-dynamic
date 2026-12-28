@@ -37,7 +37,7 @@ export type Item = {
   Icon: LucideIcon;
   roles?: readonly string[];
   /**
-   * El módulo que se enciende o apaga en Roles (0650). `roles` dice hasta dónde llega el nivel; esto, si a ese rol se
+   * El módulo que se enciende o apaga en Roles (0651). `roles` dice hasta dónde llega el nivel; esto, si a ese rol se
    * lo dejaron. Toda pantalla del panel dice el suyo: lo vigila `tests/modulos.test.ts`.
    */
   modulo?: ClaveModulo;
@@ -247,7 +247,7 @@ export const GRUPOS: Grupo[] = [
     // ni el menú, ni el buscador (⌘K) ni los atajos, que comparten esta
     // lista, se lo ofrecían.
     { href: "/admin/cuentas", label: "Cuentas", Icon: KeyRound, modulo: "cuentas", siempre: true, roles: SEDE },
-    // Qué ve cada rol y quién lo tiene (0650, 2026-12-28), como en Retail. Con renglón propio y no solo como un botón
+    // Qué ve cada rol y quién lo tiene (0651, 2026-12-28), como en Retail. Con renglón propio y no solo como un botón
     // dentro de Cuentas: con «Boletas» ya se aprendió que lo que vive dentro de otra pantalla no se encuentra.
     { href: "/admin/roles", label: "Roles", Icon: UserCog, modulo: "roles", roles: DO },
     // El tema global (claro/oscuro) de panel Y terminal — no un color libre,

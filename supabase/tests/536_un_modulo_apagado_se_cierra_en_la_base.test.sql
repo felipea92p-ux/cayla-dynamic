@@ -4,7 +4,7 @@
 -- Se corre así, en esta Mac:   npx supabase test db
 -- Lo que sí se pega vive en supabase/migrations/ y scripts/sql-manual/.
 -- ============================================================================
--- 535_un_modulo_apagado_se_cierra_en_la_base.test.sql  (migración 0651)
+-- 536_un_modulo_apagado_se_cierra_en_la_base.test.sql  (migración 0652)
 -- ============================================================================
 -- Cuatro cosas, en este orden de importancia:
 --
@@ -53,7 +53,7 @@ delete from roles_acceso_personas;
 delete from roles_acceso_apagados;
 
 -- ── Gente de laboratorio ─────────────────────────────────────────────────────
-insert into sedes (id, codigo, nombre, activa) values ('00000000-0000-0000-0000-00000053400a', 'ZZ534', 'Sede 535', true);
+insert into sedes (id, codigo, nombre, activa) values ('00000000-0000-0000-0000-00000053400a', 'ZZ534', 'Sede 536', true);
 set session_replication_role = replica;
 insert into personas (id, nombres, apellidos, sede_base_id, rol, pin_hash, auth_user_id, fecha_ingreso, estado) values
   ('00000000-0000-0000-0000-000000534001', 'Admin534', 'Lab', '00000000-0000-0000-0000-00000053400a', 'admin',           'x', '00000000-0000-0000-0000-0000005340a1', '2024-01-01', 'activo'),
@@ -161,7 +161,7 @@ select is(fn_rol_actual(), 'integrante', 'Y lo apagado en el suyo, sí');
 create function pg_temp.desacuerdos() returns int language plpgsql as $$
 declare r record; p record; n int := 0; v_metodo text;
 begin
-  for p in select id, rol, right(auth_user_id::text, 1) as q from personas where nombres like '%535' loop
+  for p in select id, rol, right(auth_user_id::text, 1) as q from personas where nombres like '%536' loop
     for r in select distinct recurso from modulos_panel_recursos loop
       v_metodo := case when r.recurso like 'rpc/%' or r.recurso like '%:escribir' then 'POST' else 'GET' end;
       perform pg_temp.pide(p.q, '/' || replace(r.recurso, ':escribir', ''), v_metodo);

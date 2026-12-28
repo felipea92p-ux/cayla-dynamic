@@ -6,18 +6,18 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-12-28 — Roles: cada rol enciende y apaga sus módulos, como en Retail · migraciones **0650 y 0651 SIN PEGAR** · pruebas 534 y 535 · rama `claude/bold-cerf-u9ayrv` · **solo commits locales: Felipe lo mira antes de subir**
+## 2026-12-28 — Roles: cada rol enciende y apaga sus módulos, como en Retail · migraciones **0651 y 0652 SIN PEGAR** · pruebas 535 y 536 · rama `claude/bold-cerf-u9ayrv` · **solo commits locales: Felipe lo mira antes de subir**
 
 **Qué cambia.** Pantalla nueva en Configuración, «Roles»: un interruptor por módulo, el menú como quedaría, la pantalla al entrar, y crear,
 duplicar, renombrar, archivar y dar un rol. La ven Admin y Líder DO; cada quien toca solo lo que está por debajo de su nivel. Con todo
 encendido, que es como nace, nadie nota nada. Qué se decidió y qué no cierra: [ADR 0012](adr/0012-roles-con-interruptores.md).
 
-**Lo que hay que hacer, en este orden.** 1) Verla. 2) Pegar la 0650 y después la 0651, **antes de fusionar**. La 0651 comprueba el md5 de
+**Lo que hay que hacer, en este orden.** 1) Verla. 2) Pegar la 0651 y después la 0652, **antes de fusionar**. La 0652 comprueba el md5 de
 `fn_rol_actual` (`a14223b8…`, igual en producción el 2026-12-28) y PARA si cambió. 3) Fusionar.
 
 **Si algo sale mal con un permiso:** `delete from roles_acceso_recursos_apagados;` reabre la base en el acto, sin perder lo configurado.
 
-**Verificado en local, con datos inventados:** la suite pgTAP entera (436 archivos), la de vitest, typecheck y linter; la 535 con su control (sin la puerta
+**Verificado en local, con datos inventados:** la suite pgTAP entera (436 archivos), la de vitest, typecheck y linter; la 536 con su control (sin la puerta
 nueva fallan 14); los cuatro niveles contra los 467 recursos, sin una diferencia con todo encendido; la API de verdad negando un módulo apagado; el
 costo en once consultas pesadas (de nada a 4 ms). **No verificado:** nada corrió contra producción ni en un teléfono de verdad.
 ## 2026-12-28 — Un turno puede no llevar almuerzo · migración **0649 PEGADA Y VERIFICADA (2026-12-28)** · prueba 533 · rama `claude/practical-ramanujan-15xx42` · **PUBLICADO el 2026-12-28 (#798)**

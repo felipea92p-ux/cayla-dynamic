@@ -1,6 +1,6 @@
 # ADR 0012 — Roles con interruptores: el nivel es el techo, el interruptor recorta
 
-**Fecha:** 2026-12-28. **Estado:** construido en local; falta que Felipe lo vea, pegar la 0650 y la 0651, y fusionar.
+**Fecha:** 2026-12-28. **Estado:** construido en local; falta que Felipe lo vea, pegar la 0651 y la 0652, y fusionar.
 **Decide:** Felipe pidió ese día «las mismas funciones que existen en retail, que son lo de los roles y poder elegir en base a un switch qué
 pueden y no hacer cada rol». Las decisiones de abajo son de arquitectura y él puede cambiarlas.
 
@@ -21,7 +21,7 @@ alguien de fuera solo el pago, exigía programar. Medido ese día en producción
    da lo que uno tiene.
 7. **Cuatro módulos no se apagan:** Política salarial, Normas y Anuncios (hay que poder probar que se informó) y Casos (quién lee un reporte lo
    decide su procedimiento, 0483).
-8. **Lo apagado también se cierra en la base** (0651). `fn_rol_actual` es la única puerta: si la petición llama a algo de un módulo apagado,
+8. **Lo apagado también se cierra en la base** (0652). `fn_rol_actual` es la única puerta: si la petición llama a algo de un módulo apagado,
    contesta «integrante». Por eso «Lo mío» sigue funcionando: ahí se usan las mismas funciones para lo propio.
 
 ## Lo que se descartó
@@ -35,10 +35,10 @@ alguien de fuera solo el pago, exigía programar. Medido ese día en producción
 
 ## Se rompe si
 
-- Se agrega una función y no se anota en `modulos_panel_recursos`: queda abierta con su módulo apagado. Lo frena la prueba 535.
+- Se agrega una función y no se anota en `modulos_panel_recursos`: queda abierta con su módulo apagado. Lo frena la prueba 536.
 - Una pantalla empieza a usar una función que en la lista es solo de otro módulo: a quien tenga uno encendido y otro apagado, le falla. Lo frena
   `tests/modulos-recursos.test.ts`.
-- Una función lee `personas.rol` por su cuenta en vez de preguntar a `fn_rol_actual`: se salta el recorte. Lo frena la 535.
+- Una función lee `personas.rol` por su cuenta en vez de preguntar a `fn_rol_actual`: se salta el recorte. Lo frena la 536.
 
 ## Lo que no cierra
 

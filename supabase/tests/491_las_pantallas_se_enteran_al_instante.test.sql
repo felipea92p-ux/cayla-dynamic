@@ -124,9 +124,9 @@ insert into decision (tabla, estado, tema) values
   ('organigrama_lineas', 'excluida', null),               -- necesita verlo moverse en vivo
   ('organigrama_publicacion', 'excluida', null),
   ('escala_salarial_fechada', 'excluida', null),          -- solo cambia por migración (0635)
-  ('modulos_panel', 'excluida', null),                    -- el catálogo de módulos (0650): solo cambia por migración
-  ('modulos_panel_recursos', 'excluida', null),           -- qué usa cada módulo (0651): solo cambia por migración
-  ('roles_acceso', 'excluida', null),                     -- los roles (0650) los cambia la dirección muy de vez en cuando:
+  ('modulos_panel', 'excluida', null),                    -- el catálogo de módulos (0651): solo cambia por migración
+  ('modulos_panel_recursos', 'excluida', null),           -- qué usa cada módulo (0652): solo cambia por migración
+  ('roles_acceso', 'excluida', null),                     -- los roles (0651) los cambia la dirección muy de vez en cuando:
   ('roles_acceso_apagados', 'excluida', null),            -- la pantalla relee al guardar, dos personas a la vez se enteran
   ('roles_acceso_personas', 'excluida', null),            -- por la versión del rol, y a quien le cambia lo suyo le llega
   ('roles_acceso_historial', 'excluida', null),           -- al volver a la pestaña

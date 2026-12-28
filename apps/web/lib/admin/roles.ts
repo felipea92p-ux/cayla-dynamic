@@ -111,7 +111,7 @@ export function pantallaVigente(elegida: string | null, modulos: readonly string
   return elegida && modulos.includes(elegida) ? (elegida as ClaveModulo) : null;
 }
 
-/** «Alguien más cambió este rol»: la base lo marca con este `hint` (0650). */
+/** «Alguien más cambió este rol»: la base lo marca con este `hint` (0651). */
 export function esVersionCambiada(error: { hint?: string | null } | null): boolean {
   return error?.hint === "version_cambiada";
 }

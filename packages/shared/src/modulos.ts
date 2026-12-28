@@ -11,7 +11,7 @@ import { puedeActuarSobre, RANGO } from "./escalafon";
 //          adentro no es otro módulo: quien ve el módulo hace lo que hay en él,
 //          dentro de lo que su nivel ya le permitía.
 // NO HACE: seguridad. La base decide: `modulos_panel` y `roles_acceso_apagados`
-//          (0650), y `fn_rol_actual` cierra lo apagado (0651). Esto decide qué se
+//          (0651), y `fn_rol_actual` cierra lo apagado (0652). Esto decide qué se
 //          DIBUJA, igual que permisos.ts.
 //
 // NIVEL E INTERRUPTORES. El nivel es el rol de siempre (`personas.rol`) y es el
@@ -151,7 +151,7 @@ export function alcanzaElNivel(nivel: string | null | undefined, clave: ClaveMod
 
 /**
  * Los módulos encendidos de quien mira. `null` = no se sabe: la base todavía no
- * tiene la 0650 o no contestó.
+ * tiene la 0651 o no contestó.
  */
 export type ModulosEncendidos = readonly string[] | null | undefined;
 

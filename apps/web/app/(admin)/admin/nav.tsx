@@ -87,7 +87,7 @@ function MarcoConChrome({ pathname, children }: { pathname: string; children: Re
   useClavePorCambiar();
   const persona = usePersonaActual();
   const rol = persona?.rol ?? null;
-  // Qué módulos dejó encendidos su rol (0650). Se pregunta junto con todo lo demás; hasta que contesta, el menú espera.
+  // Qué módulos dejó encendidos su rol (0651). Se pregunta junto con todo lo demás; hasta que contesta, el menú espera.
   const acceso = useMiAcceso(persona?.id, rol);
   const apagado = acceso.listo ? moduloApagadoEn(pathname, acceso.modulos, rol) : null;
   const inicio = aterrizajeDe(rol, acceso.modulos, acceso.mio?.pantallaAlEntrar);

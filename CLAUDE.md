@@ -655,14 +655,14 @@ y dice cuál. La `530` hace lo mismo con una tabla que lleve dos índices idént
 
 ## Un módulo nuevo, o una función que pregunta por el rol
 
-Desde la 0650 cada rol enciende y apaga módulos en `/admin/roles`, y la 0651 cierra en la base lo apagado
+Desde la 0651 cada rol enciende y apaga módulos en `/admin/roles`, y la 0652 cierra en la base lo apagado
 ([ADR 0012](docs/adr/0012-roles-con-interruptores.md)). Un módulo es una entrada del menú; lo de adentro no es otro módulo.
 
 - **Pantalla nueva en el menú:** su fila en `packages/shared/src/modulos.ts`, `modulo` en `nav-items.ts`, y en la migración su
   `insert into modulos_panel (clave, nombre, nivel_minimo, fijo)`. Nace encendida en los roles del sistema y apagada en los roles a medida.
 - **Función nueva que pregunta por el rol, o una pantalla que empieza a usar una que ya existe:** se anota en la migración.
   `insert into modulos_panel_recursos (modulo, recurso) values ('horarios', 'rpc/fn_lo_que_sea') on conflict do nothing;`
-  Sin eso queda abierta aunque su módulo esté apagado, o le falla a quien tenga un módulo sí y otro no. La prueba 535 y
+  Sin eso queda abierta aunque su módulo esté apagado, o le falla a quien tenga un módulo sí y otro no. La prueba 536 y
   `tests/modulos-recursos.test.ts` lo frenan y dicen la línea exacta.
 - **El rol de quien llama se pregunta a `fn_rol_actual()`**, nunca leyendo `personas.rol` con `auth.uid()`: eso se salta lo apagado.
 - **En la web, «¿ve este módulo?» lo contesta `useAcceso().ve("clave")`** (`apps/web/lib/admin/acceso.tsx`). `permisos.ts` sigue diciendo hasta
