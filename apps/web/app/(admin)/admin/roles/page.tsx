@@ -208,10 +208,10 @@ export default function RolesPage() {
               </div>
               {rol.descripcion && <p className="mt-1 text-sm text-taupe">{rol.descripcion}</p>}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {genteDelRol && genteDelRol.length > 0 && (
-                <button type="button" onClick={() => setHoja("personas")} className="flex items-center gap-2 whitespace-nowrap rounded-control px-1.5 py-1 text-sm text-tinta underline-offset-2 transition-colors duration-150 hover:bg-sand/40 hover:underline">
-                  <span aria-hidden className="flex -space-x-2">
+                <button type="button" onClick={() => setHoja("personas")} className="flex items-center gap-2 whitespace-nowrap rounded-control py-1 text-sm text-tinta underline-offset-2 sm:px-1.5 transition-colors duration-150 hover:bg-sand/40 hover:underline">
+                  <span aria-hidden className="hidden -space-x-2 sm:flex">
                     {genteDelRol.slice(0, 4).map((c) => <Iniciales key={c.personaId} nombre={c.nombre} className="size-7 border border-papel text-[10px]" />)}
                   </span>
                   {personas(genteDelRol.length)}
