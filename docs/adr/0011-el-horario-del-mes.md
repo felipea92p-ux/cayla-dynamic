@@ -1,6 +1,6 @@
 # ADR 0011 — El horario del mes: cada quien dice cuándo puede, su líder lo arma
 
-**Fecha:** 2026-12-27. **Estado:** la parte 1 está construida en local, sin publicar. Las partes 2 a 6 están propuestas y ninguna empezó.
+**Fecha:** 2026-12-27. **Estado:** la parte 1 está en el PR #797, con la 0648 ya pegada (2026-12-28). Las partes 2 a 6 están propuestas y ninguna empezó.
 **Decide:** Felipe respondió quince preguntas el 2026-12-27. Lo que dice «Decidido» no se reabre.
 
 ## El problema
