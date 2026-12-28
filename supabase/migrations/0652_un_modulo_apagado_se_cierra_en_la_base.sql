@@ -197,7 +197,7 @@ select v.modulo, r.recurso from (values
     'puestos_planificados', 'revisiones_pedidas', 'sedes', 'tardanzas_justificadas', 'tipos_ausencia', 'turnos']),
   ('correcciones', array[
     'rpc/fn_agregar_marcaje', 'rpc/fn_anular_cambio_ubicacion', 'rpc/fn_anular_marcaje', 'rpc/fn_atender_revision', 'rpc/fn_confirmar_auto_cierre',
-    'rpc/fn_corregir_marca', 'rpc/fn_dia_incoherente', 'rpc/fn_dias_por_revisar', 'rpc/fn_levantar_tardanza', 'rpc/fn_marca_apartada_resolver',
+    'rpc/fn_corregir_marca', 'rpc/fn_corregir_marcaje', 'rpc/fn_dia_incoherente', 'rpc/fn_dias_por_revisar', 'rpc/fn_levantar_tardanza', 'rpc/fn_marca_apartada_resolver',
     'rpc/fn_marcas_apartadas', 'rpc/fn_quitar_levantamiento', 'rpc/fn_reactivar_marcaje', 'rpc/fn_revisiones_pedidas', 'rpc/fn_ubicaciones_del_dia',
     'correcciones_auditoria', 'horarios_asignados', 'jornadas', 'marcajes', 'personas', 'revisiones_pedidas', 'sedes', 'tardanzas_justificadas',
     'turnos']),
@@ -364,6 +364,13 @@ select v.modulo, r.recurso from (values
 ) as v (modulo, recursos), unnest(v.recursos) as r (recurso)
 on conflict do nothing;
 
+-- Las dos de la 0650, que viajó en otro PR el mismo día: se anotan si ya están en esta base.
+insert into modulos_panel_recursos (modulo, recurso)
+select v.modulo, v.recurso
+  from (values ('horarios', 'rpc/fn_horario_en_fechas_plan'), ('horarios', 'rpc/fn_set_horario_en_fechas')) as v (modulo, recurso)
+ where to_regproc('public.' || substr(v.recurso, 5)) is not null
+on conflict do nothing;
+
 -- ── 2. La puerta ─────────────────────────────────────────────────────────────
 
 -- (0652) Mismo contrato que siempre: el nivel de la cuenta, o null si no es una
@@ -484,7 +491,7 @@ values (652, 'un_modulo_apagado_se_cierra_en_la_base')
 on conflict (numero) do update set nombre = excluded.nombre, aplicada_at = now();
 
 -- ── Comprobación ─────────────────────────────────────────────────────────────
--- Esperado: recursos 467 · la_puerta true · las_ocho 8 · recortados 0 si nadie
+-- Esperado: recursos 470 (468 si la 0650 no está) · la_puerta true · las_ocho 8 · recortados 0 si nadie
 -- apagó nada todavía · registro «652 · …».
 select
   (select count(distinct recurso) from modulos_panel_recursos) as recursos,

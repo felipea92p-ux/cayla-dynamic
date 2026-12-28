@@ -17,8 +17,8 @@ encendido, que es como nace, nadie nota nada. Qué se decidió y qué no cierra:
 
 **Si algo sale mal con un permiso:** `delete from roles_acceso_recursos_apagados;` reabre la base en el acto, sin perder lo configurado.
 
-**Verificado en local, con datos inventados:** la suite pgTAP entera (436 archivos), la de vitest, typecheck y linter; la 536 con su control (sin la puerta
-nueva fallan 14); los cuatro niveles contra los 467 recursos, sin una diferencia con todo encendido; la API de verdad negando un módulo apagado; el
+**Verificado en local, con datos inventados:** la suite pgTAP entera desde una base vacía, con la 0650 de Horarios puesta (438 archivos), la de vitest, typecheck y linter; la 536 con su control (sin la puerta
+nueva fallan 14); los cuatro niveles contra los 470 recursos, sin una diferencia con todo encendido; la API de verdad negando un módulo apagado; el
 costo en once consultas pesadas (de nada a 4 ms). **No verificado:** nada corrió contra producción ni en un teléfono de verdad.
 ## 2026-12-28 — Un turno puede no llevar almuerzo · migración **0649 PEGADA Y VERIFICADA (2026-12-28)** · prueba 533 · rama `claude/practical-ramanujan-15xx42` · **PUBLICADO el 2026-12-28 (#798)**
 

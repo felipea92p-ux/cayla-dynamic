@@ -202,7 +202,7 @@ create function pg_temp.sin_comentarios(t text) returns text language sql immuta
 select is_empty($$
   select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.prorettype <> 'trigger'::regtype and has_function_privilege('authenticated', p.oid, 'execute')
-     and pg_temp.sin_comentarios(p.prosrc) ~ '\m(fn_rol_actual|fn_es_admin_o_lider|fn_es_admin)\M'
+     and pg_temp.sin_comentarios(p.prosrc) ~ '\m(fn_rol_actual|fn_es_admin_o_lider|fn_es_admin|fn_verificar_corrector|fn_puede_resolver_disponibilidad|fn_turnos_borrador_puede)\M'
      and not exists (select 1 from modulos_panel_recursos r where r.recurso = 'rpc/' || p.proname)
      and not exists (select 1 from sin_modulo s where s.funcion = p.proname)
      and p.proname not in ('fn_crear_periodo')  -- la quitó de la lista esta misma prueba, arriba
