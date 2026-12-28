@@ -17,10 +17,11 @@
 //   · La VENTANA de la sede (fn_sede_ventana_semanal) es contra lo que se miden
 //     las horas libres: de la entrada más temprana a la salida más tarde del
 //     equipo, cada día.
-//   · Mañana y tarde se cortan a las 14:00, el mismo corte de «Tu semana»
-//     (CORTE_MANANA_TARDE en lib/mi-semana.ts). Son atajos, no el modelo.
-
-import { CORTE_MANANA_TARDE } from "@/lib/mi-semana";
+//   · Los bloques de la tienda se pisan: la mañana termina 14:15 y la tarde
+//     empieza 14:00. Por eso «no puedo en la tarde» se guarda desde las 14:30 y
+//     «no puedo en la mañana» hasta las 14:00: un turno choca con un bloque
+//     aunque se crucen un minuto, y bloquear la tarde desde las 14:00 le quitaba
+//     también el turno de mañana (2026-12-27). Son franjas, no el modelo.
 
 export type EstadoBloque = "no_puede" | "prefiere_no" | "prefiere_trabajar";
 
@@ -71,7 +72,7 @@ export type Motivo = "estudios" | "hijos" | "salud" | "otro_trabajo" | "otro" | 
 
 export const MOTIVOS: readonly { valor: Motivo; label: string }[] = [
   { valor: "estudios", label: "Estudios" },
-  { valor: "hijos", label: "Hijos" },
+  { valor: "hijos", label: "Carga familiar" },
   { valor: "salud", label: "Salud" },
   { valor: "otro_trabajo", label: "Otro trabajo" },
   { valor: "otro", label: "Otro" },
@@ -131,7 +132,7 @@ export function textoMotivoRegistro(m: string | null | undefined, detalle?: stri
 export const ORDEN_DIAS = [1, 2, 3, 4, 5, 6, 0] as const;
 
 export const NOMBRE_DIA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
-const PLURAL_DIA = ["domingos", "lunes", "martes", "miércoles", "jueves", "viernes", "sábados"];
+export const PLURAL_DIA = ["domingos", "lunes", "martes", "miércoles", "jueves", "viernes", "sábados"];
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "set", "oct", "nov", "dic"];
 
 // ── Horas ────────────────────────────────────────────────────────────────────
@@ -250,33 +251,164 @@ export const ATAJOS: readonly { valor: Atajo; label: string }[] = [
 ];
 
 /**
- * «Solo mañanas» = no puedo desde las 14:00 hasta que cierra; «Solo tardes» =
- * no puedo desde que abre hasta las 14:00. El día que la sede no abre (no hay
- * ventana) no se toca. Sin ventana conocida se usa 06:00–24:00, el rango del
- * selector, para que el atajo nunca deje un hueco sin marcar.
+ * «Solo mañanas» = no puedo en la tarde; «Solo tardes» = no puedo en la mañana.
+ * Reemplaza lo que cada día tuviera, menos los días que ya dijo que no puede
+ * enteros: «No domingos» y después «Solo mañanas» tienen que sumarse.
  */
-export function aplicarAtajo(semana: SemanaTipo, atajo: Atajo, ventana: Ventana[]): SemanaTipo {
+export function aplicarAtajo(semana: SemanaTipo, atajo: Atajo): SemanaTipo {
   if (atajo === "puedo_todo") return semanaVacia();
   const s: SemanaTipo = structuredClone(semana);
   if (atajo === "no_domingos") {
     s[0] = { modo: "no_puede", tramos: [] };
     return s;
   }
-  const corte = aMinutos(CORTE_MANANA_TARDE);
-  const hayVentana = ventana.length > 0;
   for (const d of ORDEN_DIAS) {
-    const v = ventana.find((x) => x.dia === d);
-    if (hayVentana && !v) continue;
-    const abre = v ? redondeoAbajo(aMinutos(v.abre)) : 6 * 60;
-    const cierra = v ? Math.min(24 * 60, redondeoArriba(aMinutos(v.cierra))) : 24 * 60;
-    const [ini, fin] = atajo === "solo_mananas" ? [corte, cierra] : [abre, corte];
-    if (fin <= ini) {
-      s[d] = { modo: "puede", tramos: [] };
-      continue;
-    }
-    s[d] = { modo: "horas", tramos: [{ desde: aHora(ini), hasta: aHora(fin), estado: "no_puede" }] };
+    if (s[d].modo === "no_puede") continue;
+    s[d] = atajo === "solo_mananas"
+      ? pintar({ modo: "puede", tramos: [] }, INICIO_TARDE, FIN_DIA, "no_puede")
+      : pintar({ modo: "puede", tramos: [] }, INICIO_DIA, FIN_MANANA, "no_puede");
   }
   return s;
+}
+
+// ── Pintar un día: tocar una mitad o deslizar unas horas ─────────────────────
+//
+// QUÉ PROMETE: cada función recibe un día y devuelve OTRO día válido (sin tramos
+// que se crucen, sin vacíos, y «todo el día» cuando lo cubre entero). Así la
+// pantalla no puede producir un estado que la base rechace.
+
+/** Lo que la pantalla deja marcar: 06:00 a 24:00, en minutos. */
+export const INICIO_DIA = 6 * 60;
+export const FIN_DIA = 24 * 60;
+/** «No puedo en la mañana» llega hasta aquí; el bloque de la tarde empieza a esta hora. */
+export const FIN_MANANA = 14 * 60;
+/** «No puedo en la tarde» empieza aquí: el bloque de la mañana termina 14:15. */
+export const INICIO_TARDE = 14 * 60 + 30;
+
+export type Franja = "manana" | "tarde";
+export type EstadoFranja = "puede" | EstadoBloque | "mixto";
+export interface Rango { abre: number; cierra: number }
+
+/** Las horas que se dibujan: las de la sede y, como mínimo, de 8 a 20, para que siempre haya una mañana y una tarde que tocar. */
+export function rangoVisible(ventana: readonly Ventana[]): Rango {
+  return {
+    abre: Math.max(INICIO_DIA, Math.min(8 * 60, ...ventana.map((v) => redondeoAbajo(aMinutos(v.abre))))),
+    cierra: Math.min(FIN_DIA, Math.max(20 * 60, ...ventana.map((v) => redondeoArriba(aMinutos(v.cierra))))),
+  };
+}
+
+/** Lo marcado en un día, siempre como tramos («todo el día» es uno solo). */
+export function tramosDe(dia: DiaTipo): Tramo[] {
+  if (dia.modo === "puede") return [];
+  if (dia.modo === "horas") return dia.tramos;
+  return [{ desde: PRIMERA_HORA, hasta: ULTIMA_HORA, estado: dia.modo }];
+}
+
+/** Tramos → el día más simple que dice lo mismo: junta los que se tocan y reconoce «todo el día». */
+export function diaDeTramos(tramos: readonly Tramo[]): DiaTipo {
+  const out: Tramo[] = [];
+  for (const t of [...tramos].sort((a, b) => aMinutos(a.desde) - aMinutos(b.desde))) {
+    const ult = out[out.length - 1];
+    if (ult && ult.estado === t.estado && ult.hasta === t.desde) ult.hasta = t.hasta;
+    else out.push({ ...t });
+  }
+  if (out.length === 0) return { modo: "puede", tramos: [] };
+  const [u] = out;
+  if (out.length === 1 && esEstadoDeDia(u.estado) && u.desde === PRIMERA_HORA && u.hasta === ULTIMA_HORA) return { modo: u.estado, tramos: [] };
+  return { modo: "horas", tramos: out };
+}
+
+/** Pinta [desde, hasta) con un estado; con null, lo deja en «Puedo». Lo que hubiera debajo se recorta. */
+export function pintar(dia: DiaTipo, desde: number, hasta: number, estado: EstadoBloque | null): DiaTipo {
+  if (hasta <= desde) return dia;
+  const tramos: Tramo[] = tramosDe(dia).flatMap((t) => {
+    const [a, b] = [aMinutos(t.desde), aMinutos(t.hasta)];
+    return [[a, Math.min(b, desde)], [Math.max(a, hasta), b]]
+      .filter(([x, y]) => y > x).map(([x, y]) => ({ desde: aHora(x), hasta: aHora(y), estado: t.estado }));
+  });
+  if (estado) tramos.push({ desde: aHora(desde), hasta: aHora(hasta), estado });
+  return diaDeTramos(tramos);
+}
+
+/** Qué hay en [desde, hasta): un solo estado, o «mixto». */
+export function estadoEntre(dia: DiaTipo, desde: number, hasta: number): EstadoFranja {
+  let cubierto = 0;
+  const vistos = new Set<EstadoBloque>();
+  for (const t of tramosDe(dia)) {
+    const n = Math.min(hasta, aMinutos(t.hasta)) - Math.max(desde, aMinutos(t.desde));
+    if (n > 0) { cubierto += n; vistos.add(t.estado); }
+  }
+  if (cubierto === 0) return "puede";
+  return cubierto >= hasta - desde && vistos.size === 1 ? [...vistos][0] : "mixto";
+}
+
+export function estadoDeFranja(dia: DiaTipo, franja: Franja, rango: Rango): EstadoFranja {
+  return franja === "manana" ? estadoEntre(dia, rango.abre, FIN_MANANA) : estadoEntre(dia, INICIO_TARDE, rango.cierra);
+}
+
+/**
+ * Un toque en media jornada: la pinta con el pincel, o la limpia si ya estaba así.
+ * La media hora de 14:00 a 14:30, donde los dos bloques se pisan, queda libre
+ * salvo que la otra mitad también esté marcada: entonces no hay nada que dejar.
+ */
+export function tocarFranja(dia: DiaTipo, franja: Franja, pincel: EstadoBloque, rango: Rango): DiaTipo {
+  const manana = franja === "manana";
+  const limpio = manana ? pintar(dia, INICIO_DIA, INICIO_TARDE, null) : pintar(dia, FIN_MANANA, FIN_DIA, null);
+  if (estadoDeFranja(dia, franja, rango) === pincel) return limpio;
+  const otra = estadoDeFranja(dia, manana ? "tarde" : "manana", rango);
+  const junto = otra !== "puede" && otra !== "mixto";
+  return manana
+    ? pintar(limpio, INICIO_DIA, junto ? INICIO_TARDE : FIN_MANANA, pincel)
+    : pintar(limpio, junto ? FIN_MANANA : INICIO_TARDE, FIN_DIA, pincel);
+}
+
+/** Las horas que cubre un deslizamiento entre dos medias horas (en cualquier sentido). Tocar el borde es «desde que abre» o «hasta el cierre». */
+export function rangoDeslizado(a: number, b: number, rango: Rango): { desde: number; hasta: number } {
+  const [ini, fin] = [Math.min(a, b), Math.max(a, b) + 30];
+  return { desde: ini <= rango.abre ? INICIO_DIA : ini, hasta: fin >= rango.cierra ? FIN_DIA : fin };
+}
+
+// ── Fechas distintas ─────────────────────────────────────────────────────────
+
+/** 0 = domingo. La cadena ya es una fecha de Lima: se cuenta en UTC para no correrla un día. */
+export function diaSemanaDe(fecha: string): number {
+  const [y, m, d] = fecha.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
+/** Lo marcado en una fecha, con la forma de un día. */
+export function diaDeFecha(excepciones: readonly Excepcion[], fecha: string): DiaTipo {
+  return diaDeTramos(excepciones.filter((x) => x.fecha === fecha)
+    .map((x) => ({ desde: x.desde ?? PRIMERA_HORA, hasta: x.hasta ?? ULTIMA_HORA, estado: x.estado })));
+}
+
+/** Cambia lo marcado en una fecha; un día «Puedo» la quita de la lista. */
+export function conFecha(excepciones: readonly Excepcion[], fecha: string, dia: DiaTipo): Excepcion[] {
+  const nuevas: Excepcion[] = esEstadoDeDia(dia.modo)
+    ? [{ fecha, desde: null, hasta: null, estado: dia.modo }]
+    : tramosDe(dia).map((t) => ({ fecha, ...t }));
+  return [...excepciones.filter((x) => x.fecha !== fecha), ...nuevas].sort((a, b) => a.fecha.localeCompare(b.fecha));
+}
+
+/** Las que entran en la vigencia: las de afuera no se envían (la base las rechazaría) y la pantalla lo dice. */
+export function dentroDeVigencia(excepciones: readonly Excepcion[], desde: string, hasta: string | null): Excepcion[] {
+  return excepciones.filter((x) => x.fecha >= desde && (hasta === null || x.fecha <= hasta));
+}
+
+/**
+ * Desde cuándo proponer que rija: hoy, o el día 1 del mes siguiente si falta una
+ * semana o menos. Al aprobarla, la anterior se corta ese día (0584): proponer
+ * «hoy» un 27 cambiaría los últimos días de un mes que ya está armado.
+ */
+export function desdeSugerido(hoy: string): string {
+  const [y, m, d] = hoy.split("-").map(Number);
+  const ultimo = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return ultimo - d <= 7 ? primeroDelMesSiguiente(hoy) : hoy;
+}
+
+export function primeroDelMesSiguiente(fecha: string): string {
+  const [y, m] = fecha.split("-").map(Number);
+  return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
 }
 
 // ── Validar (espeja los CHECK y el EXCLUDE de la 0584) ───────────────────────
@@ -415,6 +547,21 @@ function lista(xs: string[]): string {
   return `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`;
 }
 
+/** «de 10:00 a 12:00»; en los bordes, «desde las 14:30», «antes de las 14:00» o «todo el día»: nadie dice «hasta las 24:00». */
+export function textoDeTramo(desde: string | null, hasta: string | null): string {
+  const [ini, fin] = [desde ?? PRIMERA_HORA, hasta ?? ULTIMA_HORA];
+  if (ini === PRIMERA_HORA) return fin === ULTIMA_HORA ? "todo el día" : `antes de las ${fin}`;
+  return fin === ULTIMA_HORA ? `desde las ${ini}` : `de ${ini} a ${fin}`;
+}
+
+/** Los días que dicen lo mismo van juntos: «todos los días desde las 14:30», «los martes y jueves de 08:30 a 14:00». */
+function porDias(pares: { dia: number; texto: string }[]): string[] {
+  const grupos = new Map<string, number[]>();
+  for (const p of pares) grupos.set(p.texto, [...(grupos.get(p.texto) ?? []), p.dia]);
+  return [...grupos].map(([texto, dias]) =>
+    dias.length === 7 ? `todos los días${texto === "todo el día" ? "" : ` ${texto}`}` : `los ${lista(dias.map((d) => PLURAL_DIA[d]))} ${texto}`);
+}
+
 /**
  * «No puedes: los martes de 08:30 a 14:00 y los domingos todo el día.
  *  Prefieres no: los sábados de 18:00 a 20:00. Además: el 15 nov no puedes de
@@ -427,25 +574,25 @@ export function resumenEnPalabras(semana: SemanaTipo, excepciones: Excepcion[], 
     if (e === "prefiere_no") return tu ? "Prefieres no" : "Prefiere no";
     return tu ? "Prefieres trabajar" : "Prefiere trabajar";
   };
-  const partes: Record<EstadoBloque, string[]> = { no_puede: [], prefiere_no: [], prefiere_trabajar: [] };
+  const partes: Record<EstadoBloque, { dia: number; texto: string }[]> = { no_puede: [], prefiere_no: [], prefiere_trabajar: [] };
   for (const d of ORDEN_DIAS) {
     const dia = semana[d];
     if (esEstadoDeDia(dia.modo)) {
-      partes[dia.modo].push(`los ${PLURAL_DIA[d]} todo el día`);
+      partes[dia.modo].push({ dia: d, texto: "todo el día" });
     } else if (dia.modo === "horas") {
       for (const e of ESTADOS_DE_TRAMO) {
-        const ts = dia.tramos.filter((t) => t.estado === e).map((t) => `de ${t.desde} a ${t.hasta}`);
-        if (ts.length) partes[e].push(`los ${PLURAL_DIA[d]} ${lista(ts)}`);
+        const ts = dia.tramos.filter((t) => t.estado === e).map((t) => textoDeTramo(t.desde, t.hasta));
+        if (ts.length) partes[e].push({ dia: d, texto: lista(ts) });
       }
     }
   }
   const lineas: string[] = [];
   for (const e of ESTADOS_DE_TRAMO) {
-    if (partes[e].length) lineas.push(`${verbo(e)}: ${lista(partes[e])}.`);
+    if (partes[e].length) lineas.push(`${verbo(e)}: ${lista(porDias(partes[e]))}.`);
   }
   if (excepciones.length) {
     const xs = excepciones.map((x) =>
-      `el ${diaMes(x.fecha)} ${verbo(x.estado).toLowerCase()} ${x.desde && x.hasta ? `de ${x.desde} a ${x.hasta}` : "todo el día"}`);
+      `el ${diaMes(x.fecha)} ${verbo(x.estado).toLowerCase()} ${textoDeTramo(x.desde, x.hasta)}`);
     lineas.push(`Además: ${lista(xs)}.`);
   }
   if (lineas.length === 0) lineas.push(quien === "tu" ? "Puedes cualquier día y hora." : "Puede cualquier día y hora.");

@@ -21,7 +21,7 @@ export type ResolucionPedido = "acepta" | "se_mantiene" | "cambio_companera" | "
 
 export const MOTIVOS: readonly { valor: MotivoPedido; label: string }[] = [
   { valor: "estudios", label: "Estudios" },
-  { valor: "hijos", label: "Mis hijos" },
+  { valor: "hijos", label: "Carga familiar" },
   { valor: "salud", label: "Salud" },
   { valor: "otro_trabajo", label: "Otro trabajo" },
   { valor: "otro", label: "Otro motivo" },

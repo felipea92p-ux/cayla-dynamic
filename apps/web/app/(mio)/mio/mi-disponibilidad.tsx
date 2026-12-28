@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { createAdminSupabaseClient } from "@cayla-dynamic/database";
-import { hoyLima } from "@cayla-dynamic/shared";
+import { fechaLima, hoyLima } from "@cayla-dynamic/shared";
 import { Boton } from "@/components/ui/boton";
 import { BannerAviso } from "@/components/ui/banner-aviso";
 import { Cargando } from "@/components/cargando";
@@ -146,7 +146,7 @@ export function MiDisponibilidad({ supabase, personaId }: { supabase: Cliente; p
       {datos.pendiente && (
         <BannerAviso variante="informativo" titulo="Esperando a tu líder de equipo">
           <div className="flex flex-col gap-2">
-            <span>La mandaste el {diaMes(datos.pendiente.creada_at.slice(0, 10))}. Hasta que la apruebe, se usa la anterior.</span>
+            <span>La mandaste el {diaMes(fechaLima(datos.pendiente.creada_at))}. Hasta que la apruebe, se usa la anterior.</span>
             {resumenEnPalabras(desdeBloques(datos.pendiente.disponibilidad_bloques).semana,
               desdeBloques(datos.pendiente.disponibilidad_bloques).excepciones).map((l) => <span key={l}>{l}</span>)}
             <Boton tamano="sm" className="self-start" onClick={() => void retirar(datos.pendiente!.id)}>Retirarla</Boton>

@@ -115,6 +115,18 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-27-tu-disponibilidad-se-marca-tocando",
+    fecha: "2026-12-27",
+    titulo: "Tu disponibilidad ahora se marca tocando",
+    queMejoro:
+      "En «Lo mío», en «Mi disponibilidad», ves tu semana dibujada. Todo empieza en verde, que es «Puedo»: toca la mañana o la tarde que no " +
+      "puedes, o desliza el dedo para marcar horas exactas.\n\n" +
+      "Debajo hay un calendario para las fechas distintas, como un examen o una cita. El porqué se elige de un toque y puedes contarlo con tus palabras. " +
+      "No tienes que adjuntar nada al enviarla.\n\n" +
+      "Como siempre, la aprueba tu líder de equipo o DO. Hasta entonces tus turnos siguen igual.",
+    audiencia: "todos",
+  },
+  {
     id: "2026-12-26-un-solo-lugar-para-los-horarios",
     fecha: "2026-12-26",
     titulo: "Turnos, horarios y disponibilidad ahora están en un solo lugar",

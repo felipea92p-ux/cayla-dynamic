@@ -46,7 +46,7 @@ export const PASOS_GUIA_DISPONIBILIDAD: readonly PasoRecorrido[] = [
   { selector: '[data-tour="mio-disponibilidad-seccion"]', titulo: "Mi disponibilidad",
     texto: "Dices qué días u horas no puedes trabajar. Va a tu líder de equipo; hasta que la aprueba, tus turnos siguen igual." },
   { selector: '[data-tour="mio-disponibilidad-editor"]', titulo: "Cómo se marca",
-    texto: "Cada día lo marcas con un toque: puedo, prefiero no, no puedo o por horas. En «Por horas», cada horario puede ser «no puedo», «prefiero no» o «prefiero trabajar». «No puedo» es firme; «prefiero no» se intenta respetar, pero si falta gente te puede tocar; «prefiero trabajar» se tiene en cuenta, sin ser una promesa. Los atajos llenan la semana de un toque. Abajo ves en palabras lo que elegiste." },
+    texto: "Todo empieza en verde: puedes. Toca la mañana o la tarde que no puedes, toca el día para marcarlo entero, o desliza el dedo para marcar horas exactas. Volver a tocar lo quita. «No puedo» es firme; «Prefiero no» se intenta respetar, pero si falta gente te puede tocar; «Prefiero trabajar» se tiene en cuenta, sin ser una promesa. Debajo, un calendario para las fechas distintas." },
 ];
 
 export const PASOS_GUIA_AUSENCIAS: readonly PasoRecorrido[] = [

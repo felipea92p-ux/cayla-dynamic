@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
   aBloques, aplicarAtajo, avisoDeHoras, copiarDia, ESTADOS_DE_TRAMO, hayRestriccion, MOTIVOS, MOTIVOS_A_ELEGIR, desdeBloques, horasDisponibles, opcionesHora,
-  resumenEnPalabras, semanaSinRestricciones, semanaVacia, vaDiaEntero, validar, type Ventana,
+  conFecha, dentroDeVigencia, desdeSugerido, diaDeFecha, estadoDeFranja, pintar, rangoDeslizado, rangoVisible,
+  resumenEnPalabras, semanaSinRestricciones, semanaVacia, tocarFranja, vaDiaEntero, validar, type DiaTipo, type EstadoBloque, type Franja, type Ventana,
 } from "@/lib/disponibilidad";
 
 // La ventana de TRU: lunes a sábado 08:30–20:15; domingo 10:00–18:15.
@@ -35,24 +36,19 @@ describe("la semana tipo y los bloques", () => {
 });
 
 describe("los atajos", () => {
-  it("«Solo mañanas»: no puedo desde las 14:00 hasta que cierra (redondeado a la media hora)", () => {
-    const s = aplicarAtajo(semanaVacia(), "solo_mananas", TRU);
-    expect(s[1].tramos).toEqual([{ desde: "14:00", hasta: "20:30", estado: "no_puede" }]);
-    expect(s[0].tramos).toEqual([{ desde: "14:00", hasta: "18:30", estado: "no_puede" }]);
+  it("«Solo mañanas» deja libre el bloque de mañana, que termina 14:15: no puedo desde las 14:30", () => {
+    const s = aplicarAtajo(semanaVacia(), "solo_mananas");
+    for (let d = 0; d < 7; d++) expect(s[d].tramos).toEqual([{ desde: "14:30", hasta: "24:00", estado: "no_puede" }]);
   });
-  it("«Solo tardes»: no puedo desde que abre hasta las 14:00", () => {
-    const s = aplicarAtajo(semanaVacia(), "solo_tardes", TRU);
-    expect(s[3].tramos).toEqual([{ desde: "08:30", hasta: "14:00", estado: "no_puede" }]);
+  it("«Solo tardes» deja libre el bloque de tarde, que empieza 14:00", () => {
+    const s = aplicarAtajo(semanaVacia(), "solo_tardes");
+    expect(s[3].tramos).toEqual([{ desde: "06:00", hasta: "14:00", estado: "no_puede" }]);
   });
-  it("«No domingos» solo toca el domingo, y «Puedo todo» limpia", () => {
-    const s = aplicarAtajo(aplicarAtajo(semanaVacia(), "solo_tardes", TRU), "no_domingos", TRU);
+  it("«No domingos» y después «Solo mañanas» se suman; «Puedo todo» limpia", () => {
+    const s = aplicarAtajo(aplicarAtajo(semanaVacia(), "no_domingos"), "solo_mananas");
     expect(s[0]).toEqual({ modo: "no_puede", tramos: [] });
     expect(s[1].modo).toBe("horas");
-    expect(semanaSinRestricciones(aplicarAtajo(s, "puedo_todo", TRU))).toBe(true);
-  });
-  it("un día en que la sede no abre no se marca", () => {
-    const s = aplicarAtajo(semanaVacia(), "solo_mananas", TRU.filter((v) => v.dia !== 0));
-    expect(s[0].modo).toBe("puede");
+    expect(semanaSinRestricciones(aplicarAtajo(s, "puedo_todo"))).toBe(true);
   });
   it("las horas del selector van de 06:00 a 24:00, de media en media hora", () => {
     const o = opcionesHora();
@@ -97,9 +93,9 @@ describe("las horas libres contra la jornada", () => {
   it("toda la ventana de TRU: 6 × 11.75 + 8.25 = 78.75 h", () => {
     expect(horasDisponibles(semanaVacia(), TRU)).toBeCloseTo(78.75);
   });
-  it("solo mañanas: cada día queda de que abre a las 14:00", () => {
-    // 6 × 5.5 (08:30–14:00) + 4 (10:00–14:00) = 37
-    expect(horasDisponibles(aplicarAtajo(semanaVacia(), "solo_mananas", TRU), TRU)).toBeCloseTo(37);
+  it("solo mañanas: cada día queda de que abre a las 14:30", () => {
+    // 6 × 6 (08:30–14:30) + 4.5 (10:00–14:30) = 40.5
+    expect(horasDisponibles(aplicarAtajo(semanaVacia(), "solo_mananas"), TRU)).toBeCloseTo(40.5);
   });
   it("«prefiero no» sigue contando como disponible; «no puedo» no", () => {
     const s = semanaVacia();
@@ -125,7 +121,7 @@ describe("en palabras", () => {
     s[4] = { modo: "horas", tramos: [{ desde: "08:30", hasta: "14:00", estado: "no_puede" }] };
     s[0] = { modo: "prefiere_no", tramos: [] };
     expect(resumenEnPalabras(s, [{ fecha: "2026-11-15", desde: "16:00", hasta: "20:00", estado: "no_puede" }])).toEqual([
-      "No puedes: los martes de 08:30 a 14:00 y los jueves de 08:30 a 14:00.",
+      "No puedes: los martes y jueves de 08:30 a 14:00.",
       "Prefieres no: los domingos todo el día.",
       "Además: el 15 nov no puedes de 16:00 a 20:00.",
     ]);
@@ -239,5 +235,100 @@ describe("«prefiero trabajar» (0591): solo por horas", () => {
     const lista = (re: RegExp) => sql.match(re)![1].match(/'([a-z_]+)'/g)!.map((x) => x.slice(1, -1));
     expect(lista(/disponibilidad_bloque_estado_valido\s+check \(estado in \(([^)]*)\)\)/)).toEqual([...ESTADOS_DE_TRAMO]);
     expect(lista(/disponibilidad_motivo_valido\s+check \(motivo in \(([^)]*)\)\)/)).toEqual(MOTIVOS.map((m) => m.valor));
+  });
+});
+
+describe("tocar media jornada y deslizar horas", () => {
+  const R = rangoVisible(TRU);
+  const puedo: DiaTipo = { modo: "puede", tramos: [] };
+  const noPuedo: DiaTipo = { modo: "no_puede", tramos: [] };
+  // Los dos bloques de la tienda (14:15 y 14:00 no caen en media hora: por eso se pisan).
+  const choca = (d: DiaTipo, ini: number, fin: number) =>
+    d.modo === "no_puede" || d.tramos.some((t) => t.estado === "no_puede"
+      && Number(t.desde.slice(0, 2)) * 60 + Number(t.desde.slice(3)) < fin && Number(t.hasta.slice(0, 2)) * 60 + Number(t.hasta.slice(3)) > ini);
+  const MANANA = [7 * 60 + 45, 14 * 60 + 15] as const, TARDE = [14 * 60, 20 * 60 + 45] as const;
+
+  it("marcar la tarde no quita el bloque de la mañana, ni al revés", () => {
+    const sinTarde = tocarFranja(puedo, "tarde", "no_puede", R);
+    expect(choca(sinTarde, ...MANANA)).toBe(false);
+    expect(choca(sinTarde, ...TARDE)).toBe(true);
+    const sinManana = tocarFranja(puedo, "manana", "no_puede", R);
+    expect(choca(sinManana, ...TARDE)).toBe(false);
+    expect(choca(sinManana, ...MANANA)).toBe(true);
+  });
+  it("las dos mitades, en cualquier orden, son «todo el día»; quitar una deja la otra bien", () => {
+    for (const [a, b] of [["manana", "tarde"], ["tarde", "manana"]] as [Franja, Franja][]) {
+      expect(tocarFranja(tocarFranja(puedo, a, "no_puede", R), b, "no_puede", R)).toEqual(noPuedo);
+      expect(tocarFranja(noPuedo, a, "no_puede", R)).toEqual(tocarFranja(puedo, b, "no_puede", R));
+    }
+  });
+  it("tocar dos veces deja el día como estaba", () => {
+    for (const f of ["manana", "tarde"] as Franja[]) for (const e of ESTADOS_DE_TRAMO)
+      expect(tocarFranja(tocarFranja(puedo, f, e, R), f, e, R)).toEqual(puedo);
+  });
+  it("lo guardado antes con el corte de las 14:00 se reconoce como la tarde entera y no se toca al abrirlo", () => {
+    const viejo: DiaTipo = { modo: "horas", tramos: [{ desde: "14:00", hasta: "21:00", estado: "no_puede" }] };
+    expect(estadoDeFranja(viejo, "tarde", R)).toBe("no_puede");
+    expect(estadoDeFranja(viejo, "manana", R)).toBe("puede");
+    expect(tocarFranja(viejo, "tarde", "no_puede", R)).toEqual(puedo);
+  });
+  it("deslizar recorta lo que había y limpiar deja el hueco", () => {
+    const d = pintar(noPuedo, 10 * 60, 12 * 60, null);
+    expect(d.tramos).toEqual([
+      { desde: "06:00", hasta: "10:00", estado: "no_puede" }, { desde: "12:00", hasta: "24:00", estado: "no_puede" }]);
+    expect(pintar(d, 10 * 60, 12 * 60, "no_puede")).toEqual(noPuedo);
+    expect(pintar(d, 10 * 60, 12 * 60, "prefiere_no").tramos.map((t) => t.estado)).toEqual(["no_puede", "prefiere_no", "no_puede"]);
+  });
+  it("llegar al borde es «desde que abre» o «hasta el cierre», en los dos sentidos", () => {
+    expect(rangoDeslizado(600, 690, R)).toEqual({ desde: 600, hasta: 720 });
+    expect(rangoDeslizado(690, 600, R)).toEqual({ desde: 600, hasta: 720 });
+    expect(rangoDeslizado(R.cierra - 30, 960, R)).toEqual({ desde: 960, hasta: 1440 });
+    expect(rangoDeslizado(R.abre, R.abre, R)).toEqual({ desde: 360, hasta: R.abre + 30 });
+  });
+  it("aunque se toque y deslice al azar, nunca sale algo que la base rechace", () => {
+    let n = 7;
+    const azar = (k: number) => (n = (n * 1103515245 + 12345) % 2147483648) % k;
+    let d = puedo;
+    const pinceles: (EstadoBloque | null)[] = [...ESTADOS_DE_TRAMO, null];
+    for (let i = 0; i < 3000; i++) {
+      if (azar(3) === 0) d = tocarFranja(d, azar(2) ? "manana" : "tarde", ESTADOS_DE_TRAMO[azar(3)], R);
+      else {
+        const celdas = (R.cierra - R.abre) / 30;
+        const { desde, hasta } = rangoDeslizado(R.abre + azar(celdas) * 30, R.abre + azar(celdas) * 30, R);
+        d = pintar(d, desde, hasta, pinceles[azar(4)]);
+      }
+      expect(validar({ ...semanaVacia(), 1: d }, [])).toBeNull();
+      expect(d.modo === "horas").toBe(d.tramos.length > 0);
+      const s = { ...semanaVacia(), 1: d };
+      expect(desdeBloques(aBloques(s, [])).semana[1]).toEqual(d); // guardar y volver a abrir no cambia nada
+    }
+  });
+});
+
+describe("las fechas distintas y desde cuándo rige", () => {
+  it("una fecha va y vuelve, y «Puedo» la quita", () => {
+    const R = rangoVisible([]);
+    const d = tocarFranja({ modo: "puede", tramos: [] }, "tarde", "no_puede", R);
+    const xs = conFecha([], "2027-01-12", d);
+    expect(xs).toEqual([{ fecha: "2027-01-12", desde: "14:30", hasta: "24:00", estado: "no_puede" }]);
+    expect(diaDeFecha(xs, "2027-01-12")).toEqual(d);
+    expect(conFecha(xs, "2027-01-12", { modo: "no_puede", tramos: [] })).toEqual([{ fecha: "2027-01-12", desde: null, hasta: null, estado: "no_puede" }]);
+    expect(conFecha(xs, "2027-01-12", { modo: "puede", tramos: [] })).toEqual([]);
+  });
+  it("lo que cae fuera de la vigencia no se envía", () => {
+    const xs = ["2026-12-30", "2027-01-05", "2027-03-01"].map((fecha) => ({ fecha, desde: null, hasta: null, estado: "no_puede" as const }));
+    expect(dentroDeVigencia(xs, "2027-01-01", "2027-01-31").map((x) => x.fecha)).toEqual(["2027-01-05"]);
+    expect(dentroDeVigencia(xs, "2027-01-01", null)).toHaveLength(2);
+  });
+  it("a una semana o menos de fin de mes propone el mes siguiente: el que ya está armado no se mueve", () => {
+    expect(desdeSugerido("2026-12-27")).toBe("2027-01-01");
+    expect(desdeSugerido("2026-12-23")).toBe("2026-12-23");
+    expect(desdeSugerido("2027-02-21")).toBe("2027-03-01");
+    expect(desdeSugerido("2027-01-10")).toBe("2027-01-10");
+  });
+  it("las palabras juntan los días iguales y no dicen «hasta las 24:00»", () => {
+    expect(resumenEnPalabras(aplicarAtajo(semanaVacia(), "solo_mananas"), [])).toEqual(["No puedes: todos los días desde las 14:30."]);
+    expect(resumenEnPalabras(aplicarAtajo(aplicarAtajo(semanaVacia(), "no_domingos"), "solo_tardes"), []))
+      .toEqual(["No puedes: los lunes, martes, miércoles, jueves, viernes y sábados antes de las 14:00 y los domingos todo el día."]);
   });
 });
