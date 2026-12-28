@@ -1050,10 +1050,10 @@ export default function HorariosPage() {
           </div>
           {/* Guardar reemplaza todo lo que empieza desde esa fecha (fn_set_horario_semanal): si ya había uno programado, se dice antes. */}
           {(() => {
-            const futuros = historial.filter((t) => t.vigente_desde >= desde && t.vigente_desde > hoy).map((t) => diaMes(t.vigente_desde)).reverse();
+            const futuros = historial.filter((t) => t.vigente_desde >= desde && t.vigente_desde > hoy).map((t) => `el ${diaMes(t.vigente_desde)}`).reverse();
             return futuros.length > 0 && (
               <BannerAviso enLinea variante="advertencia" className="mt-3 text-sm">
-                Ya tiene otro horario programado desde el {lista(futuros)}. Guardar este lo reemplaza.
+                Ya tiene otro horario programado desde {lista(futuros)}. Guardar este lo reemplaza.
               </BannerAviso>
             );
           })()}

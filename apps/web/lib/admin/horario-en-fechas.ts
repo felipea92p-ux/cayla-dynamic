@@ -88,7 +88,7 @@ export function resumenDelPlan(plan: readonly FilaDelPlan[], pedido: {
         : `Cambia su horario base de ${losDias(dias)}, desde el ${junto(diaMes(desde))}.`,
       ademas: [
         ...(otros.length ? [`${otros.length === 1 ? "Ya estaba puesto y también cambia" : "Ya estaban puestos y también cambian"}: ${fechas(otros, true)}.`] : []),
-        ...(despues.length ? [`También cambia el horario que ya estaba listo para el ${unir(despues.map((f) => junto(diaMes(f.dia))))}.`] : []),
+        ...(despues.length ? [`También cambia el horario que ya estaba listo para ${unir(despues.map((f) => `el ${junto(diaMes(f.dia))}`))}.`] : []),
         ...quedan,
       ],
       nada: false,

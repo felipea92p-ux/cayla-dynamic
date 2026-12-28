@@ -39,7 +39,7 @@ export function HacerPermanente({ turno, hoy, alCerrar, alGuardar }: {
   const descansa = turno.entrada === null;
   return (
     <Modal abierto onCerrar={alCerrar} bloqueado={guardando} ancho="lg" titulo={`${turno.persona}, ${diaYFecha(turno.fecha)}`}>
-      {descansa ? <p className="text-sm">Ese día tuvo descanso.</p> : (
+      {descansa ? <p className="text-sm">Ese día es de descanso.</p> : (
         <div className="grid grid-cols-2 gap-3">
           <Campo etiqueta="Entrada" type="time" value={entrada} disabled={guardando} onChange={(e) => setEntrada(e.target.value)} />
           <Campo etiqueta="Salida" type="time" value={salida} disabled={guardando} onChange={(e) => setSalida(e.target.value)} />

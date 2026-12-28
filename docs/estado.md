@@ -10,22 +10,25 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 **De dónde sale.** Felipe: «cuando le doy de aquí en adelante con un horario nuevo, no se guarda». Reproducido en local, dos defectos: (1) cambiaba el
 horario base y retiraba el turno puntual solo del día abierto, así que un lunes siguiente ya puesto seguía con la hora vieja, sin decirlo; (2)
-con un horario ya cargado para más adelante, `fn_set_horario_semanal` lo borraba entero.
+con un horario ya cargado para más adelante, `fn_set_horario_semanal` lo borraba entero. «Hacer permanente» (Para atender) tenía los dos.
 
 **Qué cambia.** La ventana de editar un turno, en Horarios · Semana: se elige «Solo este día», «De aquí en adelante» o «Entre fechas» y se guarda
 con «Guardar» (antes cada opción guardaba al tocarla y parecían un interruptor). En las dos últimas se marcan varios días de la semana, y la ventana
 dice antes de guardar qué días cambian y cuáles se quedan. Los descansos ya puestos se quedan salvo que se marque la casilla; un feriado sin
-turno no recibe uno. El error se lee en la misma ventana, y si el periodo ya está pagado dice desde qué fecha se puede.
+turno no recibe uno. «Almuerza en su turno» (0649) vale para todos los días elegidos; la hora del almuerzo, solo para «Solo este día». El
+error se lee en la misma ventana, y si el periodo ya está pagado dice desde qué fecha se puede. **«Hacer permanente»** abre esa misma pieza en
+vez de guardar en el acto, también cuando el turno era un descanso (ese día sale de su horario). **Horario base** sigue reemplazando todo lo
+que empiece después, y ahora lo avisa, de a una persona y en bloque.
 
-**0650.** Dos funciones nuevas, `fn_horario_en_fechas_plan` (solo lectura) y `fn_set_horario_en_fechas` (recorre ese plan, todo o nada, por las
-puertas de siempre). No reescribe ninguna función ni toca filas: no hay md5 de partida. **Se pega antes de fusionar:** sin ella, las dos opciones
-nuevas dicen que falta una migración; «Solo este día» no depende de ella.
+**0650.** `fn_horario_en_fechas_plan` (solo lectura) y `fn_set_horario_en_fechas` (recorre ese plan, todo o nada, por las puertas de siempre), más
+dos internas. No reescribe ninguna función ni toca filas: no hay md5 de partida. **Se pega antes de fusionar, y después de la 0649** (se niega
+sin ella). Sin la 0650, las dos opciones nuevas y «Hacer permanente» dicen que falta una migración; «Solo este día» no depende de ella.
+Lo único que llega al pago es el almuerzo, y solo al de quien tiene jornada pactada (`fn_horas_programadas_dia`): está en la prueba 534.
 
-**Verificado en local, con datos inventados:** pgTAP entera sobre una base limpia (435 archivos, 6 815 pruebas); el control de la 534 (lo que hacía antes) falla en los dos defectos; vitest entero (4 869) y
-typecheck; en el navegador, escritorio y teléfono, claro y oscuro. **No verificado:** cuál de las causas le tocó a la persona que vio Felipe (eso
-está en producción), ni Safari.
+**Verificado en local, con datos inventados:** PGTAP_PENDIENTE; el control de la 534 (lo que hacía antes) falla en los dos defectos; vitest entero y
+typecheck; en el navegador, escritorio y teléfono, claro y oscuro, mirando la base después de guardar. **No verificado:** cuál de las causas le
+tocó a la persona que vio Felipe (eso está en producción), ni Safari.
 
-**Queda igual, a propósito.** «Hacer permanente» (Para atender) y Horario base siguen reemplazando lo que esté cargado para después.
 ## 2026-12-28 — Un turno puede no llevar almuerzo · migración **0649 SIN PEGAR** · prueba 533 · rama `claude/practical-ramanujan-15xx42` · **PR abierto el 2026-12-28 por pedido de Felipe, sin fusionar: primero se pega la 0649**
 
 **Qué cambia.** Al editar un turno en Horarios hay un interruptor, «Almuerza en su turno» (pedido de Felipe). Apagado, el turno es corrido: no
