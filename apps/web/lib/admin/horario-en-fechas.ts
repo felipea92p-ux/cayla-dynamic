@@ -66,8 +66,10 @@ export function resumenDelPlan(plan: readonly FilaDelPlan[], pedido: {
   hasta: string;
   /** El día que se abrió. */
   abierto: string;
+  /** Esos días dejan de trabajarse. Solo «de aquí en adelante». */
+  descansa?: boolean;
 }): Resumen {
-  const { alcance, dias, desde, hasta, abierto } = pedido;
+  const { alcance, dias, desde, hasta, abierto, descansa = false } = pedido;
   const de = (...que: string[]) => plan.filter((f) => que.includes(f.que));
   const cambian = de("cambia", "libera"), descansos = de("descanso"), feriados = de("feriado");
   const dentro = dias.includes(diaDe(abierto)) && abierto >= desde && (alcance === "adelante" || abierto <= hasta);
@@ -81,7 +83,9 @@ export function resumenDelPlan(plan: readonly FilaDelPlan[], pedido: {
     const otros = cambian.filter((f) => f.dia !== abierto);
     const despues = de("horario").filter((f) => f.dia > desde);
     return {
-      hace: `Cambia su horario base de ${losDias(dias)}, desde el ${junto(diaMes(desde))}.`,
+      hace: descansa
+        ? `Descansa ${losDias(dias)}, desde el ${junto(diaMes(desde))}: ${dias.length === 1 ? "ese día sale" : "esos días salen"} de su horario base.`
+        : `Cambia su horario base de ${losDias(dias)}, desde el ${junto(diaMes(desde))}.`,
       ademas: [
         ...(otros.length ? [`${otros.length === 1 ? "Ya estaba puesto y también cambia" : "Ya estaban puestos y también cambian"}: ${fechas(otros, true)}.`] : []),
         ...(despues.length ? [`También cambia el horario que ya estaba listo para el ${unir(despues.map((f) => junto(diaMes(f.dia))))}.`] : []),

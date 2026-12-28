@@ -25,7 +25,7 @@ import { diaMes } from "@/lib/disponibilidad";
 /** Lo que se espera a que dejen de escribir antes de preguntarle a la base. */
 const ESPERA_MS = 250;
 
-export function CambioEnFechas({ personaId, abierto, hoy, alcance, entrada, salida, refrigerio, falta, guardando, alGuardando, alGuardar, alCancelar }: {
+export function CambioEnFechas({ personaId, abierto, hoy, alcance, entrada, salida, refrigerio, descansa = false, falta = false, guardando, alGuardando, alGuardar, alCancelar }: {
   personaId: string;
   /** El día que se abrió: con él nacen el día de la semana y la fecha. */
   abierto: string;
@@ -35,8 +35,10 @@ export function CambioEnFechas({ personaId, abierto, hoy, alcance, entrada, sali
   salida: string;
   /** Lo que dice «Almuerza en su turno»: 0 = no almuerza; si no, cuántos minutos. null = no se ofreció, y nada de eso cambia. */
   refrigerio: number | null;
+  /** Esos días dejan de trabajarse: no hay horas que poner. Solo «de aquí en adelante». */
+  descansa?: boolean;
   /** Hay algo por confirmar arriba (el feriado de quien está en preselección). */
-  falta: boolean;
+  falta?: boolean;
   guardando: boolean;
   alGuardando: (v: boolean) => void;
   /** Se guardó; `texto` es lo que se le dice a quien guardó. */
@@ -52,13 +54,13 @@ export function CambioEnFechas({ personaId, abierto, hoy, alcance, entrada, sali
   const [descansos, setDescansos] = useState(false);
   const [plan, setPlan] = useState<{ clave: string; filas: FilaDelPlan[]; error: string | null } | null>(null);
 
-  const problema = !entrada || !salida ? "Pon la hora de entrada y la de salida."
+  const problema = !descansa && (!entrada || !salida) ? "Pon la hora de entrada y la de salida."
     : dias.length === 0 ? "Elige al menos un día de la semana."
     : alcance === "fechas" && hasta < desde ? "La fecha final va después de la inicial." : null;
 
   // Lo que se pide, en un texto: si cambió desde que la base contestó, esa respuesta ya no vale.
   const clave = problema ? "" : JSON.stringify({
-    p_persona_id: personaId, p_dias: [...dias].sort(), p_entrada: entrada, p_salida: salida,
+    p_persona_id: personaId, p_dias: [...dias].sort(), p_entrada: descansa ? null : entrada, p_salida: descansa ? null : salida,
     p_desde: desde, p_hasta: alcance === "fechas" ? hasta : null, p_dia_abierto: abierto, p_descansos: descansos, p_refrigerio: refrigerio,
   });
   useEffect(() => {
@@ -72,7 +74,7 @@ export function CambioEnFechas({ personaId, abierto, hoy, alcance, entrada, sali
   }, [clave, supabase]);
 
   const alDia = !problema && plan?.clave === clave ? plan : null;
-  const resumen = alDia && !alDia.error ? resumenDelPlan(alDia.filas, { alcance, dias, desde, hasta, abierto }) : null;
+  const resumen = alDia && !alDia.error ? resumenDelPlan(alDia.filas, { alcance, dias, desde, hasta, abierto, descansa }) : null;
   const malo = problema ?? alDia?.error ?? null;
 
   async function guardar() {
@@ -83,7 +85,7 @@ export function CambioEnFechas({ personaId, abierto, hoy, alcance, entrada, sali
     if (error) { setPlan({ clave, filas: [], error: mensajeDeError(error) }); return; }
     const horas = `de ${entrada.slice(0, 5)} a ${salida.slice(0, 5)}`;
     alGuardar(alcance === "adelante"
-      ? `Listo: ${losDias(dias)}, ${horas}, desde el ${diaMes(desde)}.`
+      ? `Listo: ${losDias(dias)}, ${descansa ? "descansa" : horas}, desde el ${diaMes(desde)}.`
       : `Listo: ${data === 1 ? "cambió un día" : `cambiaron ${data ?? 0} días`}, ${horas}, entre el ${diaMes(desde)} y el ${diaMes(hasta)}.`);
   }
 

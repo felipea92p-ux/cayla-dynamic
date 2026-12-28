@@ -22,6 +22,7 @@ import { SieteDias } from "@/components/horarios/vista-telefono";
 import { Pista } from "@/components/ui/pista";
 import { LeyendaDeTurnos } from "@/components/horarios/piezas";
 import { Filtro } from "@/components/ui/filtro";
+import { BannerAviso } from "@/components/ui/banner-aviso";
 import { Campo, CampoSelect, CampoCasilla } from "@/components/ui/campo";
 import { BuscadorPersona } from "@/components/ui/buscador-persona";
 import { AreaTexto } from "@/components/ui/area-texto";
@@ -45,6 +46,7 @@ import { ROLES_DO, esRolEncargada, etiquetaDeSede, hoyLima, puedeOperarEquipo, m
 // vez de las ocho reales, escondiendo el aviso de exceso legal semanal de
 // una practicante.
 import { horasEntre as horasDia, esTurnoEspejoViejo, type HorarioTramo } from "@/lib/admin/jornada-esperada";
+import { diaMes, lista } from "@/lib/disponibilidad";
 import { opcionesRefrigerio, etiquetaRefrigerio, yaLlegaAlmorzada, diasQueYaLlegaAlmorzada } from "@/lib/admin/refrigerio";
 
 const META_SEMANA = 45; // horas objetivo por semana (7.5h × 6 días)
@@ -1046,6 +1048,15 @@ export default function HorariosPage() {
               De hoy en adelante; lo anterior se conserva. Si el cambio ya ocurrió hace días, cierra esto y usa «Corregir días ya trabajados», en el menú de la persona.
             </Pista></span>
           </div>
+          {/* Guardar reemplaza todo lo que empieza desde esa fecha (fn_set_horario_semanal): si ya había uno programado, se dice antes. */}
+          {(() => {
+            const futuros = historial.filter((t) => t.vigente_desde >= desde && t.vigente_desde > hoy).map((t) => diaMes(t.vigente_desde)).reverse();
+            return futuros.length > 0 && (
+              <BannerAviso enLinea variante="advertencia" className="mt-3 text-sm">
+                Ya tiene otro horario programado desde el {lista(futuros)}. Guardar este lo reemplaza.
+              </BannerAviso>
+            );
+          })()}
 
           <details className="mt-3 text-sm">
             <summary className="cursor-pointer text-taupe">Copiar el horario de otra persona</summary>
@@ -1183,6 +1194,14 @@ export default function HorariosPage() {
           volverElFocoA={focoAlAbrirMasivo}
         >
           <Campo etiqueta="Rige desde" type="date" min={hoy} value={masivoDesde} onChange={(e) => setMasivoDesde(e.target.value)} />
+          {(() => {
+            const con = editables.filter((p) => { const d = horarios.get(p.id)?.vigente_desde ?? ""; return seleccionados.has(p.id) && d > hoy && d >= masivoDesde; });
+            return con.length > 0 && (
+              <BannerAviso enLinea variante="advertencia" className="mt-3 text-sm">
+                {con.length === 1 ? "Ya tiene" : "Ya tienen"} otro horario programado para más adelante, y guardar este lo reemplaza: {lista(con.map((p) => `${p.nombres} ${p.apellidos}`))}.
+              </BannerAviso>
+            );
+          })()}
 
           <GrillaHorario f={formMasivo} />
 

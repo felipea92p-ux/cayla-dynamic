@@ -48,6 +48,12 @@ describe("de aquí en adelante", () => {
       "Se queda su descanso: lun 11 ene.",
     ]);
   });
+  it("«Hacer permanente» un descanso: esos días salen de su horario", () => {
+    const r = resumenDelPlan([f("2026-12-28", "horario"), f("2026-12-28", "igual", "descanso"), f("2027-01-04", "libera", "07:45–14:15")], { alcance: "adelante", ...LUNES, descansa: true });
+    expect(r.hace).toBe("Descansa los lunes, desde el 28 dic: ese día sale de su horario base.");
+    expect(r.ademas).toEqual(["Ya estaba puesto y también cambia: lun 4 ene (07:45–14:15)."]);
+    expect(resumenDelPlan([], { alcance: "adelante", ...LUNES, dias: [1, 2], descansa: true }).hace).toBe("Descansa los lunes y martes, desde el 28 dic: esos días salen de su horario base.");
+  });
   it("si el día abierto queda fuera, lo dice", () => {
     const plan = [f("2026-12-28", "horario")];
     expect(resumenDelPlan(plan, { alcance: "adelante", ...LUNES, abierto: "2026-12-21" }).ademas).toEqual(["El lun 21 dic no cambia."]);

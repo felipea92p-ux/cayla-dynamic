@@ -123,7 +123,8 @@ export const NOVEDADES: readonly Novedad[] = [
       "Ahora también cambian.\n\n" +
       "Y hay una opción nueva, «Entre fechas»: eliges desde qué día y hasta qué día, y al terminar vuelve a su horario base. En las dos puedes " +
       "marcar varios días de la semana a la vez.\n\n" +
-      "Antes de guardar, la ventana te dice qué días cambian y cuáles se quedan como están. Eliges primero y guardas después, con «Guardar».",
+      "Antes de guardar, la ventana te dice qué días cambian y cuáles se quedan como están. Eliges primero y guardas después, con «Guardar». " +
+      "«Hacer permanente» te lo muestra igual.",
     audiencia: "panel",
   },
   {

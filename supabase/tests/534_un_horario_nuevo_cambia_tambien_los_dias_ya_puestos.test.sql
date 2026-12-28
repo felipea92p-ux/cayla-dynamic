@@ -14,7 +14,7 @@
 -- del día en que corra, y ningún periodo de planilla llega hasta ahí.
 -- ============================================================================
 begin;
-select plan(58);
+select plan(66);
 
 insert into sedes (id, codigo, nombre, activa, tipo) values
   ('00000000-0000-0000-0000-000000053400', 'ZZHOR', 'Sede de laboratorio', true, 'tienda'),
@@ -142,7 +142,26 @@ select fn_set_horario_en_fechas(pg_temp.z(), '{4,5}', '09:00', '17:00', pg_temp.
 select is(pg_temp.base(pg_temp.z(), pg_temp.f(4, 3)) || ', ' || pg_temp.base(pg_temp.z(), pg_temp.f(4, 4)), '09:00, 09:00 r0', 'sin decir nada del almuerzo, cada día conserva lo suyo');
 select throws_like($$ select fn_set_horario_en_fechas(pg_temp.z(), '{2}', '10:00', '18:00', pg_temp.f(0), null, null, false, 30) $$, '%entre 45 y 120%', 'un almuerzo de 30 minutos no: el mínimo legal es 45');
 
--- ── 50-55 · Lo que no se puede ───────────────────────────────────────────────
+-- ── 50-57 · «Hacer permanente» un descanso: ese día sale de su horario ───────
+-- W: base lunes y martes; desde la semana 3, ya cargado, lunes y sábado. El lunes 0 descansó; el lunes 1 ya tenía turno.
+insert into personas (id, nombres, apellidos, sede_base_id, rol, pin_hash, fecha_ingreso, estado, tipo_vinculo) values
+  ('00000000-0000-0000-0000-000000053416', 'HorW', 'Lab', '00000000-0000-0000-0000-000000053400', 'integrante', 'x', '2024-01-01', 'activo', 'planilla');
+create function pg_temp.w() returns uuid language sql as $$ select '00000000-0000-0000-0000-000000053416'::uuid $$;
+select fn_set_horario_semanal(pg_temp.w(), pg_temp.f(-2), '{"1":{"e":"08:00","s":"16:00"},"2":{"e":"08:00","s":"16:00","r":60}}', 'lab');
+select fn_set_horario_semanal(pg_temp.w(), pg_temp.f(3), '{"1":{"e":"09:00","s":"17:00"},"6":{"e":"09:00","s":"13:00"}}', 'lab enero');
+select fn_set_descanso(pg_temp.w(), pg_temp.f(0));
+select fn_set_turno(pg_temp.w(), pg_temp.f(1), '08:00', '16:00');
+select is((select string_agg(que || ' ' || (dia - pg_temp.f(0)), ', ' order by dia, que) from fn_horario_en_fechas_plan(pg_temp.w(), '{1}', null, null, pg_temp.f(0))),
+  'horario 0, igual 0, libera 7, horario 21', 'sin horas: el descanso ya está, el lunes con turno se libera y cambian los dos horarios');
+select is(fn_set_horario_en_fechas(pg_temp.w(), '{1}', null, null, pg_temp.f(0)), 1, 'y se guarda');
+select is(pg_temp.base(pg_temp.w(), pg_temp.f(1)) || ', ' || pg_temp.turno(pg_temp.w(), pg_temp.f(1)), 'descansa, manda la base', 'el lunes siguiente también descansa');
+select is(pg_temp.base(pg_temp.w(), pg_temp.f(1, 1)) || ', ' || pg_temp.base(pg_temp.w(), pg_temp.f(4, 5)), '08:00 r60, 09:00', 'el martes de hoy y el sábado de lo que ya estaba cargado siguen ahí');
+select is(pg_temp.base(pg_temp.w(), pg_temp.f(4)), 'descansa', 'y en lo que ya estaba cargado, el lunes también sale');
+select throws_like($$ select * from fn_horario_en_fechas_plan(pg_temp.w(), '{6}', null, null, pg_temp.f(0)) $$, 'Se quedaría sin ningún día de trabajo%', 'si uno de sus horarios quedara vacío, lo dice antes de guardar');
+select throws_like($$ select * from fn_horario_en_fechas_plan(pg_temp.w(), '{2}', null, null, pg_temp.f(0), pg_temp.f(1)) $$, 'Pon la hora%', 'sin horas entre fechas no se puede');
+select throws_like($$ select * from fn_horario_en_fechas_plan(pg_temp.w(), '{2}', '08:00', null, pg_temp.f(0)) $$, 'Pon la hora%', 'ni con una sola de las dos');
+
+-- ── 58-63 · Lo que no se puede ───────────────────────────────────────────────
 select throws_like($$ select fn_set_horario_en_fechas(pg_temp.y(), '{1}', '10:00', '18:00', fn_hoy_lima() - 1) $$, '%ya pasó%', 'no cambia días que ya pasaron');
 select throws_ok($$ select fn_set_horario_en_fechas(pg_temp.y(), '{1}', '18:00', '10:00', pg_temp.f(0)) $$, 'P0001', 'La salida va después de la entrada.', 'la salida va después de la entrada');
 select throws_ok($$ select fn_set_horario_en_fechas(pg_temp.y(), '{1}', '10:00', '18:00', pg_temp.f(0, 1), pg_temp.f(0, 3)) $$, 'P0001', 'Entre esas dos fechas no cae ninguno de los días elegidos.', 'un rango sin ninguno de esos días lo dice');
@@ -151,7 +170,7 @@ select throws_ok($$ select fn_horario_en_fechas_plan('00000000-0000-0000-0000-00
 select ok(not has_function_privilege('anon', 'fn_set_horario_en_fechas(uuid,int[],time,time,date,date,date,boolean,int)', 'EXECUTE')
       and not has_function_privilege('anon', 'fn_horario_en_fechas_plan(uuid,int[],time,time,date,date,date,boolean,int)', 'EXECUTE'), 'sin sesión no se puede ni mirar');
 
--- ── 56-58 · Un periodo pagado: dice desde cuándo sí, y no deja nada a medias ─
+-- ── 64-66 · Un periodo pagado: dice desde cuándo sí, y no deja nada a medias ─
 insert into periodos_planilla (id, fecha_ini, fecha_fin, estado)
 values ('00000000-0000-0000-0000-000000053490', pg_temp.f(9, 1), pg_temp.f(12), 'abierto');
 insert into periodo_grupo_pago (periodo_id, grupo, estado, pagado_at) values ('00000000-0000-0000-0000-000000053490', 'planilla', 'pagado', now());

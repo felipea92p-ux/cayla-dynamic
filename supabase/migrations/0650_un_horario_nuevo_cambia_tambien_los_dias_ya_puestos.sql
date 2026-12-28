@@ -28,6 +28,8 @@
 --   · Sin `p_hasta` (de aquí en adelante): cambia esos días de la semana en el
 --     horario base, en CADA tramo que rige desde `p_desde`, y retira los turnos
 --     puntuales de esos días que dicen otra cosa.
+--   · Sin horas y sin `p_hasta`: esos días salen de su horario (descansa). Es lo que
+--     necesita «Hacer permanente» cuando el turno era un descanso.
 --   · Con `p_hasta`: pone el turno puntual de cada día del rango. El horario base
 --     no se toca, y al terminar el rango vuelve a mandar solo.
 --   · `p_refrigerio` es el interruptor «Almuerza en su turno» (0649), para todos
@@ -69,7 +71,9 @@
 --     horario base es el que leen los contratos, y unas semanas distintas no son
 --     lo pactado.
 --   · Reescribir fn_set_horario_semanal para que respete los tramos que vienen:
---     la usan también Horario base y «Hacer permanente», que sí reemplazan todo.
+--     la usa también Horario base, que sí reemplaza todo (y ahora lo avisa).
+--     «Hacer permanente», que cambiaba un solo día por esa puerta y borraba igual
+--     lo que venía, pasa a usar esta.
 --
 -- SE ROMPE SI
 --   · Alguien cambia en fn_recalcular_jornada quién manda (turno → horario base) y
@@ -178,7 +182,8 @@ begin
   if p_dias is null or cardinality(p_dias) = 0 or exists (select 1 from unnest(p_dias) x where x is null or x not between 0 and 6) then
     raise exception 'Elige al menos un día de la semana.';
   end if;
-  if p_entrada is null or p_salida is null then
+  -- Sin horas y sin fecha final: esos días dejan de trabajarse. Entre fechas no se ofrece: para unos días está «Descanso».
+  if (p_entrada is null) <> (p_salida is null) or (p_entrada is null and p_hasta is not null) then
     raise exception 'Pon la hora de entrada y la de salida.';
   end if;
   if p_salida <= p_entrada then
@@ -215,6 +220,18 @@ begin
       to_char(v_pagado, 'DD/MM/YYYY'), to_char(v_pagado + 1, 'DD/MM/YYYY');
   end if;
 
+  -- Quitarle esos días no puede dejar ninguno de sus horarios vacío: fn_set_horario_semanal lo rechaza, y aquí se dice antes.
+  if p_entrada is null and (
+       not exists (select 1 from horarios_asignados h where h.persona_id = p_persona_id and h.vigente_desde <= p_desde and (h.vigente_hasta is null or h.vigente_hasta >= p_desde))
+       or exists (select 1 from horarios_asignados h
+                   where h.persona_id = p_persona_id and (h.vigente_hasta is null or h.vigente_hasta >= p_desde)
+                     and not exists (select 1 from generate_series(0, 6) d
+                                      where d <> all (p_dias)
+                                        and case when h.horario_por_dia is not null then coalesce(h.horario_por_dia -> d::text ->> 'e', '') <> ''
+                                                 else d = any (h.dias_laborables) end))) then
+    raise exception 'Se quedaría sin ningún día de trabajo. Cambia su horario completo en «Horario base».';
+  end if;
+
   if p_hasta is null then
     return query
       select greatest(h.vigente_desde, p_desde), 'horario'::text, null::text, null::int
@@ -225,7 +242,8 @@ begin
        order by 1;
     return query
       select t.fecha,
-             case when t.es_descanso and t.fecha is distinct from p_dia_abierto
+             case when p_entrada is null then case when t.es_descanso then 'igual' else 'libera' end
+                  when t.es_descanso and t.fecha is distinct from p_dia_abierto
                        and (p_descansos is not true or exists (select 1 from feriados f where f.fecha = t.fecha)) then 'descanso'
                   when not t.es_descanso and t.hora_entrada = p_entrada and t.hora_salida is not distinct from p_salida
                        and (p_refrigerio is null or a.minutos is null or a.minutos = fn_refrigerio_elegido(p_refrigerio, b.refrigerio)) then 'igual'
@@ -317,7 +335,7 @@ begin
     v_motivo := 'Horario de los '
       || (select string_agg((array['domingos','lunes','martes','miércoles','jueves','viernes','sábados'])[x + 1], ', ' order by (x + 6) % 7)
             from (select distinct unnest(p_dias) as x) q)
-      || ' cambiado desde Horarios, vigente desde el ' || to_char(p_desde, 'DD/MM/YYYY') || '.';
+      || case when p_entrada is null then ' cambiado a descanso desde Horarios, vigente desde el ' else ' cambiado desde Horarios, vigente desde el ' end || to_char(p_desde, 'DD/MM/YYYY') || '.';
 
     -- El horario completo de cada tramo, leído antes de que la primera llamada borre los que vienen después.
     -- Un día que no dice su refrigerio lleva el del tramo, como lo lee fn_horas_programadas_dia: al reescribirlo hay que dejarlo dicho.
@@ -340,6 +358,10 @@ begin
     for v_tramo in select x from jsonb_array_elements(v_tramos) x loop
       v_horario := v_tramo -> 'horario';
       foreach v_dia in array p_dias loop
+        if p_entrada is null then
+          v_horario := v_horario - v_dia::text;
+          continue;
+        end if;
         -- Lo que ese día ya decía de su refrigerio se conserva, salvo que se haya elegido otra cosa.
         v_horario := v_horario || jsonb_build_object(v_dia::text,
           coalesce(v_horario -> v_dia::text, '{}'::jsonb) || jsonb_build_object('e', to_char(p_entrada, 'HH24:MI'), 's', to_char(p_salida, 'HH24:MI'))
