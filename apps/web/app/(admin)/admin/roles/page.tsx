@@ -200,7 +200,7 @@ export default function RolesPage() {
 
         <TarjetaInfo como="section" aria-label={`Rol ${rol.nombre}`} className="min-w-0">
           <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 basis-full sm:basis-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-serif text-2xl leading-tight text-tinta">{rol.nombre}</h2>
                 {rol.archivado && <Insignia atenuada punto={false}>Archivado</Insignia>}
