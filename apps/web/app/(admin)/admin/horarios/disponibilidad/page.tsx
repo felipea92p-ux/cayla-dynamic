@@ -13,9 +13,9 @@
 //               de todos modos la base rechazaría: si se desincronizan, gana la
 //               base y se ve su mensaje.
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createAdminSupabaseClient } from "@cayla-dynamic/database";
-import { esRolIntegrante, hoyLima, primeroDeMesLima, puedeFijarJornada, puedeVerDisponibilidadEquipo, puedeVerTodasLasSedes, sumarDias, sumarMeses } from "@cayla-dynamic/shared";
+import { esRolIntegrante, fechaLima, hoyLima, primeroDeMesLima, puedeFijarJornada, puedeVerDisponibilidadEquipo, puedeVerTodasLasSedes, sumarDias, sumarMeses } from "@cayla-dynamic/shared";
 import { usePersonaActual } from "@/lib/admin/use-rol";
 import { Cargando } from "@/components/cargando";
 import { CabeceraHorarios } from "@/components/horarios/cabecera-horarios";
@@ -32,15 +32,18 @@ import { ChevronRight } from "lucide-react";
 import { Circulo } from "@/components/horarios/piezas";
 import { CasillasDisponibles, LeyendaDisponible } from "@/components/horarios/semana-disponible";
 import { avisarRespondido, useAvisosHorarios } from "@/lib/admin/use-avisos-horarios";
+import { useAlDia } from "@/lib/tiempo-real";
 import { useEsCelular } from "@/lib/use-vidrio-lateral";
 import { useToast } from "@/components/toast";
 import { mensajeDeError } from "@/lib/admin/mensaje-error";
 import { EditorDisponibilidad, type EnvioDisponibilidad } from "@/components/disponibilidad/editor-disponibilidad";
+import { ResumenCorto } from "@/components/disponibilidad/resumen-corto";
 import { PedidosDelEquipo } from "@/components/pedidos-turno/pedidos-del-equipo";
 import { CambiosDelEquipo } from "@/components/cambios-turno/cambios-del-equipo";
 import {
-  MOTIVOS, MOTIVOS_REGISTRO, avisoDeHoras, desdeBloques, diaMes, horasDisponibles, resumenEnPalabras,
-  type Bloque, type Motivo, type MotivoRegistro, type Ventana,
+  MOTIVOS, MOTIVOS_REGISTRO, avisoDeHoras, avisosAlAprobar, avisosDelFijo, desdeBloques, diaMes, fotoDe, horasDisponibles, inicialDe, loDeDespues, queHay, vigenciaCorta,
+  tarjetasPorResponder, tieneHorarioFijo, vigenciaInicial,
+  type FilaDisponibilidad, type Motivo, type MotivoRegistro, type TarjetaPorResponder, type Ventana,
 } from "@/lib/disponibilidad";
 
 interface Persona {
@@ -64,19 +67,10 @@ interface Autorizada {
   tipo: "recuperacion" | "dia_adicional";
 }
 
-interface Disp {
-  id: string;
+interface Disp extends FilaDisponibilidad {
   persona_id: string;
   tipo: "total" | "parcial";
-  motivo: Motivo | null;
-  nota: string | null;
-  vigente_desde: string;
-  vigente_hasta: string | null;
-  estado: "enviada" | "aprobada" | "conversar";
-  horario_fijo: boolean;
-  creada_at: string;
   respuesta: string | null;
-  disponibilidad_bloques: Bloque[];
 }
 
 const etiquetaMotivo = (m: Motivo | null) => MOTIVOS.find((x) => x.valor === m)?.label ?? null;
@@ -84,10 +78,16 @@ const etiquetaMotivo = (m: Motivo | null) => MOTIVOS.find((x) => x.valor === m)?
 /** Su semana tipo; null si puede cualquier día y hora. */
 const semanaDe = (d: Disp) => (d.tipo === "total" ? null : desdeBloques(d.disponibilidad_bloques).semana);
 
-function enPalabras(d: Disp): string[] {
-  if (d.tipo === "total") return ["Puede cualquier día y hora."];
-  const { semana, excepciones } = desdeBloques(d.disponibilidad_bloques);
-  return resumenEnPalabras(semana, excepciones, "ella");
+/** «Estudios, desde el 1 ene»; sin motivo, «Desde el 1 ene». */
+function porQueYDesde(d: Disp): string {
+  const motivo = etiquetaMotivo(d.motivo), vigencia = vigenciaCorta(d.vigente_desde, d.vigente_hasta);
+  return motivo ? `${motivo}, ${vigencia.toLowerCase()}` : vigencia;
+}
+
+/** Lo que dijo. Una «total» no trae bloques, así que sale «Puede cualquier día y hora» sin preguntarlo aparte. */
+function Dicho({ d, enUna }: { d: Disp; enUna?: boolean }) {
+  const { semana, excepciones } = desdeBloques(d.tipo === "total" ? [] : d.disponibilidad_bloques);
+  return <ResumenCorto semana={semana} excepciones={excepciones} quien="ella" enUna={enUna} />;
 }
 
 export default function DisponibilidadDelEquipo() {
@@ -100,10 +100,13 @@ export default function DisponibilidadDelEquipo() {
   const { porSede, total: porResponder } = useAvisosHorarios();
   const [personas, setPersonas] = useState<Persona[] | null>(null);
   const [disps, setDisps] = useState<Disp[]>([]);
+  const [tarjetas, setTarjetas] = useState<TarjetaPorResponder<Disp>[]>([]);
   const [ventana, setVentana] = useState<Ventana[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [recarga, setRecarga] = useState(0);
-  const [registrando, setRegistrando] = useState<Persona | null>(null);
+  const [recarga, setRecarga] = useState({ n: 0, fondo: false });
+  /** La última sede que se llegó a leer. */
+  const leida = useRef<string | null>(null);
+  const [registrando, setRegistrando] = useState<{ persona: Persona; cual?: Disp } | null>(null);
   const [jornadaDe, setJornadaDe] = useState<Persona | null>(null);
   const [pactoDe, setPactoDe] = useState<Persona | null>(null);
   const [pactos, setPactos] = useState<Record<string, Pacto>>({});
@@ -151,12 +154,19 @@ export default function DisponibilidadDelEquipo() {
       ]);
       if (!vivo) return;
       if (e1 || e2) {
+        // De fondo, un corte no se avisa cada vez: se queda lo último que se vio y la próxima lectura lo intenta de nuevo.
+        if (recarga.fondo && leida.current === sedeElegida) return;
         setError(mensajeDeError(e1 ?? e2, "leer la disponibilidad del equipo"));
         return;
       }
       setError(null);
+      const mismaSede = leida.current === sedeElegida;
+      leida.current = sedeElegida;
+      const leidas = (ds as unknown as Disp[]) ?? [];
       setPersonas((ps as Persona[]) ?? []);
-      setDisps((ds as unknown as Disp[]) ?? []);
+      setDisps(leidas);
+      const enviadas = ids.flatMap((id) => leidas.filter((d) => d.persona_id === id && d.estado === "enviada"));
+      setTarjetas((ts) => tarjetasPorResponder(mismaSede ? ts : null, enviadas));
       setVentana((ven as Ventana[] | null) ?? []);
       // De cada persona vale la fila más reciente: la vigente o la que está por empezar.
       const mapa: Record<string, Pacto> = {};
@@ -173,13 +183,28 @@ export default function DisponibilidadDelEquipo() {
     return () => { vivo = false; };
   }, [supabase, sedeElegida, recarga, esDO]);
 
+  // Lo que mandan mientras la pantalla está abierta aparece solo: sin esto, la líder registraba por ella encima de lo que acababa de mandar.
+  useAlDia(["horarios", "personas"], useCallback(() => setRecarga((r) => ({ n: r.n + 1, fondo: true })), []), { activo: puedeVerDisponibilidadEquipo(yo?.rol) });
+
   if (!yo) return <Cargando />;
   if (!puedeVerDisponibilidadEquipo(yo.rol)) {
     return <BannerAviso variante="informativo">Esta pantalla es de la líder de equipo y de Desarrollo Organizacional.</BannerAviso>;
   }
 
-  const recargar = () => setRecarga((n) => n + 1);
-  const pendientes = (personas ?? []).filter((p) => disps.some((d) => d.persona_id === p.id && d.estado === "enviada"));
+  const recargar = () => setRecarga((r) => ({ n: r.n + 1, fondo: false }));
+  const quitarTarjetaDe = (personaId: string) => setTarjetas((ts) => ts.filter((t) => t.d.persona_id !== personaId));
+  const tarjetasDe = (llego: boolean) => tarjetas.filter((t) => t.llego === llego).map(({ d }) => {
+    const p = personas?.find((x) => x.id === d.persona_id);
+    const suyas = disps.filter((x) => x.persona_id === d.persona_id);
+    const espera = suyas.find((x) => x.estado === "enviada");
+    // La clave es la de lo que se está leyendo: al pasar a la nueva, la tarjeta empieza de cero y no le queda lo escrito para la anterior.
+    return p && (
+      <PorAprobar key={d.id} persona={p} pendiente={d} disps={suyas} ventana={ventana} yaNoEspera={espera?.id !== d.id}
+        alLeerLaNueva={espera && (() => setTarjetas((ts) => ts.map((t) => (t.d.id === d.id ? { ...t, d: espera } : t))))} alQuitar={() => quitarTarjetaDe(p.id)}
+        puedeResolver={p.id !== yo.id && (esDO || esRolIntegrante(p.rol))} supabase={supabase} avisar={toast.avisar} releer={recargar}
+        onCambio={() => { quitarTarjetaDe(p.id); recargar(); avisarRespondido(); }} />
+    );
+  });
 
   return (
     <div className="flex flex-1 flex-col">
@@ -206,12 +231,11 @@ export default function DisponibilidadDelEquipo() {
         <div className="flex flex-col gap-8">
           {/* Todo lo que espera respuesta, junto y compacto: el formulario sale recién al responder. Vacío, no ocupa. */}
           <ul aria-label="Por responder" className="grid items-start gap-3 empty:hidden sm:grid-cols-2 xl:grid-cols-3">
-            {pendientes.map((p) => (
-              <PorAprobar key={p.id} persona={p} pendiente={disps.find((d) => d.persona_id === p.id && d.estado === "enviada")!} ventana={ventana}
-                puedeResolver={p.id !== yo.id && (esDO || esRolIntegrante(p.rol))} supabase={supabase} onCambio={() => { recargar(); avisarRespondido(); }} avisar={toast.avisar} />
-            ))}
+            {tarjetasDe(false)}
             <PedidosDelEquipo supabase={supabase} personas={personas} yoId={yo.id} esDO={esDO} avisar={toast.avisar} />
             <CambiosDelEquipo supabase={supabase} personas={personas} yoId={yo.id} avisar={toast.avisar} />
+            {/* Las que llegan con la pantalla abierta van al final: en medio, correrían el «Aprobar» de otra debajo del dedo. */}
+            {tarjetasDe(true)}
           </ul>
 
           <section aria-label="Qué puede cada persona" className="@container">
@@ -230,7 +254,7 @@ export default function DisponibilidadDelEquipo() {
                   alTocar={() => setAbierta((x) => (x === p.id ? null : p.id))}
                   puedeResolver={p.id !== yo.id && (esDO || esRolIntegrante(p.rol))}
                   esDO={esDO && p.id !== yo.id}
-                  onRegistrar={() => setRegistrando(p)}
+                  onRegistrar={(cual) => setRegistrando({ persona: p, cual })}
                   onJornada={() => setJornadaDe(p)} pacto={pactos[p.id]} onPacto={() => setPactoDe(p)}
                   autorizadas={autorizadas[p.id] ?? []} onAutorizar={() => setAutorizadasDe(p)}
                 />
@@ -241,8 +265,9 @@ export default function DisponibilidadDelEquipo() {
       )}
 
       {registrando && (
-        <ModalRegistrar persona={registrando} ventana={ventana} supabase={supabase}
-          onCerrar={() => setRegistrando(null)} onListo={() => { setRegistrando(null); recargar(); avisarRespondido(); }} avisar={toast.avisar} />
+        <ModalRegistrar persona={registrando.persona} cual={registrando.cual} disps={disps.filter((d) => d.persona_id === registrando.persona.id)} ventana={ventana} supabase={supabase}
+          onCerrar={() => setRegistrando(null)} avisar={toast.avisar} releer={recargar}
+          onListo={() => { quitarTarjetaDe(registrando.persona.id); setRegistrando(null); recargar(); avisarRespondido(); }} />
       )}
       {jornadaDe && (
         <ModalJornada persona={jornadaDe} supabase={supabase}
@@ -264,13 +289,22 @@ export default function DisponibilidadDelEquipo() {
 type Avisar = (tipo: "ok" | "error", texto: string) => void;
 type Cliente = ReturnType<typeof createAdminSupabaseClient>;
 
-/** Una disponibilidad que mandaron y espera respuesta: el dibujo de su semana, lo exacto en palabras y qué responderle. */
-function PorAprobar({ persona, pendiente, ventana, puedeResolver, supabase, onCambio, avisar }: {
-  persona: Persona; pendiente: Disp; ventana: Ventana[]; puedeResolver: boolean; supabase: Cliente; onCambio: () => void; avisar: Avisar;
+/**
+ * Una disponibilidad que mandaron y espera respuesta. Cerrada dice de quién es, su semana dibujada y si hay algo que mirar; al tocarla sale lo
+ * exacto y qué responderle, como en los pedidos y los cambios que van a su lado. «Aprobar» está solo adentro: junto a todo lo que se aprueba.
+ */
+function PorAprobar({ persona, pendiente, disps, ventana, yaNoEspera, alLeerLaNueva, alQuitar, puedeResolver, supabase, onCambio, releer, avisar }: {
+  persona: Persona; pendiente: Disp; disps: Disp[]; ventana: Ventana[]; puedeResolver: boolean; supabase: Cliente; onCambio: () => void; releer: () => void; avisar: Avisar;
+  /** Lo que muestra dejó de esperar respuesta con la pantalla abierta: mandó otra, la retiró o ya se la respondieron. */
+  yaNoEspera: boolean; alLeerLaNueva?: () => void; alQuitar: () => void;
 }) {
+  const hoy = hoyLima();
+  // Aprobarla no cambiaría ningún día, y cortaría lo que rigió esos días.
+  const vencida = pendiente.vigente_hasta !== null && pendiente.vigente_hasta < hoy;
+  const [abierta, setAbierta] = useState(false);
   const [respuesta, setRespuesta] = useState("");
   const [conversando, setConversando] = useState(false);
-  const [fijo, setFijo] = useState(false);
+  const [fijo, setFijo] = useState(() => tieneHorarioFijo(disps, pendiente.vigente_desde, hoy));
   const [enviando, setEnviando] = useState(false);
 
   const resolver = async (decision: "aprobar" | "conversar") => {
@@ -279,67 +313,125 @@ function PorAprobar({ persona, pendiente, ventana, puedeResolver, supabase, onCa
       p_id: pendiente.id, p_decision: decision, p_respuesta: respuesta.trim() || null, p_horario_fijo: fijo,
     });
     setEnviando(false);
-    if (error) return avisar("error", mensajeDeError(error));
+    if (error) {
+      avisar("error", mensajeDeError(error));
+      return releer();
+    }
     avisar("ok", decision === "aprobar" ? `Aprobada. Ya la usa la sugerencia de turnos.` : "Listo: le llega tu mensaje.");
     onCambio();
   };
 
   const libres = pendiente.tipo === "parcial" ? horasDisponibles(desdeBloques(pendiente.disponibilidad_bloques).semana, ventana) : null;
   const aviso = avisoDeHoras(libres, persona.jornada_semanal_horas, "ella");
+  const aprobadas = disps.filter((d) => d.estado === "aprobada" && (!d.vigente_hasta || d.vigente_hasta >= hoy)).map(inicialDe);
+  const callar = vencida || yaNoEspera;
+  const quita = callar ? [] : avisosAlAprobar(aprobadas, inicialDe(pendiente), hoy, "ella");
+  const despues = callar ? "" : loDeDespues(aprobadas, inicialDe(pendiente), "ella");
+
+  // Lo que conviene saber antes de abrirla, en dos palabras.
+  const [estado, tono] = yaNoEspera ? [alLeerLaNueva ? "Mandó otra" : "Ya no espera", "neutral"] as const
+    : vencida ? ["Venció", "advertencia"] as const
+    : !puedeResolver ? ["La resuelve DO", "neutral"] as const
+    : aviso ? ["Pocas horas", "advertencia"] as const : ["Por aprobar", "informativo"] as const;
 
   return (
-    <TarjetaInfo como="li" className="flex flex-col gap-3 text-sm">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="min-w-0 truncate text-[15px] font-semibold">{persona.nombres} {persona.apellidos}</h2>
-        <Insignia variante="informativo" tamano="sm">Disponibilidad</Insignia>
-      </div>
+    <TarjetaInfo como="li" className="flex flex-col gap-3 text-sm !p-4">
+      <h2>
+        <button type="button" aria-expanded={abierta} onClick={() => setAbierta((a) => !a)} className="flex w-full flex-col gap-2 text-left">
+          <span className="flex w-full items-center gap-2">
+            <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{persona.nombres} {persona.apellidos}</span>
+            <Insignia variante={tono} tamano="sm">{estado}</Insignia>
+            <ChevronRight aria-hidden className={`h-4 w-4 shrink-0 text-taupe transition-transform ${abierta ? "rotate-90" : ""}`} />
+          </span>
+          <span className="block w-full">
+            <span aria-hidden className="mb-1 grid grid-cols-7 gap-1 text-center text-[11px] text-taupe">{["L", "Ma", "Mi", "J", "V", "S", "D"].map((d) => <span key={d}>{d}</span>)}</span>
+            <span className="grid grid-cols-7 gap-1"><CasillasDisponibles semana={semanaDe(pendiente)} ventana={ventana} conTexto={false} /></span>
+          </span>
+          {!abierta && <span className="w-full font-normal"><Dicho d={pendiente} enUna /></span>}
+        </button>
+      </h2>
+      {abierta && <>
+      {/* A la vista y no detrás de una «i»: el dibujo solo muestra la semana, y las fechas sueltas se aprobarían sin verlas. */}
       <div>
-        <div aria-hidden className="mb-1 grid grid-cols-7 gap-1 text-center text-[11px] text-taupe">{["L", "Ma", "Mi", "J", "V", "S", "D"].map((d) => <span key={d}>{d}</span>)}</div>
-        <div className="grid grid-cols-7 gap-1"><CasillasDisponibles semana={semanaDe(pendiente)} ventana={ventana} conTexto={false} /></div>
+        <Dicho d={pendiente} />
+        <p className="text-taupe">{porQueYDesde(pendiente)}</p>
+        {despues && <p className="text-taupe">{despues}</p>}
       </div>
-      <p className="text-taupe">
-        {pendiente.motivo ? `${etiquetaMotivo(pendiente.motivo)}, desde` : "Desde"} el {diaMes(pendiente.vigente_desde)}{pendiente.vigente_hasta ? ` hasta el ${diaMes(pendiente.vigente_hasta)}` : ""}
-        <Pista sobre="lo que mandó">{enPalabras(pendiente).map((l) => <span key={l} className="block">{l}</span>)}</Pista>
-      </p>
       {pendiente.nota && <p className="italic">«{pendiente.nota}»</p>}
-      {aviso && <BannerAviso variante="advertencia" enLinea>{aviso}</BannerAviso>}
-      {!puedeResolver ? <p className="text-taupe">La resuelve DO</p> : conversando ? (
+      {aviso && !callar && <BannerAviso variante="advertencia" enLinea>{aviso}</BannerAviso>}
+      {quita.length > 0 && (
+        <BannerAviso variante="advertencia" enLinea>
+          Si la apruebas:
+          {quita.map((q) => <span key={q} className="mt-1 block">{q}</span>)}
+        </BannerAviso>
+      )}
+      {vencida && !yaNoEspera && <BannerAviso variante="advertencia" enLinea>Venció el {diaMes(pendiente.vigente_hasta!)}: aprobarla ya no cambia ningún turno. Pídele la de ahora.</BannerAviso>}
+      {yaNoEspera ? (
+        <div role="status" className="flex flex-col items-start gap-2">
+          <p className="font-medium">{alLeerLaNueva ? "Acaba de mandar otra, que reemplaza esta." : "Ya no espera respuesta: la retiró o ya se la respondieron."}</p>
+          <Boton tamano="sm" onClick={alLeerLaNueva ?? alQuitar}>{alLeerLaNueva ? "Leer la nueva" : "Quitar de la lista"}</Boton>
+        </div>
+      ) : puedeResolver && (conversando ? (
         <>
           <AreaTexto etiqueta="Qué quieres conversar con ella" value={respuesta} rows={2} maxLength={500} onChange={(e) => setRespuesta(e.target.value)} />
           <div className="flex flex-wrap gap-2">
-            <Boton variante="primario" tamano="sm" cargando={enviando} disabled={respuesta.trim().length < 5} onClick={() => void resolver("conversar")}>Enviar</Boton>
-            <Boton tamano="sm" disabled={enviando} onClick={() => setConversando(false)}>Volver</Boton>
+            <Boton variante="primario" tamano="sm" className="min-h-11 sm:min-h-8" cargando={enviando} disabled={respuesta.trim().length < 5} onClick={() => void resolver("conversar")}>Enviar</Boton>
+            <Boton tamano="sm" className="min-h-11 sm:min-h-8" disabled={enviando} onClick={() => setConversando(false)}>Volver</Boton>
           </div>
         </>
       ) : (
         <>
-          <div className="flex items-center">
-            <CampoCasilla etiqueta="Horario fijo" checked={fijo} onChange={(e) => setFijo(e.target.checked)} />
-            <Pista sobre="horario fijo">Conserva su horario de siempre: la sugerencia de turnos no la mueve.</Pista>
-          </div>
+          {!vencida && (
+            <HorarioFijo fijo={fijo} alCambiar={setFijo} />
+          )}
+          {/* Debajo de la casilla y no en el recuadro de arriba: al marcarla, la casilla no se corre. */}
+          {!vencida && avisosDelFijo(aprobadas, inicialDe(pendiente), hoy, fijo).map((l) => <p key={l}>{l}</p>)}
           <div className="flex flex-wrap gap-2">
-            <Boton variante="primario" tamano="sm" cargando={enviando} onClick={() => void resolver("aprobar")}>Aprobar</Boton>
-            <Boton tamano="sm" disabled={enviando} onClick={() => setConversando(true)}>Conversar</Boton>
+            {!vencida && <Boton variante="primario" tamano="sm" className="min-h-11 sm:min-h-8" cargando={enviando} onClick={() => void resolver("aprobar")}>Aprobar</Boton>}
+            <Boton tamano="sm" className="min-h-11 sm:min-h-8" disabled={enviando} onClick={() => setConversando(true)}>Conversar</Boton>
           </div>
         </>
-      )}
+      ))}
+      </>}
     </TarjetaInfo>
+  );
+}
+
+function HorarioFijo({ fijo, alCambiar }: { fijo: boolean; alCambiar: (si: boolean) => void }) {
+  return (
+    <div className="flex items-center">
+      <CampoCasilla etiqueta="Horario fijo" checked={fijo} onChange={(e) => alCambiar(e.target.checked)} />
+      <Pista sobre="horario fijo">Conserva su horario de siempre: la sugerencia de turnos no la mueve.</Pista>
+    </div>
   );
 }
 
 const COLUMNAS_DISPONIBLE = "grid grid-cols-[minmax(0,5.5rem)_repeat(7,minmax(0,1fr))_1.25rem] items-center gap-1 sm:grid-cols-[minmax(8.5rem,1.3fr)_repeat(7,minmax(0,1fr))_1.25rem] sm:gap-1.5";
 
-/** Lo que rige de cada quien, dibujado. Al tocarla se abre lo demás: sus palabras exactas, su jornada y, para DO, lo pactado. */
+/** Una aprobada en palabras: qué dice, desde cuándo y por qué. */
+function EnPalabras({ d }: { d: Disp }) {
+  return (
+    <>
+      <Dicho d={d} />
+      <p className="text-taupe">{porQueYDesde(d)}{d.horario_fijo && ". Horario fijo"}</p>
+    </>
+  );
+}
+
+/** Lo que rige HOY de cada quien, dibujado; si ya hay otra aprobada por empezar, lo dice con su fecha. Al tocarla se abre lo demás: sus palabras exactas, su jornada y, para DO, lo pactado. */
 function FilaPersona({
   persona, disps, ventana, abierta, alTocar, puedeResolver, esDO, onRegistrar, onJornada, pacto, onPacto, autorizadas, onAutorizar,
 }: {
   persona: Persona; disps: Disp[]; ventana: Ventana[]; abierta: boolean; alTocar: () => void; puedeResolver: boolean; esDO: boolean;
-  onRegistrar: () => void; onJornada: () => void;
+  /** Sin decir cuál, abre con lo último que dijo. */
+  onRegistrar: (cual?: Disp) => void; onJornada: () => void;
   pacto: Pacto | undefined; onPacto: () => void; autorizadas: Autorizada[]; onAutorizar: () => void;
 }) {
   const celular = useEsCelular();
-  const vigente = disps.find((d) => d.estado === "aprobada") ?? null;
-  const conversar = disps.some((d) => d.estado === "enviada") ? null : disps.find((d) => d.estado === "conversar") ?? null;
+  const { vigente, proximas, pendiente, conversar } = queHay(disps, hoyLima());
+  // Con una que rige y otra por empezar se elige cuál se cambia; con una esperando respuesta, se parte de esa.
+  const elige = puedeResolver && !pendiente && !conversar && proximas.length + (vigente ? 1 : 0) > 1;
+  const cambiar = (d: Disp) => elige && <Boton variante="enlace" className="mt-1" onClick={() => onRegistrar(d)}>Cambiar esta por ella</Boton>;
   const jornada = persona.jornada_semanal_horas;
   const corto = `${persona.nombres.split(" ")[0]}${persona.apellidos ? ` ${persona.apellidos[0]}.` : ""}`;
 
@@ -348,7 +440,10 @@ function FilaPersona({
       <button type="button" aria-expanded={abierta} onClick={alTocar} title={`${persona.nombres} ${persona.apellidos}`} className={`${COLUMNAS_DISPONIBLE} w-full py-1 text-left`}>
         <span className="flex min-h-10 min-w-0 items-center gap-2.5 text-sm font-medium">
           {!celular && <Circulo nombre={corto} />}
-          <span className="min-w-0 truncate">{corto}</span>
+          <span className="min-w-0">
+            <span className="block truncate">{corto}</span>
+            {proximas.length > 0 && <span className="block text-xs font-normal text-taupe">Cambia el {diaMes(proximas[0].vigente_desde)}</span>}
+          </span>
         </span>
         <CasillasDisponibles semana={vigente ? semanaDe(vigente) : null} ventana={ventana} conTexto={!celular} />
         <ChevronRight aria-hidden className={`h-4 w-4 text-taupe transition-transform ${abierta ? "rotate-90" : ""}`} />
@@ -357,17 +452,17 @@ function FilaPersona({
         <div className="mb-3 grid gap-x-8 gap-y-3 rounded-control bg-hueso p-4 text-sm sm:grid-cols-2">
           <div>
             <p className="font-medium">{persona.nombres} {persona.apellidos}</p>
-            {vigente ? (
-              <>
-                {enPalabras(vigente).map((l) => <p key={l}>{l}</p>)}
-                <p className="text-taupe">
-                  Desde el {diaMes(vigente.vigente_desde)}{vigente.vigente_hasta ? ` hasta el ${diaMes(vigente.vigente_hasta)}` : ""}
-                  {vigente.motivo ? ` (${etiquetaMotivo(vigente.motivo)})` : ""}{vigente.horario_fijo ? ". Horario fijo." : ""}
-                </p>
-              </>
-            ) : <p>Nada registrado: puede cualquier día y hora.</p>}
+            {vigente ? <EnPalabras d={vigente} /> : <p>{proximas.length > 0 ? "Hoy puede" : "Nada registrado: puede"} cualquier día y hora.</p>}
+            {vigente && cambiar(vigente)}
+            {proximas.map((d) => (
+              <div key={d.id} className="mt-2 border-l-2 border-sand pl-3">
+                <p className="font-medium">Cambia el {diaMes(d.vigente_desde)}</p>
+                <EnPalabras d={d} />
+                {cambiar(d)}
+              </div>
+            ))}
             {conversar && <p className="text-taupe">Le pediste conversarlo: «{conversar.respuesta}».</p>}
-            {puedeResolver && <Boton variante="enlace" className="mt-2" onClick={onRegistrar}>Registrar su disponibilidad por ella</Boton>}
+            {puedeResolver && !elige && <Boton variante="enlace" className="mt-2" onClick={() => onRegistrar()}>Registrar su disponibilidad por ella</Boton>}
           </div>
           <div className="flex flex-col gap-2 text-taupe">
             <p>
@@ -406,10 +501,20 @@ function FilaPersona({
 }
 
 function ModalRegistrar({
-  persona, ventana, supabase, onCerrar, onListo, avisar,
-}: { persona: Persona; ventana: Ventana[]; supabase: Cliente; onCerrar: () => void; onListo: () => void; avisar: Avisar }) {
+  persona, cual, disps, ventana, supabase, onCerrar, onListo, releer, avisar,
+}: { persona: Persona; cual?: Disp; disps: Disp[]; ventana: Ventana[]; supabase: Cliente; onCerrar: () => void; onListo: () => void; releer: () => void; avisar: Avisar }) {
   const [enviando, setEnviando] = useState(false);
-  const [fijo, setFijo] = useState(false);
+  // Abre con lo último que dijo: registrar reemplaza todo, y una semana en blanco parecía su estado actual y lo borraba.
+  const [{ base, aprobadas, pendiente, fijoDeAntes, foto }] = useState(() => {
+    const hoy = hoyLima();
+    const { vigente, proximas, pendiente, conversar } = queHay(disps, hoy);
+    const base = cual ?? pendiente ?? conversar ?? proximas[0] ?? vigente;
+    return {
+      base, pendiente, foto: fotoDe(disps), aprobadas: [...(vigente ? [vigente] : []), ...proximas].map(inicialDe),
+      fijoDeAntes: cual?.horario_fijo ?? tieneHorarioFijo(disps, vigenciaInicial(base ? inicialDe(base) : undefined, hoy).desde, hoy),
+    };
+  });
+  const [fijo, setFijo] = useState(fijoDeAntes);
   // Sin valor de entrada a propósito: el motivo del registro lo elige quien registra (0589).
   const [motivoRegistro, setMotivoRegistro] = useState<MotivoRegistro | "">("");
   const [detalle, setDetalle] = useState("");
@@ -421,6 +526,14 @@ function ModalRegistrar({
         : "Elige por qué la registras tú y no ella.");
     }
     setEnviando(true);
+    // Registrar reemplaza lo que espera respuesta y lo aprobado: algo mandado, aprobado o retirado con esta ventana ya abierta se borraría, o
+    // volvería, sin que nadie lo lea.
+    const { data: ahora, error: e1 } = await supabase.from("disponibilidades").select("id, estado, vigente_hasta").eq("persona_id", persona.id).in("estado", ["enviada", "aprobada"]);
+    if (e1 || fotoDe(ahora) !== foto) {
+      setEnviando(false);
+      avisar("error", e1 ? mensajeDeError(e1) : `La disponibilidad de ${persona.nombres} cambió mientras tenías esta ventana abierta. Ciérrala y léela antes de registrar otra.`);
+      return releer();
+    }
     const { error } = await supabase.rpc("fn_disponibilidad_registrar", {
       p_persona_id: persona.id, p_tipo: e.tipo, p_motivo: e.motivo, p_desde: e.desde, p_hasta: e.hasta,
       p_bloques: e.bloques as unknown as never, p_horario_fijo: fijo, p_nota: e.nota,
@@ -432,22 +545,28 @@ function ModalRegistrar({
     onListo();
   };
   return (
-    <Modal abierto onCerrar={onCerrar} titulo={`Disponibilidad de ${persona.nombres}`} ancho="lg" bloqueado={enviando}>
+    <Modal abierto onCerrar={onCerrar} titulo={`Disponibilidad de ${persona.nombres}`} ancho="xl" bloqueado={enviando}>
       <div className="flex flex-col gap-3">
-        <CampoSelect etiqueta="Por qué la registras tú" value={motivoRegistro}
-          onChange={(e) => setMotivoRegistro(e.target.value as MotivoRegistro | "")}>
-          <option value="">Elige un motivo</option>
-          {MOTIVOS_REGISTRO.map((m) => <option key={m.valor} value={m.valor}>{m.label}</option>)}
-        </CampoSelect>
-        {motivoRegistro !== "" && (
-          <AreaTexto etiqueta={motivoRegistro === "otro" ? "Escribe el motivo (obligatorio)" : "Aclaración (opcional)"}
-            value={detalle} rows={2} maxLength={300} onChange={(e) => setDetalle(e.target.value)} />
+        {pendiente && (
+          <BannerAviso variante="advertencia" enLinea>
+            Es lo que mandó el {diaMes(fechaLima(pendiente.creada_at))} y espera respuesta. Al registrar, la reemplazas.
+          </BannerAviso>
         )}
-        <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" checked={fijo} onChange={(e) => setFijo(e.target.checked)} className="mt-1 accent-tinta" />
-          <span>Horario fijo <Pista sobre="horario fijo">Conserva su horario de siempre: la sugerencia de turnos no la mueve.</Pista></span>
-        </label>
-        <EditorDisponibilidad ventana={ventana} jornada={persona.jornada_semanal_horas} quien="ella"
+        <EditorDisponibilidad inicial={base ? inicialDe(base) : undefined} aprobadas={aprobadas} ventana={ventana} jornada={persona.jornada_semanal_horas} quien="ella" fijo={fijo}
+          antesDeEnviar={
+            <>
+              <CampoSelect etiqueta="Por qué la registras tú" value={motivoRegistro}
+                onChange={(e) => setMotivoRegistro(e.target.value as MotivoRegistro | "")}>
+                <option value="">Elige un motivo</option>
+                {MOTIVOS_REGISTRO.map((m) => <option key={m.valor} value={m.valor}>{m.label}</option>)}
+              </CampoSelect>
+              {motivoRegistro !== "" && (
+                <AreaTexto etiqueta={motivoRegistro === "otro" ? "Escribe el motivo (obligatorio)" : "Aclaración (opcional)"}
+                  value={detalle} rows={2} maxLength={300} onChange={(e) => setDetalle(e.target.value)} />
+              )}
+              <HorarioFijo fijo={fijo} alCambiar={setFijo} />
+            </>
+          }
           textoBoton="Registrar y aprobar" enviando={enviando} onEnviar={(e) => void registrar(e)} />
       </div>
     </Modal>

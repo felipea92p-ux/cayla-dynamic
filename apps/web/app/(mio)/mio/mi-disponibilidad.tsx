@@ -1,25 +1,28 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { createAdminSupabaseClient } from "@cayla-dynamic/database";
-import { hoyLima } from "@cayla-dynamic/shared";
+import { fechaLima, hoyLima } from "@cayla-dynamic/shared";
 import { Boton } from "@/components/ui/boton";
 import { BannerAviso } from "@/components/ui/banner-aviso";
+import { Insignia } from "@/components/ui/insignia";
+import { Pista } from "@/components/ui/pista";
 import { Cargando } from "@/components/cargando";
 import { useToast } from "@/components/toast";
 import { mensajeDeError } from "@/lib/admin/mensaje-error";
 import { EditorDisponibilidad, type EnvioDisponibilidad } from "@/components/disponibilidad/editor-disponibilidad";
-import {
-  desdeBloques, diaMes, resumenEnPalabras, type Bloque, type Motivo, type Ventana,
-} from "@/lib/disponibilidad";
+import { ResumenCorto } from "@/components/disponibilidad/resumen-corto";
+import { desdeBloques, diaMes, inicialDe, queHay, vigenciaCorta, type FilaDisponibilidad, type Ventana } from "@/lib/disponibilidad";
 
 /**
  * «Mi disponibilidad», en «Lo mío», grupo Asistencia (0584).
  *
  * QUÉ PROMETE · que la colaboradora diga qué días u horas no puede trabajar,
  *               por qué y desde cuándo, y que lo mande a su líder de equipo.
- *               Muestra lo que está vigente (aprobado), lo que espera y lo que
- *               su líder quiere conversar. La jornada la ve, no la cambia.
+ *               Muestra lo que está vigente (aprobado), todo lo aprobado que
+ *               está por empezar, lo que espera y lo que su líder quiere
+ *               conversar. La jornada la ve, no la cambia.
+ *               Mientras marca se ve solo el formulario: lo aprobado y lo mandado, que estaban encima, lo empujaban fuera de la pantalla.
  * QUÉ ASUME   · la RLS de la 0584 le deja leer sus `disponibilidades` y sus
  *               bloques; `fn_sede_ventana_semanal` le da la ventana de su sede.
  *
@@ -29,26 +32,14 @@ import {
 
 type Cliente = ReturnType<typeof createAdminSupabaseClient>;
 
-interface Fila {
-  id: string;
-  tipo: "total" | "parcial";
-  motivo: Motivo | null;
-  vigente_desde: string;
-  vigente_hasta: string | null;
-  estado: "enviada" | "aprobada" | "conversar" | "reemplazada" | "retirada";
-  horario_fijo: boolean;
-  creada_at: string;
-  resuelta_at: string | null;
+interface Fila extends FilaDisponibilidad {
   respuesta: string | null;
-  disponibilidad_bloques: Bloque[];
 }
 
 interface Datos {
   jornada: number | null;
   ventana: Ventana[];
-  vigente: Fila | null;
-  pendiente: Fila | null;
-  conversar: Fila | null;
+  filas: Fila[];
 }
 
 export function MiDisponibilidad({ supabase, personaId }: { supabase: Cliente; personaId: string }) {
@@ -57,7 +48,13 @@ export function MiDisponibilidad({ supabase, personaId }: { supabase: Cliente; p
   const [error, setError] = useState<string | null>(null);
   const [recarga, setRecarga] = useState(0);
   const [enviando, setEnviando] = useState(false);
-  const [editando, setEditando] = useState(false);
+  /** Cuál se está cambiando; null, ninguna. */
+  const [editando, setEditando] = useState<string | null>(null);
+  const seccion = useRef<HTMLDivElement>(null);
+  const alComienzo = () => seccion.current?.scrollIntoView({ block: "start" });
+
+  // Al abrir el formulario, la pantalla va a él: en el teléfono quedaba debajo de su ficha y de los pendientes.
+  useEffect(() => { if (editando !== null) seccion.current?.scrollIntoView({ block: "start" }); }, [editando]);
 
   useEffect(() => {
     let vivo = true;
@@ -66,12 +63,12 @@ export function MiDisponibilidad({ supabase, personaId }: { supabase: Cliente; p
         .select("sede_base_id, jornada_semanal_horas").eq("id", personaId).maybeSingle();
       const [{ data: filas, error: err }, { data: ven }] = await Promise.all([
         supabase.from("disponibilidades")
-          .select("id, tipo, motivo, vigente_desde, vigente_hasta, estado, horario_fijo, creada_at, resuelta_at, respuesta, disponibilidad_bloques(dia_semana, fecha, desde, hasta, estado)")
+          .select("id, motivo, nota, vigente_desde, vigente_hasta, estado, horario_fijo, creada_at, respuesta, disponibilidad_bloques(dia_semana, fecha, desde, hasta, estado)")
           .eq("persona_id", personaId)
           .in("estado", ["enviada", "aprobada", "conversar"])
           .order("creada_at", { ascending: false })
           .order("id", { ascending: false })
-          .limit(10),
+          .limit(30),
         yo?.sede_base_id
           ? supabase.rpc("fn_sede_ventana_semanal", { p_sede_id: yo.sede_base_id as string })
           : Promise.resolve({ data: [] }),
@@ -81,25 +78,33 @@ export function MiDisponibilidad({ supabase, personaId }: { supabase: Cliente; p
         setError("Esta sección todavía no está lista. Vuelve a intentarlo más tarde.");
         return;
       }
-      const lista = (filas as unknown as Fila[]) ?? [];
-      const hoy = hoyLima();
-      const aprobadas = lista.filter((f) => f.estado === "aprobada");
       setDatos({
         jornada: (yo?.jornada_semanal_horas as number | null) ?? null,
         ventana: ((ven as { dia: number; abre: string; cierra: string }[] | null) ?? []),
-        // La que rige hoy; si todavía no empieza, la próxima.
-        vigente: aprobadas.find((f) => f.vigente_desde <= hoy && (!f.vigente_hasta || f.vigente_hasta >= hoy))
-          ?? aprobadas.sort((a, b) => a.vigente_desde.localeCompare(b.vigente_desde))[0] ?? null,
-        pendiente: lista.find((f) => f.estado === "enviada") ?? null,
-        conversar: lista.find((f) => f.estado === "conversar") ?? null,
+        filas: (filas as unknown as Fila[]) ?? [],
       });
       setError(null);
     })();
     return () => { vivo = false; };
   }, [supabase, personaId, recarga]);
 
-  if (error) return <BannerAviso variante="informativo">{error}</BannerAviso>;
-  if (!datos) return <Cargando />;
+  const marco = (contenido: ReactNode, salir?: ReactNode) => (
+    <div ref={seccion} className="flex scroll-mt-20 flex-col gap-3">
+      <div className="flex min-h-9 items-center justify-between gap-2">
+        <h2 className="flex items-center font-serif text-lg">
+          Mi disponibilidad
+          <Pista sobre="tu disponibilidad">
+            Dices qué días u horas no puedes trabajar. Va a tu líder de equipo, que la aprueba o la conversa contigo; hasta entonces, tus turnos siguen igual. Tu
+            jornada la fija Desarrollo Organizacional en tu contrato.
+          </Pista>
+        </h2>
+        {salir}
+      </div>
+      {contenido}
+    </div>
+  );
+  if (error) return marco(<BannerAviso variante="informativo" enLinea>{error}</BannerAviso>);
+  if (!datos) return marco(<Cargando />);
 
   const enviar = async (e: EnvioDisponibilidad) => {
     setEnviando(true);
@@ -113,7 +118,8 @@ export function MiDisponibilidad({ supabase, personaId }: { supabase: Cliente; p
       return;
     }
     toast.avisar("ok", "Listo: se la mandaste a tu líder de equipo. Hasta que la apruebe, tus turnos siguen igual.");
-    setEditando(false);
+    setEditando(null);
+    alComienzo();
     setRecarga((n) => n + 1);
   };
 
@@ -123,64 +129,103 @@ export function MiDisponibilidad({ supabase, personaId }: { supabase: Cliente; p
     else setRecarga((n) => n + 1);
   };
 
-  const base = datos.pendiente ?? datos.vigente;
-  const inicial = base
-    ? { tipo: base.tipo, motivo: base.motivo, ...desdeBloques(base.disponibilidad_bloques) }
-    : undefined;
-  const mostrarEditor = editando || (!datos.vigente && !datos.pendiente);
+  const hoy = hoyLima();
+  const { vigente, proximas, pendiente, conversar } = queHay(datos.filas, hoy);
+  const aprobadas = [...(vigente ? [vigente] : []), ...proximas];
+  // Lo último que dijo. Si abriera con lo que rige hoy, enviar borraría lo que ya le aprobaron para el mes que viene; y si su líder quiere
+  // conversarlo, se conversa lo que mandó, no lo de antes.
+  const ultima = pendiente ?? conversar ?? proximas[0] ?? vigente;
+  // Con una aprobada que rige y otra por empezar se elige cuál se cambia. Con una esperando no: la base guarda una sola sin responder.
+  const elige = !pendiente && !conversar && aprobadas.length > 1;
+  const base = aprobadas.find((a) => a.id === editando) ?? ultima;
+  const mostrarEditor = editando !== null || !base;
+  const vencida = !!pendiente?.vigente_hasta && pendiente.vigente_hasta < hoy;
 
+  const cambiar = (f: Fila, texto = "Cambiar") => <Boton tamano="sm" className="min-h-11" onClick={() => setEditando(f.id)}>{texto}</Boton>;
+
+  if (mostrarEditor) return marco(
+    <>
+      {conversar && <LoQueRespondio fila={conversar} />}
+      {pendiente && <p className="text-sm text-taupe">Al enviar, reemplaza la que mandaste el {diaMes(fechaLima(pendiente.creada_at))}.</p>}
+      <div data-tour="mio-disponibilidad-editor">
+        <EditorDisponibilidad
+          // Al cambiar de una a otra se abre de nuevo: si no, quedaría lo marcado para la primera.
+          key={base?.id ?? "nueva"}
+          inicial={base ? inicialDe(base) : undefined}
+          aprobadas={aprobadas.map(inicialDe)}
+          onCambiarOtra={elige ? setEditando : undefined}
+          ventana={datos.ventana}
+          jornada={datos.jornada}
+          textoBoton="Enviar a mi líder de equipo"
+          enviando={enviando}
+          onEnviar={(e) => void enviar(e)}
+        />
+      </div>
+    </>,
+    editando !== null && <Boton variante="enlace" className="min-h-11 text-sm" onClick={() => setEditando(null)}>Salir sin enviar</Boton>,
+  );
+
+  return marco(
+    <>
+      {conversar && <LoQueRespondio fila={conversar}>{cambiar(conversar, "Ajustarla")}</LoQueRespondio>}
+
+      {pendiente && (
+        <LoQueDije fila={pendiente} estado={vencida ? "Venció" : "Por aprobar"} tono={vencida ? "advertencia" : "informativo"}
+          nota={vencida ? "No te respondieron a tiempo: manda la de ahora." : undefined}>
+          {cambiar(pendiente)}
+          <Boton tamano="sm" className="min-h-11" onClick={() => void retirar(pendiente.id)}>Retirar</Boton>
+        </LoQueDije>
+      )}
+
+      {aprobadas.map((f) => {
+        const estado = f === vigente ? "Rige hoy" : "Aprobada";
+        return (
+          <LoQueDije key={f.id} fila={f} estado={estado} tono="positivo">
+            {!pendiente && !conversar && <Boton tamano="sm" className="min-h-11" aria-label={`Cambiar: ${estado}, ${vigenciaCorta(f.vigente_desde, f.vigente_hasta).toLowerCase()}`} onClick={() => setEditando(f.id)}>Cambiar</Boton>}
+          </LoQueDije>
+        );
+      })}
+    </>,
+  );
+}
+
+/** Lo que su líder quiere conversar, con lo que ella mandó. Se queda a la vista mientras lo ajusta: es a lo que está respondiendo. */
+function LoQueRespondio({ fila, children }: { fila: Fila; children?: ReactNode }) {
   return (
-    <div className="flex flex-col gap-4">
-      <p className="text-sm text-taupe">
-        {datos.jornada !== null
-          ? <>Tu jornada: <strong className="text-tinta">{datos.jornada} h por semana</strong>. La fija Desarrollo Organizacional en tu contrato; aquí solo dices cuándo puedes.</>
-          : "Tu jornada todavía no está registrada. La fija Desarrollo Organizacional; aquí solo dices cuándo puedes."}
-      </p>
+    <BannerAviso variante="advertencia" enLinea>
+      <div className="flex flex-col items-start gap-1">
+        <b className="font-medium">Tu líder de equipo quiere conversarlo</b>
+        <span>«{fila.respuesta}»</span>
+        <div className="text-taupe">Mandaste: <Dicho fila={fila} /></div>
+        {children}
+      </div>
+    </BannerAviso>
+  );
+}
 
-      {datos.conversar && !datos.pendiente && (
-        <BannerAviso variante="advertencia" titulo="Tu líder de equipo quiere conversarlo">
-          «{datos.conversar.respuesta}». Mientras tanto, tus turnos siguen como están.
-        </BannerAviso>
-      )}
+function Dicho({ fila }: { fila: Fila }) {
+  const { semana, excepciones } = desdeBloques(fila.disponibilidad_bloques);
+  return <ResumenCorto semana={semana} excepciones={excepciones} quien="tu" />;
+}
 
-      {datos.pendiente && (
-        <BannerAviso variante="informativo" titulo="Esperando a tu líder de equipo">
-          <div className="flex flex-col gap-2">
-            <span>La mandaste el {diaMes(datos.pendiente.creada_at.slice(0, 10))}. Hasta que la apruebe, se usa la anterior.</span>
-            {resumenEnPalabras(desdeBloques(datos.pendiente.disponibilidad_bloques).semana,
-              desdeBloques(datos.pendiente.disponibilidad_bloques).excepciones).map((l) => <span key={l}>{l}</span>)}
-            <Boton tamano="sm" className="self-start" onClick={() => void retirar(datos.pendiente!.id)}>Retirarla</Boton>
-          </div>
-        </BannerAviso>
-      )}
-
-      {datos.vigente && (
-        <div className="flex flex-col gap-1 rounded-control bg-hueso p-3 text-sm">
-          <span className="text-xs font-medium uppercase tracking-wide text-taupe">Lo que rige</span>
-          {(datos.vigente.tipo === "total" ? ["Puedes cualquier día y hora."]
-            : resumenEnPalabras(desdeBloques(datos.vigente.disponibilidad_bloques).semana,
-                desdeBloques(datos.vigente.disponibilidad_bloques).excepciones)).map((l) => <span key={l}>{l}</span>)}
-          <span className="text-taupe">
-            Desde el {diaMes(datos.vigente.vigente_desde)}{datos.vigente.vigente_hasta ? ` hasta el ${diaMes(datos.vigente.vigente_hasta)}` : ", sin fecha de fin"}.
-            {datos.vigente.horario_fijo ? " Tu horario es fijo: la sugerencia de turnos no lo mueve." : ""}
-          </span>
+/** Una de las suyas: en qué está, desde cuándo, qué dijo y lo que puede hacer con ella. La que espera y la que rige se leen igual. */
+function LoQueDije({ fila, estado, tono, nota, children }: {
+  fila: Fila; estado: string; tono: "positivo" | "informativo" | "advertencia"; nota?: string; children?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-2 rounded-control bg-hueso p-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <Insignia variante={tono}>{estado}</Insignia>
+        <span className="text-taupe">{vigenciaCorta(fila.vigente_desde, fila.vigente_hasta)}</span>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="min-w-0 flex-1 basis-40">
+          <Dicho fila={fila} />
+          {fila.horario_fijo && <p className="text-taupe">Horario fijo<Pista sobre="horario fijo">Conservas tu horario de siempre: la sugerencia de turnos no lo mueve.</Pista></p>}
+          {nota && <p className="text-taupe">{nota}</p>}
         </div>
-      )}
-
-      {!mostrarEditor ? (
-        <Boton className="self-start" onClick={() => setEditando(true)}>Cambiar mi disponibilidad</Boton>
-      ) : (
-        <div data-tour="mio-disponibilidad-editor">
-          <EditorDisponibilidad
-            inicial={inicial}
-            ventana={datos.ventana}
-            jornada={datos.jornada}
-            textoBoton="Enviar a mi líder de equipo"
-            enviando={enviando}
-            onEnviar={(e) => void enviar(e)}
-          />
-        </div>
-      )}
+        <div className="flex gap-2 empty:hidden">{children}</div>
+      </div>
     </div>
   );
 }

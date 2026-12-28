@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Inbox } from "lucide-react";
+import { ChevronRight, Inbox } from "lucide-react";
 import { ResumenEducacionMia } from "./educacion/resumen";
 import { MiSeguro } from "./seguro/mi-seguro";
 import { VistaDelOrganigrama } from "@/components/organigrama/organigrama";
@@ -36,6 +36,8 @@ import { interruptoresVidrio } from "@/lib/vidrio";
 import { salirDeLaSesion } from "@/lib/sesion-cerrada";
 import { GRUPOS_MIO, TABS, type Tab } from "@/lib/mio-secciones";
 import { areaNombre, parseAreas } from "@/lib/areas";
+import { Pista } from "@/components/ui/pista";
+import { diaMes, lista } from "@/lib/disponibilidad";
 import { Boton } from "@/components/ui/boton";
 import { Insignia } from "@/components/ui/insignia";
 import { Campo } from "@/components/ui/campo";
@@ -1635,43 +1637,35 @@ export default function MioPage() {
    * quepa en la primera pantalla.
    */
   const pendientes = useMemo(() => {
-    const out: { clave: string; texto: string; detalle?: string; ir?: () => void }[] = [];
+    const out: { clave: string; texto: string; detalle?: string; ir: () => void }[] = [];
+    // Hasta tres se dicen con su fecha; con más, cuántos son: la lista entera está en «Mis días».
+    const cuales = (dias: { fecha: string }[], en = "en ") => (dias.length > 3 ? `${en}${dias.length} días` : `el ${lista(dias.map((d) => diaMes(d.fecha)))}`);
     if (resumen.porRevisar.length > 0) {
-      const n = resumen.porRevisar.length;
       out.push({
         clave: "revisar",
-        texto: `${n} día${n === 1 ? "" : "s"} con el marcaje incompleto`,
-        detalle: `${resumen.porRevisar.map((d) => diaYMes(d.fecha)).join(", ")}. Falta la salida o la puso el sistema, así que las horas de ese día no son las que trabajaste.`,
+        texto: `Marcaje incompleto ${cuales(resumen.porRevisar)}`,
         ir: () => abrirDia(resumen.porRevisar[0].fecha),
       });
     }
     if (resumen.faltas.length > 0) {
-      const n = resumen.faltas.length;
       out.push({
         clave: "faltas",
-        texto: `${n} día${n === 1 ? "" : "s"} figuran sin marcaje`,
-        detalle: `${resumen.faltas.map((d) => diaYMes(d.fecha)).join(", ")}. Si trabajaste o tenías permiso, se corrige con el motivo anotado.`,
+        texto: `Sin marcaje ${cuales(resumen.faltas)}`,
         ir: () => abrirDia(resumen.faltas[0].fecha),
       });
     }
     if (respondidas.length > 0) {
       out.push({
         clave: "respondidas",
-        texto: respondidas.length === 1
-          ? "Te respondieron el día que pediste revisar"
-          : `Te respondieron los ${respondidas.length} días que pediste revisar`,
-        detalle: respondidas.map((r) => `${diaYMes(r.fecha)}: ${r.respuesta}`).join(" · "),
+        texto: "Te respondieron",
+        detalle: respondidas.map((r) => `${diaMes(r.fecha)}: ${r.respuesta}`).join(" · "),
         ir: () => abrirDia(respondidas[0].fecha),
       });
     }
     if (pendientesRevision.length > 0) {
-      const n = pendientesRevision.length;
       out.push({
         clave: "revision-pendiente",
-        texto: n === 1
-          ? "Pediste que se revise un día y todavía no te responden"
-          : `Pediste que se revisen ${n} días y todavía no te responden`,
-        detalle: pendientesRevision.map((r) => `${diaYMes(r.fecha)}: «${r.comentario}»`).join(" · "),
+        texto: `Pediste revisar ${cuales(pendientesRevision, "")}: sin respuesta aún`,
         ir: () => abrirDia(pendientesRevision[0].fecha),
       });
     }
@@ -1680,8 +1674,8 @@ export default function MioPage() {
     if (vacas && vacas.records_sin_gozar > 0 && vacas.vence_el && (vacas.dias_para_vencer ?? 999) <= 60) {
       out.push({
         clave: "vacaciones",
-        texto: `Tus vacaciones más antiguas vencen el ${diaYMes(vacas.vence_el)}`,
-        detalle: `Te quedan ${vacas.dias_pendientes} días sin tomar. Después de esa fecha esos días ya no se pueden tomar como descanso.`,
+        texto: `Tus vacaciones más antiguas vencen el ${diaMes(vacas.vence_el)}`,
+        detalle: `Te quedan ${vacas.dias_pendientes} días. Los que vencen ya no se toman como descanso.`,
         ir: () => { cambiarSeccion("ausencias"); irArriba(); },
       });
     }
@@ -1733,6 +1727,7 @@ export default function MioPage() {
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resumen, respondidas, pendientesRevision, vacas, memosPorLeer, memosPorRecibir, cargosPorRecibir, miBono]);
+  const marcajePorCorregir = pendientes.some((x) => x.clave === "faltas" || x.clave === "revisar");
 
   const objCumplidos = objetivos.filter((o) => o.cumplido).length;
   const mesLabel = `${MESES_LARGOS[Number(hasta.slice(5, 7)) - 1].toLowerCase()} ${hasta.slice(0, 4)}`;
@@ -1968,7 +1963,7 @@ export default function MioPage() {
           para TODO el mundo — también para quien la base le contestaba
           `no_aplica` al bono, que es el caso que se quedaba en silencio
           (Daniel Ruiz, oct-2026). Arriba y no dentro de «Resumen»: ahí quedaba
-          debajo de las novedades y de «Necesita que hagas algo», fuera de la
+          debajo de las novedades y de «Por hacer», fuera de la
           primera vista. Solo el acuse va antes, por la razón escrita arriba. */}
       {yo && miBono && esMesDeCumpleanos(miBono, hoyLima()) && (
         <SaludoCumpleanos nombre={yo.nombres.split(" ")[0]} bono={miBono} hoy={hoyLima()} />
@@ -2001,23 +1996,28 @@ export default function MioPage() {
       )}
 
       {pendientes.length > 0 && (
-        <section className="mb-6 rounded-2xl border border-ambar/40 bg-ambar/[0.07] p-5">
-          <h2 className="mb-1 font-serif text-lg">Necesita que hagas algo</h2>
-          <p className="mb-3 text-sm text-taupe">
-            Un marcaje se arregla mientras el periodo sigue abierto; al final del mes ya no.
-          </p>
-          <ul className="space-y-3 text-sm">
+        <section className="mb-6 rounded-2xl border border-ambar/40 bg-ambar/[0.07] px-5 pt-4 pb-2">
+          <h2 className="flex items-center font-serif text-lg">
+            Por hacer
+            {marcajePorCorregir && (
+              <Pista sobre="un día por corregir">
+                Si trabajaste o tenías permiso, ábrelo y pide que se corrija con su motivo. Con el marcaje incompleto falta tu salida o la puso el sistema: esas horas
+                no son las que trabajaste.
+              </Pista>
+            )}
+          </h2>
+          {/* A la vista y no en la «ⓘ»: pasado el cierre ya no se corrige, y de ese día sale su pago. */}
+          {marcajePorCorregir && <p className="text-sm text-taupe">Corrige tu marcaje antes del cierre de mes.</p>}
+          <ul className="divide-y divide-ambar/25 text-sm">
             {pendientes.map((x) => (
-              <li key={x.clave} className="border-t border-ambar/25 pt-3 first:border-t-0 first:pt-0">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                  <strong>{x.texto}</strong>
-                  {x.ir && (
-                    <button onClick={x.ir} className="shrink-0 text-xs text-tinta underline underline-offset-2">
-                      Verlo →
-                    </button>
-                  )}
-                </div>
-                {x.detalle && <p className="mt-0.5 text-taupe">{x.detalle}</p>}
+              <li key={x.clave}>
+                <button type="button" onClick={x.ir} className="flex min-h-11 w-full items-center gap-3 py-2 text-left">
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium">{x.texto}</span>
+                    {x.detalle && <span className="block text-taupe">{x.detalle}</span>}
+                  </span>
+                  <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-taupe" />
+                </button>
               </li>
             ))}
           </ul>
@@ -2025,8 +2025,7 @@ export default function MioPage() {
       )}
 
       {/* Su jornada de hoy sigue abierta. No es un pendiente —no hay nada roto
-          que arreglar— así que va FUERA del recuadro ámbar «Necesita que hagas
-          algo»: en `pizarra`, el tono informativo/«en proceso», con el mismo
+          que arreglar— así que va FUERA del recuadro ámbar «Por hacer»: en `pizarra`, el tono informativo/«en proceso», con el mismo
           criterio que ya usa la banda de Equipo. Lo único que aporta es el
           recordatorio de marcar al salir, que es lo único que ella puede hacer. */}
       {resumen.enJornadaAhora && (
@@ -2487,11 +2486,7 @@ export default function MioPage() {
 
       {/* ── MIS TURNOS ───────────────────────────────────────────────────── */}
       {tab === "disponibilidad" && yo && (
-        <section data-tour="mio-disponibilidad-seccion" className="rounded-2xl border border-sand p-5">
-          <h2 className="mb-1 font-serif text-lg">Mi disponibilidad</h2>
-          <p className="mb-3 text-sm text-taupe">
-            Qué días u horas no puedes trabajar. Va a tu líder de equipo, que la aprueba o la conversa contigo.
-          </p>
+        <section data-tour="mio-disponibilidad-seccion" className="rounded-2xl border border-sand p-4 sm:p-5">
           <MiDisponibilidad supabase={supabase} personaId={yo.id} />
         </section>
       )}

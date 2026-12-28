@@ -6,6 +6,27 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
+## 2026-12-27 — La disponibilidad se marca tocando · migración **0648 PEGADA Y VERIFICADA (2026-12-28)** · prueba 532 · rama `claude/suspicious-williams-e49306` · **PR #797**
+
+**Qué cambia.** En «Lo mío», «Mi disponibilidad» dibuja la semana: un toque marca la mañana o la tarde, deslizar marca horas exactas, y un
+calendario recoge las fechas distintas. La líder y DO usan la misma pieza al registrar por alguien. Es la parte 1 de seis del horario del
+mes: qué se decidió y qué sigue está en el [ADR 0011](adr/0011-el-horario-del-mes.md).
+
+**De paso.** «Solo mañanas» le quitaba a la persona también el turno de la mañana; «La mandaste el…» decía el día siguiente de noche; el
+modal de la líder abría en blanco y registrar borraba lo ya aprobado; y «Hijos» se lee «Carga familiar».
+
+**0648 — aprobar no borra lo de otros meses.** Con enero aprobado, aprobar un cambio solo para lo que queda de diciembre marcaba enero como
+«reemplazada»: `fn_disponibilidad_aprobar_interno` miraba cuándo empieza cada una y no cuándo termina la nueva. Ahora se reemplaza solo lo
+que se cruza, y una que ya venció no se aprueba. No toca ninguna fila. **Pegada por Felipe el 2026-12-28 a las 15:40 y comprobada en producción por su md5.** md5 de partida (producción,
+2026-12-27): `09601ed4cc137dfdb97e68358008823f`; de llegada: `cad27a7f2c38ada09d81cd8fb79a9aea`, 1427 caracteres.
+
+**Verificado en local, con datos inventados:** cinco revisiones independientes, con lo que encontraron corregido y con sus pruebas; las
+roturas a propósito, todas detectadas; la 0648 contra una base propia, con su control sin ella; teléfono, escritorio, claro y oscuro. **No verificado:** un iPhone de verdad (deslizar en Safari se probó simulando el dedo).
+
+**Urgente y no es código, medido en producción el 2026-12-27 (solo lectura):** once disponibilidades de Tienda TRU esperan respuesta, cinco
+son de líderes y solo DO o la dirección puede responderlas. Y ninguna sede tiene turnos cargados después del 31-dic: desde el 1 de enero
+manda el horario base.
+
 ## 2026-12-26 — Un solo módulo de Horarios · migración **0647 PEGADA Y VERIFICADA (2026-12-26)** · rama `claude/peaceful-bohr-z17yq7` · **PUBLICADO el 2026-12-26 (#795)**
 
 **Qué cambia.** Turnos, Horarios, Disponibilidad y Cambios de horario son una pantalla con cuatro secciones: Semana, Horario base,
