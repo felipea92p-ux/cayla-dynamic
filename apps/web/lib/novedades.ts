@@ -115,6 +115,17 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-28-poner-turno-en-un-dia-libre",
+    fecha: "2026-12-28",
+    titulo: "Poner turno en un día libre ya no se traba",
+    queMejoro:
+      "Al tocar el día libre de alguien en «Horarios», las horas salen puestas con las que hace el resto de su semana. Cambia lo que sea " +
+      "distinto y guarda. Antes salían vacías, y en Safari parecían llenas: escribías la hora, se veía «03:30 p. m.» y no dejaba guardar.\n\n" +
+      "Si a una hora le falta una parte, ahora lo dice debajo de ese campo. «Almuerza en su turno» se enciende o se apaga según cuánto dura " +
+      "el turno; si no es así ese día, cámbialo tú.",
+    audiencia: "panel",
+  },
+  {
     id: "2026-12-28-cambiar-un-horario-de-una-fecha-a-otra",
     fecha: "2026-12-28",
     titulo: "Un horario nuevo ahora cambia todos los días que siguen, y puede tener fecha de fin",

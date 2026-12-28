@@ -54,7 +54,8 @@ export function CambioEnFechas({ personaId, abierto, hoy, alcance, entrada, sali
   const [descansos, setDescansos] = useState(false);
   const [plan, setPlan] = useState<{ clave: string; filas: FilaDelPlan[]; error: string | null } | null>(null);
 
-  const problema = !descansa && (!entrada || !salida) ? "Pon la hora de entrada y la de salida."
+  // Una hora a medias llega vacía, y Safari la pinta como si estuviera completa (hora-de-marca.ts): por eso «aunque ya se vean».
+  const problema = !descansa && (!entrada || !salida) ? "Escribe la entrada y la salida completas, aunque ya se vean: hora, minutos y a.\u00a0m. o p.\u00a0m."
     : dias.length === 0 ? "Elige al menos un día de la semana."
     : alcance === "fechas" && hasta < desde ? "La fecha final va después de la inicial." : null;
 
