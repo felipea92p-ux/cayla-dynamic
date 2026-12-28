@@ -12,6 +12,13 @@
 begin;
 select plan(52);
 
+-- Lo que ya haya configurado en esta base no cuenta: se parte de roles recién nacidos.
+delete from roles_acceso_personas;
+delete from roles_acceso_apagados;
+delete from roles_acceso_historial;
+delete from roles_acceso where not es_sistema;
+update roles_acceso set version = 1, pantalla_al_entrar = null;
+
 -- ── Gente de laboratorio ─────────────────────────────────────────────────────
 insert into sedes (id, codigo, nombre, activa) values ('00000000-0000-0000-0000-00000053300a', 'ZZ533', 'Sede 533', true);
 insert into auth.users (id, email)
@@ -33,14 +40,14 @@ create function pg_temp.rol(p_nombre text) returns uuid language sql as $$ selec
 create function pg_temp.version(p_nombre text) returns int language sql as $$ select version from roles_acceso where nombre = p_nombre and archivado_at is null; $$;
 
 -- ── 1. Pegarla no cambia nada ────────────────────────────────────────────────
-select is((select count(*)::int from roles_acceso_apagados), 0, 'Nace sin nada apagado');
+select is((select count(*)::int from roles_acceso_recursos_apagados), 0, 'Sin nada apagado, no hay nada cerrado');
 select is((select count(*)::int from roles_acceso where es_sistema), 4, 'Un rol del sistema por nivel');
 select pg_temp.soy('3');
 select is((select rol_nombre || '/' || nivel from fn_mi_acceso()), 'Líder de equipo/supervisor_sede', 'Sin rol a medida, a cada quien le toca el de su nivel');
 select is((select modulos from fn_mi_acceso()), (select array_agg(clave order by clave) from modulos_panel where nivel_minimo <= 'supervisor_sede'), 'Y ve todos los módulos de su nivel');
 select ok(not ('planilla' = any((select modulos from fn_mi_acceso())::text[])), 'Pero ninguno por encima: Planilla no');
 select pg_temp.soy('1');
-select is((select cardinality(modulos) from fn_mi_acceso()), (select count(*)::int from modulos_panel), 'Dirección ve todos');
+select is((select cardinality(modulos) from fn_mi_acceso()), (select count(*)::int from modulos_panel), 'Admin ve todos');
 select pg_temp.soy('6');
 select is_empty('select * from fn_mi_acceso()', 'Quien ya no está activa no tiene acceso');
 select pg_temp.soy('');
@@ -52,7 +59,7 @@ select throws_ok($$ select * from fn_roles_acceso_listar() $$, '42501', null, 'U
 select throws_ok($$ select * from fn_roles_acceso_cuentas() $$, '42501', null, 'Ni quién tiene cada uno');
 select throws_ok($$ select * from fn_roles_acceso_actividad() $$, '42501', null, 'Ni la actividad');
 select throws_ok($$ select fn_rol_acceso_crear('Mío', null, 'supervisor_sede') $$, '42501', null, 'Ni crea roles');
-select throws_ok($$ select fn_rol_acceso_asignar(pg_temp.rol('Dirección'), '00000000-0000-0000-0000-000000533003') $$, '42501', null, 'Ni se da otro');
+select throws_ok($$ select fn_rol_acceso_asignar(pg_temp.rol('Admin'), '00000000-0000-0000-0000-000000533003') $$, '42501', null, 'Ni se da otro');
 
 select pg_temp.soy('2');
 select throws_ok($$ select fn_rol_acceso_guardar(pg_temp.rol('Líder DO'), '{}', null, 1) $$, '42501', null, 'DO no edita su propio rol');
@@ -60,9 +67,9 @@ select throws_ok($$ select fn_rol_acceso_crear('Otro DO', null, 'lider_do') $$, 
 select lives_ok($$ select fn_rol_acceso_guardar(pg_temp.rol('Líder de equipo'), array_remove(fn_modulos_de_rol(pg_temp.rol('Líder de equipo')), 'exportar'), null, 1) $$, 'Sí edita el de líder de equipo');
 
 select pg_temp.soy('1');
-select throws_like($$ select fn_rol_acceso_guardar(pg_temp.rol('Dirección'), '{}', null, 1) $$, 'Dirección ve todo%', 'Dirección no se recorta, ni desde Dirección');
+select throws_like($$ select fn_rol_acceso_guardar(pg_temp.rol('Admin'), '{}', null, 1) $$, 'Admin ve todo%', 'Admin no se recorta, ni desde Admin');
 select throws_like($$ select fn_rol_acceso_guardar(pg_temp.rol('Integrante'), '{}', null, 1) $$, 'Integrante no abre%', 'Integrante no tiene qué apagar');
-select throws_like($$ select fn_rol_acceso_crear('Socio', null, 'admin') $$, 'Un rol a medida es de nivel%', 'No hay roles a medida de nivel Dirección');
+select throws_like($$ select fn_rol_acceso_crear('Socio', null, 'admin') $$, 'Un rol a medida es de nivel%', 'No hay roles a medida de nivel Admin');
 
 -- ── 3. Encender y apagar ─────────────────────────────────────────────────────
 select ok(not ('exportar' = any(fn_modulos_de_rol(pg_temp.rol('Líder de equipo')))), 'Lo apagado sale de su lista');
@@ -91,7 +98,7 @@ select ok(not ('recien_llegado' = any(fn_modulos_de_rol(pg_temp.rol('Contador ex
 -- ── 5. Asignar ───────────────────────────────────────────────────────────────
 select throws_like($$ select fn_rol_acceso_asignar(pg_temp.rol('Contador externo'), '00000000-0000-0000-0000-000000533001') $$, 'Nadie se cambia su propio rol%', 'Nadie se cambia el suyo');
 select throws_like($$ select fn_rol_acceso_asignar(pg_temp.rol('Contador externo'), '00000000-0000-0000-0000-000000533007') $$, 'Es una estación de Retail%', 'Una caja de Retail no recibe rol');
-select lives_ok($$ select fn_rol_acceso_asignar(pg_temp.rol('Contador externo'), '00000000-0000-0000-0000-000000533005') $$, 'De Dirección a un rol a medida de DO');
+select lives_ok($$ select fn_rol_acceso_asignar(pg_temp.rol('Contador externo'), '00000000-0000-0000-0000-000000533005') $$, 'De Admin a un rol a medida de DO');
 select is((select rol::text from personas where id = '00000000-0000-0000-0000-000000533005'), 'lider_do', 'Baja también su nivel');
 select is((select count(*)::int from correcciones_auditoria where persona_id = '00000000-0000-0000-0000-000000533005' and campo_modificado in ('personas.rol', 'personas.rol_acceso')), 2, 'Con rastro del nivel y del rol');
 select pg_temp.soy('5');
@@ -103,7 +110,7 @@ select throws_like($$ select fn_rol_acceso_asignar(pg_temp.rol('Líder de equipo
 select pg_temp.soy('1');
 select throws_like($$ select fn_rol_acceso_archivar(pg_temp.rol('Contador externo')) $$, 'Este rol lo tiene 1 persona%', 'Un rol con gente no se archiva');
 select lives_ok($$ select fn_set_rol('00000000-0000-0000-0000-000000533005', 'admin') $$, 'Si alguien le cambia el nivel desde Equipo');
-select is_empty($$ select * from roles_acceso_personas $$, 'suelta el rol a medida');
+select is_empty($$ select * from roles_acceso_personas $$, '…suelta el rol a medida');
 select lives_ok($$ select fn_rol_acceso_archivar(pg_temp.rol('Contador externo')) $$, 'Y entonces sí se archiva');
 
 -- ── 6. Nadie las toca por fuera ──────────────────────────────────────────────

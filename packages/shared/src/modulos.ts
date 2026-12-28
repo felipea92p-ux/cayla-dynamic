@@ -189,7 +189,7 @@ export interface QuienAdministraRoles {
   modulos: ModulosEncendidos;
 }
 
-/** Los niveles que un rol a medida puede tener, de menor a mayor. De integrante no hay nada que apagar; Dirección no se recorta. */
+/** Los niveles que un rol a medida puede tener, de menor a mayor. De integrante no hay nada que apagar; Admin no se recorta. */
 export const NIVELES_A_MEDIDA: readonly Rol[] = ROLES.filter((r) => RANGO[r] > RANGO.integrante && RANGO[r] < RANGO.admin);
 
 /** ¿Este nivel lo ve todo, siempre? */

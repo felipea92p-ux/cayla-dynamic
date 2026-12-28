@@ -24,7 +24,7 @@
 --      política), súmala a `sin_modulo`, aquí abajo, con su porqué.
 -- ============================================================================
 begin;
-select plan(35);
+select plan(36);
 
 create temp table sin_modulo (funcion text primary key, porque text not null);
 insert into sin_modulo values
@@ -47,6 +47,10 @@ insert into sin_modulo values
   ('fn_actualizar_foto_perfil', 'cada quien cambia su foto desde Lo mío'),
   ('fn_marca_apartada_reportar', 'la llama el terminal, que no tiene rol'),
   ('fn_registrar_cambio_ubicacion', 'la llama el terminal, que no tiene rol');
+
+-- Lo que ya haya configurado en esta base no cuenta.
+delete from roles_acceso_personas;
+delete from roles_acceso_apagados;
 
 -- ── Gente de laboratorio ─────────────────────────────────────────────────────
 insert into sedes (id, codigo, nombre, activa) values ('00000000-0000-0000-0000-00000053400a', 'ZZ534', 'Sede 534', true);
@@ -122,6 +126,8 @@ select pg_temp.pide('3', '/rest/v1/rpc/fn_set_turno');
 select is(fn_rol_actual(), 'integrante', 'Con el prefijo de la puerta de Supabase, igual de cerrado');
 select pg_temp.pide('3', '/rpc/fn%5Fset_turno');
 select is(fn_rol_actual(), 'integrante', 'Escribir la dirección con % no lo abre');
+select pg_temp.pide('3', '/rpc//fn_set_turno');
+select is(fn_rol_actual(), 'integrante', 'Ni con una barra de más');
 select pg_temp.pide('3', '/rpc/graphql');
 select is(fn_rol_actual(), 'integrante', 'Ni pedirlo por GraphQL');
 select pg_temp.pide('2', '/rpc/graphql');

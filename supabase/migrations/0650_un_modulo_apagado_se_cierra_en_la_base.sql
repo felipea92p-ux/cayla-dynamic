@@ -134,7 +134,8 @@ begin
   union all
   -- Dos caminos por los que se podría pedir lo mismo con otro nombre: GraphQL, que
   -- llega a cualquier función o tabla desde una sola dirección, y una dirección
-  -- escrita con %. Dynamic no usa ninguno de los dos; a un rol recortado se le cierran.
+  -- escrita con % o con barras de más. Dynamic no usa ninguno; a un rol recortado se
+  -- le cierran.
   select x.recurso, r.id
     from roles_acceso r cross join (values ('rpc/graphql'), ('%')) x (recurso)
    where (p_rol_id is null or r.id = p_rol_id)
@@ -387,7 +388,7 @@ begin
     v_recurso := substr(v_recurso, 9);
   end if;
   if starts_with(v_recurso, 'rpc/') then
-    if position('%' in v_recurso) > 0 then v_recurso := '%'; end if;
+    if position('%' in v_recurso) > 0 or position('//' in v_recurso) > 0 then v_recurso := '%'; end if;
   elsif position('/' in v_recurso) = 0 then
     if position('%' in v_recurso) > 0 then
       v_recurso := '%';

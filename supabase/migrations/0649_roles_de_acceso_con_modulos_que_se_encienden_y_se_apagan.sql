@@ -46,9 +46,9 @@
 --   política de escritura se cierra sola.
 --
 -- LAS REGLAS, Y QUÉ LAS HACE CUMPLIR
---   · Dirección no se recorta. Es quien puede devolver lo que se quite; si se
+--   · Admin no se recorta. Es quien puede devolver lo que se quite; si se
 --     pudiera apagar, un clic dejaría a la empresa sin nadie que lo arregle.
---     Quien no deba verlo todo no va de Dirección: va con un rol a medida de
+--     Quien no deba verlo todo no va de Admin: va con un rol a medida de
 --     nivel Desarrollo Organizacional ............... fn_rol_acceso_exigir_tocar
 --   · Cada quien toca solo roles por DEBAJO de su nivel, y nadie se cambia el
 --     suyo: el mismo escalafón de `fn_set_rol` (0295) .................. ídem
@@ -237,7 +237,7 @@ on conflict (clave) do update
   set nombre = excluded.nombre, nivel_minimo = excluded.nivel_minimo, fijo = excluded.fijo;
 
 insert into roles_acceso (nombre, descripcion, nivel, es_sistema) values
-  ('Dirección',       'Ve todo y administra los roles de todos.',                       'admin',           true),
+  ('Admin',           'La dirección: ve todo y administra los roles de todos.',         'admin',           true),
   ('Líder DO',        'Desarrollo Organizacional: las cuatro sedes y el pago.',         'lider_do',        true),
   ('Líder de equipo', 'El día a día de su sede.',                                       'supervisor_sede', true),
   ('Integrante',      'Lo suyo en «Lo mío», y las publicaciones para todo el equipo.',  'integrante',      true)
@@ -300,7 +300,7 @@ begin
     raise exception 'Ese rol no existe.';
   end if;
   if v_rol.nivel = 'admin' then
-    raise exception 'Dirección ve todo y no se recorta. Para dar menos, usa un rol a medida.';
+    raise exception 'Admin ve todo y no se recorta. Para dar menos, usa un rol a medida.';
   end if;
   if v_rol.nivel = 'integrante' then
     raise exception 'Integrante no abre módulos del panel: no hay nada que encender ni apagar.';
