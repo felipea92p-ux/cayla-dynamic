@@ -14,12 +14,14 @@ import {
 } from "@/lib/mi-semana";
 import { esPiso, textoPuesto } from "@/lib/admin/almacen";
 import { leerPuestosResueltos } from "@/lib/puestos-resueltos";
+import { leerAlmuerzosDecididos } from "@/lib/almuerzos-decididos";
 
 /**
  * «Tu semana», en «Lo mío · Mis turnos».
  *
  * QUÉ PROMETE · los siete días de la semana anterior, esta o la próxima, cada
- *               uno con su horario, sus horas, si lleva refrigerio, si descansa
+ *               uno con su horario, sus horas, si lleva refrigerio (y si ese día, a
+ *               diferencia de su horario, no lo lleva: 0649), si descansa
  *               y en qué puesto (piso o almacén); el total contra su horario de
  *               siempre y, si no cuadra, por qué preguntar. Las reglas viven en
  *               lib/mi-semana.ts, con sus pruebas.
@@ -57,7 +59,7 @@ export function useMiSemana(supabase: Cliente, personaId: string | null): MiSema
     void (async () => {
     const desde = sumarDias(lunes, -7);
     const hasta = sumarDias(lunes, 13);
-    const [{ data: hs, error: errHs }, { data: ts, error: errTs }, { data: fer }, puestos, { data: yo }] = await Promise.all([
+    const [{ data: hs, error: errHs }, { data: ts, error: errTs }, { data: fer }, puestos, { data: yo }, decididos] = await Promise.all([
       supabase.from("horarios_asignados")
         .select("persona_id, vigente_desde, vigente_hasta, hora_entrada, hora_salida, dias_laborables, horario_por_dia, almuerzo_min_minutos")
         .eq("persona_id", personaId)
@@ -71,6 +73,7 @@ export function useMiSemana(supabase: Cliente, personaId: string | null): MiSema
       // Si la 0584 todavía no estuviera, la columna no existe: falla sola y queda
       // en null, que es «comparar con el horario».
       supabase.from("personas").select("jornada_semanal_horas").eq("id", personaId).maybeSingle(),
+      leerAlmuerzosDecididos(supabase, desde, hasta, personaId),
     ]);
     if (!vivo) return;
     if (errHs || errTs) {
@@ -80,7 +83,8 @@ export function useMiSemana(supabase: Cliente, personaId: string | null): MiSema
     const tramos = (hs as unknown as HorarioTramo[]) ?? [];
     const turnos = new Map(((ts satisfies (TurnoDia & { fecha: string })[]) ?? []).map((t) => [t.fecha, t]));
     const feriados = new Map(((fer as { fecha: string; nombre: string }[] | null) ?? []).map((f) => [f.fecha, f.nombre]));
-    const semana = (d: Desfase) => armarSemana({ lunes: sumarDias(lunes, 7 * d), turnos, tramos, feriados, puestos });
+    const almuerzos = new Map([...decididos].map(([k, min]) => [k.slice(personaId.length + 1), min]));
+    const semana = (d: Desfase) => armarSemana({ lunes: sumarDias(lunes, 7 * d), turnos, tramos, feriados, puestos, almuerzos });
     setEstado({
       cargando: false, error: null, hoy, semanas: { [-1]: semana(-1), 0: semana(0), 1: semana(1) },
       jornada: (yo?.jornada_semanal_horas as number | null | undefined) ?? null,
@@ -209,7 +213,7 @@ function FilaDia({ dia, esHoy }: { dia: DiaDeMiSemana; esHoy: boolean }) {
           {e.entrada}{e.salida ? `–${e.salida}` : ""}
           <span className="block text-xs text-taupe">
             {textoHoras(e.horas)}
-            {(e.refrigerioMin ?? 0) > 0 ? ` · ${e.refrigerioMin} min de refrigerio` : ""}
+            {(e.refrigerioMin ?? 0) > 0 ? ` · ${e.refrigerioMin} min de refrigerio` : (base.refrigerioMin ?? 0) > 0 ? " · sin refrigerio" : ""}
             {cambiaDelHorario ? " · cambia de tu horario" : ""}
             {dia.feriado ? ` · feriado: ${dia.feriado}` : ""}
           </span>

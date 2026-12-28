@@ -26,6 +26,28 @@ typecheck; en el navegador, escritorio y teléfono, claro y oscuro. **No verific
 está en producción), ni Safari.
 
 **Queda igual, a propósito.** «Hacer permanente» (Para atender) y Horario base siguen reemplazando lo que esté cargado para después.
+## 2026-12-28 — Un turno puede no llevar almuerzo · migración **0649 SIN PEGAR** · prueba 533 · rama `claude/practical-ramanujan-15xx42` · **PR abierto el 2026-12-28 por pedido de Felipe, sin fusionar: primero se pega la 0649**
+
+**Qué cambia.** Al editar un turno en Horarios hay un interruptor, «Almuerza en su turno» (pedido de Felipe). Apagado, el turno es corrido: no
+se le descuenta el refrigerio y cuenta en piso todo el rato. Encendido sirve también al revés, el día que se queda más tiempo y su horario
+no lleva almuerzo. Vale para «Solo este día» y para «De aquí en adelante» (este cambia el refrigerio de ese día en el horario base). Lo
+leen Horarios, Desempeño, «Mis días» y «Tu semana», que dice «sin refrigerio».
+
+**0649 — toca plata para quien tiene jornada pactada.** `almuerzos_planificados` gana `minutos` (null = lo dice su horario, 0 = no almuerza),
+`fn_set_almuerzo_del_dia` un cuarto argumento con valor por defecto, y `fn_horas_programadas_dia` pregunta primero por esos minutos. Sin
+eso, un turno de 07:45 a 14:15 sobre un horario con 60 min se contaba de 5.5 h, y a quien tiene pacto (0642) no se le descontaban 30 min de
+tarde: S/ 1,300.00 en vez de 1,295.97 en el caso de la prueba. Para todos los demás el pago sale de lo marcado y no se mueve.
+**Se pega ANTES de fusionar.** md5 de partida (producción, 2026-12-28): `0451efc3…` y `05ea47fa…`, iguales a los del repo.
+
+**Verificado en local, con datos inventados:** pgTAP entera (435 archivos, 6803 pruebas), vitest entero, typecheck, la 533 con su control en
+rojo sin la migración, la 0649 repegada sin error, y el flujo completo en el navegador como líder mirando la base después de cada guardado;
+escritorio, teléfono, claro, oscuro y teclado. **No verificado:** Safari, ni la pantalla contra producción.
+
+**Queda para después.** «Copiar la semana anterior» no copia los almuerzos (ya pasaba con la hora) y tampoco el «no almuerza». Publicar el
+turno propio de una líder (`fn_publicar_semana`) sigue contando el refrigerio del horario. Al marcar la salida, el terminal sigue
+preguntando si tomó refrigerio. La ley pide 45 min de refrigerio en horario corrido: la pantalla dice cuántas horas dura el turno corrido,
+pero no avisa si es largo. El interruptor (`components/ui/interruptor.tsx`) hay que proponerlo en Retail; «Solo alertas» del Dashboard en
+el teléfono todavía dibuja el suyo.
 
 ## 2026-12-27 — La disponibilidad se marca tocando · migración **0648 PEGADA Y VERIFICADA (2026-12-28)** · prueba 532 · rama `claude/suspicious-williams-e49306` · **PR #797**
 

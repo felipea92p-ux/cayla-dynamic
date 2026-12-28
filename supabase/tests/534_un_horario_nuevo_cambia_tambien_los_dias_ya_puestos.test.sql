@@ -14,7 +14,7 @@
 -- del día en que corra, y ningún periodo de planilla llega hasta ahí.
 -- ============================================================================
 begin;
-select plan(43);
+select plan(58);
 
 insert into sedes (id, codigo, nombre, activa, tipo) values
   ('00000000-0000-0000-0000-000000053400', 'ZZHOR', 'Sede de laboratorio', true, 'tienda'),
@@ -112,16 +112,46 @@ select is(pg_temp.turno(pg_temp.y(), pg_temp.f(5)), '10:00–18:00', 'y al guard
 select fn_set_descanso(pg_temp.y(), pg_temp.f(6));
 select is((select string_agg(que, ',') from fn_horario_en_fechas_plan(pg_temp.y(), '{1}', '10:00', '18:00', pg_temp.f(6), pg_temp.f(6), null, true)), 'descanso', 'un descanso en feriado se queda aunque se pida: nadie le cuenta una falta ese día');
 
--- ── 35-40 · Lo que no se puede ───────────────────────────────────────────────
+-- ── 35-49 · «Almuerza en su turno» (0649), para todos los días elegidos ──────
+-- Z: base martes con 45 min, jueves sin almuerzo, viernes con 60. Vale 10:00–18:00: ocho horas de reloj.
+insert into personas (id, nombres, apellidos, sede_base_id, rol, pin_hash, fecha_ingreso, estado, tipo_vinculo) values
+  ('00000000-0000-0000-0000-000000053415', 'HorZ', 'Lab', '00000000-0000-0000-0000-000000053400', 'integrante', 'x', '2024-01-01', 'activo', 'planilla');
+create function pg_temp.z() returns uuid language sql as $$ select '00000000-0000-0000-0000-000000053415'::uuid $$;
+create function pg_temp.min(f date) returns text language sql as $$ select coalesce((select coalesce(to_char(desde, 'HH24:MI'), 'sin hora') || ' ' || coalesce(minutos::text, 'su horario') from almuerzos_planificados where persona_id = pg_temp.z() and fecha = f), 'nada') $$;
+select fn_set_horario_semanal(pg_temp.z(), pg_temp.f(-2), '{"2":{"e":"10:00","s":"18:00","r":45},"4":{"e":"10:00","s":"18:00"},"5":{"e":"08:00","s":"18:00","r":60}}', 'lab');
+
+select is(pg_temp.plan(pg_temp.z(), '{2}', pg_temp.f(0), pg_temp.f(0, 6)), 'igual 1', 'sin decir nada del almuerzo, las mismas horas son «igual»');
+select is((select que || ' ' || coalesce(minutos::text, 'su horario') from fn_horario_en_fechas_plan(pg_temp.z(), '{2}', '10:00', '18:00', pg_temp.f(0), pg_temp.f(0, 6), null, false, 0)), 'cambia 0', 'las mismas horas pero sin almuerzo sí es un cambio');
+select is((select que from fn_horario_en_fechas_plan(pg_temp.z(), '{2}', '10:00', '18:00', pg_temp.f(0), pg_temp.f(0, 6), null, false, 60)), 'igual', 'si almuerza, conserva sus 45 minutos: no hay nada que cambiar');
+
+select fn_set_almuerzo_del_dia(pg_temp.z(), pg_temp.f(0, 1), '13:00');
+select is(fn_set_horario_en_fechas(pg_temp.z(), '{2,5}', '10:00', '18:00', pg_temp.f(0), pg_temp.f(1, 6), null, false, 0), 4, 'entre fechas, sin almuerzo: dos semanas, dos días');
+select is(pg_temp.min(pg_temp.f(0, 1)) || ', ' || pg_temp.min(pg_temp.f(1, 4)), 'sin hora 0, sin hora 0', 'queda anotado que esos días no almuerza, y se va la hora que tenía');
+select is(fn_horas_programadas_dia(pg_temp.z(), pg_temp.f(0, 1)), 8::numeric, 'LO QUE LLEGA AL PAGO: ese día le tocan las ocho horas completas');
+select is(fn_horas_programadas_dia(pg_temp.z(), pg_temp.f(2, 1)), 7.25::numeric, 'y al terminar el rango vuelven las de su horario, con sus 45 minutos');
+select is(fn_set_horario_en_fechas(pg_temp.z(), '{2,4}', '10:00', '18:00', pg_temp.f(0), pg_temp.f(0, 6), null, false, 60), 2, 'de vuelta con almuerzo, y también el jueves, que no llevaba');
+select is(pg_temp.min(pg_temp.f(0, 1)) || ', ' || pg_temp.min(pg_temp.f(0, 3)), 'nada, sin hora 60', 'el martes vuelve a lo de su horario y el jueves queda con los minutos elegidos');
+select is(array[fn_horas_programadas_dia(pg_temp.z(), pg_temp.f(0, 1)), fn_horas_programadas_dia(pg_temp.z(), pg_temp.f(0, 3))], array[7.25, 7]::numeric[], 'y así se cuentan sus horas');
+
+-- De aquí en adelante: el almuerzo queda en el horario base, y lo decidido para un día suelto se borra.
+select fn_set_horario_en_fechas(pg_temp.z(), '{2,5}', '09:00', '17:00', pg_temp.f(1), null, null, false, 0);
+select is(pg_temp.base(pg_temp.z(), pg_temp.f(3, 1)) || ', ' || pg_temp.base(pg_temp.z(), pg_temp.f(3, 4)) || ', ' || pg_temp.base(pg_temp.z(), pg_temp.f(3, 3)), '09:00 r0, 09:00 r0, 10:00', 'de aquí en adelante sin almuerzo: los dos días elegidos y ninguno más');
+select is(pg_temp.min(pg_temp.f(1, 4)) || ', ' || pg_temp.turno(pg_temp.z(), pg_temp.f(1, 4)), 'nada, manda la base', 'lo que se había decidido para un día suelto se borra con su turno');
+select is(fn_horas_programadas_dia(pg_temp.z(), pg_temp.f(1, 4)), 8::numeric, 'y sus horas son las del horario nuevo');
+select fn_set_horario_en_fechas(pg_temp.z(), '{4,5}', '09:00', '17:00', pg_temp.f(4));
+select is(pg_temp.base(pg_temp.z(), pg_temp.f(4, 3)) || ', ' || pg_temp.base(pg_temp.z(), pg_temp.f(4, 4)), '09:00, 09:00 r0', 'sin decir nada del almuerzo, cada día conserva lo suyo');
+select throws_like($$ select fn_set_horario_en_fechas(pg_temp.z(), '{2}', '10:00', '18:00', pg_temp.f(0), null, null, false, 30) $$, '%entre 45 y 120%', 'un almuerzo de 30 minutos no: el mínimo legal es 45');
+
+-- ── 50-55 · Lo que no se puede ───────────────────────────────────────────────
 select throws_like($$ select fn_set_horario_en_fechas(pg_temp.y(), '{1}', '10:00', '18:00', fn_hoy_lima() - 1) $$, '%ya pasó%', 'no cambia días que ya pasaron');
 select throws_ok($$ select fn_set_horario_en_fechas(pg_temp.y(), '{1}', '18:00', '10:00', pg_temp.f(0)) $$, 'P0001', 'La salida va después de la entrada.', 'la salida va después de la entrada');
 select throws_ok($$ select fn_set_horario_en_fechas(pg_temp.y(), '{1}', '10:00', '18:00', pg_temp.f(0, 1), pg_temp.f(0, 3)) $$, 'P0001', 'Entre esas dos fechas no cae ninguno de los días elegidos.', 'un rango sin ninguno de esos días lo dice');
 select throws_ok($$ select fn_set_horario_en_fechas('00000000-0000-0000-0000-000000053411', '{1}', '10:00', '18:00', pg_temp.f(0)) $$, 'P0001', null, 'una líder no se cambia su propio horario');
 select throws_ok($$ select fn_horario_en_fechas_plan('00000000-0000-0000-0000-000000053414', '{1}', '10:00', '18:00', pg_temp.f(0)) $$, 'P0001', null, 'ni mira el de otra sede');
-select ok(not has_function_privilege('anon', 'fn_set_horario_en_fechas(uuid,int[],time,time,date,date,date,boolean)', 'EXECUTE')
-      and not has_function_privilege('anon', 'fn_horario_en_fechas_plan(uuid,int[],time,time,date,date,date,boolean)', 'EXECUTE'), 'sin sesión no se puede ni mirar');
+select ok(not has_function_privilege('anon', 'fn_set_horario_en_fechas(uuid,int[],time,time,date,date,date,boolean,int)', 'EXECUTE')
+      and not has_function_privilege('anon', 'fn_horario_en_fechas_plan(uuid,int[],time,time,date,date,date,boolean,int)', 'EXECUTE'), 'sin sesión no se puede ni mirar');
 
--- ── 41-43 · Un periodo pagado: dice desde cuándo sí, y no deja nada a medias ─
+-- ── 56-58 · Un periodo pagado: dice desde cuándo sí, y no deja nada a medias ─
 insert into periodos_planilla (id, fecha_ini, fecha_fin, estado)
 values ('00000000-0000-0000-0000-000000053490', pg_temp.f(9, 1), pg_temp.f(12), 'abierto');
 insert into periodo_grupo_pago (periodo_id, grupo, estado, pagado_at) values ('00000000-0000-0000-0000-000000053490', 'planilla', 'pagado', now());

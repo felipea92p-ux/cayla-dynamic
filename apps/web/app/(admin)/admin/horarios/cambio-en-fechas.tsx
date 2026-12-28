@@ -25,7 +25,7 @@ import { diaMes } from "@/lib/disponibilidad";
 /** Lo que se espera a que dejen de escribir antes de preguntarle a la base. */
 const ESPERA_MS = 250;
 
-export function CambioEnFechas({ personaId, abierto, hoy, alcance, entrada, salida, falta, guardando, alGuardando, alGuardar, alCancelar }: {
+export function CambioEnFechas({ personaId, abierto, hoy, alcance, entrada, salida, refrigerio, falta, guardando, alGuardando, alGuardar, alCancelar }: {
   personaId: string;
   /** El día que se abrió: con él nacen el día de la semana y la fecha. */
   abierto: string;
@@ -33,6 +33,8 @@ export function CambioEnFechas({ personaId, abierto, hoy, alcance, entrada, sali
   alcance: Exclude<Alcance, "dia">;
   entrada: string;
   salida: string;
+  /** Lo que dice «Almuerza en su turno»: 0 = no almuerza; si no, cuántos minutos. null = no se ofreció, y nada de eso cambia. */
+  refrigerio: number | null;
   /** Hay algo por confirmar arriba (el feriado de quien está en preselección). */
   falta: boolean;
   guardando: boolean;
@@ -57,7 +59,7 @@ export function CambioEnFechas({ personaId, abierto, hoy, alcance, entrada, sali
   // Lo que se pide, en un texto: si cambió desde que la base contestó, esa respuesta ya no vale.
   const clave = problema ? "" : JSON.stringify({
     p_persona_id: personaId, p_dias: [...dias].sort(), p_entrada: entrada, p_salida: salida,
-    p_desde: desde, p_hasta: alcance === "fechas" ? hasta : null, p_dia_abierto: abierto, p_descansos: descansos,
+    p_desde: desde, p_hasta: alcance === "fechas" ? hasta : null, p_dia_abierto: abierto, p_descansos: descansos, p_refrigerio: refrigerio,
   });
   useEffect(() => {
     if (!clave) return;

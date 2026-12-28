@@ -191,22 +191,25 @@ export type Database = {
         Row: {
           created_at: string
           creado_por: string
-          desde: string
+          desde: string | null
           fecha: string
+          minutos: number | null
           persona_id: string
         }
         Insert: {
           created_at?: string
           creado_por: string
-          desde: string
+          desde?: string | null
           fecha: string
+          minutos?: number | null
           persona_id: string
         }
         Update: {
           created_at?: string
           creado_por?: string
-          desde?: string
+          desde?: string | null
           fecha?: string
+          minutos?: number | null
           persona_id?: string
         }
         Relationships: []
@@ -10248,11 +10251,13 @@ export type Database = {
           p_entrada: string | null
           p_hasta?: string | null
           p_persona_id: string | null
+          p_refrigerio?: number | null
           p_salida: string | null
         }
         Returns: {
           antes: string | null
           dia: string
+          minutos: number | null
           que: string
         }[]
       }
@@ -12169,7 +12174,12 @@ export type Database = {
         }[]
       }
       fn_set_almuerzo_del_dia: {
-        Args: { p_desde: string | null; p_fecha: string; p_persona_id: string }
+        Args: {
+          p_desde: string | null
+          p_fecha: string
+          p_minutos?: number | null
+          p_persona_id: string
+        }
         Returns: undefined
       }
       fn_set_almacen_del_dia: {
@@ -12451,6 +12461,7 @@ export type Database = {
           p_entrada: string | null
           p_hasta?: string | null
           p_persona_id: string | null
+          p_refrigerio?: number | null
           p_salida: string | null
         }
         Returns: number
