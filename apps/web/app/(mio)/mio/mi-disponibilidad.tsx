@@ -126,7 +126,7 @@ export function MiDisponibilidad({ supabase, personaId }: { supabase: Cliente; p
         <BannerAviso variante="advertencia" titulo="Tu líder de equipo quiere conversarlo">
           <div className="flex flex-col gap-2">
             <span>«{conversar.respuesta}»</span>
-            <span>Mandaste: {enPalabras(conversar).join(" ")} Ajústala y envíala de nuevo. Mientras tanto, tus turnos siguen como están.</span>
+            <span>Mandaste: «{enPalabras(conversar).join(" ")}» Ajústala y envíala de nuevo. Mientras tanto, tus turnos siguen como están.</span>
           </div>
         </BannerAviso>
       )}
