@@ -282,7 +282,8 @@ function PorAprobar({ persona, disps, ventana, puedeResolver, supabase, onCambio
   const libres = pendiente.tipo === "parcial" ? horasDisponibles(desdeBloques(pendiente.disponibilidad_bloques).semana, ventana) : null;
   const aviso = avisoDeHoras(libres, persona.jornada_semanal_horas, "ella");
   const quita = vencida ? [] : disps.filter((d) => d.estado === "aprobada" && (!d.vigente_hasta || d.vigente_hasta >= hoy))
-    .flatMap((d) => loQueSeQuita(inicialDe(d), inicialDe(pendiente)) ?? []);
+    .flatMap((d) => loQueSeQuita(inicialDe(d), inicialDe(pendiente)) ?? [])
+    .sort((a, b) => a.desde.localeCompare(b.desde));
 
   return (
     <TarjetaInfo como="li" className="flex flex-col gap-3 text-sm">
@@ -294,17 +295,21 @@ function PorAprobar({ persona, disps, ventana, puedeResolver, supabase, onCambio
         <div aria-hidden className="mb-1 grid grid-cols-7 gap-1 text-center text-[11px] text-taupe">{["L", "Ma", "Mi", "J", "V", "S", "D"].map((d) => <span key={d}>{d}</span>)}</div>
         <div className="grid grid-cols-7 gap-1"><CasillasDisponibles semana={semanaDe(pendiente)} ventana={ventana} conTexto={false} /></div>
       </div>
-      <p className="text-taupe">
-        {pendiente.motivo ? `${etiquetaMotivo(pendiente.motivo)}, desde` : "Desde"} el {diaMes(pendiente.vigente_desde)}{pendiente.vigente_hasta ? ` hasta el ${diaMes(pendiente.vigente_hasta)}` : ""}
-        <Pista sobre="lo que mandó">{enPalabras(pendiente).map((l) => <span key={l} className="block">{l}</span>)}</Pista>
-      </p>
+      {/* A la vista y no detrás de una «i»: el dibujo solo muestra la semana, y las fechas sueltas se aprobarían sin verlas. */}
+      <div>
+        {enPalabras(pendiente).map((l) => <p key={l}>{l}</p>)}
+        <p className="text-taupe">
+          {pendiente.motivo ? `${etiquetaMotivo(pendiente.motivo)}, desde` : "Desde"} el {diaMes(pendiente.vigente_desde)}{pendiente.vigente_hasta ? ` hasta el ${diaMes(pendiente.vigente_hasta)}` : ""}
+        </p>
+      </div>
       {pendiente.nota && <p className="italic">«{pendiente.nota}»</p>}
-      {aviso && <BannerAviso variante="advertencia" enLinea>{aviso}</BannerAviso>}
-      {quita.map((q) => (
-        <BannerAviso key={q.desde} variante="advertencia" enLinea>
-          Al aprobarla, desde el {diaMes(q.desde)} deja de valer lo que tiene aprobado: «{resumenEnPalabras(q.semana, q.excepciones, "ella").join(" ")}»
+      {aviso && !vencida && <BannerAviso variante="advertencia" enLinea>{aviso}</BannerAviso>}
+      {quita.length > 0 && (
+        <BannerAviso variante="advertencia" enLinea>
+          Al aprobarla deja de valer lo que ya tiene aprobado:
+          {quita.map((q) => <span key={q.desde} className="mt-1 block">Desde el {diaMes(q.desde)}: «{resumenEnPalabras(q.semana, q.excepciones, "ella").join(" ")}»</span>)}
         </BannerAviso>
-      ))}
+      )}
       {vencida && <BannerAviso variante="advertencia" enLinea>Ya venció el {diaMes(pendiente.vigente_hasta!)}: aprobarla no cambia ningún turno. Pídele que mande la de ahora.</BannerAviso>}
       {!puedeResolver ? <p className="text-taupe">La resuelve DO</p> : conversando ? (
         <>
