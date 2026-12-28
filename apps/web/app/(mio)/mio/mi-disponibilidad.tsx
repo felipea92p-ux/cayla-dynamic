@@ -104,7 +104,8 @@ export function MiDisponibilidad({ supabase, personaId }: { supabase: Cliente; p
     else setRecarga((n) => n + 1);
   };
 
-  const { vigente, proximas, pendiente, conversar } = queHay(datos.filas, hoyLima());
+  const hoy = hoyLima();
+  const { vigente, proximas, pendiente, conversar } = queHay(datos.filas, hoy);
   const aprobadas = [...(vigente ? [vigente] : []), ...proximas];
   // Lo último que dijo. Si abriera con lo que rige hoy, enviar borraría lo que ya le aprobaron para el mes que viene; y si su líder quiere
   // conversarlo, se conversa lo que mandó, no lo de antes.
@@ -113,6 +114,7 @@ export function MiDisponibilidad({ supabase, personaId }: { supabase: Cliente; p
   const elige = !pendiente && !conversar && aprobadas.length > 1;
   const base = aprobadas.find((a) => a.id === editando) ?? ultima;
   const mostrarEditor = editando !== null || !base;
+  const vencida = pendiente?.vigente_hasta && pendiente.vigente_hasta < hoy ? diaMes(pendiente.vigente_hasta) : null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -132,11 +134,16 @@ export function MiDisponibilidad({ supabase, personaId }: { supabase: Cliente; p
       )}
 
       {pendiente && (
-        <BannerAviso variante="informativo" titulo="Esperando a tu líder de equipo">
+        <BannerAviso variante={vencida ? "advertencia" : "informativo"} titulo={vencida ? "La que mandaste ya venció" : "Esperando a tu líder de equipo"}>
           <div className="flex flex-col gap-2">
-            <span>La mandaste el {diaMes(fechaLima(pendiente.creada_at))}. Hasta que la apruebe, se usa la anterior.</span>
+            <span>
+              La mandaste el {diaMes(fechaLima(pendiente.creada_at))}.{" "}
+              {vencida ? `Terminó el ${vencida} y ya no se puede aprobar: manda la de ahora.` : "Hasta que la apruebe, se usa la anterior."}
+            </span>
             {enPalabras(pendiente).map((l) => <span key={l}>{l}</span>)}
-            <Boton tamano="sm" className="self-start" onClick={() => void retirar(pendiente.id)}>Retirarla</Boton>
+            <span>{cuando(pendiente)}</span>
+            {/* Con el editor abierto no se ofrece: retirarla lo cerraría y se perdería lo que está marcando. Al enviar, la nueva la reemplaza. */}
+            {!mostrarEditor && <Boton tamano="sm" className="self-start" onClick={() => void retirar(pendiente.id)}>Retirarla</Boton>}
           </div>
         </BannerAviso>
       )}
@@ -156,7 +163,7 @@ export function MiDisponibilidad({ supabase, personaId }: { supabase: Cliente; p
             key={base?.id ?? "nueva"}
             inicial={base ? inicialDe(base) : undefined}
             aprobadas={aprobadas.map(inicialDe)}
-            onCambiarLoQueRige={elige && vigente && base !== vigente ? () => setEditando(vigente.id) : undefined}
+            onCambiarOtra={elige ? setEditando : undefined}
             ventana={datos.ventana}
             jornada={datos.jornada}
             textoBoton="Enviar a mi líder de equipo"
@@ -174,13 +181,15 @@ function enPalabras(f: Fila): string[] {
   return resumenEnPalabras(semana, excepciones);
 }
 
+const cuando = (f: Fila) => `Desde el ${diaMes(f.vigente_desde)}${f.vigente_hasta ? ` hasta el ${diaMes(f.vigente_hasta)}` : ", sin fecha de fin"}.`;
+
 function LoAprobado({ titulo, fila, alCambiar }: { titulo: string; fila: Fila; alCambiar?: () => void }) {
   return (
     <div className="flex flex-col gap-1 rounded-control bg-hueso p-3 text-sm">
       <span className="text-xs font-medium uppercase tracking-wide text-taupe">{titulo}</span>
       {enPalabras(fila).map((l) => <span key={l}>{l}</span>)}
       <span className="text-taupe">
-        Desde el {diaMes(fila.vigente_desde)}{fila.vigente_hasta ? ` hasta el ${diaMes(fila.vigente_hasta)}` : ", sin fecha de fin"}.
+        {cuando(fila)}
         {fila.horario_fijo ? " Tu horario es fijo: la sugerencia de turnos no lo mueve." : ""}
       </span>
       {alCambiar && <Boton tamano="sm" className="mt-1 min-h-11 self-start" aria-label={`Cambiar: ${titulo}`} onClick={alCambiar}>Cambiar</Boton>}

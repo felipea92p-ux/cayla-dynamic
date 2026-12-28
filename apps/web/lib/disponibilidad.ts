@@ -553,17 +553,26 @@ export function queHay<T extends ConEstado>(filas: readonly T[], hoy: string) {
   };
 }
 
-/** ¿Tiene horario fijo? Lo marca quien aprueba, no ella: al aprobarle un cambio hay que partir de esto, o lo pierde sin que nadie lo decida. */
-export function tieneHorarioFijo(filas: readonly FilaDisponibilidad[], hoy: string): boolean {
-  const { vigente, proximas } = queHay(filas, hoy);
-  return (proximas[0] ?? vigente)?.horario_fijo ?? false;
+/**
+ * ¿Tiene horario fijo el día en que empezaría lo que se le aprueba? Lo marca quien aprueba, no ella: hay que partir de esto, o lo pierde sin que
+ * nadie lo decida. Manda la aprobada que cubre ese día (hoy, si ya empezó); si ninguna, la que sigue; y si tampoco, la última que tuvo.
+ */
+export function tieneHorarioFijo(filas: readonly FilaDisponibilidad[], desde: string, hoy: string): boolean {
+  const dia = desde > hoy ? desde : hoy;
+  const aprobadas = filas.filter((f) => f.estado === "aprobada" && (!f.vigente_hasta || f.vigente_hasta >= hoy))
+    .sort((a, b) => a.vigente_desde.localeCompare(b.vigente_desde));
+  return (aprobadas.find((f) => cubre(f, dia)) ?? aprobadas.find((f) => f.vigente_desde > dia) ?? aprobadas[aprobadas.length - 1])?.horario_fijo ?? false;
 }
 
 /** Con lo que abre el editor. Todo lo guardado vuelve: lo que no volvía, se perdía al enviar de nuevo. */
-export interface DisponibilidadInicial { id: string; semana: SemanaTipo; excepciones: Excepcion[]; motivo: Motivo | null; desde: string; hasta: string | null; nota: string }
+export interface DisponibilidadInicial {
+  id: string; semana: SemanaTipo; excepciones: Excepcion[]; motivo: Motivo | null; desde: string; hasta: string | null; nota: string;
+  /** Solo se lee: lo decide quien aprueba. */
+  fijo: boolean;
+}
 
 export function inicialDe(f: FilaDisponibilidad): DisponibilidadInicial {
-  return { id: f.id, ...desdeBloques(f.disponibilidad_bloques), motivo: f.motivo, desde: f.vigente_desde, hasta: f.vigente_hasta, nota: f.nota ?? "" };
+  return { id: f.id, ...desdeBloques(f.disponibilidad_bloques), motivo: f.motivo, desde: f.vigente_desde, hasta: f.vigente_hasta, nota: f.nota ?? "", fijo: f.horario_fijo };
 }
 
 /**
@@ -583,21 +592,84 @@ export function vigenciaInicial(ini: Pick<DisponibilidadInicial, "desde" | "hast
 export const laQueRige = <T extends DisponibilidadInicial>(aprobadas: readonly T[], fecha: string): T | null =>
   aprobadas.find((a) => cubre({ vigente_desde: a.desde, vigente_hasta: a.hasta }, fecha)) ?? null;
 
+/** Lo que se está por aprobar: con esto se compara lo que ya tiene aprobado. */
+export interface Nueva { semana: SemanaTipo; excepciones: readonly Excepcion[]; desde: string; hasta: string | null }
+
 /**
- * De una aprobada, lo que dejaría de valer al aprobar la nueva. Al aprobar, la base corta la que ya regía el día anterior y reemplaza entera la
- * que empieza dentro de la nueva (0584, 0648). null si no se cruzan o si la nueva ya dice lo mismo.
+ * La aprobada que sigue valiendo en una fecha de FUERA de la nueva. Antes de que empiece, la que rige ese día; después de que termina, solo una
+ * que empieza después: la que se cruzaba no vuelve (0648).
  */
-export function loQueSeQuita(
-  aprobada: DisponibilidadInicial, nueva: { semana: SemanaTipo; excepciones: readonly Excepcion[]; desde: string; hasta: string | null },
-): { desde: string; semana: SemanaTipo; excepciones: Excepcion[] } | null {
-  if ((nueva.hasta && aprobada.desde > nueva.hasta) || (aprobada.hasta && aprobada.hasta < nueva.desde)) return null;
-  const desde = aprobada.desde > nueva.desde ? aprobada.desde : nueva.desde;
-  const semana = Object.fromEntries(ORDEN_DIAS.map((d) => [d, loMasEstricto(aprobada.semana[d], nueva.semana[d])])) as SemanaTipo;
-  const excepciones = fechasDe(aprobada.excepciones).filter((f) => f >= desde && (!aprobada.hasta || f <= aprobada.hasta)).reduce<Excepcion[]>((xs, f) => {
-    const vale = nueva.hasta && f > nueva.hasta ? { modo: "puede" as const, tramos: [] } : loQueVale(nueva, f);
-    return conFecha(xs, f, loMasEstricto(diaDeFecha(aprobada.excepciones, f), vale));
-  }, []);
+export function laQueSigue<T extends DisponibilidadInicial>(aprobadas: readonly T[], nueva: Pick<Nueva, "desde" | "hasta">, fecha: string): T | null {
+  const a = laQueRige(aprobadas, fecha);
+  return a && (fecha < nueva.desde || (nueva.hasta !== null && a.desde > nueva.hasta)) ? a : null;
+}
+
+/** La aprobada que iba más allá del fin de la nueva: no vuelve al terminar. Es una a lo más, porque dos aprobadas no se cruzan. */
+const laQueNoVuelve = (aprobadas: readonly DisponibilidadInicial[], { hasta }: Pick<Nueva, "hasta">): DisponibilidadInicial | null =>
+  hasta === null ? null : aprobadas.find((a) => a.desde <= hasta && (a.hasta === null || a.hasta > hasta)) ?? null;
+
+type Quitado = { desde: string; semana: SemanaTipo; excepciones: Excepcion[] };
+
+/** Lo que una aprobada dice entre dos fechas y `queda` no. De la semana, solo los días que caen ahí: en un cruce de tres días no hay siete. */
+function loQueFalta(aprobada: DisponibilidadInicial, queda: Pick<Nueva, "semana" | "excepciones">, desde: string, hasta: string | null): Quitado | null {
+  if (hasta !== null && hasta < desde) return null;
+  const conAlgo = new Set(fechasDe(queda.excepciones));
+  const semana = Object.fromEntries(ORDEN_DIAS.map((d) => {
+    const primera = sumarDias(desde, (d - diaSemanaDe(desde) + 7) % 7);
+    const deSemana = loMasEstricto(aprobada.semana[d], queda.semana[d]);
+    // Si cada uno de esos días tiene además su fecha marcada, se compara con lo que de verdad vale en ella.
+    let falta: DiaTipo = { modo: "puede", tramos: [] };
+    for (let f = primera; tramosDe(deSemana).length > 0 && (hasta === null || f <= hasta); f = sumarDias(f, 7)) {
+      if (!conAlgo.has(f)) return [d, deSemana];
+      falta = juntar(falta, loMasEstricto(aprobada.semana[d], loQueVale(queda, f)));
+    }
+    return [d, falta];
+  })) as SemanaTipo;
+  const excepciones = fechasDe(aprobada.excepciones).filter((f) => f >= desde && (hasta === null || f <= hasta))
+    .reduce<Excepcion[]>((xs, f) => conFecha(xs, f, loMasEstricto(diaDeFecha(aprobada.excepciones, f), loQueVale(queda, f))), []);
   return aBloques(semana, excepciones).length > 0 ? { desde, semana, excepciones } : null;
+}
+
+const laMayor = (...fechas: string[]) => fechas.reduce((a, b) => (a > b ? a : b));
+
+/**
+ * De una aprobada, lo que dejaría de valer MIENTRAS rige la nueva. Al aprobar, la base corta la que ya regía el día anterior y reemplaza entera
+ * la que empieza dentro de la nueva (0584, 0648). null si no se cruzan, si ya pasó o si la nueva ya dice lo mismo.
+ */
+export function loQueSeQuita(aprobada: DisponibilidadInicial, nueva: Nueva, hoy: string): Quitado | null {
+  const fines = [aprobada.hasta, nueva.hasta].filter((f) => f !== null).sort();
+  return loQueFalta(aprobada, nueva, laMayor(hoy, aprobada.desde, nueva.desde), fines[0] ?? null);
+}
+
+/** Lo aprobado que tampoco vale DESPUÉS de que la nueva termine. */
+export function loQueNoVuelve(aprobadas: readonly DisponibilidadInicial[], nueva: Nueva, hoy: string): Quitado | null {
+  const a = laQueNoVuelve(aprobadas, nueva);
+  return a && loQueFalta(a, { semana: semanaVacia(), excepciones: [] }, laMayor(hoy, sumarDias(nueva.hasta!, 1)), a.hasta);
+}
+
+/**
+ * Todo lo que se pierde al aprobar la nueva, una frase por cosa y en orden. Lo dicen igual quien la manda y quien la aprueba.
+ * `propia` es la que se está cambiando: lo que le quitaron mientras rige lo acaba de quitar esa misma persona, y no hace falta repetírselo.
+ */
+export function avisosAlAprobar(aprobadas: readonly DisponibilidadInicial[], nueva: Nueva, hoy: string, quien: "tu" | "ella", propia?: string): string[] {
+  const tu = quien === "tu", tiene = tu ? "tienes" : "tiene";
+  const dice = (q: Quitado) => `«${resumenEnPalabras(q.semana, q.excepciones, quien).join(" ")}»`;
+  const noVuelve = loQueNoVuelve(aprobadas, nueva, hoy);
+  return [
+    ...aprobadas.filter((a) => a.id !== propia).flatMap((a) => loQueSeQuita(a, nueva, hoy) ?? [])
+      .sort((a, b) => a.desde.localeCompare(b.desde)).map((q) => `Desde el ${diaMes(q.desde)} deja de valer lo que ${tiene} aprobado: ${dice(q)}`),
+    ...(noVuelve ? [`Después del ${diaMes(nueva.hasta!)} no vuelve lo que ${tiene} aprobado: ${dice(noVuelve)}`] : []),
+    ...(laQueNoVuelve(aprobadas, nueva)?.fijo ? [`Desde el ${diaMes(sumarDias(nueva.hasta!, 1))} ${tu ? "dejas" : "deja"} de tener horario fijo.`] : []),
+  ];
+}
+
+/** Qué vale cuando la nueva termine. "" si no termina, o si no hay nada que limite ni ahora ni después. */
+export function loDeDespues(aprobadas: readonly DisponibilidadInicial[], nueva: Nueva, quien: "tu" | "ella"): string {
+  const { hasta } = nueva;
+  if (hasta === null || (aBloques(nueva.semana, [...nueva.excepciones]).length === 0 && !laQueNoVuelve(aprobadas, nueva))) return "";
+  const siguiente = aprobadas.map((a) => a.desde).filter((d) => d > hasta).sort()[0];
+  if (siguiente === sumarDias(hasta, 1)) return `Después vale lo aprobado desde el ${diaMes(siguiente)}.`;
+  return `Después${siguiente ? `, y hasta el ${diaMes(sumarDias(siguiente, -1))},` : ""} figura que ${quien === "tu" ? "puedes" : "puede"} cualquier día y hora.`;
 }
 
 // ── Validar (espeja los CHECK y el EXCLUDE de la 0584) ───────────────────────

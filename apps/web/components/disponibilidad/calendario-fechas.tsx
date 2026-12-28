@@ -8,7 +8,7 @@
 //
 // Se puede tocar desde HOY aunque lo que se envía empiece después: a fin de mes la pantalla propone el día 1 del siguiente, y quien venía a
 // avisar de un examen para pasado mañana no encontraba la fecha ni sabía por qué. Ahora la toca y ahí mismo se le explica y se resuelve.
-// Esos días de antes se dibujan con lo que YA tiene aprobado, que es lo que vale en ellos: vacíos, parecía que podía.
+// Los días de antes y los de después del fin se dibujan con lo que YA tiene aprobado, que es lo que vale en ellos: vacíos, parecía que podía.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
@@ -17,7 +17,7 @@ import { Boton } from "@/components/ui/boton";
 import { BotonIcono } from "@/components/ui/boton-icono";
 import { cx } from "@/components/ui/cx";
 import {
-  NOMBRE_DIA, PLURAL_DIA, conFecha, diaDeFecha, diaEnPalabras, diaMes, diaSemanaDe, fechasDe, fechasQueCuentan, laQueRige, loMasEstricto, loQueVale,
+  NOMBRE_DIA, PLURAL_DIA, conFecha, diaDeFecha, diaEnPalabras, diaMes, diaSemanaDe, fechasDe, fechasQueCuentan, laQueSigue, loMasEstricto, loQueVale,
   resumenEnPalabras, semanaVacia, tramosDe, type DiaTipo, type DisponibilidadInicial, type EstadoBloque, type Excepcion, type Rango, type SemanaTipo,
 } from "@/lib/disponibilidad";
 import { BarraDelDia, CapasDelDia, type Quien } from "./barra-del-dia";
@@ -25,17 +25,19 @@ import { BarraDelDia, CapasDelDia, type Quien } from "./barra-del-dia";
 const PUEDE: DiaTipo = { modo: "puede", tramos: [] };
 
 export function CalendarioFechas({
-  semana, excepciones, aprobadas, hoy, desde, hasta, rango, pincel, quien, pinceles, alCambiar, alEmpezarHoy, alCambiarLoQueRige,
+  semana, excepciones, aprobadas, hoy, desde, hasta, rango, pincel, quien, pinceles, alCambiar, alEmpezar, alCambiarOtra, cambiando,
 }: {
   semana: SemanaTipo; excepciones: Excepcion[]; hoy: string; desde: string; hasta: string | null; rango: Rango; pincel: EstadoBloque; quien: Quien;
-  /** Lo que ya tiene aprobado: es lo que vale en los días de antes de `desde`. */
+  /** Lo que ya tiene aprobado: es lo que vale en los días de antes de `desde` y de después de `hasta`. */
   aprobadas: readonly DisponibilidadInicial[];
   /** El selector de qué se marca: se repite dentro de la fecha, que es donde se usa. */
   pinceles: ReactNode;
   alCambiar: (xs: Excepcion[], fecha: string) => void;
-  alEmpezarHoy: () => void;
-  /** Abrir para cambiar la que rige hoy, si no es la que se está cambiando. */
-  alCambiarLoQueRige?: () => void;
+  /** Que lo que se envía empiece a regir en esa fecha. */
+  alEmpezar: (fecha: string) => void;
+  /** Abrir en su lugar la aprobada que vale en la fecha tocada, si no es la que se está cambiando. */
+  alCambiarOtra?: (id: string) => void;
+  cambiando?: string;
 }) {
   const raiz = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -51,13 +53,17 @@ export function CalendarioFechas({
   const abre = abierta && !cerrada(abierta) ? abierta : null;
   const deSemana = abre ? semana[diaSemanaDe(abre)] : null;
   const fechas = fechasDe(excepciones);
-  /** Lo que vale ese día si se envía esto: lo nuevo desde que empieza; antes, lo ya aprobado. */
+  /** Lo que vale ese día si se envía esto: lo nuevo mientras rige; antes y después, lo ya aprobado que sigue en pie. */
+  const fuera = (f: string) => f < desde || (hasta !== null && f > hasta);
+  const sigue = (f: string) => laQueSigue(aprobadas, { desde, hasta }, f);
   const valeEl = (f: string): DiaTipo => {
-    if (f >= desde) return loQueVale({ semana, excepciones }, f);
-    const rige = laQueRige(aprobadas, f);
-    return rige ? loQueVale(rige, f) : PUEDE;
+    if (!fuera(f)) return loQueVale({ semana, excepciones }, f);
+    const a = sigue(f);
+    return a ? loQueVale(a, f) : PUEDE;
   };
+  const deAntes = abre && abre < desde ? sigue(abre) : null;
   const tu = quien === "tu";
+  const elDia = (f: string) => (f === hoy ? "hoy" : `el ${diaMes(f)}`);
   const irA = (n: number) => { setMesElegido(sumarMeses(mes, n)); setAbierta(null); };
 
   // Al abrir una fecha, el teclado y la voz van a ella: del día al panel había hasta 26 botones en medio.
@@ -103,18 +109,17 @@ export function CalendarioFechas({
             <>
               <p>
                 {tu ? `Lo que envías empieza a regir el ${diaMes(desde)}.` : `Lo que registras empieza a regir el ${diaMes(desde)}.`}{" "}
-                {laQueRige(aprobadas, abre) ? `El ${diaMes(abre)} vale lo que ya ${tu ? "tienes" : "tiene"} aprobado: ${diaEnPalabras(valeEl(abre), quien)}.`
+                {deAntes ? `El ${diaMes(abre)} vale lo que ya ${tu ? "tienes" : "tiene"} aprobado: ${diaEnPalabras(valeEl(abre), quien)}.`
                   : `El ${diaMes(abre)} todavía ${tu ? "figuras" : "figura"} sin restricciones.`}
               </p>
-              {alCambiarLoQueRige ? (
-                <Boton className="min-h-11 self-start" onClick={alCambiarLoQueRige}>Cambiar lo que rige hoy</Boton>
+              {alCambiarOtra && deAntes && deAntes.id !== cambiando ? (
+                <Boton className="min-h-11 self-start" onClick={() => alCambiarOtra(deAntes.id)}>Cambiar lo aprobado para ese día</Boton>
               ) : (
                 <>
                   <p>
-                    {tu ? `Para cambiar el ${diaMes(abre)} tiene que empezar hoy, y tu semana normal de arriba también empezaría hoy.`
-                      : `Para cambiar el ${diaMes(abre)} tiene que empezar hoy, y su semana normal de arriba también empezaría hoy.`}
+                    Para cambiar ese día tiene que empezar {elDia(abre)}, y {tu ? "tu" : "su"} semana normal de arriba también empezaría {elDia(abre)}.
                   </p>
-                  <Boton className="min-h-11 self-start" onClick={() => { setMesElegido(mes); alEmpezarHoy(); }}>Empezar hoy</Boton>
+                  <Boton className="min-h-11 self-start" onClick={() => { setMesElegido(mes); alEmpezar(abre); }}>Empezar {elDia(abre)}</Boton>
                 </>
               )}
             </>
@@ -143,8 +148,8 @@ export function CalendarioFechas({
           {fechas.map((f) => {
             const antes = f < desde;
             const propio = diaDeFecha(excepciones, f);
-            // Lo que ya está aprobado para un día de antes sigue valiendo: ni se envía de nuevo ni se quita desde aquí.
-            const yaVale = antes && laQueRige(aprobadas, f) !== null && tramosDe(loMasEstricto(propio, valeEl(f))).length === 0;
+            // Lo que ya está aprobado para un día de antes o de después del fin sigue valiendo: ni se envía de nuevo ni se quita desde aquí.
+            const yaVale = fuera(f) && sigue(f) !== null && tramosDe(loMasEstricto(propio, valeEl(f))).length === 0;
             const sinEfecto = !antes && fechasQueCuentan(excepciones.filter((x) => x.fecha === f), semana).length === 0;
             return (
               <li key={f} className="flex min-h-11 items-center justify-between gap-2 rounded-control bg-hueso py-1 pl-3 pr-1">
@@ -155,7 +160,7 @@ export function CalendarioFechas({
                     : antes ? ` No se envía: es antes del ${diaMes(desde)}, cuando empieza a regir.`
                     : cerrada(f) ? " No se envía: es después de la fecha de fin."
                     : sinEfecto && ` No se envía: por ${tu ? "tu" : "su"} semana, a esas horas ya ${tu ? "dijiste" : "dijo"} otra cosa.`}
-                  {antes && !yaVale && <Boton variante="enlace" className="ml-2 text-sm" onClick={alEmpezarHoy}>Empezar hoy</Boton>}
+                  {antes && !yaVale && <Boton variante="enlace" className="ml-2 text-sm" onClick={() => alEmpezar(f)}>Empezar {elDia(f)}</Boton>}
                 </span>
                 {!yaVale && (
                   <BotonIcono etiqueta={`Quitar el ${diaMes(f)}`} icono={<X aria-hidden />} tamano="lg"

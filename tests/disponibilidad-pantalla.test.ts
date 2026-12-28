@@ -62,6 +62,27 @@ describe("el editor", () => {
     const mandada = inicialDe({ ...guardada, id: "c", disponibilidad_bloques: [], vigente_hasta: null });
     expect(editor(mandada, "tu", [enero])).toContain("Desde el 1 ene deja de valer lo que tienes aprobado: «No puedes: los martes desde las 14:30.»");
     expect(editor(enero, "tu", [enero])).not.toContain("deja de valer");
+    // Si vacía la que está cambiando, también: dejarla en «Puedo todo» se hace con un toque de más.
+    expect(editor({ ...enero, semana: semanaVacia() }, "tu", [enero])).toContain("Desde el 1 ene deja de valer lo que tienes aprobado");
+  });
+  it("con fecha de fin avisa que lo aprobado no vuelve, aunque solo marque «Prefiero trabajar»", () => {
+    const rige = inicialDe({ ...guardada, id: "r", vigente_desde: "2026-10-01", vigente_hasta: null });
+    const temporal = inicialDe({ ...guardada, id: "t", estado: "enviada", vigente_hasta: "2026-12-31", disponibilidad_bloques: [{ dia_semana: 4, desde: "08:00:00", hasta: "14:00:00", estado: "prefiere_trabajar" }] });
+    const html = editor(temporal, "tu", [rige]);
+    expect(html).toContain("Después del 31 dic no vuelve lo que tienes aprobado: «No puedes: los martes desde las 14:30.»");
+    expect(html).toContain("Después figura que puedes cualquier día y hora.");
+  });
+  it("los días de después del fin se dibujan con lo que sigue aprobado, no con la semana que se está marcando", () => {
+    const hastaEl29 = inicialDe({ ...guardada, id: "t", estado: "enviada", vigente_hasta: "2026-12-29", disponibilidad_bloques: [{ dia_semana: 4, desde: null, hasta: null, estado: "no_puede" }, { fecha: "2026-12-31", desde: null, hasta: null, estado: "no_puede" }] });
+    const del30 = inicialDe({ ...guardada, id: "s", vigente_desde: "2026-12-30", vigente_hasta: null, disponibilidad_bloques: [{ dia_semana: 3, desde: null, hasta: null, estado: "no_puede" }, { fecha: "2026-12-31", desde: null, hasta: null, estado: "no_puede" }] });
+    const con = editor(hastaEl29, "tu", [del30]), sin = editor(hastaEl29);
+    expect(etiquetas(con)).toContain("miércoles 30 dic: no puedes todo el día");
+    // El 31 ya está aprobado en la que sigue: ni se envía ni se ofrece quitarlo.
+    expect(con).toContain("Ya está aprobado.");
+    expect(etiquetas(con)).not.toContain("Quitar el 31 dic");
+    expect(etiquetas(sin)).toContain("miércoles 30 dic");
+    expect(etiquetas(sin)).toContain("jueves 31 dic, distinta");
+    expect(sin).toContain("No se envía: es después de la fecha de fin.");
   });
   it("los días de antes de que empiece se dibujan con lo ya aprobado", () => {
     const conFecha: Bloque[] = [{ fecha: "2026-12-30", desde: null, hasta: null, estado: "no_puede" }];

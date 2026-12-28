@@ -48,11 +48,14 @@ esperando en Tienda TRU, nueve de ellas de hacía tres semanas. Y ninguna sede t
   con el corte viejo no se cambia en silencio: la pantalla pregunta «¿Puedes quedarte hasta las 14:30?».
 - **A una semana o menos de fin de mes propone regir desde el 1 del siguiente.** Al aprobar una disponibilidad, la anterior se corta ese
   día: proponer «hoy» un 27 cambiaría los últimos días de un mes ya armado. Quien toca una fecha de lo que queda del mes lee por qué no
-  entra todavía y ahí mismo puede elegir «Empezar hoy».
+  entra todavía y ahí mismo puede hacer que empiece ese día, o abrir la aprobada que lo cubre.
 - **A fin de mes hay varias aprobadas: la que rige y las que están por empezar.** Las dos pantallas las muestran con su fecha, y se elige
   cuál cambiar. Aprobar una reemplaza solo las que se cruzan con ella (0648): antes, un cambio para los últimos días del mes borraba el mes
   siguiente ya aprobado.
 - **Quien aprueba lee todo lo que aprueba**, también las fechas sueltas y lo que deja de valer. El dibujo solo muestra la semana.
+- **Lo que tiene fecha de fin no devuelve lo de antes, y se dice antes de enviar y antes de aprobar.** Al terminar, la persona figura que
+  puede todo, aunque su «No puedo» de siempre no tuviera fin: la que se corta no revive (0584, 0648). Las dos pantallas lo dicen con la
+  misma frase, y también si con eso se pierde el horario fijo.
 - **Una vencida no se aprueba.** No cambia ningún turno y cortaba la que sí rige. Se le pide a la persona que mande la de ahora.
 - **Reabrir trae todo lo guardado**, también en el modal de la líder. Registrar reemplaza la disponibilidad entera: abrir en blanco la
   borraba sin avisar.
