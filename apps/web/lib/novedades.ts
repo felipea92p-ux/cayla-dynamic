@@ -121,9 +121,10 @@ export const NOVEDADES: readonly Novedad[] = [
     queMejoro:
       "En «Lo mío», entra a «Mi disponibilidad» y toca «Cambiar». Lo verde es «Puedo»: toca la mañana o la tarde que no " +
       "puedes, o desliza el dedo para marcar horas exactas. Si nunca mandaste una, tu semana aparece de frente.\n\n" +
-      "Aparte hay un calendario para las fechas distintas, como un examen o un viaje. El porqué se elige de un toque y puedes contarlo con tus palabras. " +
+      "Aparte hay un calendario para las fechas distintas, como un examen o un viaje. El motivo se elige de una lista y puedes contarlo con tus palabras. " +
       "No tienes que adjuntar nada al enviarla.\n\n" +
-      "Como siempre, la aprueba tu líder de equipo o DO. Hasta entonces tus turnos siguen igual.",
+      "Como siempre, la aprueba tu líder de equipo o DO. Hasta entonces tus turnos siguen igual.\n\n" +
+      "Y el recuadro «Necesita que hagas algo» ahora se llama «Por hacer»: toca una fila y te lleva ahí.",
     audiencia: "todos",
   },
   {
