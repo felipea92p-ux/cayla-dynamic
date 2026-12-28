@@ -926,6 +926,13 @@ export default function TurnosPage() {
   const alCambiarDesdeRevision = useCallback(() => {
     void cargarRef.current("en-sitio");
   }, []);
+  // Lo mismo que `trasGuardar`, para la ventana del turno cuando el cambio es de varios días (CambioEnFechas).
+  const alGuardarEnFechas = useCallback((texto: string) => {
+    setEdit(null);
+    avisar("ok", texto);
+    setAlDia((n) => n + 1);
+    void cargarRef.current("en-sitio");
+  }, [avisar]);
   // Después de guardar algo desde la grilla: avisa a «Para decidir» y vuelve a
   // leer sin borrar la grilla. Las otras pestañas y personas se enteran por la base.
   async function trasGuardar() {
@@ -2168,7 +2175,7 @@ export default function TurnosPage() {
                     <CambioEnFechas
                       personaId={edit.personaId} abierto={edit.fecha} hoy={hoyLima()} alcance={alcance} entrada={entrada} salida={salida}
                       falta={faltaConfirmar} guardando={guardando} alGuardando={setGuardando} alCancelar={() => setEdit(null)}
-                      alGuardar={(texto) => { setEdit(null); avisar("ok", texto); setAlDia((n) => n + 1); alCambiarDesdeRevision(); }}
+                      alGuardar={alGuardarEnFechas}
                     />
                   ) : (<>
                     {/* Desde la Integrada, tocar un nombre abre este editor: de aquí se llega al almacén de ese día. */}
