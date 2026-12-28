@@ -7,7 +7,6 @@ import { Boton } from "@/components/ui/boton";
 import { BotonIcono } from "@/components/ui/boton-icono";
 import { Campo, CampoSelect } from "@/components/ui/campo";
 import { AreaTexto } from "@/components/ui/area-texto";
-import { Filtro } from "@/components/ui/filtro";
 import { BannerAviso } from "@/components/ui/banner-aviso";
 import { Pestanas } from "@/components/ui/pestanas";
 import { Pista } from "@/components/ui/pista";
@@ -15,11 +14,12 @@ import { cx } from "@/components/ui/cx";
 import {
   ATAJOS, MOTIVOS_A_ELEGIR, NOMBRE_DIA, ORDEN_DIAS, PLURAL_DIA, aBloques, aplicarAtajo, avisoDeHoras, avisosAlAprobar, avisosDelFijo, conFecha, copiarDia, dentroDeVigencia,
   diaDeFecha, diaEnPalabras, diaMes, fechasDe, fechasQueCuentan, hayRestriccion, horasDisponibles, laQueRige, lista, loDeDespues, loQueVale, pisaElRelevo,
-  primeroDelMesSiguiente, rangoVisible, resumenEnPalabras, semanaVacia, soltarRelevo, validar, vigenciaInicial,
+  primeroDelMesSiguiente, rangoVisible, resumenEnPalabras, semanaVacia, soltarRelevo, validar, vigenciaCorta, vigenciaInicial,
   type Bloque, type DisponibilidadInicial, type EstadoBloque, type Excepcion, type Franja, type Motivo, type SemanaTipo, type Ventana,
 } from "@/lib/disponibilidad";
 import { BarraDelDia, ComoSeMarca, Pinceles, type Quien } from "./barra-del-dia";
 import { CalendarioFechas } from "./calendario-fechas";
+import { ResumenCorto } from "./resumen-corto";
 
 /**
  * El formulario de disponibilidad: lo usa la colaboradora en «Lo mío, Mi
@@ -115,7 +115,6 @@ export function EditorDisponibilidad({
   const [intentos, setIntentos] = useState(0);
   /** Lo último que cambió, para quien usa lector de pantalla: una sola frase corta por toque. */
   const [dicho, setDicho] = useState("");
-  const porque = useRef<HTMLDivElement>(null);
   /** Cuál de las tres partes se ve en el teléfono. */
   const [parte, setParte] = useState<Parte>("semana");
   const raiz = useRef<HTMLDivElement>(null);
@@ -197,8 +196,9 @@ export function EditorDisponibilidad({
     if (bloqueo) {
       setIntentos((n) => n + 1);
       if (faltaPorque) {
-        porque.current?.focus({ preventScroll: true });
-        porque.current?.scrollIntoView({ block: "center" });
+        const campo = raiz.current?.querySelector<HTMLElement>(`[data-campo="${motivo ? "mensaje" : "motivo"}"]`);
+        campo?.focus({ preventScroll: true });
+        campo?.scrollIntoView({ block: "center" });
       }
       return;
     }
@@ -218,7 +218,7 @@ export function EditorDisponibilidad({
     <div ref={raiz} tabIndex={-1} className="@container scroll-mt-20 outline-none">
       <p role="status" className="sr-only">{dicho}</p>
       <div className="mb-3 @2xl:hidden">
-        <Pestanas etiqueta="Partes de la disponibilidad" enBarra activa={parte} alElegir={setParte} className="[&>button]:min-h-11 [&>button]:flex-1 [&>button]:justify-center"
+        <Pestanas etiqueta="Partes de la disponibilidad" enBarra activa={parte} alElegir={setParte} className="[&>button]:min-h-11 [&>button]:flex-1 [&>button]:justify-center @max-[17rem]:[&>button]:px-2! @max-[17rem]:[&>button]:tracking-normal!"
           pestanas={[
             { clave: "semana", texto: "Semana", aviso: preguntas("dias") },
             { clave: "fechas", texto: "Fechas", aviso: preguntas("fechas") },
@@ -241,7 +241,7 @@ export function EditorDisponibilidad({
             <div aria-hidden className="grid grid-cols-[2.75rem_1fr_2.75rem] gap-1 pb-1">
               <span className="relative col-start-2 h-4 text-xs tabular-nums text-taupe">
                 {[8, 11, 14, 17, 20].filter((x) => x * 60 < rango.cierra).map((x) => (
-                  <span key={x} className={cx("absolute", x * 60 > rango.abre && "-translate-x-1/2")}
+                  <span key={x} className={cx("absolute", x * 60 > rango.abre && "-translate-x-1/2", x === 11 && "hidden @[17rem]:block")}
                     style={{ left: `${((x * 60 - rango.abre) / (rango.cierra - rango.abre)) * 100}%` }}>{x}:00</span>
                 ))}
               </span>
@@ -255,7 +255,7 @@ export function EditorDisponibilidad({
             </div>
           </div>
 
-          <div role="group" aria-label="Atajos" className="grid grid-cols-4 gap-1.5 @2xl:flex">
+          <div role="group" aria-label="Atajos" className="grid grid-cols-2 gap-1.5 @[17rem]:grid-cols-4 @2xl:flex">
             {ATAJOS.map((a) => {
               const nombre = (!tu && a.deElla) || a.label;
               return <Boton key={a.valor} tamano="sm" className="min-h-11 px-1 leading-tight @2xl:min-h-9 @2xl:px-3" onClick={() => cambiar(aplicarAtajo(semana, a.valor), excepciones, `${nombre}.`)}>{nombre}</Boton>;
@@ -299,21 +299,22 @@ export function EditorDisponibilidad({
           <div className="flex min-w-0 flex-col gap-4">
             {antesDeEnviar}
             {conRestriccion && (
-              <div ref={porque} tabIndex={-1} className="flex flex-col gap-2 outline-none">
+              <div className="flex flex-col gap-1.5">
                 <h3 className="flex items-center text-base font-medium">
                   {tu ? "¿Por qué no puedes?" : "¿Por qué no puede?"}
                   <Pista sobre="el motivo">
                     {tu ? "Lo ven solo tu líder de equipo y DO. No tienes que adjuntar nada ahora: si hace falta un papel, te lo piden después." : "Lo ven solo su líder de equipo y DO."}
                   </Pista>
                 </h3>
-                <div role="group" aria-label="Motivo" data-campo="motivo" className="flex flex-wrap gap-1.5">
-                  {MOTIVOS_A_ELEGIR.map((m) => (
-                    <Filtro key={m.valor} activo={motivo === m.valor} className="min-h-11 @2xl:min-h-9" onClick={() => setMotivo(m.valor)}>{m.label}</Filtro>
-                  ))}
-                </div>
+                <CampoSelect aria-label={tu ? "Por qué no puedes" : "Por qué no puede"} data-campo="motivo" error={intentos > 0 && !motivo ? "Falta elegirlo" : undefined}
+                  value={motivo ?? ""} onChange={(e) => setMotivo((e.target.value || null) as Motivo | null)}>
+                  <option value="">Elige un motivo</option>
+                  {MOTIVOS_A_ELEGIR.map((m) => <option key={m.valor} value={m.valor}>{m.label}</option>)}
+                </CampoSelect>
               </div>
             )}
             <AreaTexto etiqueta={`${tu ? "Tu mensaje" : "Mensaje"}${conRestriccion && motivo === "otro" ? ": escribe el motivo" : " (opcional)"}`}
+              data-campo="mensaje" error={intentos > 0 && faltaPorque && motivo ? "Falta escribirlo" : undefined}
               value={nota} maxLength={300} rows={2} placeholder={conRestriccion && motivo && tu ? EJEMPLO[motivo] : undefined} onChange={(e) => setNota(e.target.value)} />
             {tu && (
               <p className="text-sm text-taupe">
@@ -346,9 +347,9 @@ export function EditorDisponibilidad({
               {conFin && <div className="col-start-2"><Campo etiqueta="Hasta" type="date" className="min-w-0" value={hastaFecha} min={desde} onChange={(e) => e.target.value && setHastaFecha(e.target.value)} /></div>}
             </div>
             <div className="rounded-control bg-hueso p-3 text-sm">
-              <p className="font-medium">{tu ? "Vas a enviar" : "Queda registrado"}</p>
-              {resumenEnPalabras(semana, fechas, quien).map((l) => <p key={l}>{l}</p>)}
-              <p className="text-taupe">Desde el {diaMes(desde)}{hasta ? ` hasta el ${diaMes(hasta)}` : ", sin fecha de fin"}.{despues && ` ${despues}`}</p>
+              <p className="mb-1 flex flex-wrap justify-between gap-x-3 text-taupe"><span>{tu ? "Vas a enviar" : "Queda registrado"}</span><span>{vigenciaCorta(desde, hasta)}</span></p>
+              <ResumenCorto semana={semana} excepciones={fechas} quien={quien} />
+              {despues && <p className="mt-1 text-taupe">{despues}</p>}
             </div>
             {(quita.length > 0 || mandado) && (
               <BannerAviso variante="advertencia" enLinea>
@@ -357,8 +358,10 @@ export function EditorDisponibilidad({
               </BannerAviso>
             )}
             {/* El botón no se apaga: al tocarlo lleva a lo que falta. Apagado no dice por qué, y con teclado ni se llega a él. */}
-            {bloqueo && <p key={intentos} id="disponibilidad-falta" role={intentos ? "alert" : undefined} className={cx("text-sm", intentos ? "text-rojo-profundo" : "text-taupe")}>{bloqueo}</p>}
             <Boton variante="primario" className="min-h-11 w-full" cargando={enviando} aria-describedby={bloqueo ? "disponibilidad-falta" : undefined} onClick={enviar}>{textoBoton}</Boton>
+            {/* Va después del botón y se dibuja aunque esté vacío: con el botón de último, la ventana de la líder lo deja flotando (`buscarPie`) y
+                tapaba la fecha «Hasta», el resumen y lo que deja de valer, que es justo lo que se lee antes de aprobar. */}
+            <p key={intentos} id="disponibilidad-falta" role={intentos ? "alert" : undefined} className={cx("text-sm empty:hidden", intentos ? "text-rojo-profundo" : "text-taupe")}>{bloqueo}</p>
           </div>
         </div>
       </section>

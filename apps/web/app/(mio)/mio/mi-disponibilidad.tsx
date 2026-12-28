@@ -5,12 +5,14 @@ import type { createAdminSupabaseClient } from "@cayla-dynamic/database";
 import { fechaLima, hoyLima } from "@cayla-dynamic/shared";
 import { Boton } from "@/components/ui/boton";
 import { BannerAviso } from "@/components/ui/banner-aviso";
+import { Insignia } from "@/components/ui/insignia";
 import { Pista } from "@/components/ui/pista";
 import { Cargando } from "@/components/cargando";
 import { useToast } from "@/components/toast";
 import { mensajeDeError } from "@/lib/admin/mensaje-error";
 import { EditorDisponibilidad, type EnvioDisponibilidad } from "@/components/disponibilidad/editor-disponibilidad";
-import { desdeBloques, diaMes, inicialDe, queHay, resumenEnPalabras, type FilaDisponibilidad, type Ventana } from "@/lib/disponibilidad";
+import { ResumenCorto } from "@/components/disponibilidad/resumen-corto";
+import { desdeBloques, diaMes, inicialDe, queHay, vigenciaCorta, type FilaDisponibilidad, type Ventana } from "@/lib/disponibilidad";
 
 /**
  * «Mi disponibilidad», en «Lo mío», grupo Asistencia (0584).
@@ -137,7 +139,7 @@ export function MiDisponibilidad({ supabase, personaId }: { supabase: Cliente; p
   const elige = !pendiente && !conversar && aprobadas.length > 1;
   const base = aprobadas.find((a) => a.id === editando) ?? ultima;
   const mostrarEditor = editando !== null || !base;
-  const vencida = pendiente?.vigente_hasta && pendiente.vigente_hasta < hoy ? diaMes(pendiente.vigente_hasta) : null;
+  const vencida = !!pendiente?.vigente_hasta && pendiente.vigente_hasta < hoy;
 
   const cambiar = (f: Fila, texto = "Cambiar") => <Boton tamano="sm" className="min-h-11" onClick={() => setEditando(f.id)}>{texto}</Boton>;
 
@@ -168,23 +170,21 @@ export function MiDisponibilidad({ supabase, personaId }: { supabase: Cliente; p
       {conversar && <LoQueRespondio fila={conversar}>{cambiar(conversar, "Ajustarla")}</LoQueRespondio>}
 
       {pendiente && (
-        <BannerAviso enLinea variante={vencida ? "advertencia" : "informativo"}>
-          <div className="flex flex-col gap-1">
-            <b className="font-medium">{vencida ? `Venció el ${vencida} sin respuesta: manda la de ahora` : "Esperando a tu líder de equipo"}</b>
-            {enPalabras(pendiente).map((l) => <span key={l}>{l}</span>)}
-            <span>{cuando(pendiente)} La mandaste el {diaMes(fechaLima(pendiente.creada_at))}.</span>
-            <div className="mt-1 flex gap-2">
-              {cambiar(pendiente)}
-              <Boton tamano="sm" className="min-h-11" onClick={() => void retirar(pendiente.id)}>Retirarla</Boton>
-            </div>
-          </div>
-        </BannerAviso>
+        <LoQueDije fila={pendiente} estado={vencida ? "Venció" : "Por aprobar"} tono={vencida ? "advertencia" : "informativo"}
+          nota={vencida ? "No te respondieron a tiempo: manda la de ahora." : undefined}>
+          {cambiar(pendiente)}
+          <Boton tamano="sm" className="min-h-11" onClick={() => void retirar(pendiente.id)}>Retirar</Boton>
+        </LoQueDije>
       )}
 
-      {aprobadas.map((f) => (
-        <LoAprobado key={f.id} titulo={f === vigente ? "Lo que rige" : `Aprobada, empieza el ${diaMes(f.vigente_desde)}`} fila={f}
-          alCambiar={!pendiente && !conversar ? () => setEditando(f.id) : undefined} />
-      ))}
+      {aprobadas.map((f) => {
+        const estado = f === vigente ? "Rige hoy" : "Aprobada";
+        return (
+          <LoQueDije key={f.id} fila={f} estado={estado} tono="positivo">
+            {!pendiente && !conversar && <Boton tamano="sm" className="min-h-11" aria-label={`Cambiar: ${estado}, ${vigenciaCorta(f.vigente_desde, f.vigente_hasta).toLowerCase()}`} onClick={() => setEditando(f.id)}>Cambiar</Boton>}
+          </LoQueDije>
+        );
+      })}
     </>,
   );
 }
@@ -196,32 +196,36 @@ function LoQueRespondio({ fila, children }: { fila: Fila; children?: ReactNode }
       <div className="flex flex-col items-start gap-1">
         <b className="font-medium">Tu líder de equipo quiere conversarlo</b>
         <span>«{fila.respuesta}»</span>
-        <span className="text-taupe">Mandaste: «{enPalabras(fila).join(" ")}»</span>
+        <div className="text-taupe">Mandaste: <Dicho fila={fila} /></div>
         {children}
       </div>
     </BannerAviso>
   );
 }
 
-function enPalabras(f: Fila): string[] {
-  const { semana, excepciones } = desdeBloques(f.disponibilidad_bloques);
-  return resumenEnPalabras(semana, excepciones);
+function Dicho({ fila }: { fila: Fila }) {
+  const { semana, excepciones } = desdeBloques(fila.disponibilidad_bloques);
+  return <ResumenCorto semana={semana} excepciones={excepciones} quien="tu" />;
 }
 
-const cuando = (f: Fila) => `Desde el ${diaMes(f.vigente_desde)}${f.vigente_hasta ? ` hasta el ${diaMes(f.vigente_hasta)}` : ", sin fecha de fin"}.`;
-
-function LoAprobado({ titulo, fila, alCambiar }: { titulo: string; fila: Fila; alCambiar?: () => void }) {
+/** Una de las suyas: en qué está, desde cuándo, qué dijo y lo que puede hacer con ella. La que espera y la que rige se leen igual. */
+function LoQueDije({ fila, estado, tono, nota, children }: {
+  fila: Fila; estado: string; tono: "positivo" | "informativo" | "advertencia"; nota?: string; children?: ReactNode;
+}) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-control bg-hueso p-3 text-sm">
-      <div className="flex min-w-0 flex-col gap-1">
-        <span className="text-xs font-medium uppercase tracking-wide text-taupe">{titulo}</span>
-        {enPalabras(fila).map((l) => <span key={l}>{l}</span>)}
-        <span className="text-taupe">
-          {cuando(fila)}
-          {fila.horario_fijo && <> Horario fijo.<Pista sobre="horario fijo">Conservas tu horario de siempre: la sugerencia de turnos no lo mueve.</Pista></>}
-        </span>
+    <div className="flex flex-col gap-2 rounded-control bg-hueso p-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <Insignia variante={tono}>{estado}</Insignia>
+        <span className="text-taupe">{vigenciaCorta(fila.vigente_desde, fila.vigente_hasta)}</span>
       </div>
-      {alCambiar && <Boton tamano="sm" className="min-h-11 shrink-0" aria-label={`Cambiar: ${titulo}`} onClick={alCambiar}>Cambiar</Boton>}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="min-w-0 flex-1 basis-40">
+          <Dicho fila={fila} />
+          {fila.horario_fijo && <p className="text-taupe">Horario fijo<Pista sobre="horario fijo">Conservas tu horario de siempre: la sugerencia de turnos no lo mueve.</Pista></p>}
+          {nota && <p className="text-taupe">{nota}</p>}
+        </div>
+        <div className="flex gap-2 empty:hidden">{children}</div>
+      </div>
     </div>
   );
 }

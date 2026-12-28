@@ -33,7 +33,7 @@ import {
  *
  * QUÉ NO ESTÁ ACÁ, Y ES A PROPÓSITO
  *
- * Los acuses pendientes, los anuncios y «Necesita que hagas algo» siguen
+ * Los acuses pendientes, los anuncios y «Por hacer» siguen
  * pintándose en la portada de /mio. No son respuestas: son cosas que ella tiene
  * que hacer, y el aviso de marcaje incompleto además tiene plazo (se arregla
  * mientras el periodo sigue abierto). Esconderlo detrás de un clic lo volvería
@@ -50,7 +50,7 @@ const TONO: Record<EstadoBandeja, "positivo" | "alerta" | "informativo" | "adver
   atendido: "informativo",
   pendiente: "informativo",
   // Los dos que dependen de ella van en ámbar, el tono de «esto te toca a ti»
-  // que ya usa el recuadro «Necesita que hagas algo» de /mio. No en rojo: el
+  // que ya usa el recuadro «Por hacer» de /mio. No en rojo: el
   // rojo es el acento sagrado de esta casa y lo gastan los errores, no las
   // tareas — y un contrato sin firmar no es un error de nadie todavía.
   por_firmar: "advertencia",
@@ -93,8 +93,7 @@ function esPendiente(m: MensajeBandeja): boolean {
 
 function Tarjeta({ m, hoy }: { m: MensajeBandeja; hoy: string }) {
   return (
-    // Los pendientes llevan el borde ámbar del recuadro «Necesita que hagas
-    // algo» de /mio: es la misma clase de cosa y se reconoce sin leerla.
+    // Los pendientes llevan el borde ámbar del recuadro «Por hacer» de /mio: es la misma clase de cosa y se reconoce sin leerla.
     <li className={esPendiente(m)
       ? "rounded-2xl border border-ambar/40 bg-ambar/[0.07] p-4"
       : "rounded-2xl border border-sand bg-papel p-4"}>
@@ -249,7 +248,7 @@ export default function MiBandejaPage() {
               tiene consecuencias si nadie lo toca. */}
           {bandeja.pendientes.length > 0 && (
             <section className="mb-8">
-              <h2 className="mb-1 font-serif text-lg">Necesita que hagas algo</h2>
+              <h2 className="mb-1 font-serif text-lg">Por hacer</h2>
               <p className="mb-3 text-xs text-taupe">
                 Esto no se va solo con el tiempo: sigue acá hasta que lo firmes, lo arregles o lo abras.
               </p>

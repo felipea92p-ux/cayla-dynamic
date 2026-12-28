@@ -887,13 +887,8 @@ export function diaEnPalabras(dia: DiaTipo, quien: "tu" | "ella"): string {
   return lista(tramos.map((t) => `${VERBO[t.estado][quien].toLowerCase()} ${textoDeTramo(t.desde, t.hasta)}`));
 }
 
-/**
- * «No puedes: los martes de 08:30 a 14:00 y los domingos todo el día.
- *  Prefieres no: los sábados de 18:00 a 20:00. Además: el 15 nov no puedes de
- *  16:00 a 20:00.» — o «Puedes cualquier día y hora.» si no hay nada.
- */
-export function resumenEnPalabras(semana: SemanaTipo, excepciones: Excepcion[], quien: "tu" | "ella" = "tu"): string[] {
-  const verbo = (e: EstadoBloque) => VERBO[e][quien];
+/** Los días de la semana tipo por estado, cada uno con sus horas dichas por `decir`. */
+function porEstado(semana: SemanaTipo, decir: typeof textoDeTramo): Record<EstadoBloque, { dia: number; texto: string }[]> {
   const partes: Record<EstadoBloque, { dia: number; texto: string }[]> = { no_puede: [], prefiere_no: [], prefiere_trabajar: [] };
   for (const d of ORDEN_DIAS) {
     const dia = semana[d];
@@ -901,11 +896,24 @@ export function resumenEnPalabras(semana: SemanaTipo, excepciones: Excepcion[], 
       partes[dia.modo].push({ dia: d, texto: "todo el día" });
     } else if (dia.modo === "horas") {
       for (const e of ESTADOS_DE_TRAMO) {
-        const ts = dia.tramos.filter((t) => t.estado === e).map((t) => textoDeTramo(t.desde, t.hasta));
+        const ts = dia.tramos.filter((t) => t.estado === e).map((t) => decir(t.desde, t.hasta));
         if (ts.length) partes[e].push({ dia: d, texto: lista(ts) });
       }
     }
   }
+  return partes;
+}
+
+/**
+ * «No puedes: los martes de 08:30 a 14:00 y los domingos todo el día.
+ *  Prefieres no: los sábados de 18:00 a 20:00. Además: el 15 nov no puedes de
+ *  16:00 a 20:00.» — o «Puedes cualquier día y hora.» si no hay nada.
+ *
+ * En frases, para citarlo dentro de un aviso o del historial. Para mostrarlo solo, `resumenCorto`.
+ */
+export function resumenEnPalabras(semana: SemanaTipo, excepciones: Excepcion[], quien: "tu" | "ella" = "tu"): string[] {
+  const verbo = (e: EstadoBloque) => VERBO[e][quien];
+  const partes = porEstado(semana, textoDeTramo);
   const lineas: string[] = [];
   for (const e of ESTADOS_DE_TRAMO) {
     if (partes[e].length) lineas.push(`${verbo(e)}: ${lista(porDias(partes[e]))}.`);
@@ -917,4 +925,50 @@ export function resumenEnPalabras(semana: SemanaTipo, excepciones: Excepcion[], 
   }
   if (lineas.length === 0) lineas.push(quien === "tu" ? "Puedes cualquier día y hora." : "Puede cualquier día y hora.");
   return lineas;
+}
+
+/** «desde 14:30», «antes de 14:00», «14:30–18:00»: `textoDeTramo` sin artículos ni ceros de más. */
+const tramoCorto = (desde: string | null, hasta: string | null) =>
+  textoDeTramo(desde, hasta).replace("las ", "").replace(/^de (\S+) a /, "$1–").replace(/\b0(?=\d:)/g, "");
+
+/** «1 al 31 ene», «28 dic al 3 ene». */
+const delAl = (desde: string, hasta: string) => `${desde.slice(0, 7) === hasta.slice(0, 7) ? Number(desde.slice(8)) : diaMes(desde)} al ${diaMes(hasta)}`;
+
+/** «Desde el 1 ene», «Del 1 al 31 ene», «Solo el 5 ene». */
+export function vigenciaCorta(desde: string, hasta: string | null): string {
+  return hasta === null ? `Desde el ${diaMes(desde)}` : hasta === desde ? `Solo el ${diaMes(desde)}` : `Del ${delAl(desde, hasta)}`;
+}
+
+/** Tres fechas seguidas o más se dicen de punta a punta: un viaje de diez días no son diez fechas. */
+function fechasCortas(fechas: string[]): string[] {
+  const tandas: string[][] = [];
+  for (const f of [...fechas].sort()) {
+    const ultima = tandas[tandas.length - 1];
+    if (ultima && sumarDias(ultima[ultima.length - 1], 1) === f) ultima.push(f);
+    else tandas.push([f]);
+  }
+  return tandas.flatMap((t) => (t.length < 3 ? t.map(diaMes) : [delAl(t[0], t[t.length - 1])]));
+}
+
+/**
+ * Lo mismo que `resumenEnPalabras`, para leerlo de un vistazo: «No puedes» y sus partes, «lun y mar desde 14:30», «mié 14:30–18:00», «12 ene antes de
+ * 14:00». Los días van como en la barra que se acaba de tocar. No omite nada: es lo que lee la líder antes de aprobar.
+ */
+export function resumenCorto(semana: SemanaTipo, excepciones: Excepcion[], quien: "tu" | "ella" = "tu"): { verbo: string; partes: string[] }[] {
+  const juntos = <T,>(xs: { de: T; texto: string }[]) => {
+    const grupos = new Map<string, T[]>();
+    for (const x of xs) grupos.set(x.texto, [...(grupos.get(x.texto) ?? []), x.de]);
+    return [...grupos];
+  };
+  const semanal = porEstado(semana, tramoCorto);
+  const lineas = ESTADOS_DE_TRAMO.map((e) => ({
+    verbo: VERBO[e][quien],
+    partes: [
+      ...juntos(semanal[e].map((x) => ({ de: x.dia, texto: x.texto }))).map(([texto, dias]) =>
+        `${dias.length === 7 ? "todos los días" : lista(dias.map((d) => NOMBRE_DIA[d].slice(0, 3)))} ${texto}`),
+      ...juntos(excepciones.filter((x) => x.estado === e).map((x) => ({ de: x.fecha, texto: tramoCorto(x.desde, x.hasta) }))).map(([texto, fechas]) =>
+        `${lista(fechasCortas(fechas))} ${texto}`),
+    ],
+  })).filter((l) => l.partes.length > 0);
+  return lineas.length > 0 ? lineas : [{ verbo: quien === "tu" ? "Puedes" : "Puede", partes: ["cualquier día y hora"] }];
 }

@@ -58,12 +58,12 @@ describe("el editor", () => {
   it("reabre con la fecha de fin y lo que escribió: enviar sin tocar nada no cambia nada", () => {
     const html = editor(inicialDe(guardada));
     expect(html).toContain("Cuido a alguien");
-    expect(html).toContain("Desde el 27 dic hasta el 31 mar.");
-    expect(html).not.toContain("disponibilidad-falta");
+    expect(html).toContain("Del 27 dic al 31 mar");
+    expect(html).not.toContain('aria-describedby="disponibilidad-falta"');
   });
   it("si ya venía rigiendo, propone el 1 del mes siguiente; si termina antes, hoy y con su fin", () => {
-    expect(editor(inicialDe({ ...guardada, vigente_desde: "2026-10-01" }))).toContain("Desde el 1 ene hasta el 31 mar.");
-    expect(editor(inicialDe({ ...guardada, vigente_desde: "2026-10-01", vigente_hasta: "2026-12-31" }))).toContain("Desde el 27 dic hasta el 31 dic.");
+    expect(editor(inicialDe({ ...guardada, vigente_desde: "2026-10-01" }))).toContain("Del 1 ene al 31 mar");
+    expect(editor(inicialDe({ ...guardada, vigente_desde: "2026-10-01", vigente_hasta: "2026-12-31" }))).toContain("Del 27 al 31 dic");
   });
   it("con fecha de fin dice qué pasa después", () => {
     const diciembre = inicialDe({ ...guardada, vigente_hasta: "2026-12-31" });
@@ -146,11 +146,21 @@ describe("el editor", () => {
   it("lo que explica va detrás de la «ⓘ»; lo que decide se ve sin tocar nada", () => {
     const enero = inicialDe({ ...guardada, id: "b", vigente_desde: "2027-01-01", vigente_hasta: null });
     const visto = aLaVista(editor({ ...enero, semana: aplicarAtajo(semanaVacia(), "solo_tardes"), motivo: null }, "tu", [enero, inicialDe(guardada)]));
-    for (const x of ["Falta elegir por qué no puedes.", "No puedes: todos los días", "deja de valer lo que tienes aprobado", "Decide tu líder de equipo o DO."]) expect(visto).toContain(x);
+    for (const x of ["Falta elegir por qué no puedes.", "No puedes todos los días antes de 14:00", "deja de valer lo que tienes aprobado", "Decide tu líder de equipo o DO."]) expect(visto).toContain(x);
     for (const x of ["Volver a tocar lo quita", "No tienes que adjuntar nada", "Revisa siempre tus turnos"]) {
       expect(editor(enero)).toContain(x);
       expect(visto).not.toContain(x);
     }
+  });
+  it("el motivo se elige de una lista que no trae ninguno puesto", () => {
+    const html = editor({ ...inicialDe(guardada), motivo: null });
+    const caja = html.match(/<select[^>]*data-campo="motivo"[^>]*>(.*?)<\/select>/)![1];
+    expect(caja).toMatch(/<option value="" selected="">Elige un motivo<\/option>/);
+    expect([...caja.matchAll(/<option/g)]).toHaveLength(6);
+  });
+  it("el botón de enviar no es lo último: en la ventana de la líder flotaría y taparía lo que se lee antes de aprobar", () => {
+    const html = editor();
+    expect(html.lastIndexOf('id="disponibilidad-falta"')).toBeGreaterThan(html.lastIndexOf("<button"));
   });
   it("el texto a la vista no vuelve a crecer: lo nuevo que explique algo va en la «ⓘ»", () => {
     // Sin contar los días ni las mitades de cada barra. Antes de esta forma eran más del doble.

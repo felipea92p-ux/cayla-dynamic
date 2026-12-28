@@ -37,10 +37,11 @@ import { useEsCelular } from "@/lib/use-vidrio-lateral";
 import { useToast } from "@/components/toast";
 import { mensajeDeError } from "@/lib/admin/mensaje-error";
 import { EditorDisponibilidad, type EnvioDisponibilidad } from "@/components/disponibilidad/editor-disponibilidad";
+import { ResumenCorto } from "@/components/disponibilidad/resumen-corto";
 import { PedidosDelEquipo } from "@/components/pedidos-turno/pedidos-del-equipo";
 import { CambiosDelEquipo } from "@/components/cambios-turno/cambios-del-equipo";
 import {
-  MOTIVOS, MOTIVOS_REGISTRO, avisoDeHoras, avisosAlAprobar, avisosDelFijo, desdeBloques, diaMes, fotoDe, horasDisponibles, inicialDe, loDeDespues, queHay, resumenEnPalabras,
+  MOTIVOS, MOTIVOS_REGISTRO, avisoDeHoras, avisosAlAprobar, avisosDelFijo, desdeBloques, diaMes, fotoDe, horasDisponibles, inicialDe, loDeDespues, queHay, vigenciaCorta,
   tarjetasPorResponder, tieneHorarioFijo, vigenciaInicial,
   type FilaDisponibilidad, type Motivo, type MotivoRegistro, type TarjetaPorResponder, type Ventana,
 } from "@/lib/disponibilidad";
@@ -77,10 +78,16 @@ const etiquetaMotivo = (m: Motivo | null) => MOTIVOS.find((x) => x.valor === m)?
 /** Su semana tipo; null si puede cualquier día y hora. */
 const semanaDe = (d: Disp) => (d.tipo === "total" ? null : desdeBloques(d.disponibilidad_bloques).semana);
 
-function enPalabras(d: Disp): string[] {
-  if (d.tipo === "total") return ["Puede cualquier día y hora."];
-  const { semana, excepciones } = desdeBloques(d.disponibilidad_bloques);
-  return resumenEnPalabras(semana, excepciones, "ella");
+/** «Estudios, desde el 1 ene»; sin motivo, «Desde el 1 ene». */
+function porQueYDesde(d: Disp): string {
+  const motivo = etiquetaMotivo(d.motivo), vigencia = vigenciaCorta(d.vigente_desde, d.vigente_hasta);
+  return motivo ? `${motivo}, ${vigencia.toLowerCase()}` : vigencia;
+}
+
+/** Lo que dijo. Una «total» no trae bloques, así que sale «Puede cualquier día y hora» sin preguntarlo aparte. */
+function Dicho({ d, enUna }: { d: Disp; enUna?: boolean }) {
+  const { semana, excepciones } = desdeBloques(d.tipo === "total" ? [] : d.disponibilidad_bloques);
+  return <ResumenCorto semana={semana} excepciones={excepciones} quien="ella" enUna={enUna} />;
 }
 
 export default function DisponibilidadDelEquipo() {
@@ -321,7 +328,6 @@ function PorAprobar({ persona, pendiente, disps, ventana, yaNoEspera, alLeerLaNu
   const quita = callar ? [] : avisosAlAprobar(aprobadas, inicialDe(pendiente), hoy, "ella");
   const despues = callar ? "" : loDeDespues(aprobadas, inicialDe(pendiente), "ella");
 
-  const palabras = enPalabras(pendiente);
   // Lo que conviene saber antes de abrirla, en dos palabras.
   const [estado, tono] = yaNoEspera ? [alLeerLaNueva ? "Mandó otra" : "Ya no espera", "neutral"] as const
     : vencida ? ["Venció", "advertencia"] as const
@@ -341,16 +347,15 @@ function PorAprobar({ persona, pendiente, disps, ventana, yaNoEspera, alLeerLaNu
             <span aria-hidden className="mb-1 grid grid-cols-7 gap-1 text-center text-[11px] text-taupe">{["L", "Ma", "Mi", "J", "V", "S", "D"].map((d) => <span key={d}>{d}</span>)}</span>
             <span className="grid grid-cols-7 gap-1"><CasillasDisponibles semana={semanaDe(pendiente)} ventana={ventana} conTexto={false} /></span>
           </span>
-          {!abierta && <span className="w-full truncate font-normal">{palabras.join(" ")}</span>}
+          {!abierta && <span className="w-full font-normal"><Dicho d={pendiente} enUna /></span>}
         </button>
       </h2>
       {abierta && <>
       {/* A la vista y no detrás de una «i»: el dibujo solo muestra la semana, y las fechas sueltas se aprobarían sin verlas. */}
       <div>
-        {palabras.map((l) => <p key={l}>{l}</p>)}
-        <p className="text-taupe">
-          {pendiente.motivo ? `${etiquetaMotivo(pendiente.motivo)}, desde` : "Desde"} el {diaMes(pendiente.vigente_desde)}{pendiente.vigente_hasta ? ` hasta el ${diaMes(pendiente.vigente_hasta)}` : ""}.{despues && ` ${despues}`}
-        </p>
+        <Dicho d={pendiente} />
+        <p className="text-taupe">{porQueYDesde(pendiente)}</p>
+        {despues && <p className="text-taupe">{despues}</p>}
       </div>
       {pendiente.nota && <p className="italic">«{pendiente.nota}»</p>}
       {aviso && !callar && <BannerAviso variante="advertencia" enLinea>{aviso}</BannerAviso>}
@@ -407,11 +412,8 @@ const COLUMNAS_DISPONIBLE = "grid grid-cols-[minmax(0,5.5rem)_repeat(7,minmax(0,
 function EnPalabras({ d }: { d: Disp }) {
   return (
     <>
-      {enPalabras(d).map((l) => <p key={l}>{l}</p>)}
-      <p className="text-taupe">
-        Desde el {diaMes(d.vigente_desde)}{d.vigente_hasta ? ` hasta el ${diaMes(d.vigente_hasta)}` : ""}
-        {d.motivo ? ` (${etiquetaMotivo(d.motivo)})` : ""}{d.horario_fijo ? ". Horario fijo." : ""}
-      </p>
+      <Dicho d={d} />
+      <p className="text-taupe">{porQueYDesde(d)}{d.horario_fijo && ". Horario fijo"}</p>
     </>
   );
 }

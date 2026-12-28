@@ -3,7 +3,7 @@ import {
   aBloques, aplicarAtajo, avisoDeHoras, avisosAlAprobar, avisosDelFijo, copiarDia, ESTADOS_DE_TRAMO, hayRestriccion, MOTIVOS, MOTIVOS_A_ELEGIR, desdeBloques, horasDisponibles, opcionesHora,
   ajustarTramo, conFecha, dentroDeVigencia, deslizar, desdeSugerido, diaDeFecha, diaDeFilas, diaEnPalabras, estadoDeFranja, fechasQueCuentan, fotoDe, inicialDe, juntar, laQueRige, laQueSigue,
   loDeDespues, loQueNoVuelve, loQueSeQuita, pintar, pisaElRelevo, queHay, rangoDeslizado, rangoVisible, soltarRelevo, tarjetasPorResponder, tieneHorarioFijo, tocarDia, tramosDe, vigenciaInicial,
-  resumenEnPalabras, semanaSinRestricciones, semanaVacia, tocarFranja, vaDiaEntero, validar,
+  resumenCorto, resumenEnPalabras, semanaSinRestricciones, semanaVacia, tocarFranja, vaDiaEntero, validar, vigenciaCorta,
   type Bloque, type DiaTipo, type EstadoBloque, type FilaDisponibilidad, type Franja, type SemanaTipo, type Tramo, type Ventana,
 } from "@/lib/disponibilidad";
 
@@ -136,6 +136,42 @@ describe("en palabras", () => {
   });
 });
 
+
+describe("en corto, para leer de un vistazo", () => {
+  const corto = (...a: Parameters<typeof resumenCorto>) => resumenCorto(...a).map((l) => `${l.verbo}: ${l.partes.join(", ")}`);
+  const horas = (desde: string, hasta: string, estado: "no_puede" | "prefiere_no" | "prefiere_trabajar" = "no_puede") => ({ modo: "horas" as const, tramos: [{ desde, hasta, estado }] });
+  const fecha = (f: string, desde: string | null = null, hasta: string | null = null) => ({ fecha: f, desde, hasta, estado: "no_puede" as const });
+
+  it("junta la semana y las fechas en una línea por estado", () => {
+    const s = { ...semanaVacia(), 1: horas("14:30", "24:00"), 2: horas("14:30", "24:00"), 3: horas("14:30", "18:00"), 5: horas("08:30", "12:00", "prefiere_no") };
+    expect(corto(s, [fecha("2027-01-12", "06:00", "14:00")])).toEqual([
+      "No puedes: lun y mar desde 14:30, mié 14:30–18:00, 12 ene antes de 14:00",
+      "Prefieres no: vie 8:30–12:00",
+    ]);
+  });
+  it("el día entero se dice entero, y sin nada marcado también", () => {
+    expect(corto({ ...semanaVacia(), 6: { modo: "no_puede", tramos: [] } }, [], "ella")).toEqual(["No puede: sáb todo el día"]);
+    expect(corto(semanaVacia(), [], "ella")).toEqual(["Puede: cualquier día y hora"]);
+    expect(corto(aplicarAtajo(semanaVacia(), "solo_mananas"), [])).toEqual(["No puedes: todos los días desde 14:30"]);
+  });
+  it("un viaje se dice de punta a punta, y dos fechas sueltas, una por una", () => {
+    const viaje = ["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"].map((f) => fecha(f));
+    expect(corto(semanaVacia(), [...viaje].reverse())).toEqual(["No puedes: 30 dic al 2 ene todo el día"]);
+    expect(corto(semanaVacia(), [fecha("2027-01-10"), fecha("2027-01-11"), fecha("2027-01-20")])).toEqual(["No puedes: 10 ene, 11 ene y 20 ene todo el día"]);
+    expect(corto(semanaVacia(), ["2027-01-10", "2027-01-11", "2027-01-12"].map((f) => fecha(f)))).toEqual(["No puedes: 10 al 12 ene todo el día"]);
+  });
+  it("dice lo mismo que en palabras: cada estado, cada día y cada fecha están en las dos", () => {
+    const s = { ...semanaVacia(), 0: { modo: "no_puede" as const, tramos: [] }, 4: { modo: "horas" as const, tramos: [
+      { desde: "06:00", hasta: "10:00", estado: "no_puede" as const }, { desde: "15:00", hasta: "17:00", estado: "prefiere_trabajar" as const }] } };
+    expect(resumenEnPalabras(s, [fecha("2027-01-12")])).toEqual([
+      "No puedes: los jueves antes de las 10:00 y los domingos todo el día.", "Prefieres trabajar: los jueves de 15:00 a 17:00.", "Además: el 12 ene no puedes todo el día."]);
+    expect(corto(s, [fecha("2027-01-12")])).toEqual(["No puedes: jue antes de 10:00, dom todo el día, 12 ene todo el día", "Prefieres trabajar: jue 15:00–17:00"]);
+  });
+  it("desde cuándo vale", () => {
+    expect([vigenciaCorta("2027-01-01", null), vigenciaCorta("2027-01-01", "2027-01-31"), vigenciaCorta("2026-12-28", "2027-01-03"), vigenciaCorta("2027-01-05", "2027-01-05")])
+      .toEqual(["Desde el 1 ene", "Del 1 al 31 ene", "Del 28 dic al 3 ene", "Solo el 5 ene"]);
+  });
+});
 
 describe("copiar un día a los demás", () => {
   it("repite el modo y los tramos en los siete días, sin compartir referencias", () => {

@@ -11,6 +11,8 @@
 //
 // Empieza con pocos y reales: cada obra agrega los de lo que toca.
 
+import { abrirPantalla } from "../motor/pagina.mjs";
+
 const esperar = (pagina, ms = 500) => pagina.waitForTimeout(ms);
 const clicEnBoton = (nombre) => async (pagina) => {
   await pagina.getByRole("button", { name: nombre, exact: true }).first().click();
@@ -56,6 +58,22 @@ export const ESCENARIOS = [
     },
     abre: ".driver-popover",
   },
+  // El formulario de «Mi disponibilidad», una parte a la vez (así se ve en el celular). Sin nada aprobado ni mandado ya abre solo y no hay «Cambiar».
+  ...["Semana", "Fechas", "Enviar"].map((parte) => ({
+    id: `lo-mio.disponibilidad-${parte.toLowerCase()}`,
+    ruta: "/mio",
+    cuentas: ["integrante"],
+    ancho: "celular",
+    nombre: `El formulario de Mi disponibilidad, en «${parte}»`,
+    async preparar(pagina) {
+      await abrirPantalla(pagina, new URL("/mio?tab=disponibilidad", pagina.url()).href, { esperaMs: 500 });
+      const editor = pagina.locator('[data-tour="mio-disponibilidad-editor"]');
+      if (!(await editor.isVisible())) await pagina.locator('[data-tour="mio-disponibilidad-seccion"]').getByRole("button", { name: /^Cambiar/ }).first().click();
+      await editor.getByRole("navigation").getByRole("button", { name: new RegExp(`^${parte}`) }).click();
+      await esperar(pagina);
+    },
+    abre: `[data-tour="mio-disponibilidad-editor"] nav button[aria-current="page"]:has-text("${parte}")`,
+  })),
   // El caso que DEBE fallar. Un freno se prueba con algo que debe bloquear: esto pinta, solo en el navegador de la corrida, un texto ilegible, una
   // mancha blanca y un velo que aclara, junto a tres cosas claras a propósito que NO deben contar. Si `--escenario prueba.debe-fallar` sale en
   // verde, el medidor está roto. Lo que espera, exacto, está en `tema/autoprueba.mjs`.
