@@ -10,7 +10,7 @@ import { Filtro } from "@/components/ui/filtro";
 import { BannerAviso } from "@/components/ui/banner-aviso";
 import { cx } from "@/components/ui/cx";
 import {
-  ATAJOS, MOTIVOS_A_ELEGIR, NOMBRE_DIA, ORDEN_DIAS, PLURAL_DIA, aBloques, aplicarAtajo, avisoDeHoras, avisosAlAprobar, conFecha, copiarDia, dentroDeVigencia,
+  ATAJOS, MOTIVOS_A_ELEGIR, NOMBRE_DIA, ORDEN_DIAS, PLURAL_DIA, aBloques, aplicarAtajo, avisoDeHoras, avisosAlAprobar, avisosDelFijo, conFecha, copiarDia, dentroDeVigencia,
   diaDeFecha, diaEnPalabras, diaMes, fechasDe, fechasQueCuentan, hayRestriccion, horasDisponibles, laQueRige, lista, loDeDespues, loQueVale, pisaElRelevo,
   primeroDelMesSiguiente, rangoVisible, resumenEnPalabras, semanaVacia, soltarRelevo, validar, vigenciaInicial,
   type Bloque, type DisponibilidadInicial, type EstadoBloque, type Excepcion, type Franja, type Motivo, type SemanaTipo, type Ventana,
@@ -75,7 +75,7 @@ function Paso({ n, titulo, ref, children }: { n: number; titulo: string; ref?: R
 }
 
 export function EditorDisponibilidad({
-  inicial, aprobadas = [], ventana, jornada, quien = "tu", textoBoton, enviando, onEnviar, onCambiarOtra,
+  inicial, aprobadas = [], ventana, jornada, quien = "tu", fijo = null, textoBoton, enviando, onEnviar, onCambiarOtra,
 }: {
   /** Con lo que abre: lo último que dijo. */
   inicial?: DisponibilidadInicial;
@@ -84,6 +84,8 @@ export function EditorDisponibilidad({
   ventana: Ventana[];
   jornada: number | null;
   quien?: Quien;
+  /** La casilla «Horario fijo» de quien registra por ella. */
+  fijo?: boolean | null;
   textoBoton: string;
   enviando: boolean;
   onEnviar: (e: EnvioDisponibilidad) => void;
@@ -169,7 +171,7 @@ export function EditorDisponibilidad({
   );
   const nueva = { semana, excepciones: fechas, desde, hasta };
   // De la que está cambiando, lo que deja de valer se dice solo si la deja vacía: lo demás lo acaba de quitar ella misma.
-  const quita = avisosAlAprobar(aprobadas, nueva, hoy, quien, parcial ? inicial?.id : undefined);
+  const quita = [...avisosAlAprobar(aprobadas, nueva, hoy, quien, parcial ? inicial?.id : undefined), ...avisosDelFijo(aprobadas, nueva, hoy, fijo)];
   const despues = loDeDespues(aprobadas, nueva, quien);
   const mandado = !parcial && inicial && !aprobadas.some((a) => a.id === inicial.id)
     && aBloques(inicial.semana, inicial.excepciones.filter((x) => x.fecha >= hoy)).length > 0 ? inicial : null;

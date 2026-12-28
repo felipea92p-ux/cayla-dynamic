@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
-  aBloques, aplicarAtajo, avisoDeHoras, avisosAlAprobar, copiarDia, ESTADOS_DE_TRAMO, hayRestriccion, MOTIVOS, MOTIVOS_A_ELEGIR, desdeBloques, horasDisponibles, opcionesHora,
+  aBloques, aplicarAtajo, avisoDeHoras, avisosAlAprobar, avisosDelFijo, copiarDia, ESTADOS_DE_TRAMO, hayRestriccion, MOTIVOS, MOTIVOS_A_ELEGIR, desdeBloques, horasDisponibles, opcionesHora,
   ajustarTramo, conFecha, dentroDeVigencia, deslizar, desdeSugerido, diaDeFecha, diaDeFilas, diaEnPalabras, estadoDeFranja, fechasQueCuentan, inicialDe, juntar, laQueRige, laQueSigue,
-  loDeDespues, loQueNoVuelve, loQueSeQuita, pintar, pisaElRelevo, queHay, rangoDeslizado, rangoVisible, soltarRelevo, tieneHorarioFijo, tocarDia, tramosDe, vigenciaInicial,
+  loDeDespues, loQueNoVuelve, loQueSeQuita, pintar, pisaElRelevo, queHay, rangoDeslizado, rangoVisible, soltarRelevo, tarjetasPorResponder, tieneHorarioFijo, tocarDia, tramosDe, vigenciaInicial,
   resumenEnPalabras, semanaSinRestricciones, semanaVacia, tocarFranja, vaDiaEntero, validar,
   type Bloque, type DiaTipo, type EstadoBloque, type FilaDisponibilidad, type Franja, type SemanaTipo, type Tramo, type Ventana,
 } from "@/lib/disponibilidad";
@@ -541,10 +541,35 @@ describe("lo guardado: qué rige, qué viene, qué espera y qué se pierde", () 
   });
   it("dice que se pierde el horario fijo cuando la nueva termina y el fijo seguía", () => {
     const fija = inicialDe(fila({ horario_fijo: true, disponibilidad_bloques: [] }));
-    expect(avisosAlAprobar([fija], nueva(semanaVacia(), HOY, "2026-12-31"), HOY, "ella")).toEqual(["Desde el 1 ene deja de tener horario fijo."]);
-    expect(avisosAlAprobar([fija], nueva(semanaVacia(), HOY), HOY, "ella")).toEqual([]);
+    expect(avisosDelFijo([fija], nueva(semanaVacia(), HOY, "2026-12-31"), HOY, true)).toEqual(["Desde el 1 ene deja de tener horario fijo."]);
+    expect(avisosDelFijo([fija], nueva(semanaVacia(), HOY, "2026-12-31"), HOY, null)).toEqual(["Desde el 1 ene dejas de tener horario fijo."]);
+    expect(avisosDelFijo([fija], nueva(semanaVacia(), HOY), HOY, true)).toEqual([]);
     // Si el fijo terminaba ese mismo día, no se pierde nada.
-    expect(avisosAlAprobar([{ ...fija, hasta: "2026-12-31" }], nueva(semanaVacia(), HOY, "2026-12-31"), HOY, "ella")).toEqual([]);
+    expect(avisosDelFijo([{ ...fija, hasta: "2026-12-31" }], nueva(semanaVacia(), HOY, "2026-12-31"), HOY, true)).toEqual([]);
+  });
+  it("con lo aprobado mezclado —un mes fijo y el otro no— siempre dice qué cambia, marque o no la casilla", () => {
+    const par = (dic: boolean, ene: boolean) => [inicialDe(fila({ vigente_hasta: "2026-12-31", horario_fijo: dic })), inicialDe(fila({ vigente_desde: "2027-01-01", horario_fijo: ene }))];
+    const sinFin = nueva(semanaVacia(), HOY), al15 = nueva(semanaVacia(), HOY, "2027-01-15");
+    // Enero era fijo y la casilla salió de diciembre, que no: se pierde desde el 1, no desde que termina la nueva.
+    expect(avisosDelFijo(par(false, true), sinFin, HOY, false)).toEqual(["Desde el 1 ene deja de tener horario fijo."]);
+    expect(avisosDelFijo(par(false, true), al15, HOY, false)).toEqual(["Desde el 1 ene deja de tener horario fijo."]);
+    expect(avisosDelFijo(par(false, true), al15, HOY, true)).toEqual(["Desde el 27 dic pasa a tener horario fijo.", "Desde el 16 ene deja de tener horario fijo."]);
+    expect(avisosDelFijo(par(true, false), sinFin, HOY, true)).toEqual(["Desde el 1 ene pasa a tener horario fijo."]);
+    expect(avisosDelFijo(par(true, false), sinFin, HOY, false)).toEqual(["Desde el 27 dic deja de tener horario fijo."]);
+    // Sin mezcla, la casilla ya lo dice todo. Y lo que no se cruza no cuenta.
+    expect(avisosDelFijo(par(false, false), sinFin, HOY, true)).toEqual([]);
+    expect(avisosDelFijo(par(true, true), sinFin, HOY, true)).toEqual([]);
+    expect(avisosDelFijo(par(true, false), nueva(semanaVacia(), "2027-01-01"), HOY, false)).toEqual([]);
+  });
+  it("las tarjetas por responder no cambian ni se mueven mientras alguien las lee", () => {
+    const de = (id: string, persona_id: string) => ({ id, persona_id });
+    const ids = (ts: { d: { id: string }; llego: boolean }[]) => ts.map((t) => `${t.d.id}${t.llego ? " llegó" : ""}`);
+    const alAbrir = tarjetasPorResponder(null, [de("b1", "beatriz"), de("c1", "carla")]);
+    expect(ids(alAbrir)).toEqual(["b1", "c1"]);
+    // Beatriz manda otra, la de Carla la responde DO y llega la de Ana, que por nombre iría primero.
+    const luego = tarjetasPorResponder(alAbrir, [de("a1", "ana"), de("b2", "beatriz")]);
+    expect(ids(luego)).toEqual(["b1", "c1", "a1 llegó"]);
+    expect(ids(tarjetasPorResponder(luego, [de("a1", "ana"), de("b2", "beatriz")]))).toEqual(["b1", "c1", "a1 llegó"]);
   });
   it("qué vale después: otra aprobada, nada, o nada hasta que empiece otra", () => {
     const enero = inicialDe(fila({ vigente_desde: "2027-01-01" })), febrero = inicialDe(fila({ vigente_desde: "2027-02-01" }));

@@ -564,6 +564,19 @@ export function tieneHorarioFijo(filas: readonly FilaDisponibilidad[], desde: st
   return (aprobadas.find((f) => cubre(f, dia)) ?? aprobadas.find((f) => f.vigente_desde > dia) ?? aprobadas[aprobadas.length - 1])?.horario_fijo ?? false;
 }
 
+/** Una tarjeta por responder. `llego`: apareció con la pantalla ya abierta. */
+export interface TarjetaPorResponder<T> { d: T; llego: boolean }
+
+/**
+ * Las tarjetas por responder, sin moverlas ni cambiarlas mientras alguien las lee. La pantalla se pone al día sola: si una tarjeta cambiara de
+ * contenido o de sitio, el toque en «Aprobar» aprobaría algo que nadie leyó. Las que ya están se quedan como se leyeron, y las de otras
+ * personas llegan al final. `enPantalla` null: es la primera lectura.
+ */
+export function tarjetasPorResponder<T extends { persona_id: string }>(enPantalla: readonly TarjetaPorResponder<T>[] | null, enviadas: readonly T[]): TarjetaPorResponder<T>[] {
+  if (!enPantalla) return enviadas.map((d) => ({ d, llego: false }));
+  return [...enPantalla, ...enviadas.filter((e) => !enPantalla.some((t) => t.d.persona_id === e.persona_id)).map((d) => ({ d, llego: true }))];
+}
+
 /** Con lo que abre el editor. Todo lo guardado vuelve: lo que no volvía, se perdía al enviar de nuevo. */
 export interface DisponibilidadInicial {
   id: string; semana: SemanaTipo; excepciones: Excepcion[]; motivo: Motivo | null; desde: string; hasta: string | null; nota: string;
@@ -632,13 +645,20 @@ function loQueFalta(aprobada: DisponibilidadInicial, queda: Pick<Nueva, "semana"
 
 const laMayor = (...fechas: string[]) => fechas.reduce((a, b) => (a > b ? a : b));
 
+/** Los días, de hoy en adelante, en que la nueva ocupa el lugar de una aprobada. */
+function cruce(aprobada: Pick<Nueva, "desde" | "hasta">, nueva: Pick<Nueva, "desde" | "hasta">, hoy: string): Pick<Nueva, "desde" | "hasta"> | null {
+  const desde = laMayor(hoy, aprobada.desde, nueva.desde);
+  const hasta = [aprobada.hasta, nueva.hasta].filter((f) => f !== null).sort()[0] ?? null;
+  return hasta !== null && hasta < desde ? null : { desde, hasta };
+}
+
 /**
  * De una aprobada, lo que dejaría de valer MIENTRAS rige la nueva. Al aprobar, la base corta la que ya regía el día anterior y reemplaza entera
  * la que empieza dentro de la nueva (0584, 0648). null si no se cruzan, si ya pasó o si la nueva ya dice lo mismo.
  */
 export function loQueSeQuita(aprobada: DisponibilidadInicial, nueva: Nueva, hoy: string): Quitado | null {
-  const fines = [aprobada.hasta, nueva.hasta].filter((f) => f !== null).sort();
-  return loQueFalta(aprobada, nueva, laMayor(hoy, aprobada.desde, nueva.desde), fines[0] ?? null);
+  const c = cruce(aprobada, nueva, hoy);
+  return c && loQueFalta(aprobada, nueva, c.desde, c.hasta);
 }
 
 /** Lo aprobado que tampoco vale DESPUÉS de que la nueva termine. */
@@ -659,7 +679,21 @@ export function avisosAlAprobar(aprobadas: readonly DisponibilidadInicial[], nue
     ...aprobadas.filter((a) => a.id !== propia).flatMap((a) => loQueSeQuita(a, nueva, hoy) ?? [])
       .sort((a, b) => a.desde.localeCompare(b.desde)).map((q) => `Desde el ${diaMes(q.desde)} deja de valer lo que ${tiene} aprobado: ${dice(q)}`),
     ...(noVuelve ? [`Después del ${diaMes(nueva.hasta!)} no vuelve lo que ${tiene} aprobado: ${dice(noVuelve)}`] : []),
-    ...(laQueNoVuelve(aprobadas, nueva)?.fijo ? [`Desde el ${diaMes(sumarDias(nueva.hasta!, 1))} ${tu ? "dejas" : "deja"} de tener horario fijo.`] : []),
+  ];
+}
+
+/**
+ * Qué pasa con su horario fijo. `fijo` es la casilla de quien aprueba; null, si quien lee es ella, que no lo decide: se le dice solo lo seguro.
+ * La nueva lleva un solo valor para todos sus días, así que si lo aprobado no coincide —diciembre sin fijo y enero con fijo— algo cambia siempre.
+ */
+export function avisosDelFijo(aprobadas: readonly DisponibilidadInicial[], nueva: Nueva, hoy: string, fijo: boolean | null): string[] {
+  const primero = (con: boolean) => aprobadas.filter((a) => a.fijo === con).flatMap((a) => cruce(a, nueva, hoy)?.desde ?? []).sort()[0];
+  const deja = (f: string) => `Desde el ${diaMes(f)} ${fijo === null ? "dejas" : "deja"} de tener horario fijo.`;
+  const [conFijo, sinFijo] = [primero(true), primero(false)];
+  if (fijo === false) return conFijo ? [deja(conFijo)] : [];
+  return [
+    ...(fijo && conFijo && sinFijo ? [`Desde el ${diaMes(sinFijo)} pasa a tener horario fijo.`] : []),
+    ...(laQueNoVuelve(aprobadas, nueva)?.fijo ? [deja(sumarDias(nueva.hasta!, 1))] : []),
   ];
 }
 

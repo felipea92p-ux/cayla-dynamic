@@ -56,6 +56,8 @@ esperando en Tienda TRU, nueve de ellas de hacía tres semanas. Y ninguna sede t
 - **Lo que tiene fecha de fin no devuelve lo de antes, y se dice antes de enviar y antes de aprobar.** Al terminar, la persona figura que
   puede todo, aunque su «No puedo» de siempre no tuviera fin: la que se corta no revive (0584, 0648). Las dos pantallas lo dicen con la
   misma frase, y también si con eso se pierde el horario fijo.
+- **La pantalla de la líder se pone al día sola, pero una tarjeta no cambia mientras la leen.** Si la persona manda otra, la tarjeta lo dice
+  y ofrece leerla; las de otras personas llegan al final. Si se reemplazara sola, el toque en «Aprobar» aprobaría algo que nadie leyó.
 - **Una vencida no se aprueba.** No cambia ningún turno y cortaba la que sí rige. Se le pide a la persona que mande la de ahora.
 - **Reabrir trae todo lo guardado**, también en el modal de la líder. Registrar reemplaza la disponibilidad entera: abrir en blanco la
   borraba sin avisar.
