@@ -32,7 +32,7 @@ esperando en Tienda TRU, nueve de ellas de hacía tres semanas. Y ninguna sede t
 
 | Parte | Qué entrega | SQL |
 |---|---|---|
-| 1 | El editor que se toca, en «Lo mío» y en el modal de la líder | No |
+| 1 | El editor que se toca, en «Lo mío» y en el modal de la líder | 0648 |
 | 2 | El mes: «sigue igual», fecha límite, quién falta, y a las 48 h la ve DO | Sí |
 | 3 | El armado por bloques, con las reglas de cada sede como parámetros | Sí |
 | 4 | Publicar el mes, y el horario del equipo con el motivo general | Sí |
@@ -49,7 +49,11 @@ esperando en Tienda TRU, nueve de ellas de hacía tres semanas. Y ninguna sede t
 - **A una semana o menos de fin de mes propone regir desde el 1 del siguiente.** Al aprobar una disponibilidad, la anterior se corta ese
   día: proponer «hoy» un 27 cambiaría los últimos días de un mes ya armado. Quien toca una fecha de lo que queda del mes lee por qué no
   entra todavía y ahí mismo puede elegir «Empezar hoy».
-- **A fin de mes hay dos aprobadas: la que rige y la que está por empezar.** Las dos pantallas muestran ambas, con su fecha.
+- **A fin de mes hay varias aprobadas: la que rige y las que están por empezar.** Las dos pantallas las muestran con su fecha, y se elige
+  cuál cambiar. Aprobar una reemplaza solo las que se cruzan con ella (0648): antes, un cambio para los últimos días del mes borraba el mes
+  siguiente ya aprobado.
+- **Quien aprueba lee todo lo que aprueba**, también las fechas sueltas y lo que deja de valer. El dibujo solo muestra la semana.
+- **Una vencida no se aprueba.** No cambia ningún turno y cortaba la que sí rige. Se le pide a la persona que mande la de ahora.
 - **Reabrir trae todo lo guardado**, también en el modal de la líder. Registrar reemplaza la disponibilidad entera: abrir en blanco la
   borraba sin avisar.
 - **Los días van en filas y las horas de lado.** Al revés, pintar horas es el mismo gesto que bajar por la página en el teléfono.

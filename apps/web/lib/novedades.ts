@@ -119,7 +119,7 @@ export const NOVEDADES: readonly Novedad[] = [
     fecha: "2026-12-27",
     titulo: "Tu disponibilidad ahora se marca tocando",
     queMejoro:
-      "En «Lo mío», entra a «Mi disponibilidad» y toca «Cambiar mi disponibilidad». Lo verde es «Puedo»: toca la mañana o la tarde que no " +
+      "En «Lo mío», entra a «Mi disponibilidad» y toca «Cambiar». Lo verde es «Puedo»: toca la mañana o la tarde que no " +
       "puedes, o desliza el dedo para marcar horas exactas. Si nunca mandaste una, tu semana aparece de frente.\n\n" +
       "Debajo hay un calendario para las fechas distintas, como un examen o una cita. El porqué se elige de un toque y puedes contarlo con tus palabras. " +
       "No tienes que adjuntar nada al enviarla.\n\n" +
