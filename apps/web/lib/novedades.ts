@@ -115,8 +115,8 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
-    id: "2026-12-27-tu-disponibilidad-se-marca-tocando",
-    fecha: "2026-12-27",
+    id: "2026-12-28-tu-disponibilidad-se-marca-tocando",
+    fecha: "2026-12-28",
     titulo: "Tu disponibilidad ahora se marca tocando",
     queMejoro:
       "En «Lo mío», entra a «Mi disponibilidad» y toca «Cambiar». Lo verde es «Puedo»: toca la mañana o la tarde que no " +
