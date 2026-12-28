@@ -44,13 +44,10 @@ export type CampoDeHora = "entrada" | "salida" | "almuerzo";
  * propósito, y a medias se guardaban como si nadie los hubiera puesto. Safari además pinta en gris lo que falta («:30 p.m.»),
  * así que a la vista la hora parece completa (2026-12-28).
  */
-export function problemaDeHoras(
-  horas: Record<CampoDeHora, HoraEscrita>, pideSalida: boolean,
-): { campo: CampoDeHora; texto: string } | null {
+export function problemaDeHoras(horas: Record<CampoDeHora, HoraEscrita>): { campo: CampoDeHora; texto: string } | null {
   for (const campo of ["entrada", "salida", "almuerzo"] as const) {
     if (horas[campo].aMedias) return { campo, texto: "Escríbela completa aunque ya se vea: hora, minutos y a.\u00a0m. o p.\u00a0m." };
     if (campo === "entrada" && !horas.entrada.valor) return { campo, texto: "Escribe la hora de entrada." };
-    if (campo === "salida" && pideSalida && !horas.salida.valor) return { campo, texto: "Para cambiar el horario base hace falta la salida." };
   }
   return null;
 }

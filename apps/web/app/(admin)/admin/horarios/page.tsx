@@ -32,6 +32,7 @@ import { cicloVigente, type DiaTrabajado } from "@/lib/admin/ciclo-sobretiempo";
 import { consecuenciaDeUsarBase as consecuenciaDeUsarBaseLib } from "@/lib/admin/revision-turnos";
 import { useAvisosHorarios } from "@/lib/admin/use-avisos-horarios";
 import { useAlDia } from "@/lib/tiempo-real";
+import { leerAlmuerzosDecididos } from "@/lib/almuerzos-decididos";
 import { RUTA_HORARIOS } from "@/lib/admin/secciones-horarios";
 import { etiquetaSedeSinTurnos } from "@/lib/admin/cobertura-turnos";
 import { celdaConNombres, horasDeLaSemana, type TurnoConNombre } from "@/lib/admin/semana-con-nombres";
@@ -41,11 +42,14 @@ import { avisoDeCopiar, conviveDarDescanso, cuerpoDelAviso, lineaDeSemana, TEXTO
 import { minutosSiAlmuerza, planParaGuardar, problemaDelAlmuerzo, SIN_PLAN, tramoDelAlmuerzo, type PlanDeAlmuerzo } from "@/lib/admin/almuerzo-planificado";
 import { problemaDeHoras, type CampoDeHora } from "@/lib/admin/hora-de-marca";
 import { almuerzaConEseTurno, turnoHabitual, type DiaConTurno } from "@/lib/admin/turno-habitual";
+import type { Alcance } from "@/lib/admin/horario-en-fechas";
 import type { FilaPrueba } from "@/lib/admin/pruebas";
 import type { CambioUbicacion, Ubicacion } from "@/lib/terminal/ubicacion";
 import { RepeticionDelDia } from "./repeticion-del-dia";
 import { PropuestaDeLaSemana } from "./sugerencia-semana";
 import { BorradorDeLaSemana, type FilaComparativa } from "./borrador-de-la-semana";
+import { CambioEnFechas } from "./cambio-en-fechas";
+import { HacerPermanente, type TurnoParaSiempre } from "./hacer-permanente";
 import { TablaSemana, type CasillaSemana, type FilaSemana } from "./tabla-semana";
 import { BarrasDelDia, type BarraDelDia } from "@/components/horarios/barras-del-dia";
 import { MapaSemana } from "@/components/horarios/mapa-semana";
@@ -80,8 +84,6 @@ function lunesDeLaSemana(iso: string): string {
 }
 const DIAS_ABR = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 const DIAS_LARGOS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
-// Para la frase "cambia su horario de los sábados…" (plural, en minúscula).
-const DIAS_PLURAL = ["domingos", "lunes", "martes", "miércoles", "jueves", "viernes", "sábados"];
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 function etiquetaDia(iso: string): { abr: string; num: string } {
   const d = parseISO(iso);
@@ -139,31 +141,16 @@ const CORTE_TARDE = 14.25; // 14:15
 // revise: los que sean excepción real, se dejan; los que sean "espejos viejos",
 // se ajustan en el día abierto.
 // Solo lectura: no toca nada.
-// tE/tS = las horas REALES del turno (null = ese turno es descanso). Se guardan
-// para poder promover el turno a horario base ("Hacer permanente") sin re-consultar.
+// tE/tS = las horas REALES del turno (null = ese turno es descanso). Con ellas, la salida
+// de su base y si ese día almorzaba se abre «Hacer permanente» sin re-consultar.
 //
 // `yaCorrio` = ese día ya se midió: es pasado, o es hoy y ya marcó. Ahí quitar el
 // turno no es cosmético: la jornada se recalcula contra el horario base, y si el
 // turno era lo que de verdad le habían dicho, aparece una tardanza (o una falta,
 // si el turno era descanso) que la persona nunca tuvo. `marco` = la hora a la que
 // marcó su entrada ese día, para decidir con el dato delante.
-interface Divergencia { fecha: string; personaId: string; persona: string; turnoTxt: string; baseTxt: string; espejo: boolean; tE: string | null; tS: string | null; baseE: string | null; yaCorrio: boolean; marco: string | null }
+interface Divergencia { fecha: string; personaId: string; persona: string; turnoTxt: string; baseTxt: string; espejo: boolean; tE: string | null; tS: string | null; baseE: string | null; baseS: string | null; almuerzo: number | null; yaCorrio: boolean; marco: string | null }
 const rangoTxt = (e: string | null, s: string | null) => (e ? `${e}${s ? `–${s}` : ""}` : "descanso");
-// El horario semanal completo de un tramo, como el jsonb que espera
-// fn_set_horario_semanal ({"1":{e,s,r}, …}). Sirve para cambiar UN día sin
-// perder el resto de la semana. Un tramo legacy (sin jsonb) se reconstruye
-// desde dias_laborables + hora_entrada/salida.
-function horarioSemanalDesdeTramo(tr: Horario | null): Record<string, { e: string; s: string; r?: number }> {
-  const out: Record<string, { e: string; s: string; r?: number }> = {};
-  if (tr?.horario_por_dia) {
-    for (const [k, v] of Object.entries(tr.horario_por_dia)) {
-      if (v?.e) out[k] = { e: hhmm(v.e), s: hhmm(v.s ?? v.e), ...(v.r != null ? { r: v.r } : {}) };
-    }
-  } else if (tr) {
-    for (const d of tr.dias_laborables ?? []) out[String(d)] = { e: hhmm(tr.hora_entrada), s: hhmm(tr.hora_salida) };
-  }
-  return out;
-}
 // A partir de acá se avisa. 48 es el tope legal del ciclo (no de la semana
 // calendario); avisar recién al llegar sería llegar tarde para reorganizar el
 // turno — el sentido de esto es avisar ANTES, no contar el exceso ya pagado.
@@ -280,6 +267,7 @@ function RevisionTurnos({ sedeSel, onIrADia, abierto, onConteo, alDia, onCambio 
   onCambio: () => void;
 }) {
   const supabase = useMemo(() => createAdminSupabaseClient(), []);
+  const { avisar } = useToast();
   const [divs, setDivs] = useState<Divergencia[] | null>(null);
   // Turnos de días en que la persona aún no tenía horario base: no hay contra
   // qué compararlos, así que no son divergencias, solo se cuentan.
@@ -291,8 +279,6 @@ function RevisionTurnos({ sedeSel, onIrADia, abierto, onConteo, alDia, onCambio 
   // pasa con días que ya corrieron (ver `yaCorrio`).
   const [confirmarBase, setConfirmarBase] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
-  // Tramos de horario de cada persona, para poder promover un turno a horario base.
-  const tramosRef = useRef<Map<string, Horario[]>>(new Map());
 
   // `enSilencio`: ponerse al día sin borrar la lista mientras tanto, y sin
   // cambiarla por el aviso de error si una lectura de fondo falla (se queda lo
@@ -321,10 +307,12 @@ function RevisionTurnos({ sedeSel, onIrADia, abierto, onConteo, alDia, onCambio 
     const ids = (personas ?? []).map((p) => p.id);
     const nombre = new Map((personas ?? []).map((p) => [p.id, `${p.nombres} ${p.apellidos}`]));
     if (ids.length === 0) { setDivs([]); return; }
-    const [{ data: turnos, error: eT }, { data: horarios, error: eH }, { data: jornadas, error: eJ }] = await Promise.all([
+    const [{ data: turnos, error: eT }, { data: horarios, error: eH }, { data: jornadas, error: eJ }, almuerzos] = await Promise.all([
       supabase.from("turnos").select("persona_id, fecha, hora_entrada, hora_salida, es_descanso").in("persona_id", ids).gte("fecha", desde).order("fecha"),
       supabase.from("horarios_asignados").select("persona_id, hora_entrada, hora_salida, dias_laborables, horario_por_dia, almuerzo_min_minutos, vigente_desde, vigente_hasta").in("persona_id", ids),
       supabase.from("jornadas").select("persona_id, fecha, entrada_ts").in("persona_id", ids).gte("fecha", desde).lte("fecha", hoy),
+      // Si ese día no almorzaba (0649), hacerlo permanente se lo tiene que llevar: sin esto se le descontaría un almuerzo que no hay.
+      leerAlmuerzosDecididos(supabase, desde, sumarDias(hoy, 366)),
     ]);
     if (eT || eH || eJ) { if (!enSilencio) setError(true); return; }
     const entradaDe = new Map<string, string>();
@@ -337,7 +325,6 @@ function RevisionTurnos({ sedeSel, onIrADia, abierto, onConteo, alDia, onCambio 
       arr.push(h);
       hMap.set(h.persona_id, arr);
     }
-    tramosRef.current = hMap;
     const res: Divergencia[] = [];
     let nSinBase = 0;
     for (const t of turnos ?? []) {
@@ -358,7 +345,7 @@ function RevisionTurnos({ sedeSel, onIrADia, abierto, onConteo, alDia, onCambio 
       const marco = entradaDe.get(`${t.persona_id}|${t.fecha}`) ?? null;
       const fila = {
         fecha: t.fecha, personaId: t.persona_id, persona: nombre.get(t.persona_id) ?? "?", espejo, tE, tS,
-        baseE: base?.entrada ?? null, yaCorrio: t.fecha < hoy || (t.fecha === hoy && marco !== null), marco,
+        baseE: base?.entrada ?? null, baseS: base?.salida ?? null, almuerzo: almuerzos.get(`${t.persona_id}|${t.fecha}`) ?? null, yaCorrio: t.fecha < hoy || (t.fecha === hoy && marco !== null), marco,
       };
       // Sin horario base ese día (caso TRU, set-2026: los horarios rigen desde
       // el 12 de julio y el periodo abierto arranca el 28 de junio) el turno es
@@ -413,76 +400,8 @@ function RevisionTurnos({ sedeSel, onIrADia, abierto, onConteo, alDia, onCambio 
   // día de la semana desde esa fecha, y el turno puntual se retira (la regla ya
   // lo cubre). Es lo correcto cuando alguien cambió el horario de verdad y quedó
   // guardado como turno — borrarlo perdería ese cambio.
-  async function hacerPermanente(d: Divergencia, clave: string) {
-    setProcesando(clave); setAviso(null);
-    const tramos = tramosRef.current.get(d.personaId);
-    const tramo = horarioVigente(tramos ?? [], d.fecha);
-    const semanal = horarioSemanalDesdeTramo(tramo);
-    const dow = String(diaSemana(d.fecha));
-    if (d.tE) {
-      const previo = tramo?.horario_por_dia?.[dow];
-      const baseS = tramo ? esperadoDelDia(d.fecha, null, tramo).salida : null;
-      semanal[dow] = { e: d.tE, s: d.tS ?? baseS ?? d.tE, ...(previo?.r != null ? { r: previo.r } : {}) };
-    } else {
-      delete semanal[dow]; // el turno era descanso ⇒ ese día sale de su horario
-    }
-    if (Object.keys(semanal).length === 0) {
-      setProcesando(null);
-      setAviso(`No puedo dejar a ${d.persona} sin ningún día de trabajo. Ajusta su horario en la pantalla Horarios.`);
-      return;
-    }
-    // La 0444 no deja que un horario NORMAL rija desde una fecha pasada:
-    // hacerlo recalcularía jornadas ya juzgadas con el horario que de verdad
-    // regía entonces, que es justo la tardanza falsa que esa migración vino a
-    // cerrar. Y este panel enseña sobre todo filas pasadas —su piso es el
-    // inicio del periodo abierto, no hoy—, así que sin este tope el botón
-    // quedaba muerto exactamente en el caso para el que existe.
-    //
-    // "Hacer permanente" mira hacia adelante por definición: lo que se pide es
-    // "que esto sea la norma", no "reescribe lo que ya pasó". El día de origen
-    // no queda desatendido — lo cubrió su propio turno puntual, que fue lo que
-    // de verdad rigió ese día.
-    const desdeHoy = hoyLima();
-    const desde = d.fecha > desdeHoy ? d.fecha : desdeHoy;
-    const esPasado = desde !== d.fecha;
-    const { error: e1 } = await supabase.rpc("fn_set_horario_semanal", {
-      p_persona_id: d.personaId, p_vigente_desde: desde, p_horario: semanal,
-      // Motivo fijo, no libre: esto es un clic de "hacer permanente" un turno
-      // puntual ya escrito, no una persona explicando por qué cambia un
-      // horario — mismo criterio que ya usan fn_set_rol/fn_set_sede_base
-      // para su único llamador (ver 0440).
-      p_motivo: esPasado
-        ? `Turno puntual del ${d.fecha} promovido a horario base desde Revisión de Turnos, vigente desde el ${desde}: el día de origen ya pasó y un horario nuevo no reescribe días ya juzgados.`
-        : `Turno puntual del ${d.fecha} promovido a horario base desde Revisión de Turnos.`,
-    });
-    if (e1) { setProcesando(null); setAviso(`No se pudo cambiar el horario de ${d.persona}: ${e1.message}`); return; }
-    // Su `error` se comprueba igual que en `usarHorarioBase`, diez líneas más
-    // arriba, que llama a ESTA MISMA función y sí lo mira. Sin comprobarlo, el
-    // horario base quedaba cambiado y el turno puntual seguía ahí — y en la
-    // cascada de `jornada-esperada.ts` el turno del día le gana al horario, así
-    // que ese día seguía esperando la hora vieja sin que nadie lo dijera.
-    // Si el día ya pasó, su turno se queda donde está. Quitarlo dejaría ese
-    // día colgando del horario base ANTERIOR (el nuevo rige desde hoy), y esa
-    // jornada se recalcularía contra un horario que no fue el que rigió —
-    // otra vez la tardanza falsa, por la puerta de al lado.
-    const { error: eQuitar } = esPasado
-      ? { error: null }
-      : await supabase.rpc("fn_quitar_turno", { p_persona_id: d.personaId, p_fecha: d.fecha });
-    setProcesando(null);
-    // El horario base ya cambió (pase lo que pase con el turno puntual): la cobertura se mueve.
-    onCambio();
-    if (esPasado) {
-      setAviso(`El horario base de ${d.persona} rige desde hoy (${desde}), no desde el ${d.fecha}: un horario nuevo no reescribe días que ya pasaron. El ${d.fecha} se queda como estaba, con su turno puntual. Si lo que necesitas es corregir días que ya pasaron, usa "Corregir días ya trabajados" en Horarios.`);
-      await cargar();
-      return;
-    }
-    if (eQuitar) {
-      setAviso(`El horario base de ${d.persona} sí cambió, pero el turno puntual de ese día no se pudo retirar: ${eQuitar.message}. Mientras siga ahí, ese día manda el turno y no el horario base.`);
-      await cargar();
-      return;
-    }
-    await cargar();
-  }
+  // Antes de guardar se ve qué más cambia: por eso abre una ventana (HacerPermanente) y no guarda en el acto.
+  const [permanente, setPermanente] = useState<TurnoParaSiempre | null>(null);
 
   async function limpiarEspejos(lista: Divergencia[]) {
     setProcesando("bulk"); setAviso(null); setConfirmarBulk(false);
@@ -521,7 +440,7 @@ function RevisionTurnos({ sedeSel, onIrADia, abierto, onConteo, alDia, onCambio 
           <p className="flex items-center px-4 py-2 text-sm font-medium">
             Distintos a su horario base
             <Pista sobre="cada opción">
-              <strong>Hacer permanente:</strong> la hora del turno pasa a ser su horario base desde esa fecha. <strong>Usar el horario base:</strong> descarta el turno; si el día ya pasó, vuelve a medir su jornada y antes te muestra a qué hora marcó.
+              <strong>Hacer permanente:</strong> la hora del turno pasa a ser su horario base, y antes te muestra qué más cambia. <strong>Usar el horario base:</strong> descarta el turno; si el día ya pasó, vuelve a medir su jornada y antes te muestra a qué hora marcó.
               {notaSinBase && <span className="mt-2 block">{notaSinBase}</span>}
             </Pista>
           </p>
@@ -569,7 +488,8 @@ function RevisionTurnos({ sedeSel, onIrADia, abierto, onConteo, alDia, onCambio 
                     {d.espejo
                       ? <Insignia variante="alerta" tamano="sm">probable espejo viejo</Insignia>
                       : <Insignia variante="neutral" atenuada tamano="sm">cambio puntual</Insignia>}
-                    <Boton variante="secundario" tamano="sm" onClick={() => hacerPermanente(d, clave)} disabled={procesando !== null} cargando={procesando === clave}>
+                    <Boton variante="secundario" tamano="sm" disabled={procesando !== null}
+                      onClick={() => setPermanente({ personaId: d.personaId, persona: d.persona, fecha: d.fecha, entrada: d.tE, salida: d.tE ? d.tS || d.baseS : null, refrigerio: d.almuerzo })}>
                       Hacer permanente
                     </Boton>
                     <Boton variante="sutil" tamano="sm" onClick={() => (d.yaCorrio ? setConfirmarBase(clave) : usarHorarioBase(d, clave))} disabled={procesando !== null || confirmarBase === clave}>
@@ -592,6 +512,12 @@ function RevisionTurnos({ sedeSel, onIrADia, abierto, onConteo, alDia, onCambio 
             })}
           </ul>
         </div>
+        {permanente && (
+          <HacerPermanente
+            key={`${permanente.personaId}|${permanente.fecha}`} turno={permanente} hoy={hoyLima()} alCerrar={() => setPermanente(null)}
+            alGuardar={(texto) => { setPermanente(null); avisar("ok", texto); onCambio(); void cargar(); }}
+          />
+        )}
     </TarjetaInfo>
   );
 }
@@ -706,6 +632,8 @@ export default function TurnosPage() {
   const [almuerzo, setAlmuerzo] = useState("");
   const [horaMal, setHoraMal] = useState<{ campo: CampoDeHora; texto: string } | null>(null);
   const camposDeHora = useRef<Partial<Record<CampoDeHora, HTMLInputElement | null>>>({});
+  /** Para qué días es el cambio: solo el abierto, su horario de aquí en adelante, o de una fecha a otra (0650). */
+  const [alcance, setAlcance] = useState<Alcance>("dia");
   const [guardando, setGuardando] = useState(false);
   // Ciclo de 48h de la persona que se está editando — mismo cálculo que
   // AlertaSobretiempo (cicloVigente sobre sus jornadas reales), pero acá solo
@@ -931,6 +859,13 @@ export default function TurnosPage() {
   const alCambiarDesdeRevision = useCallback(() => {
     void cargarRef.current("en-sitio");
   }, []);
+  // Lo mismo que `trasGuardar`, para la ventana del turno cuando el cambio es de varios días (CambioEnFechas).
+  const alGuardarEnFechas = useCallback((texto: string) => {
+    setEdit(null);
+    avisar("ok", texto);
+    setAlDia((n) => n + 1);
+    void cargarRef.current("en-sitio");
+  }, [avisar]);
   // Después de guardar algo desde la grilla: avisa a «Para decidir» y vuelve a
   // leer sin borrar la grilla. Las otras pestañas y personas se enteran por la base.
   async function trasGuardar() {
@@ -1511,6 +1446,7 @@ export default function TurnosPage() {
     const trabaja = c.tipo === "turno" || c.tipo === "default";
     const propuesto = trabaja ? null : turnoHabitual(suSemana(personaId, fecha), fecha);
     setEdit({ personaId, fecha });
+    setAlcance("dia");
     setConfirmaFeriado(false);
     setHoraMal(null);
     setEntrada(trabaja ? c.entrada : propuesto?.entrada ?? "");
@@ -1584,15 +1520,15 @@ export default function TurnosPage() {
     onBlur: (e: { target: HTMLInputElement }) => poner(e.target.value),
   });
   /** ¿Se puede guardar con estas horas? Si no, lo dice en el campo que falta y lleva ahí. */
-  const horasListas = (pideSalida: boolean) => {
+  const horasListas = () => {
     const leer = (campo: CampoDeHora, valor: string) => ({ valor, aMedias: camposDeHora.current[campo]?.validity.badInput ?? false });
-    const mal = problemaDeHoras({ entrada: leer("entrada", entrada), salida: leer("salida", salida), almuerzo: leer("almuerzo", almuerzo) }, pideSalida);
+    const mal = problemaDeHoras({ entrada: leer("entrada", entrada), salida: leer("salida", salida), almuerzo: leer("almuerzo", almuerzo) });
     setHoraMal(mal);
     if (mal) camposDeHora.current[mal.campo]?.focus();
     return mal === null;
   };
   const guardarTurno = () => {
-    if (!edit || !horasListas(false)) return;
+    if (!edit || !horasListas()) return;
     if (pruebaDeLaPersona(edit.personaId, edit.fecha) && !confirmaFeriado) { avisar("error", "Confirma que está de acuerdo en que trabaje el feriado, o dale descanso."); return; }
     if (problemaAlmuerzo) { avisar("error", problemaAlmuerzo); return; }
     const { personaId, fecha } = edit;
@@ -1609,68 +1545,6 @@ export default function TurnosPage() {
       }
       return { error: await guardarAlmuerzo(personaId, fecha, planElegido) };
     });
-  };
-  // "De aquí en adelante": el cambio NO es puntual, es la nueva regla. Toma el
-  // horario base vigente, le cambia SOLO ese día de la semana y lo guarda con
-  // vigencia desde esa fecha (fn_set_horario_semanal ya recalcula las jornadas).
-  // Además quita el turno puntual, que dejaría de tener sentido: la regla lo cubre.
-  const guardarDesdeAqui = async () => {
-    if (!edit || !horasListas(true)) return;
-    if (pruebaDeLaPersona(edit.personaId, edit.fecha) && !confirmaFeriado) { avisar("error", "Confirma que está de acuerdo en que trabaje el feriado, o dale descanso."); return; }
-    if (problemaAlmuerzo) { avisar("error", problemaAlmuerzo); return; }
-    const tr = horarioVigente(horarios.get(edit.personaId) ?? [], edit.fecha);
-    const semanal = horarioSemanalDesdeTramo(tr);
-    const dow = String(diaSemana(edit.fecha));
-    const previo = tr?.horario_por_dia?.[dow];
-    // El refrigerio que está a la vista en el interruptor; si no se ofreció (un día que ya pasó), el que ya tenía.
-    const r = eligeAlmuerzo ? minutosDeAlmuerzo : previo?.r;
-    semanal[dow] = { e: entrada, s: salida, ...(r != null ? { r } : {}) };
-    // Mismo tope que "Hacer permanente" en Revisión de Turnos, y por la misma
-    // razón (0444): un horario normal no rige desde una fecha pasada. "De aquí
-    // en adelante" es, literalmente, hacia adelante; si el día que se está
-    // editando ya pasó, "adelante" empieza hoy. El día editado conserva su
-    // turno puntual, que es lo que de verdad rigió.
-    const hoyIso = hoyLima();
-    const desde = edit.fecha > hoyIso ? edit.fecha : hoyIso;
-    const esPasado = desde !== edit.fecha;
-    setGuardando(true);
-    const { error } = await supabase.rpc("fn_set_horario_semanal", {
-      p_persona_id: edit.personaId, p_vigente_desde: desde, p_horario: semanal,
-      // Motivo fijo: mismo criterio que "Hacer permanente" en Revisión de
-      // Turnos (ver 0440) — es un clic desde el editor de turno, no un formulario
-      // donde alguien redacta por qué.
-      p_motivo: esPasado
-        ? `Horario de los ${DIAS_PLURAL[Number(dow)]} cambiado desde Turnos, vigente desde el ${desde}: el día editado (${edit.fecha}) ya pasó y un horario nuevo no reescribe días ya juzgados.`
-        : `Horario de los ${DIAS_PLURAL[Number(dow)]} cambiado desde Turnos, vigente desde el ${edit.fecha}.`,
-    });
-    // El `error` de esta segunda mitad NO se miraba, y la pantalla terminaba
-    // diciendo «Horario base actualizado» con el turno puntual todavía puesto.
-    // En la cascada de `jornada-esperada.ts` el turno del día le gana al
-    // horario, así que ese día seguía esperando la hora vieja — y de esa hora
-    // esperada salen las tardanzas y las faltas de esa persona.
-    // Si el día editado ya pasó, su turno NO se retira: el horario nuevo rige
-    // desde hoy, así que quitarlo dejaría esa jornada midiéndose contra el
-    // horario base anterior — uno que no fue el que rigió ese día.
-    const celdaHoy = error || esPasado ? null : celda(edit.personaId, edit.fecha);
-    const eQuitar = celdaHoy && (celdaHoy.tipo === "turno" || celdaHoy.tipo === "descanso")
-      ? (await supabase.rpc("fn_quitar_turno", { p_persona_id: edit.personaId, p_fecha: edit.fecha })).error
-      : null;
-    // Si almuerza o no ya lo dice el horario nuevo: de ese día solo queda la hora.
-    const eAlmuerzo = !error && eligeAlmuerzo ? await guardarAlmuerzo(edit.personaId, edit.fecha, { desde: planElegido.desde, minutos: null }) : null;
-    setGuardando(false);
-    if (error) { avisar("error", mensajeDeError(error)); return; }
-    setEdit(null);
-    await trasGuardar();
-    if (eAlmuerzo) avisar("error", `El horario sí cambió, pero el almuerzo de ese día no se guardó: ${mensajeDeError(eAlmuerzo)}`);
-    if (eQuitar) {
-      avisar("error", `El horario base de los ${DIAS_PLURAL[Number(dow)]} sí cambió, pero el turno puntual de ese día no se pudo retirar: ${mensajeDeError(eQuitar)} Mientras siga ahí, ese día manda el turno y no el horario base.`);
-      return;
-    }
-    if (esPasado) {
-      avisar("ok", `Horario base actualizado: los ${DIAS_PLURAL[Number(dow)]} desde hoy (${desde}). El ${edit.fecha} ya pasó, así que se queda como estaba — un horario nuevo no reescribe días ya juzgados. Para corregir días que ya pasaron, usa "Corregir días ya trabajados" en Horarios.`);
-      return;
-    }
-    avisar("ok", `Horario base actualizado: los ${DIAS_PLURAL[Number(dow)]} desde esa fecha.`);
   };
   const marcarDescanso = () => edit && ejecutar(() => supabase.rpc("fn_set_descanso", { p_persona_id: edit.personaId, p_fecha: edit.fecha }));
   // Quitar devuelve el día a su horario base, y con él, si almuerza o no.
@@ -2216,7 +2090,7 @@ export default function TurnosPage() {
           const faltaConfirmar = avisoPrueba !== null && !confirmaFeriado;
 
           return (
-            <Modal abierto onCerrar={() => setEdit(null)} bloqueado={guardando} ancho="sm">
+            <Modal abierto onCerrar={() => setEdit(null)} bloqueado={guardando} ancho="lg">
               <h3 className="mb-1 font-serif text-lg">{p?.nombres} {p?.apellidos}</h3>
               <p className="mb-4 text-sm text-taupe">
                 {abr} {num}{!propio && semanaDelEdit.length > 0 && <>, su día libre<span className="block">Estas son las horas que suele hacer.</span></>}
@@ -2234,7 +2108,8 @@ export default function TurnosPage() {
                   {eligeAlmuerzo && (
                     <div className="mt-3">
                       <Interruptor activo={almuerza} alCambiar={setAlmuerza} disabled={guardando}>Almuerza en su turno</Interruptor>
-                      {almuerza ? (
+                      {/* Si almuerza vale para todos los días que se elijan abajo; la hora, solo para el que se abrió. */}
+                      {almuerza ? alcance === "dia" && (
                         <>
                           <div className="mt-1 grid grid-cols-2 gap-3">
                             <Campo etiqueta="Almuerza a las" step={900} {...campoDeHora("almuerzo", almuerzo, setAlmuerzo)} />
@@ -2284,39 +2159,49 @@ export default function TurnosPage() {
                       </label>
                     </BannerAviso>
                   )}
-                  {/* La pregunta que evita que una excepción se coma la regla:
-                      ¿es solo por hoy, o de ahora en adelante? Lo decide quien sabe. */}
+                  {/* La pregunta que evita que una excepción se coma la regla: ¿es solo por hoy, de ahora en adelante, o por unas
+                      semanas? Lo decide quien sabe. Se elige y DESPUÉS se guarda: hasta el 2026-12-28 cada opción era un botón que
+                      guardaba al tocarlo, y como una se veía encendida y la otra apagada, parecían un interruptor. */}
                   <Rotulo className="mt-5 flex items-center">Guardar para
                     <Pista sobre="la diferencia">
-                      <strong>Solo este día</strong> no toca su horario base. <strong>De aquí en adelante</strong> cambia su horario base de los {DIAS_PLURAL[diaSemana(edit.fecha)]}{eligeAlmuerzo && ", también si almuerza o no"}.
+                      <strong>Solo este día</strong> no toca su horario base. <strong>De aquí en adelante</strong> lo cambia{eligeAlmuerzo && ", también si almuerza o no"}. <strong>Entre fechas</strong> es por un tiempo: al terminar vuelve a mandar su horario base.
                     </Pista>
                   </Rotulo>
-                  <div className="mt-1.5 flex flex-wrap gap-2">
-                    <Boton variante="primario" disabled={guardando || faltaConfirmar} onClick={guardarTurno}>
-                      {guardando ? "…" : "Solo este día"}
-                    </Boton>
-                    <Boton variante="secundario" disabled={guardando || faltaConfirmar} onClick={guardarDesdeAqui}>
-                      De aquí en adelante
-                    </Boton>
+                  <div role="group" aria-label="Guardar para" className="mt-1.5 flex flex-wrap gap-2">
+                    <Filtro activo={alcance === "dia"} disabled={guardando} onClick={() => setAlcance("dia")}>Solo este día</Filtro>
+                    <Filtro activo={alcance === "adelante"} disabled={guardando} onClick={() => setAlcance("adelante")}>De aquí en adelante</Filtro>
+                    <Filtro activo={alcance === "fechas"} disabled={guardando} onClick={() => setAlcance("fechas")}>Entre fechas</Filtro>
                   </div>
-                  {/* Desde la Integrada, tocar un nombre abre este editor: de aquí se llega al almacén de ese día. */}
-                  {(() => {
-                    const ce = celda(edit.personaId, edit.fecha);
-                    if ((ce.tipo !== "turno" && ce.tipo !== "default") || edit.fecha < hoyLima()) return null;
-                    return (
-                      <p className="mt-4 text-sm">
-                        Trabaja en {textoPuesto(puestoDe(edit.personaId, edit.fecha)).toLowerCase()}{" "}
-                        <Boton variante="enlace" disabled={guardando} onClick={() => { const e = edit; setEdit(null); abrirAlmacen(e.personaId, e.fecha); }}>Cambiar</Boton>
-                      </p>
-                    );
-                  })()}
-                  <div className="mt-3 flex flex-wrap justify-between gap-2">
-                    <div className="flex gap-2">
-                      <Boton variante="secundario" disabled={guardando} onClick={marcarDescanso}>Descanso</Boton>
-                      <Boton variante="sutil" disabled={guardando} onClick={quitar}>Quitar</Boton>
+                  {alcance !== "dia" ? (
+                    <CambioEnFechas
+                      personaId={edit.personaId} abierto={edit.fecha} hoy={hoyLima()} alcance={alcance} entrada={entrada} salida={salida}
+                      refrigerio={eligeAlmuerzo ? minutosDeAlmuerzo : null}
+                      falta={faltaConfirmar} guardando={guardando} alGuardando={setGuardando} alCancelar={() => setEdit(null)}
+                      alGuardar={alGuardarEnFechas}
+                    />
+                  ) : (<>
+                    {/* Desde la Integrada, tocar un nombre abre este editor: de aquí se llega al almacén de ese día. */}
+                    {(() => {
+                      const ce = celda(edit.personaId, edit.fecha);
+                      if ((ce.tipo !== "turno" && ce.tipo !== "default") || edit.fecha < hoyLima()) return null;
+                      return (
+                        <p className="mt-4 text-sm">
+                          Trabaja en {textoPuesto(puestoDe(edit.personaId, edit.fecha)).toLowerCase()}{" "}
+                          <Boton variante="enlace" disabled={guardando} onClick={() => { const e = edit; setEdit(null); abrirAlmacen(e.personaId, e.fecha); }}>Cambiar</Boton>
+                        </p>
+                      );
+                    })()}
+                    <div className="mt-5 flex flex-wrap justify-between gap-2">
+                      <div className="flex gap-2">
+                        <Boton variante="secundario" disabled={guardando} onClick={marcarDescanso}>Descanso</Boton>
+                        <Boton variante="sutil" disabled={guardando} onClick={quitar}>Quitar</Boton>
+                      </div>
+                      <div className="ml-auto flex gap-2">
+                        <Boton variante="secundario" disabled={guardando} onClick={() => setEdit(null)}>Cancelar</Boton>
+                        <Boton variante="primario" disabled={faltaConfirmar} cargando={guardando} onClick={guardarTurno}>Guardar</Boton>
+                      </div>
                     </div>
-                    <Boton variante="secundario" disabled={guardando} onClick={() => setEdit(null)}>Cancelar</Boton>
-                  </div>
+                  </>)}
                 </>
               )}
             </Modal>

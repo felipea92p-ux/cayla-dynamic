@@ -46,17 +46,16 @@ describe("problemaDeHoras", () => {
   const hora = (valor: string): HoraEscrita => ({ valor, aMedias: false });
 
   it("el caso que lo originó: la entrada se ve «03:30 p.m.» y está a medias", () => {
-    expect(problemaDeHoras({ entrada: A_MEDIAS, salida: A_MEDIAS, almuerzo: VACIA }, false)).toEqual({
+    expect(problemaDeHoras({ entrada: A_MEDIAS, salida: A_MEDIAS, almuerzo: VACIA })).toEqual({
       campo: "entrada", texto: "Escríbela completa aunque ya se vea: hora, minutos y a.\u00a0m. o p.\u00a0m.",
     });
   });
   it("una salida o un almuerzo a medias no se guardan como si no estuvieran", () => {
-    expect(problemaDeHoras({ entrada: hora("15:30"), salida: A_MEDIAS, almuerzo: VACIA }, false)?.campo).toBe("salida");
-    expect(problemaDeHoras({ entrada: hora("15:30"), salida: hora("18:30"), almuerzo: A_MEDIAS }, false)?.campo).toBe("almuerzo");
+    expect(problemaDeHoras({ entrada: hora("15:30"), salida: A_MEDIAS, almuerzo: VACIA })?.campo).toBe("salida");
+    expect(problemaDeHoras({ entrada: hora("15:30"), salida: hora("18:30"), almuerzo: A_MEDIAS })?.campo).toBe("almuerzo");
   });
-  it("vacías a propósito, la salida solo hace falta para el horario base y el almuerzo nunca", () => {
-    expect(problemaDeHoras({ entrada: hora("15:30"), salida: VACIA, almuerzo: VACIA }, false)).toBeNull();
-    expect(problemaDeHoras({ entrada: hora("15:30"), salida: VACIA, almuerzo: VACIA }, true)?.campo).toBe("salida");
-    expect(problemaDeHoras({ entrada: VACIA, salida: hora("18:30"), almuerzo: VACIA }, false)?.texto).toBe("Escribe la hora de entrada.");
+  it("la salida y el almuerzo pueden ir vacíos a propósito; la entrada no", () => {
+    expect(problemaDeHoras({ entrada: hora("15:30"), salida: VACIA, almuerzo: VACIA })).toBeNull();
+    expect(problemaDeHoras({ entrada: VACIA, salida: hora("18:30"), almuerzo: VACIA })?.texto).toBe("Escribe la hora de entrada.");
   });
 });

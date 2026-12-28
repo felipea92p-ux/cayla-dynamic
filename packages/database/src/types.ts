@@ -10242,6 +10242,25 @@ export type Database = {
           vigente_hasta: string
         }[]
       }
+      fn_horario_en_fechas_plan: {
+        Args: {
+          p_desde: string | null
+          p_descansos?: boolean | null
+          p_dia_abierto?: string | null
+          p_dias: number[] | null
+          p_entrada: string | null
+          p_hasta?: string | null
+          p_persona_id: string | null
+          p_refrigerio?: number | null
+          p_salida: string | null
+        }
+        Returns: {
+          antes: string | null
+          dia: string
+          minutos: number | null
+          que: string
+        }[]
+      }
       fn_horario_retroactivo_preview: {
         Args: { p_horario: Json | null; p_persona_id: string | null; p_vigente_desde: string | null }
         Returns: {
@@ -12432,6 +12451,20 @@ export type Database = {
       fn_set_jornada: {
         Args: { p_horas: number | null; p_motivo: string; p_persona_id: string }
         Returns: undefined
+      }
+      fn_set_horario_en_fechas: {
+        Args: {
+          p_desde: string | null
+          p_descansos?: boolean | null
+          p_dia_abierto?: string | null
+          p_dias: number[] | null
+          p_entrada: string | null
+          p_hasta?: string | null
+          p_persona_id: string | null
+          p_refrigerio?: number | null
+          p_salida: string | null
+        }
+        Returns: number
       }
       fn_set_horario_semanal: {
         Args: {
