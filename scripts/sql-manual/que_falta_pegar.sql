@@ -505,7 +505,7 @@ with repo(numero, nombre, nunca) as (values
     (648, 'aprobar_no_borra_lo_de_otros_meses', false),
     (649, 'un_turno_puede_no_llevar_almuerzo', false),
     (650, 'un_horario_nuevo_cambia_tambien_los_dias_ya_puestos', false),
-    (651, 'el_contrato_dice_desde_y_hasta_cuando_va_en_horarios', false)
+    (653, 'el_contrato_dice_desde_y_hasta_cuando_va_en_horarios', false)
 ),
 diff as (
   -- `falta` NO incluye las que nunca se van a aplicar: esas se explican aparte
