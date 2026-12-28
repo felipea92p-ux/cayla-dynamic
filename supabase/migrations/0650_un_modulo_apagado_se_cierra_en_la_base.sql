@@ -58,9 +58,10 @@
 --
 -- EL RESUMEN `roles_acceso_recursos_apagados`
 --   Es derivado, como `jornadas`: lo mantienen dos triggers y no se escribe a
---   mano. Existe por velocidad. `fn_rol_actual` se llama miles de veces por
---   consulta en las funciones pesadas: calcular el recorte en vivo la llevaba de 6 a
---   60 µs por llamada; con el resumen queda en 16. Medido en local, 20 000 llamadas.
+--   mano. Existe por velocidad: varias funciones preguntan por el rol una vez por
+--   persona, y calcular el recorte en vivo llevaba cada pregunta de 6 a 60 µs. Con el
+--   resumen, once pantallas pesadas medidas en local (56 personas, 16 800 jornadas, con
+--   un rol recortado) tardan entre lo mismo y 4 ms más.
 --
 -- md5 DE PARTIDA (PRODUCCIÓN, 2026-12-28): fn_rol_actual a14223b8ccd048dc8d033cd7ba4ef0c9,
 --   83 caracteres: idéntica a la de la 0374. Se comprueba al pegar.
@@ -375,6 +376,7 @@ declare
   v_id      uuid;
   v_nivel   rol_usuario;
   v_recurso text;
+  v_rol     uuid;
 begin
   select id, rol into v_id, v_nivel from personas where auth_user_id = auth.uid() and estado = 'activo';
   if v_nivel is null or v_nivel = 'integrante' then
@@ -398,10 +400,17 @@ begin
     end if;
   end if;
 
-  -- En dos pasos: casi siempre el primero dice que nadie lo tiene apagado, y no
-  -- hace falta averiguar qué rol tiene esta persona.
+  -- Primero si ALGÚN rol lo tiene apagado, que casi nunca; solo entonces, qué rol tiene
+  -- esta persona. Es la misma cuenta de `fn_rol_acceso_de`, escrita aquí porque llamarla
+  -- costaba 150 µs por vez: a una función SQL Postgres le rehace el plan en cada consulta,
+  -- y a esta se le guarda. La prueba 534 compara las dos.
   if exists (select 1 from roles_acceso_recursos_apagados where recurso = v_recurso) then
-    if exists (select 1 from roles_acceso_recursos_apagados where recurso = v_recurso and rol_id = fn_rol_acceso_de(v_id, v_nivel)) then
+    select r.id into v_rol from roles_acceso_personas rp join roles_acceso r on r.id = rp.rol_id
+     where rp.persona_id = v_id and r.nivel = v_nivel;
+    if v_rol is null then
+      select r.id into v_rol from roles_acceso r where r.es_sistema and r.nivel = v_nivel;
+    end if;
+    if exists (select 1 from roles_acceso_recursos_apagados where recurso = v_recurso and rol_id = v_rol) then
       return 'integrante';
     end if;
   end if;

@@ -502,7 +502,9 @@ with repo(numero, nombre, nunca) as (values
     (645, 'las_politicas_preguntan_quien_eres_una_vez_por_consulta', false),
     (646, 'tres_indices_repetidos_y_un_search_path', false),
     (647, 'la_hora_de_almuerzo_se_planifica', false),
-    (648, 'aprobar_no_borra_lo_de_otros_meses', false)
+    (648, 'aprobar_no_borra_lo_de_otros_meses', false),
+    (649, 'roles_de_acceso_con_modulos_que_se_encienden_y_se_apagan', false),
+    (650, 'un_modulo_apagado_se_cierra_en_la_base', false)
 ),
 diff as (
   -- `falta` NO incluye las que nunca se van a aplicar: esas se explican aparte

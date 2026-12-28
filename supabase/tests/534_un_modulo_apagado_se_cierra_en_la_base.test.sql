@@ -24,7 +24,7 @@
 --      política), súmala a `sin_modulo`, aquí abajo, con su porqué.
 -- ============================================================================
 begin;
-select plan(36);
+select plan(38);
 
 create temp table sin_modulo (funcion text primary key, porque text not null);
 insert into sin_modulo values
@@ -156,6 +156,32 @@ select pg_temp.pide('2', '/rpc/fn_seguros_tablero');
 select is(fn_rol_actual(), 'lider_do', 'Con rol a medida, lo apagado en el del sistema no le toca');
 select pg_temp.pide('2', '/rpc/fn_crear_periodo');
 select is(fn_rol_actual(), 'integrante', 'Y lo apagado en el suyo, sí');
+
+-- `fn_rol_actual` busca el rol de la persona por su cuenta, por velocidad: tiene que dar el mismo que `fn_rol_acceso_de`.
+create function pg_temp.desacuerdos() returns int language plpgsql as $$
+declare r record; p record; n int := 0; v_metodo text;
+begin
+  for p in select id, rol, right(auth_user_id::text, 1) as q from personas where nombres like '%534' loop
+    for r in select distinct recurso from modulos_panel_recursos loop
+      v_metodo := case when r.recurso like 'rpc/%' or r.recurso like '%:escribir' then 'POST' else 'GET' end;
+      perform pg_temp.pide(p.q, '/' || replace(r.recurso, ':escribir', ''), v_metodo);
+      if (fn_rol_actual() is distinct from p.rol)
+         is distinct from (p.rol <> 'integrante' and exists (select 1 from roles_acceso_recursos_apagados x where x.recurso = r.recurso and x.rol_id = fn_rol_acceso_de(p.id, p.rol)))
+      then n := n + 1; end if;
+    end loop;
+  end loop;
+  return n;
+end; $$;
+insert into roles_acceso_apagados select id, unnest(array['horarios', 'ausencias']) from roles_acceso where es_sistema and nivel = 'supervisor_sede';
+select is(pg_temp.desacuerdos(), 0, 'La búsqueda del rol escrita dentro de fn_rol_actual coincide con fn_rol_acceso_de');
+-- Una asignación colgada de otro nivel (no debería existir: la borra un trigger). Las dos la ignoran.
+set session_replication_role = replica;
+update personas set rol = 'supervisor_sede' where id = '00000000-0000-0000-0000-000000534002';
+set session_replication_role = origin;
+select is(pg_temp.desacuerdos(), 0, 'También con una asignación de un nivel que la persona ya no tiene');
+set session_replication_role = replica;
+update personas set rol = 'lider_do' where id = '00000000-0000-0000-0000-000000534002';
+set session_replication_role = origin;
 
 -- ── 4. El resumen es fiel ────────────────────────────────────────────────────
 create function pg_temp.resumen_de_verdad() returns table (recurso text, rol_id uuid) language sql as $$
