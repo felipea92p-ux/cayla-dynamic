@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   aBloques, aplicarAtajo, avisoDeHoras, avisosAlAprobar, avisosDelFijo, copiarDia, ESTADOS_DE_TRAMO, hayRestriccion, MOTIVOS, MOTIVOS_A_ELEGIR, desdeBloques, horasDisponibles, opcionesHora,
-  ajustarTramo, conFecha, dentroDeVigencia, deslizar, desdeSugerido, diaDeFecha, diaDeFilas, diaEnPalabras, estadoDeFranja, fechasQueCuentan, inicialDe, juntar, laQueRige, laQueSigue,
+  ajustarTramo, conFecha, dentroDeVigencia, deslizar, desdeSugerido, diaDeFecha, diaDeFilas, diaEnPalabras, estadoDeFranja, fechasQueCuentan, fotoDe, inicialDe, juntar, laQueRige, laQueSigue,
   loDeDespues, loQueNoVuelve, loQueSeQuita, pintar, pisaElRelevo, queHay, rangoDeslizado, rangoVisible, soltarRelevo, tarjetasPorResponder, tieneHorarioFijo, tocarDia, tramosDe, vigenciaInicial,
   resumenEnPalabras, semanaSinRestricciones, semanaVacia, tocarFranja, vaDiaEntero, validar,
   type Bloque, type DiaTipo, type EstadoBloque, type FilaDisponibilidad, type Franja, type SemanaTipo, type Tramo, type Ventana,
@@ -560,6 +560,16 @@ describe("lo guardado: qué rige, qué viene, qué espera y qué se pierde", () 
     expect(avisosDelFijo(par(false, false), sinFin, HOY, true)).toEqual([]);
     expect(avisosDelFijo(par(true, true), sinFin, HOY, true)).toEqual([]);
     expect(avisosDelFijo(par(true, false), nueva(semanaVacia(), "2027-01-01"), HOY, false)).toEqual([]);
+  });
+  it("nota cualquier cambio en lo que espera o está aprobado, no solo una fila nueva", () => {
+    const d1 = { id: "d1", estado: "enviada", vigente_hasta: null }, v = { id: "v", estado: "aprobada", vigente_hasta: null };
+    const alAbrir = fotoDe([d1, v]);
+    expect(fotoDe([v, d1])).toBe(alAbrir);
+    expect(fotoDe([d1, v, { id: "c", estado: "conversar", vigente_hasta: null }])).toBe(alAbrir);
+    expect(fotoDe([{ ...d1, estado: "aprobada" }, v])).not.toBe(alAbrir);
+    expect(fotoDe([v])).not.toBe(alAbrir);
+    expect(fotoDe([d1, { ...v, vigente_hasta: "2026-12-31" }])).not.toBe(alAbrir);
+    expect(fotoDe([d1, v, { ...d1, id: "d2" }])).not.toBe(alAbrir);
   });
   it("las tarjetas por responder no cambian ni se mueven mientras alguien las lee", () => {
     const de = (id: string, persona_id: string) => ({ id, persona_id });

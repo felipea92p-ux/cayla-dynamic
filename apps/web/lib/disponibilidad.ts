@@ -577,6 +577,13 @@ export function tarjetasPorResponder<T extends { persona_id: string }>(enPantall
   return [...enPantalla, ...enviadas.filter((e) => !enPantalla.some((t) => t.d.persona_id === e.persona_id)).map((d) => ({ d, llego: true }))];
 }
 
+/**
+ * Lo que espera respuesta y lo aprobado, en una sola cadena para saber si algo cambió. No basta con mirar si hay una fila nueva: aprobar cambia
+ * el estado de la misma fila, retirarla la saca, y aprobar otra le recorta el fin.
+ */
+export const fotoDe = (filas: readonly Pick<FilaDisponibilidad, "id" | "estado" | "vigente_hasta">[]): string =>
+  filas.filter((f) => f.estado === "enviada" || f.estado === "aprobada").map((f) => `${f.id} ${f.estado} ${f.vigente_hasta ?? ""}`).sort().join("|");
+
 /** Con lo que abre el editor. Todo lo guardado vuelve: lo que no volvía, se perdía al enviar de nuevo. */
 export interface DisponibilidadInicial {
   id: string; semana: SemanaTipo; excepciones: Excepcion[]; motivo: Motivo | null; desde: string; hasta: string | null; nota: string;

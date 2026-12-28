@@ -40,7 +40,7 @@ import { EditorDisponibilidad, type EnvioDisponibilidad } from "@/components/dis
 import { PedidosDelEquipo } from "@/components/pedidos-turno/pedidos-del-equipo";
 import { CambiosDelEquipo } from "@/components/cambios-turno/cambios-del-equipo";
 import {
-  MOTIVOS, MOTIVOS_REGISTRO, avisoDeHoras, avisosAlAprobar, avisosDelFijo, desdeBloques, diaMes, horasDisponibles, inicialDe, loDeDespues, queHay, resumenEnPalabras,
+  MOTIVOS, MOTIVOS_REGISTRO, avisoDeHoras, avisosAlAprobar, avisosDelFijo, desdeBloques, diaMes, fotoDe, horasDisponibles, inicialDe, loDeDespues, queHay, resumenEnPalabras,
   tarjetasPorResponder, tieneHorarioFijo, vigenciaInicial,
   type FilaDisponibilidad, type Motivo, type MotivoRegistro, type TarjetaPorResponder, type Ventana,
 } from "@/lib/disponibilidad";
@@ -478,12 +478,12 @@ function ModalRegistrar({
 }: { persona: Persona; cual?: Disp; disps: Disp[]; ventana: Ventana[]; supabase: Cliente; onCerrar: () => void; onListo: () => void; releer: () => void; avisar: Avisar }) {
   const [enviando, setEnviando] = useState(false);
   // Abre con lo último que dijo: registrar reemplaza todo, y una semana en blanco parecía su estado actual y lo borraba.
-  const [{ base, aprobadas, pendiente, fijoDeAntes, vistas }] = useState(() => {
+  const [{ base, aprobadas, pendiente, fijoDeAntes, foto }] = useState(() => {
     const hoy = hoyLima();
     const { vigente, proximas, pendiente, conversar } = queHay(disps, hoy);
     const base = cual ?? pendiente ?? conversar ?? proximas[0] ?? vigente;
     return {
-      base, pendiente, vistas: new Set(disps.map((d) => d.id)), aprobadas: [...(vigente ? [vigente] : []), ...proximas].map(inicialDe),
+      base, pendiente, foto: fotoDe(disps), aprobadas: [...(vigente ? [vigente] : []), ...proximas].map(inicialDe),
       fijoDeAntes: cual?.horario_fijo ?? tieneHorarioFijo(disps, vigenciaInicial(base ? inicialDe(base) : undefined, hoy).desde, hoy),
     };
   });
@@ -499,9 +499,10 @@ function ModalRegistrar({
         : "Elige por qué la registras tú y no ella.");
     }
     setEnviando(true);
-    // Registrar reemplaza lo que espera respuesta y lo aprobado: algo mandado o aprobado con esta ventana ya abierta se borraría sin que nadie lo lea.
-    const { data: ahora, error: e1 } = await supabase.from("disponibilidades").select("id").eq("persona_id", persona.id).in("estado", ["enviada", "aprobada"]);
-    if (e1 || ahora.some((x) => !vistas.has(x.id))) {
+    // Registrar reemplaza lo que espera respuesta y lo aprobado: algo mandado, aprobado o retirado con esta ventana ya abierta se borraría, o
+    // volvería, sin que nadie lo lea.
+    const { data: ahora, error: e1 } = await supabase.from("disponibilidades").select("id, estado, vigente_hasta").eq("persona_id", persona.id).in("estado", ["enviada", "aprobada"]);
+    if (e1 || fotoDe(ahora) !== foto) {
       setEnviando(false);
       avisar("error", e1 ? mensajeDeError(e1) : `La disponibilidad de ${persona.nombres} cambió mientras tenías esta ventana abierta. Ciérrala y léela antes de registrar otra.`);
       return releer();

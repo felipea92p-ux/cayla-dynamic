@@ -20,7 +20,7 @@ modal de la líder abría en blanco y registrar borraba lo ya aprobado; y «Hijo
 que se cruza, y una que ya venció no se aprueba. No toca ninguna fila. **Se pega ANTES de fusionar.** md5 de partida (producción,
 2026-12-27): `09601ed4cc137dfdb97e68358008823f`; de llegada: `cad27a7f2c38ada09d81cd8fb79a9aea`, 1427 caracteres.
 
-**Verificado en local, con datos inventados:** cuatro revisiones independientes, con lo que encontraron corregido y con sus pruebas; las
+**Verificado en local, con datos inventados:** cinco revisiones independientes, con lo que encontraron corregido y con sus pruebas; las
 roturas a propósito, todas detectadas; la 0648 contra una base propia, con su control sin ella; teléfono, escritorio, claro y oscuro. **No verificado:** un iPhone de verdad (deslizar en Safari se probó simulando el dedo).
 
 **Urgente y no es código, medido en producción el 2026-12-27 (solo lectura):** once disponibilidades de Tienda TRU esperan respuesta, cinco
