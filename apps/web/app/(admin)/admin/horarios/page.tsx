@@ -39,6 +39,8 @@ import { PISO, aHHMM, almacenConLoReal, argumentosDeGuardado, esPiso, problemaDe
 import { baseEsAlmacen, baseVigenteDesde, leerPuestosResueltos, type PeriodoBase } from "@/lib/puestos-resueltos";
 import { avisoDeCopiar, conviveDarDescanso, cuerpoDelAviso, lineaDeSemana, TEXTO_CONFIRMAR_TRABAJO_EN_FERIADO, tituloDelAviso, type PersonaEnFeriado } from "@/lib/admin/prueba-en-feriado";
 import { minutosSiAlmuerza, planParaGuardar, problemaDelAlmuerzo, SIN_PLAN, tramoDelAlmuerzo, type PlanDeAlmuerzo } from "@/lib/admin/almuerzo-planificado";
+import { problemaDeHoras, type CampoDeHora } from "@/lib/admin/hora-de-marca";
+import { almuerzaConEseTurno, turnoHabitual, type DiaConTurno } from "@/lib/admin/turno-habitual";
 import type { FilaPrueba } from "@/lib/admin/pruebas";
 import type { CambioUbicacion, Ubicacion } from "@/lib/terminal/ubicacion";
 import { RepeticionDelDia } from "./repeticion-del-dia";
@@ -699,8 +701,11 @@ export default function TurnosPage() {
   const [edit, setEdit] = useState<{ personaId: string; fecha: string } | null>(null);
   const [entrada, setEntrada] = useState("");
   const [salida, setSalida] = useState("");
-  const [almuerza, setAlmuerza] = useState(true);
+  /** Lo que dice el interruptor. null = un día libre en que nadie lo tocó: lo decide cuánto dura el turno (`almuerzaConEseTurno`). */
+  const [almuerzaElegido, setAlmuerza] = useState<boolean | null>(null);
   const [almuerzo, setAlmuerzo] = useState("");
+  const [horaMal, setHoraMal] = useState<{ campo: CampoDeHora; texto: string } | null>(null);
+  const camposDeHora = useRef<Partial<Record<CampoDeHora, HTMLInputElement | null>>>({});
   const [guardando, setGuardando] = useState(false);
   // Ciclo de 48h de la persona que se está editando — mismo cálculo que
   // AlertaSobretiempo (cicloVigente sobre sus jornadas reales), pero acá solo
@@ -1489,19 +1494,39 @@ export default function TurnosPage() {
     await trasGuardar();
   }
 
+  // Los días de esa semana en que trabaja, con sus horas. El que se está editando entra con lo que diga su horario base: si alguien
+  // le puso descanso, esas son las horas que haría.
+  const suSemana = (personaId: string, fecha: string): DiaConTurno[] => {
+    const l = lunesDeLaSemana(fecha);
+    return Array.from({ length: 7 }, (_, i) => sumarDias(l, i)).flatMap((f) => {
+      const c = f === fecha ? esperadoDelDia(f, null, horarioVigente(horarios.get(personaId) ?? [], f)) : celda(personaId, f);
+      return "entrada" in c && c.entrada && c.salida
+        ? [{ fecha: f, entrada: hhmm(c.entrada), salida: hhmm(c.salida), refrigerioMin: refrigerioDe(personaId, f) }]
+        : [];
+    });
+  };
+
   function abrir(personaId: string, fecha: string) {
     const c = celda(personaId, fecha);
+    const trabaja = c.tipo === "turno" || c.tipo === "default";
+    const propuesto = trabaja ? null : turnoHabitual(suSemana(personaId, fecha), fecha);
     setEdit({ personaId, fecha });
     setConfirmaFeriado(false);
-    setEntrada(c.tipo === "turno" || c.tipo === "default" ? c.entrada : "");
-    setSalida((c.tipo === "turno" || c.tipo === "default") && c.salida ? c.salida : "");
-    setAlmuerza(refrigerioDe(personaId, fecha) > 0);
+    setHoraMal(null);
+    setEntrada(trabaja ? c.entrada : propuesto?.entrada ?? "");
+    setSalida(trabaja ? c.salida ?? "" : propuesto?.salida ?? "");
+    setAlmuerza(trabaja || typeof almuerzos?.get(`${personaId}|${fecha}`)?.minutos === "number" ? refrigerioDe(personaId, fecha) > 0 : null);
     setAlmuerzo(almuerzos?.get(`${personaId}|${fecha}`)?.desde ?? "");
   }
 
   // ── El almuerzo (0647, 0649) ─────────────────────────────────────────────────
   // Si almuerza y a qué hora se eligen en el mismo editor del turno, de hoy en adelante. Cuánto dura no se elige: lo dice su
   // horario, y si ese día no lo lleva, lo que almuerza otros días (`minutosSiAlmuerza`).
+  const celdaDelEdit = edit ? celda(edit.personaId, edit.fecha) : null;
+  const semanaDelEdit = edit && (celdaDelEdit?.tipo === "libre" || celdaDelEdit?.tipo === "descanso") ? suSemana(edit.personaId, edit.fecha) : [];
+  const almuerza = almuerzaElegido
+    ?? (entrada && salida ? almuerzaConEseTurno(entrada, salida, semanaDelEdit) : null)
+    ?? (edit !== null && refrigerioDe(edit.personaId, edit.fecha) > 0);
   const eligeAlmuerzo = edit !== null && almuerzos !== null && edit.fecha >= hoyLima();
   const planPrevio: PlanDeAlmuerzo = (edit && almuerzos?.get(`${edit.personaId}|${edit.fecha}`)) || SIN_PLAN;
   const horarioDelEdit = edit ? horarioVigente(horarios.get(edit.personaId) ?? [], edit.fecha) : null;
@@ -1550,8 +1575,24 @@ export default function TurnosPage() {
     await trasGuardar();
   }
 
+  /** Lo que comparten los tres campos de hora. `onBlur`: a veces el navegador no avisa al completarse la hora (hora-de-marca.ts). */
+  const campoDeHora = (campo: CampoDeHora, value: string, poner: (hora: string) => void) => ({
+    type: "time", value,
+    error: horaMal?.campo === campo ? horaMal.texto : undefined,
+    ref: (el: HTMLInputElement | null) => { camposDeHora.current[campo] = el; },
+    onChange: (e: { target: HTMLInputElement }) => { poner(e.target.value); setHoraMal(null); },
+    onBlur: (e: { target: HTMLInputElement }) => poner(e.target.value),
+  });
+  /** ¿Se puede guardar con estas horas? Si no, lo dice en el campo que falta y lleva ahí. */
+  const horasListas = (pideSalida: boolean) => {
+    const leer = (campo: CampoDeHora, valor: string) => ({ valor, aMedias: camposDeHora.current[campo]?.validity.badInput ?? false });
+    const mal = problemaDeHoras({ entrada: leer("entrada", entrada), salida: leer("salida", salida), almuerzo: leer("almuerzo", almuerzo) }, pideSalida);
+    setHoraMal(mal);
+    if (mal) camposDeHora.current[mal.campo]?.focus();
+    return mal === null;
+  };
   const guardarTurno = () => {
-    if (!edit || !entrada) { avisar("error", "Pon al menos la hora de entrada."); return; }
+    if (!edit || !horasListas(false)) return;
     if (pruebaDeLaPersona(edit.personaId, edit.fecha) && !confirmaFeriado) { avisar("error", "Confirma que está de acuerdo en que trabaje el feriado, o dale descanso."); return; }
     if (problemaAlmuerzo) { avisar("error", problemaAlmuerzo); return; }
     const { personaId, fecha } = edit;
@@ -1574,8 +1615,7 @@ export default function TurnosPage() {
   // vigencia desde esa fecha (fn_set_horario_semanal ya recalcula las jornadas).
   // Además quita el turno puntual, que dejaría de tener sentido: la regla lo cubre.
   const guardarDesdeAqui = async () => {
-    if (!edit) return;
-    if (!entrada || !salida) { avisar("error", "Para cambiar el horario base necesito entrada y salida."); return; }
+    if (!edit || !horasListas(true)) return;
     if (pruebaDeLaPersona(edit.personaId, edit.fecha) && !confirmaFeriado) { avisar("error", "Confirma que está de acuerdo en que trabaje el feriado, o dale descanso."); return; }
     if (problemaAlmuerzo) { avisar("error", problemaAlmuerzo); return; }
     const tr = horarioVigente(horarios.get(edit.personaId) ?? [], edit.fecha);
@@ -2178,7 +2218,9 @@ export default function TurnosPage() {
           return (
             <Modal abierto onCerrar={() => setEdit(null)} bloqueado={guardando} ancho="sm">
               <h3 className="mb-1 font-serif text-lg">{p?.nombres} {p?.apellidos}</h3>
-              <p className="mb-4 text-sm text-taupe">{abr} {num}</p>
+              <p className="mb-4 text-sm text-taupe">
+                {abr} {num}{!propio && semanaDelEdit.length > 0 && <>, su día libre<span className="block">Estas son las horas que suele hacer.</span></>}
+              </p>
               {propio ? (
                 <p className="mb-2 rounded-lg bg-rojo/10 px-3 py-2 text-sm text-rojo">
                   No puedes fijar tu propio turno (la hora de entrada define tu tardanza). Pídeselo a un administrador.
@@ -2186,8 +2228,8 @@ export default function TurnosPage() {
               ) : (
                 <>
                   <div className="grid grid-cols-2 gap-3">
-                    <Campo etiqueta="Entrada" type="time" value={entrada} onChange={(e) => setEntrada(e.target.value)} />
-                    <Campo etiqueta="Salida" type="time" value={salida} onChange={(e) => setSalida(e.target.value)} />
+                    <Campo etiqueta="Entrada" {...campoDeHora("entrada", entrada, setEntrada)} />
+                    <Campo etiqueta="Salida" {...campoDeHora("salida", salida, setSalida)} />
                   </div>
                   {eligeAlmuerzo && (
                     <div className="mt-3">
@@ -2195,7 +2237,7 @@ export default function TurnosPage() {
                       {almuerza ? (
                         <>
                           <div className="mt-1 grid grid-cols-2 gap-3">
-                            <Campo etiqueta="Almuerza a las" type="time" step={900} value={almuerzo} onChange={(e) => setAlmuerzo(e.target.value)} />
+                            <Campo etiqueta="Almuerza a las" step={900} {...campoDeHora("almuerzo", almuerzo, setAlmuerzo)} />
                           </div>
                           <p role={problemaAlmuerzo ? "alert" : undefined} className={`mt-1 flex items-center text-xs ${problemaAlmuerzo ? "text-rojo-profundo" : "text-taupe"}`}>
                             {problemaAlmuerzo ?? <>{minutosDeAlmuerzo} min<Pista sobre="la hora de almuerzo">La hora vale solo para este día. En ese rato no cuenta en piso; moverla no cambia sus horas ni su pago.</Pista></>}

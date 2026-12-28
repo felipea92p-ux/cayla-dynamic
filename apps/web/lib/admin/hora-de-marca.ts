@@ -32,3 +32,25 @@ export function instanteDeMarca(fecha: string, hora: string | null | undefined):
 
 export const AVISO_HORA_INCOMPLETA =
   "La hora no está completa. Escribe la hora, los minutos y a. m. o p. m., y vuelve a intentarlo.";
+
+/** Una hora del editor de turnos: su valor y si quedó a medio escribir (`validity.badInput`). */
+export interface HoraEscrita { valor: string; aMedias: boolean }
+export type CampoDeHora = "entrada" | "salida" | "almuerzo";
+
+/**
+ * Qué hora del editor de turnos impide guardar, o `null`.
+ *
+ * Una hora a medias y una vacía llegan las dos como `""`, y no son lo mismo: la salida y el almuerzo pueden ir vacíos a
+ * propósito, y a medias se guardaban como si nadie los hubiera puesto. Safari además pinta en gris lo que falta («:30 p.m.»),
+ * así que a la vista la hora parece completa (2026-12-28).
+ */
+export function problemaDeHoras(
+  horas: Record<CampoDeHora, HoraEscrita>, pideSalida: boolean,
+): { campo: CampoDeHora; texto: string } | null {
+  for (const campo of ["entrada", "salida", "almuerzo"] as const) {
+    if (horas[campo].aMedias) return { campo, texto: "Escríbela completa aunque ya se vea: hora, minutos y a. m. o p. m." };
+    if (campo === "entrada" && !horas.entrada.valor) return { campo, texto: "Escribe la hora de entrada." };
+    if (campo === "salida" && pideSalida && !horas.salida.valor) return { campo, texto: "Para cambiar el horario base hace falta la salida." };
+  }
+  return null;
+}
