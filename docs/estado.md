@@ -21,8 +21,8 @@ md5 de partida (producción, 2026-12-28): `0451efc3…` y `05ea47fa…`; de lleg
 
 **Se fusionó antes de pegarla.** El #798 entró a las 17:53:50 (hora de Lima) con la cuenta de Felipe, ocho segundos después de quedar en verde y
 sin rastro de fusión automática; no se sabe si fue él u otra sesión, y no quedó el comentario `cayla:fusion-sesion`. La 0649 la pegó una
-sesión a las 17:57:43, a pedido de Felipe («Pega tú la 0649»), con el conector de Supabase. En esos cuatro minutos Horarios no ofrecía la
-hora de almuerzo; no se perdió nada, porque no había ninguna planificada. Ese día producción no tenía ningún pacto de jornada cargado.
+sesión a las 17:57:43, a pedido de Felipe («Pega tú la 0649»), con el conector de Supabase, y él la repegó en el SQL Editor a las
+17:58:29: quedó idéntica al repo. En esos cuatro minutos Horarios no ofrecía la hora de almuerzo; no se perdió nada, porque no había ninguna planificada. Ese día producción no tenía ningún pacto de jornada cargado.
 
 **Verificado en local, con datos inventados:** pgTAP entera (435 archivos, 6803 pruebas), vitest entero, typecheck, la 533 con su control en
 rojo sin la migración, la 0649 repegada sin error, y el flujo completo en el navegador como líder mirando la base después de cada guardado;
