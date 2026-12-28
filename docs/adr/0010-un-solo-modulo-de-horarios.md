@@ -35,6 +35,9 @@ piso a quien estaba almorzando: en el horario de diciembre, 47 de las 68 casilla
 
 9. **Si almuerza se decide con un interruptor en el editor del turno** (2026-12-28, 0649, pedido de Felipe). Mover la HORA del almuerzo sigue
    siendo solo un plan. Decidir SI almuerza cambia las horas que le tocan ese día, y por eso pide lo mismo que cambiar un turno.
+10. **La leyenda de los turnos es también el filtro** (2026-12-28). Mañana, Día largo y Tarde esconden a quien no hace ese turno en lo que se
+    está mirando: la semana, un día abierto o el horario base. No tocan la cobertura, que siempre cuenta a todo el equipo, y no se guardan
+    entre visitas: quien abre la semana y no ve a la mitad del equipo cree que falta gente.
 
 ## Lo que se descartó
 

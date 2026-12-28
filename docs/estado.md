@@ -6,6 +6,19 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
+## 2026-12-28 — Horarios se filtra por mañana, día largo o tarde · sin SQL · rama `claude/relaxed-hamilton-ea5he9` · **en local, sin subir**
+
+**De dónde sale.** Pedido en el chat: «realizar un filtraje de las chicas q trabajen en la mañana y en la tarde en los horarios».
+
+**Qué cambia.** La leyenda de colores de los turnos se toca: deja solo a quienes hacen ese turno y dice cuántas son. Está en Semana · Por
+persona (mira la semana), en un día abierto (mira ese día), en el teléfono y en Horario base. Los días en que esa persona hace otro turno se
+quedan con su hora y sin color, porque en las tiendas se rota dentro de la semana. Los cortes son los de `lib/turno-color.ts`, que no
+cambiaron: mañana sale a las 15:00 o antes, tarde entra desde las 12:00, y quien cruza las dos es «Día largo», no mañana ni tarde. La
+cobertura no se mueve al filtrar.
+
+**Verificado en local, con datos inventados:** en el navegador, escritorio, tableta y teléfono (360 y 390 px), claro y oscuro, con el teclado,
+con una sede donde nadie hace la tarde; vitest entero y typecheck. **No verificado:** Safari, ni la pantalla contra producción.
+
 ## 2026-12-28 — Un horario nuevo cambia todos los días que siguen, y puede ir de una fecha a otra · migración **0650 PEGADA Y VERIFICADA (2026-12-28)** · prueba 534 · rama `claude/stoic-carson-95hsvm` · **PR abierto el 2026-12-28 por pedido de Felipe, sin fusionar**
 
 **De dónde sale.** Felipe: «cuando le doy de aquí en adelante con un horario nuevo, no se guarda». Reproducido en local, dos defectos: (1) cambiaba el

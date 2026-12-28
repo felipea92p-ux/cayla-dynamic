@@ -115,6 +115,17 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-28-filtrar-los-horarios-por-turno",
+    fecha: "2026-12-28",
+    titulo: "En Horarios ya puedes ver solo a quienes hacen la mañana o la tarde",
+    queMejoro:
+      "En «Horarios», elige «Por persona» y toca «Mañana», «Día largo» o «Tarde»: quedan solo las personas que hacen ese turno en la semana, y cada " +
+      "botón dice cuántas son. Tócalo otra vez para verlas a todas.\n\n" +
+      "También sirve con un día abierto, para ver quiénes hacen la tarde ese día, y en «Horario base». Los números de cuánta gente hay en piso no " +
+      "cambian al filtrar: siguen contando a todo el equipo.",
+    audiencia: "panel",
+  },
+  {
     id: "2026-12-28-cambiar-un-horario-de-una-fecha-a-otra",
     fecha: "2026-12-28",
     titulo: "Un horario nuevo ahora cambia todos los días que siguen, y puede tener fecha de fin",

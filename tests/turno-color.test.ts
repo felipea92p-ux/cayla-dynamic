@@ -29,6 +29,11 @@ describe("los colores del turno", () => {
     // No se confunden entre sí solo por el matiz: la tarde se separa de las otras dos por claridad.
     if (tema === "claro") for (const otro of ["turno-manana", "turno-largo"]) expect(contraste(c(otro), c("turno-tarde"))).toBeGreaterThanOrEqual(3);
   });
+  it.each(["claro", "oscuro"] as const)("la hora de un turno que el filtro dejó sin color se sigue leyendo, en %s", (tema) => {
+    const c = (x: string) => color(x, TEMAS[tema]);
+    // `bg-sand/40 text-taupe`: la casilla cae sobre la página (Semana) y sobre una tarjeta.
+    for (const fondo of ["crema", "papel"]) expect(contraste(c("var(--color-taupe)"), c(`color-mix(in srgb, var(--color-sand) 40%, var(--color-${fondo}))`))).toBeGreaterThanOrEqual(4.5);
+  });
   it("mide lo que dice el comentario de globals.css", () => {
     const m = (t: "claro" | "oscuro", a: string, b: string) => Math.round(contraste(color(`var(--color-${a})`, TEMAS[t]), color(`var(--color-${b})`, TEMAS[t])) * 10) / 10;
     expect([m("claro", "tinta-fija", "turno-manana"), m("oscuro", "tinta-fija", "turno-manana"), m("claro", "tinta-fija", "turno-largo"), m("oscuro", "tinta-fija", "turno-largo"), m("claro", "sobre-tarde", "turno-tarde"), m("oscuro", "sobre-tarde", "turno-tarde")])
