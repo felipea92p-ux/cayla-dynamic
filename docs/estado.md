@@ -6,7 +6,7 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-12-28 — Un turno puede no llevar almuerzo · migración **0649 SIN PEGAR** · prueba 533 · rama `claude/practical-ramanujan-15xx42` · **PR abierto el 2026-12-28 por pedido de Felipe, sin fusionar: primero se pega la 0649**
+## 2026-12-28 — Un turno puede no llevar almuerzo · migración **0649 PEGADA Y VERIFICADA (2026-12-28)** · prueba 533 · rama `claude/practical-ramanujan-15xx42` · **PUBLICADO el 2026-12-28 (#798)**
 
 **Qué cambia.** Al editar un turno en Horarios hay un interruptor, «Almuerza en su turno» (pedido de Felipe). Apagado, el turno es corrido: no
 se le descuenta el refrigerio y cuenta en piso todo el rato. Encendido sirve también al revés, el día que se queda más tiempo y su horario
@@ -17,7 +17,12 @@ leen Horarios, Desempeño, «Mis días» y «Tu semana», que dice «sin refrige
 `fn_set_almuerzo_del_dia` un cuarto argumento con valor por defecto, y `fn_horas_programadas_dia` pregunta primero por esos minutos. Sin
 eso, un turno de 07:45 a 14:15 sobre un horario con 60 min se contaba de 5.5 h, y a quien tiene pacto (0642) no se le descontaban 30 min de
 tarde: S/ 1,300.00 en vez de 1,295.97 en el caso de la prueba. Para todos los demás el pago sale de lo marcado y no se mueve.
-**Se pega ANTES de fusionar.** md5 de partida (producción, 2026-12-28): `0451efc3…` y `05ea47fa…`, iguales a los del repo.
+md5 de partida (producción, 2026-12-28): `0451efc3…` y `05ea47fa…`; de llegada: `a57721e5…` y `00789ee2…`, iguales a los del repo.
+
+**Se fusionó antes de pegarla.** El #798 entró a las 17:53:50 (hora de Lima) con la cuenta de Felipe, ocho segundos después de quedar en verde y
+sin rastro de fusión automática; no se sabe si fue él u otra sesión, y no quedó el comentario `cayla:fusion-sesion`. La 0649 la pegó una
+sesión a las 17:57:43, a pedido de Felipe («Pega tú la 0649»), con el conector de Supabase. En esos cuatro minutos Horarios no ofrecía la
+hora de almuerzo; no se perdió nada, porque no había ninguna planificada. Ese día producción no tenía ningún pacto de jornada cargado.
 
 **Verificado en local, con datos inventados:** pgTAP entera (435 archivos, 6803 pruebas), vitest entero, typecheck, la 533 con su control en
 rojo sin la migración, la 0649 repegada sin error, y el flujo completo en el navegador como líder mirando la base después de cada guardado;
