@@ -6,20 +6,45 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-12-28 — Roles: cada rol enciende y apaga sus módulos, como en Retail · migraciones **0651 y 0652 SIN PEGAR** · pruebas 535 y 536 · rama `claude/bold-cerf-u9ayrv` · **solo commits locales: Felipe lo mira antes de subir**
+## 2026-12-28 — Roles: cada rol enciende y apaga sus módulos, como en Retail · migraciones **0651 y 0652 SIN PEGAR** · pruebas 535 y 536 · rama `claude/bold-cerf-u9ayrv` · **PR abierto el 2026-12-28 por pedido de Felipe, tras ver las capturas**
 
 **Qué cambia.** Pantalla nueva en Configuración, «Roles»: un interruptor por módulo, el menú como quedaría, la pantalla al entrar, y crear,
 duplicar, renombrar, archivar y dar un rol. La ven Admin y Líder DO; cada quien toca solo lo que está por debajo de su nivel. Con todo
 encendido, que es como nace, nadie nota nada. Qué se decidió y qué no cierra: [ADR 0012](adr/0012-roles-con-interruptores.md).
 
-**Lo que hay que hacer, en este orden.** 1) Verla. 2) Pegar la 0651 y después la 0652, **antes de fusionar**. La 0652 comprueba el md5 de
-`fn_rol_actual` (`a14223b8…`, igual en producción el 2026-12-28) y PARA si cambió. 3) Fusionar.
+**Lo que hay que hacer, en este orden.** 1) Pegar la 0651 y después la 0652, **antes de fusionar**. La 0652 comprueba el md5 de
+`fn_rol_actual` (`a14223b8…`, igual en producción el 2026-12-28) y PARA si cambió. 2) Fusionar.
 
 **Si algo sale mal con un permiso:** `delete from roles_acceso_recursos_apagados;` reabre la base en el acto, sin perder lo configurado.
 
 **Verificado en local, con datos inventados:** la suite pgTAP entera desde una base vacía, con la 0650 de Horarios puesta (438 archivos), la de vitest, typecheck y linter; la 536 con su control (sin la puerta
 nueva fallan 14); los cuatro niveles contra los 470 recursos, sin una diferencia con todo encendido; la API de verdad negando un módulo apagado; el
 costo en once consultas pesadas (de nada a 4 ms). **No verificado:** nada corrió contra producción ni en un teléfono de verdad.
+
+## 2026-12-28 — Un horario nuevo cambia todos los días que siguen, y puede ir de una fecha a otra · migración **0650 PEGADA Y VERIFICADA (2026-12-28)** · prueba 534 · rama `claude/stoic-carson-95hsvm` · **PR abierto el 2026-12-28 por pedido de Felipe, sin fusionar**
+
+**De dónde sale.** Felipe: «cuando le doy de aquí en adelante con un horario nuevo, no se guarda». Reproducido en local, dos defectos: (1) cambiaba el
+horario base y retiraba el turno puntual solo del día abierto, así que un lunes siguiente ya puesto seguía con la hora vieja, sin decirlo; (2)
+con un horario ya cargado para más adelante, `fn_set_horario_semanal` lo borraba entero. «Hacer permanente» (Para atender) tenía los dos.
+
+**Qué cambia.** La ventana de editar un turno, en Horarios · Semana: se elige «Solo este día», «De aquí en adelante» o «Entre fechas» y se guarda
+con «Guardar» (antes cada opción guardaba al tocarla y parecían un interruptor). En las dos últimas se marcan varios días de la semana, y la ventana
+dice antes de guardar qué días cambian y cuáles se quedan. Los descansos ya puestos se quedan salvo que se marque la casilla; un feriado sin
+turno no recibe uno. «Almuerza en su turno» (0649) vale para todos los días elegidos; la hora del almuerzo, solo para «Solo este día». El
+error se lee en la misma ventana, y si el periodo ya está pagado dice desde qué fecha se puede. **«Hacer permanente»** abre esa misma pieza en
+vez de guardar en el acto, también cuando el turno era un descanso (ese día sale de su horario). **Horario base** sigue reemplazando todo lo
+que empiece después, y ahora lo avisa, de a una persona y en bloque.
+
+**0650.** `fn_horario_en_fechas_plan` (solo lectura) y `fn_set_horario_en_fechas` (recorre ese plan, todo o nada, por las puertas de siempre), más
+dos internas. No reescribe ninguna función ni toca filas: no hay md5 de partida. **Pegada en producción el 2026-12-28** por una sesión, a pedido de
+Felipe («Pega la 0650 y abre PR»), con el conector de Supabase: todo en `true` y las cuatro con el mismo md5 que el repo (`55e641bb…`, `bfd3032f…`,
+`e23dba89…`, `3ccef4de…`). Las once funciones de las que depende se compararon antes: iguales a las del repo.
+Lo único que llega al pago es el almuerzo, y solo al de quien tiene jornada pactada (`fn_horas_programadas_dia`): está en la prueba 534.
+
+**Verificado en local, con datos inventados:** pgTAP entera sobre una base limpia (436 archivos, 6 869 pruebas); el control de la 534 (lo que hacía antes) falla en los dos defectos; vitest entero y
+typecheck; en el navegador, escritorio y teléfono, claro y oscuro, mirando la base después de guardar. **No verificado:** cuál de las causas le
+tocó a la persona que vio Felipe (eso está en producción), ni Safari.
+
 ## 2026-12-28 — Un turno puede no llevar almuerzo · migración **0649 PEGADA Y VERIFICADA (2026-12-28)** · prueba 533 · rama `claude/practical-ramanujan-15xx42` · **PUBLICADO el 2026-12-28 (#798)**
 
 **Qué cambia.** Al editar un turno en Horarios hay un interruptor, «Almuerza en su turno» (pedido de Felipe). Apagado, el turno es corrido: no

@@ -127,6 +127,19 @@ export const NOVEDADES: readonly Novedad[] = [
     audiencia: "do",
   },
   {
+    id: "2026-12-28-cambiar-un-horario-de-una-fecha-a-otra",
+    fecha: "2026-12-28",
+    titulo: "Un horario nuevo ahora cambia todos los días que siguen, y puede tener fecha de fin",
+    queMejoro:
+      "En Horarios, al elegir «De aquí en adelante», si las semanas siguientes ya tenían su turno puesto se quedaban con la hora de antes. " +
+      "Ahora también cambian.\n\n" +
+      "Y hay una opción nueva, «Entre fechas»: eliges desde qué día y hasta qué día, y al terminar vuelve a su horario base. En las dos puedes " +
+      "marcar varios días de la semana a la vez.\n\n" +
+      "Antes de guardar, la ventana te dice qué días cambian y cuáles se quedan como están. Eliges primero y guardas después, con «Guardar». " +
+      "«Hacer permanente» te lo muestra igual.",
+    audiencia: "panel",
+  },
+  {
     id: "2026-12-28-un-turno-puede-no-llevar-almuerzo",
     fecha: "2026-12-28",
     titulo: "Ya puedes decir si una persona almuerza o no en su turno",

@@ -1,6 +1,6 @@
 # ADR 0012 — Roles con interruptores: el nivel es el techo, el interruptor recorta
 
-**Fecha:** 2026-12-28. **Estado:** construido en local; falta que Felipe lo vea, pegar la 0651 y la 0652, y fusionar.
+**Fecha:** 2026-12-28. **Estado:** construido y visto por Felipe en capturas; falta pegar la 0651 y la 0652, y fusionar.
 **Decide:** Felipe pidió ese día «las mismas funciones que existen en retail, que son lo de los roles y poder elegir en base a un switch qué
 pueden y no hacer cada rol». Las decisiones de abajo son de arquitectura y él puede cambiarlas.
 
