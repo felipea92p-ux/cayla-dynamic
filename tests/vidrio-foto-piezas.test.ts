@@ -15,6 +15,7 @@ import { Campo, CampoCasilla, CampoSelect } from "@/components/ui/campo";
 import { CampoClave } from "@/components/ui/campo-clave";
 import { Cifra } from "@/components/ui/cifra";
 import { Conmutador } from "@/components/ui/conmutador";
+import { Interruptor, PistaDelInterruptor } from "@/components/ui/interruptor";
 import { Drawer } from "@/components/ui/drawer";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
 import { Filtro } from "@/components/ui/filtro";
@@ -179,6 +180,8 @@ variantes("ItemObjetivo", ItemObjetivo, { cumplido: BOOLEANO, indicaciones: [und
 
 variantes("Filtro", Filtro, { activo: BOOLEANO, tamano: ["md", "sm"] });
 variantes("Conmutador", Conmutador, {}, { etiqueta: X, valor: "a", alCambiar: nada, opciones: [{ valor: "a", texto: X }, { valor: "b", texto: X }] }, null);
+variantes("Interruptor", Interruptor, { encendido: [true, false], deshabilitado: [undefined, true], detalle: [undefined, X] }, { etiqueta: X, alCambiar: nada }, null);
+variantes("PistaDelInterruptor", PistaDelInterruptor, { encendido: [true, false] }, {}, null);
 variantes("Pista", Pista, {}, { sobre: X });
 const ITEMS_ATENDER = (["pizarra", "rojo", "ambar", "neutro"] as const).map((tono) => ({ clave: tono, texto: X, n: 1, tono }));
 variantes("ParaAtender", ParaAtender, { compacta: BOOLEANO, activa: [null, "rojo"], extra: [undefined, X] }, { items: ITEMS_ATENDER, alTocar: nada }, null);

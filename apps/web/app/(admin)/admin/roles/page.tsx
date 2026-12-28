@@ -109,7 +109,7 @@ export default function RolesPage() {
     />
   );
   const marco = (contenido: React.ReactNode, accion?: React.ReactNode) => (
-    <div className="flex flex-1 flex-col"><main className="flex-1 p-4 sm:p-6">{cabecera(accion)}{contenido}</main></div>
+    <div className="flex flex-1 flex-col"><main className="flex-1 p-6">{cabecera(accion)}{contenido}</main></div>
   );
 
   if (!persona || !acceso.listo) return marco(<Cargando />);

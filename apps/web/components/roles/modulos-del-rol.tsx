@@ -5,7 +5,7 @@
 //
 // Qué se puede mover lo dice `controlDe` (packages/shared): aquí no se decide ningún permiso.
 
-import { useState } from "react";
+import { createElement, useState } from "react";
 import { ChevronDown, House, Lock, UserRound, type LucideIcon } from "lucide-react";
 import {
   controlDe, modulosPorGrupo,
@@ -64,7 +64,6 @@ function Area({ grupo, modulos, rol, borrador, prende, apaga, yo, abierta, alAlt
   prende: readonly ClaveModulo[]; apaga: readonly ClaveModulo[]; yo: QuienAdministraRoles;
   abierta: boolean; alAlternar: () => void; alPoner: (claves: readonly string[], encender: boolean) => void;
 }) {
-  const Icono = ICONO_DE_GRUPO.get(grupo) ?? House;
   const encendidos = modulos.filter((m) => borrador.includes(m.clave)).length;
   const cambios = modulos.filter((m) => prende.includes(m.clave) || apaga.includes(m.clave)).length;
   const conControl = modulos.map((m) => ({ m, control: controlDe(rol, m, yo, borrador.includes(m.clave)) }));
@@ -76,7 +75,7 @@ function Area({ grupo, modulos, rol, borrador, prende, apaga, yo, abierta, alAlt
       <button type="button" aria-expanded={abierta} onClick={alAlternar} className="rol-area flex w-full items-center gap-3 px-3.5 py-3 text-left transition-colors duration-150 hover:bg-sand/30">
         <span aria-hidden className={cx("grid size-9 shrink-0 place-items-center rounded-control border transition-colors duration-150",
           encendidos > 0 ? "border-tinta/80 text-tinta" : "border-sand text-taupe")}>
-          <Icono className="size-[18px]" strokeWidth={1.7} />
+          {createElement(ICONO_DE_GRUPO.get(grupo) ?? House, { className: "size-[18px]", strokeWidth: 1.7 })}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block font-serif text-lg leading-tight text-tinta">{grupo}</span>
@@ -92,8 +91,9 @@ function Area({ grupo, modulos, rol, borrador, prende, apaga, yo, abierta, alAlt
           <ul className="divide-y divide-sand">
             {conControl.map(({ m, control }) => {
               const encendido = borrador.includes(m.clave);
-              const IconoModulo = ICONO_DE_MODULO.get(m.clave) ?? House;
-              const icono = <IconoModulo aria-hidden className={cx("size-4 shrink-0", encendido ? "text-tinta" : "text-taupe")} strokeWidth={1.7} />;
+              const icono = createElement(ICONO_DE_MODULO.get(m.clave) ?? House, {
+                "aria-hidden": true, className: cx("size-4 shrink-0", encendido ? "text-tinta" : "text-taupe"), strokeWidth: 1.7,
+              });
               return (
                 <li key={m.clave}>
                   {control.tipo === "interruptor" ? (

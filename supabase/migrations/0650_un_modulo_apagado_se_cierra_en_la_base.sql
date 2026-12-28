@@ -352,7 +352,8 @@ select v.modulo, r.recurso from (values
     'rpc/fn_set_rol', 'personas']),
   ('roles', array[
     'rpc/fn_rol_acceso_archivar', 'rpc/fn_rol_acceso_asignar', 'rpc/fn_rol_acceso_crear', 'rpc/fn_rol_acceso_guardar', 'rpc/fn_rol_acceso_renombrar',
-    'rpc/fn_rol_acceso_restaurar', 'rpc/fn_roles_acceso_actividad', 'rpc/fn_roles_acceso_cuentas', 'rpc/fn_roles_acceso_listar']),
+    'rpc/fn_rol_acceso_restaurar', 'rpc/fn_roles_acceso_actividad', 'rpc/fn_roles_acceso_cuentas', 'rpc/fn_roles_acceso_listar',
+    'personas']),
   ('apariencia', array[
     'configuracion', 'configuracion:escribir', 'personas']),
   ('parametros', array[
