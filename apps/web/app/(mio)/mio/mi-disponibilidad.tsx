@@ -10,7 +10,7 @@ import { useToast } from "@/components/toast";
 import { mensajeDeError } from "@/lib/admin/mensaje-error";
 import { EditorDisponibilidad, type EnvioDisponibilidad } from "@/components/disponibilidad/editor-disponibilidad";
 import {
-  desdeBloques, diaMes, resumenEnPalabras, type Bloque, type Motivo, type Ventana,
+  desdeBloques, diaMes, inicialDe, queRige, resumenEnPalabras, type Bloque, type Motivo, type Ventana,
 } from "@/lib/disponibilidad";
 
 /**
@@ -18,8 +18,8 @@ import {
  *
  * QUÉ PROMETE · que la colaboradora diga qué días u horas no puede trabajar,
  *               por qué y desde cuándo, y que lo mande a su líder de equipo.
- *               Muestra lo que está vigente (aprobado), lo que espera y lo que
- *               su líder quiere conversar. La jornada la ve, no la cambia.
+ *               Muestra lo que está vigente (aprobado), lo aprobado que está
+ *               por empezar, lo que espera y lo que su líder quiere conversar. La jornada la ve, no la cambia.
  * QUÉ ASUME   · la RLS de la 0584 le deja leer sus `disponibilidades` y sus
  *               bloques; `fn_sede_ventana_semanal` le da la ventana de su sede.
  *
@@ -33,6 +33,7 @@ interface Fila {
   id: string;
   tipo: "total" | "parcial";
   motivo: Motivo | null;
+  nota: string | null;
   vigente_desde: string;
   vigente_hasta: string | null;
   estado: "enviada" | "aprobada" | "conversar" | "reemplazada" | "retirada";
@@ -47,6 +48,7 @@ interface Datos {
   jornada: number | null;
   ventana: Ventana[];
   vigente: Fila | null;
+  proxima: Fila | null;
   pendiente: Fila | null;
   conversar: Fila | null;
 }
@@ -66,7 +68,7 @@ export function MiDisponibilidad({ supabase, personaId }: { supabase: Cliente; p
         .select("sede_base_id, jornada_semanal_horas").eq("id", personaId).maybeSingle();
       const [{ data: filas, error: err }, { data: ven }] = await Promise.all([
         supabase.from("disponibilidades")
-          .select("id, tipo, motivo, vigente_desde, vigente_hasta, estado, horario_fijo, creada_at, resuelta_at, respuesta, disponibilidad_bloques(dia_semana, fecha, desde, hasta, estado)")
+          .select("id, tipo, motivo, nota, vigente_desde, vigente_hasta, estado, horario_fijo, creada_at, resuelta_at, respuesta, disponibilidad_bloques(dia_semana, fecha, desde, hasta, estado)")
           .eq("persona_id", personaId)
           .in("estado", ["enviada", "aprobada", "conversar"])
           .order("creada_at", { ascending: false })
@@ -82,14 +84,10 @@ export function MiDisponibilidad({ supabase, personaId }: { supabase: Cliente; p
         return;
       }
       const lista = (filas as unknown as Fila[]) ?? [];
-      const hoy = hoyLima();
-      const aprobadas = lista.filter((f) => f.estado === "aprobada");
       setDatos({
         jornada: (yo?.jornada_semanal_horas as number | null) ?? null,
         ventana: ((ven as { dia: number; abre: string; cierra: string }[] | null) ?? []),
-        // La que rige hoy; si todavía no empieza, la próxima.
-        vigente: aprobadas.find((f) => f.vigente_desde <= hoy && (!f.vigente_hasta || f.vigente_hasta >= hoy))
-          ?? aprobadas.sort((a, b) => a.vigente_desde.localeCompare(b.vigente_desde))[0] ?? null,
+        ...queRige(lista, hoyLima()),
         pendiente: lista.find((f) => f.estado === "enviada") ?? null,
         conversar: lista.find((f) => f.estado === "conversar") ?? null,
       });
@@ -123,11 +121,9 @@ export function MiDisponibilidad({ supabase, personaId }: { supabase: Cliente; p
     else setRecarga((n) => n + 1);
   };
 
-  const base = datos.pendiente ?? datos.vigente;
-  const inicial = base
-    ? { tipo: base.tipo, motivo: base.motivo, ...desdeBloques(base.disponibilidad_bloques) }
-    : undefined;
-  const mostrarEditor = editando || (!datos.vigente && !datos.pendiente);
+  // Lo último que dijo: si abriera con lo que rige hoy, enviar borraría lo que ya le aprobaron para el mes que viene.
+  const base = datos.pendiente ?? datos.proxima ?? datos.vigente;
+  const mostrarEditor = editando || !base;
 
   return (
     <div className="flex flex-col gap-4">
@@ -154,25 +150,15 @@ export function MiDisponibilidad({ supabase, personaId }: { supabase: Cliente; p
         </BannerAviso>
       )}
 
-      {datos.vigente && (
-        <div className="flex flex-col gap-1 rounded-control bg-hueso p-3 text-sm">
-          <span className="text-xs font-medium uppercase tracking-wide text-taupe">Lo que rige</span>
-          {(datos.vigente.tipo === "total" ? ["Puedes cualquier día y hora."]
-            : resumenEnPalabras(desdeBloques(datos.vigente.disponibilidad_bloques).semana,
-                desdeBloques(datos.vigente.disponibilidad_bloques).excepciones)).map((l) => <span key={l}>{l}</span>)}
-          <span className="text-taupe">
-            Desde el {diaMes(datos.vigente.vigente_desde)}{datos.vigente.vigente_hasta ? ` hasta el ${diaMes(datos.vigente.vigente_hasta)}` : ", sin fecha de fin"}.
-            {datos.vigente.horario_fijo ? " Tu horario es fijo: la sugerencia de turnos no lo mueve." : ""}
-          </span>
-        </div>
-      )}
+      {datos.vigente && <LoAprobado titulo="Lo que rige" fila={datos.vigente} />}
+      {datos.proxima && <LoAprobado titulo={`Aprobada, empieza el ${diaMes(datos.proxima.vigente_desde)}`} fila={datos.proxima} />}
 
       {!mostrarEditor ? (
         <Boton className="self-start" onClick={() => setEditando(true)}>Cambiar mi disponibilidad</Boton>
       ) : (
         <div data-tour="mio-disponibilidad-editor">
           <EditorDisponibilidad
-            inicial={inicial}
+            inicial={base ? inicialDe(base) : undefined}
             ventana={datos.ventana}
             jornada={datos.jornada}
             textoBoton="Enviar a mi líder de equipo"
@@ -181,6 +167,20 @@ export function MiDisponibilidad({ supabase, personaId }: { supabase: Cliente; p
           />
         </div>
       )}
+    </div>
+  );
+}
+
+function LoAprobado({ titulo, fila }: { titulo: string; fila: Fila }) {
+  const { semana, excepciones } = desdeBloques(fila.disponibilidad_bloques);
+  return (
+    <div className="flex flex-col gap-1 rounded-control bg-hueso p-3 text-sm">
+      <span className="text-xs font-medium uppercase tracking-wide text-taupe">{titulo}</span>
+      {resumenEnPalabras(semana, excepciones).map((l) => <span key={l}>{l}</span>)}
+      <span className="text-taupe">
+        Desde el {diaMes(fila.vigente_desde)}{fila.vigente_hasta ? ` hasta el ${diaMes(fila.vigente_hasta)}` : ", sin fecha de fin"}.
+        {fila.horario_fijo ? " Tu horario es fijo: la sugerencia de turnos no lo mueve." : ""}
+      </span>
     </div>
   );
 }

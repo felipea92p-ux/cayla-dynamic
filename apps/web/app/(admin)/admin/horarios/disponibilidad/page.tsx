@@ -39,7 +39,7 @@ import { EditorDisponibilidad, type EnvioDisponibilidad } from "@/components/dis
 import { PedidosDelEquipo } from "@/components/pedidos-turno/pedidos-del-equipo";
 import { CambiosDelEquipo } from "@/components/cambios-turno/cambios-del-equipo";
 import {
-  MOTIVOS, MOTIVOS_REGISTRO, avisoDeHoras, desdeBloques, diaMes, horasDisponibles, resumenEnPalabras,
+  MOTIVOS, MOTIVOS_REGISTRO, avisoDeHoras, desdeBloques, diaMes, horasDisponibles, inicialDe, queRige, resumenEnPalabras,
   type Bloque, type Motivo, type MotivoRegistro, type Ventana,
 } from "@/lib/disponibilidad";
 
@@ -241,7 +241,7 @@ export default function DisponibilidadDelEquipo() {
       )}
 
       {registrando && (
-        <ModalRegistrar persona={registrando} ventana={ventana} supabase={supabase}
+        <ModalRegistrar persona={registrando} disps={disps.filter((d) => d.persona_id === registrando.id)} ventana={ventana} supabase={supabase}
           onCerrar={() => setRegistrando(null)} onListo={() => { setRegistrando(null); recargar(); avisarRespondido(); }} avisar={toast.avisar} />
       )}
       {jornadaDe && (
@@ -329,7 +329,20 @@ function PorAprobar({ persona, pendiente, ventana, puedeResolver, supabase, onCa
 
 const COLUMNAS_DISPONIBLE = "grid grid-cols-[minmax(0,5.5rem)_repeat(7,minmax(0,1fr))_1.25rem] items-center gap-1 sm:grid-cols-[minmax(8.5rem,1.3fr)_repeat(7,minmax(0,1fr))_1.25rem] sm:gap-1.5";
 
-/** Lo que rige de cada quien, dibujado. Al tocarla se abre lo demás: sus palabras exactas, su jornada y, para DO, lo pactado. */
+/** Una aprobada en palabras: qué dice, desde cuándo y por qué. */
+function EnPalabras({ d }: { d: Disp }) {
+  return (
+    <>
+      {enPalabras(d).map((l) => <p key={l}>{l}</p>)}
+      <p className="text-taupe">
+        Desde el {diaMes(d.vigente_desde)}{d.vigente_hasta ? ` hasta el ${diaMes(d.vigente_hasta)}` : ""}
+        {d.motivo ? ` (${etiquetaMotivo(d.motivo)})` : ""}{d.horario_fijo ? ". Horario fijo." : ""}
+      </p>
+    </>
+  );
+}
+
+/** Lo que rige HOY de cada quien, dibujado; si ya hay otra aprobada por empezar, lo dice con su fecha. Al tocarla se abre lo demás: sus palabras exactas, su jornada y, para DO, lo pactado. */
 function FilaPersona({
   persona, disps, ventana, abierta, alTocar, puedeResolver, esDO, onRegistrar, onJornada, pacto, onPacto, autorizadas, onAutorizar,
 }: {
@@ -338,7 +351,7 @@ function FilaPersona({
   pacto: Pacto | undefined; onPacto: () => void; autorizadas: Autorizada[]; onAutorizar: () => void;
 }) {
   const celular = useEsCelular();
-  const vigente = disps.find((d) => d.estado === "aprobada") ?? null;
+  const { vigente, proxima } = queRige(disps, hoyLima());
   const conversar = disps.some((d) => d.estado === "enviada") ? null : disps.find((d) => d.estado === "conversar") ?? null;
   const jornada = persona.jornada_semanal_horas;
   const corto = `${persona.nombres.split(" ")[0]}${persona.apellidos ? ` ${persona.apellidos[0]}.` : ""}`;
@@ -348,7 +361,10 @@ function FilaPersona({
       <button type="button" aria-expanded={abierta} onClick={alTocar} title={`${persona.nombres} ${persona.apellidos}`} className={`${COLUMNAS_DISPONIBLE} w-full py-1 text-left`}>
         <span className="flex min-h-10 min-w-0 items-center gap-2.5 text-sm font-medium">
           {!celular && <Circulo nombre={corto} />}
-          <span className="min-w-0 truncate">{corto}</span>
+          <span className="min-w-0">
+            <span className="block truncate">{corto}</span>
+            {proxima && <span className="block text-xs font-normal text-taupe">Cambia el {diaMes(proxima.vigente_desde)}</span>}
+          </span>
         </span>
         <CasillasDisponibles semana={vigente ? semanaDe(vigente) : null} ventana={ventana} conTexto={!celular} />
         <ChevronRight aria-hidden className={`h-4 w-4 text-taupe transition-transform ${abierta ? "rotate-90" : ""}`} />
@@ -357,15 +373,13 @@ function FilaPersona({
         <div className="mb-3 grid gap-x-8 gap-y-3 rounded-control bg-hueso p-4 text-sm sm:grid-cols-2">
           <div>
             <p className="font-medium">{persona.nombres} {persona.apellidos}</p>
-            {vigente ? (
-              <>
-                {enPalabras(vigente).map((l) => <p key={l}>{l}</p>)}
-                <p className="text-taupe">
-                  Desde el {diaMes(vigente.vigente_desde)}{vigente.vigente_hasta ? ` hasta el ${diaMes(vigente.vigente_hasta)}` : ""}
-                  {vigente.motivo ? ` (${etiquetaMotivo(vigente.motivo)})` : ""}{vigente.horario_fijo ? ". Horario fijo." : ""}
-                </p>
-              </>
-            ) : <p>Nada registrado: puede cualquier día y hora.</p>}
+            {vigente ? <EnPalabras d={vigente} /> : <p>{proxima ? "Hoy puede" : "Nada registrado: puede"} cualquier día y hora.</p>}
+            {proxima && (
+              <div className="mt-2 border-l-2 border-sand pl-3">
+                <p className="font-medium">Cambia el {diaMes(proxima.vigente_desde)}</p>
+                <EnPalabras d={proxima} />
+              </div>
+            )}
             {conversar && <p className="text-taupe">Le pediste conversarlo: «{conversar.respuesta}».</p>}
             {puedeResolver && <Boton variante="enlace" className="mt-2" onClick={onRegistrar}>Registrar su disponibilidad por ella</Boton>}
           </div>
@@ -406,10 +420,12 @@ function FilaPersona({
 }
 
 function ModalRegistrar({
-  persona, ventana, supabase, onCerrar, onListo, avisar,
-}: { persona: Persona; ventana: Ventana[]; supabase: Cliente; onCerrar: () => void; onListo: () => void; avisar: Avisar }) {
+  persona, disps, ventana, supabase, onCerrar, onListo, avisar,
+}: { persona: Persona; disps: Disp[]; ventana: Ventana[]; supabase: Cliente; onCerrar: () => void; onListo: () => void; avisar: Avisar }) {
   const [enviando, setEnviando] = useState(false);
-  const [fijo, setFijo] = useState(false);
+  // Abre con lo que ya tiene aprobado: registrar reemplaza todo, y una semana en blanco parecía su estado actual y lo borraba.
+  const [base] = useState(() => { const { vigente, proxima } = queRige(disps, hoyLima()); return proxima ?? vigente; });
+  const [fijo, setFijo] = useState(base?.horario_fijo ?? false);
   // Sin valor de entrada a propósito: el motivo del registro lo elige quien registra (0589).
   const [motivoRegistro, setMotivoRegistro] = useState<MotivoRegistro | "">("");
   const [detalle, setDetalle] = useState("");
@@ -447,7 +463,7 @@ function ModalRegistrar({
           <input type="checkbox" checked={fijo} onChange={(e) => setFijo(e.target.checked)} className="mt-1 accent-tinta" />
           <span>Horario fijo <Pista sobre="horario fijo">Conserva su horario de siempre: la sugerencia de turnos no la mueve.</Pista></span>
         </label>
-        <EditorDisponibilidad ventana={ventana} jornada={persona.jornada_semanal_horas} quien="ella"
+        <EditorDisponibilidad inicial={base ? inicialDe(base) : undefined} ventana={ventana} jornada={persona.jornada_semanal_horas} quien="ella"
           textoBoton="Registrar y aprobar" enviando={enviando} onEnviar={(e) => void registrar(e)} />
       </div>
     </Modal>

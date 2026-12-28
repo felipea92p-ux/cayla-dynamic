@@ -23,6 +23,8 @@
 //     aunque se crucen un minuto, y bloquear la tarde desde las 14:00 le quitaba
 //     también el turno de mañana (2026-12-27). Son franjas, no el modelo.
 
+import { sumarDias, sumarMeses } from "@cayla-dynamic/shared";
+
 export type EstadoBloque = "no_puede" | "prefiere_no" | "prefiere_trabajar";
 
 /** Una fila de disponibilidad_bloques, como viaja a fn_disponibilidad_enviar. */
@@ -142,7 +144,7 @@ export function aMinutos(hhmm: string): number {
   return h * 60 + (m || 0);
 }
 
-function aHora(min: number): string {
+export function aHora(min: number): string {
   return `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 }
 
@@ -243,11 +245,11 @@ export function semanaSinRestricciones(semana: SemanaTipo): boolean {
 
 export type Atajo = "solo_mananas" | "solo_tardes" | "no_domingos" | "puedo_todo";
 
-export const ATAJOS: readonly { valor: Atajo; label: string }[] = [
+export const ATAJOS: readonly { valor: Atajo; label: string; deElla?: string }[] = [
   { valor: "solo_mananas", label: "Solo mañanas" },
   { valor: "solo_tardes", label: "Solo tardes" },
   { valor: "no_domingos", label: "No domingos" },
-  { valor: "puedo_todo", label: "Puedo todo" },
+  { valor: "puedo_todo", label: "Puedo todo", deElla: "Puede todo" },
 ];
 
 /**
@@ -263,7 +265,7 @@ export function aplicarAtajo(semana: SemanaTipo, atajo: Atajo): SemanaTipo {
     return s;
   }
   for (const d of ORDEN_DIAS) {
-    if (s[d].modo === "no_puede") continue;
+    if (estadoEntre(s[d], INICIO_DIA, FIN_DIA) === "no_puede") continue;
     s[d] = atajo === "solo_mananas"
       ? pintar({ modo: "puede", tramos: [] }, INICIO_TARDE, FIN_DIA, "no_puede")
       : pintar({ modo: "puede", tramos: [] }, INICIO_DIA, FIN_MANANA, "no_puede");
@@ -274,8 +276,9 @@ export function aplicarAtajo(semana: SemanaTipo, atajo: Atajo): SemanaTipo {
 // ── Pintar un día: tocar una mitad o deslizar unas horas ─────────────────────
 //
 // QUÉ PROMETE: cada función recibe un día y devuelve OTRO día válido (sin tramos
-// que se crucen, sin vacíos, y «todo el día» cuando lo cubre entero). Así la
-// pantalla no puede producir un estado que la base rechace.
+// que se crucen, sin vacíos, y «todo el día» cuando lo cubre entero). La pantalla
+// cambia un día SOLO con estas funciones, también desde «Horas exactas»: así no
+// puede producir un estado que la base rechace.
 
 /** Lo que la pantalla deja marcar: 06:00 a 24:00, en minutos. */
 export const INICIO_DIA = 6 * 60;
@@ -348,24 +351,61 @@ export function estadoDeFranja(dia: DiaTipo, franja: Franja, rango: Rango): Esta
 
 /**
  * Un toque en media jornada: la pinta con el pincel, o la limpia si ya estaba así.
- * La media hora de 14:00 a 14:30, donde los dos bloques se pisan, queda libre
- * salvo que la otra mitad también esté marcada: entonces no hay nada que dejar.
+ * La media hora de 14:00 a 14:30, donde los dos bloques se pisan, queda libre: es
+ * de la otra mitad, sea cual sea el orden en que se toquen (ver `cerrarRelevo`).
  */
 export function tocarFranja(dia: DiaTipo, franja: Franja, pincel: EstadoBloque, rango: Rango): DiaTipo {
   const manana = franja === "manana";
   const limpio = manana ? pintar(dia, INICIO_DIA, INICIO_TARDE, null) : pintar(dia, FIN_MANANA, FIN_DIA, null);
   if (estadoDeFranja(dia, franja, rango) === pincel) return limpio;
-  const otra = estadoDeFranja(dia, manana ? "tarde" : "manana", rango);
-  const junto = otra !== "puede" && otra !== "mixto";
-  return manana
-    ? pintar(limpio, INICIO_DIA, junto ? INICIO_TARDE : FIN_MANANA, pincel)
-    : pintar(limpio, junto ? FIN_MANANA : INICIO_TARDE, FIN_DIA, pincel);
+  return cerrarRelevo(manana ? pintar(limpio, INICIO_DIA, FIN_MANANA, pincel) : pintar(limpio, INICIO_TARDE, FIN_DIA, pincel));
 }
 
-/** Las horas que cubre un deslizamiento entre dos medias horas (en cualquier sentido). Tocar el borde es «desde que abre» o «hasta el cierre». */
+/** Si los dos lados del relevo dicen lo MISMO, la media hora de en medio también: sola no le sirve a nadie. */
+export function cerrarRelevo(dia: DiaTipo): DiaTipo {
+  const [antes, despues] = [estadoEntre(dia, FIN_MANANA - 30, FIN_MANANA), estadoEntre(dia, INICIO_TARDE, INICIO_TARDE + 30)];
+  return antes === despues && antes !== "puede" && antes !== "mixto" ? pintar(dia, FIN_MANANA, INICIO_TARDE, antes) : dia;
+}
+
+/**
+ * Las horas que cubre un deslizamiento entre dos medias horas (en cualquier sentido). Tocar el borde es «desde que abre» o «hasta el
+ * cierre», y deslizar justo una mitad es esa mitad: la raya se dibuja a las 14:15 y pasarse media hora prohibía también el otro turno.
+ */
 export function rangoDeslizado(a: number, b: number, rango: Rango): { desde: number; hasta: number } {
   const [ini, fin] = [Math.min(a, b), Math.max(a, b) + 30];
-  return { desde: ini <= rango.abre ? INICIO_DIA : ini, hasta: fin >= rango.cierra ? FIN_DIA : fin };
+  const [desde, hasta] = [ini <= rango.abre ? INICIO_DIA : ini, fin >= rango.cierra ? FIN_DIA : fin];
+  if (desde === INICIO_DIA && hasta === INICIO_TARDE) return { desde, hasta: FIN_MANANA };
+  if (desde === FIN_MANANA && hasta === FIN_DIA) return { desde: INICIO_TARDE, hasta };
+  return { desde, hasta };
+}
+
+/** Cambia un horario ya marcado, desde las listas de «Horas exactas». Si quedaría al revés, se corre entero; si pisa a otro, manda el que se tocó. */
+export function cambiarTramo(dia: DiaTipo, i: number, cambio: Partial<Tramo>): DiaTipo {
+  const tramos = tramosDe(dia);
+  const antes = tramos[i];
+  const nuevo = { ...antes, ...cambio };
+  let [desde, hasta] = [aMinutos(nuevo.desde), aMinutos(nuevo.hasta)];
+  if (hasta <= desde) {
+    const largo = aMinutos(antes.hasta) - aMinutos(antes.desde);
+    if (cambio.hasta) desde = Math.max(INICIO_DIA, hasta - largo);
+    else hasta = Math.min(FIN_DIA, desde + largo);
+  }
+  return pintar(diaDeTramos(tramos.filter((_, j) => j !== i)), desde, hasta, nuevo.estado);
+}
+
+/**
+ * Los días en que un «No puedo» se lleva por unos minutos el turno de la otra mitad: empieza 14:00 (la mañana termina 14:15) o termina
+ * 14:30 (la tarde empieza 14:00). «Solo mañanas» los guardaba así hasta el 2026-12-27. No se corrige solo —puede ser verdad—: se pregunta.
+ */
+export function pisanElRelevo(semana: SemanaTipo, rango: Rango): Record<Franja, number[]> {
+  const pisa = (f: Franja) => ORDEN_DIAS.filter((d) => estadoDeFranja(semana[d], f, rango) !== "no_puede"
+    && tramosDe(semana[d]).some((t) => t.estado === "no_puede" && (f === "manana" ? t.desde === aHora(FIN_MANANA) : t.hasta === aHora(INICIO_TARDE))));
+  return { manana: pisa("manana"), tarde: pisa("tarde") };
+}
+
+/** Deja libre la media hora del relevo en esos días. */
+export function soltarRelevo(semana: SemanaTipo, dias: readonly number[]): SemanaTipo {
+  return { ...semana, ...Object.fromEntries(dias.map((d) => [d, pintar(semana[d], FIN_MANANA, INICIO_TARDE, null)])) };
 }
 
 // ── Fechas distintas ─────────────────────────────────────────────────────────
@@ -390,6 +430,32 @@ export function conFecha(excepciones: readonly Excepcion[], fecha: string, dia: 
   return [...excepciones.filter((x) => x.fecha !== fecha), ...nuevas].sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
 
+const PESO: Record<EstadoFranja, number> = { mixto: 0, puede: 0, prefiere_trabajar: 1, prefiere_no: 2, no_puede: 3 };
+const porMediaHora = (elegir: (desde: number) => EstadoFranja): DiaTipo => {
+  const tramos: Tramo[] = [];
+  for (let m = INICIO_DIA; m < FIN_DIA; m += 30) {
+    const estado = elegir(m);
+    if (estado !== "puede" && estado !== "mixto") tramos.push({ desde: aHora(m), hasta: aHora(m + 30), estado });
+  }
+  return diaDeTramos(tramos);
+};
+
+/** Lo que de verdad vale en una fecha: la base suma lo de la semana y lo de la fecha, y donde se pisan pesa lo más restrictivo. */
+export function juntar(dia: DiaTipo, deLaSemana: DiaTipo): DiaTipo {
+  return porMediaHora((m) => {
+    const [a, b] = [estadoEntre(dia, m, m + 30), estadoEntre(deLaSemana, m, m + 30)];
+    return PESO[a] > PESO[b] ? a : b;
+  });
+}
+
+/** De lo marcado en una fecha, solo lo que agrega a la semana: lo demás no tendría ningún efecto y no se guarda. */
+export function soloLoQueAgrega(dia: DiaTipo, deLaSemana: DiaTipo): DiaTipo {
+  return porMediaHora((m) => {
+    const a = estadoEntre(dia, m, m + 30);
+    return PESO[a] > PESO[estadoEntre(deLaSemana, m, m + 30)] ? a : "puede";
+  });
+}
+
 /** Las que entran en la vigencia: las de afuera no se envían (la base las rechazaría) y la pantalla lo dice. */
 export function dentroDeVigencia(excepciones: readonly Excepcion[], desde: string, hasta: string | null): Excepcion[] {
   return excepciones.filter((x) => x.fecha >= desde && (hasta === null || x.fecha <= hasta));
@@ -401,14 +467,32 @@ export function dentroDeVigencia(excepciones: readonly Excepcion[], desde: strin
  * «hoy» un 27 cambiaría los últimos días de un mes que ya está armado.
  */
 export function desdeSugerido(hoy: string): string {
-  const [y, m, d] = hoy.split("-").map(Number);
-  const ultimo = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  return ultimo - d <= 7 ? primeroDelMesSiguiente(hoy) : hoy;
+  return sumarMeses(`${hoy.slice(0, 7)}-01`, 1) <= sumarDias(hoy, 8) ? primeroDelMesSiguiente(hoy) : hoy;
 }
 
-export function primeroDelMesSiguiente(fecha: string): string {
-  const [y, m] = fecha.split("-").map(Number);
-  return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
+export const primeroDelMesSiguiente = (fecha: string): string => sumarMeses(`${fecha.slice(0, 7)}-01`, 1);
+
+// ── Lo guardado ──────────────────────────────────────────────────────────────
+
+interface ConVigencia { estado: string; vigente_desde: string; vigente_hasta: string | null }
+
+/**
+ * De las aprobadas, la que rige hoy y la que está por empezar. A fin de mes lo normal es tener las dos: al aprobar la del mes que viene,
+ * la base corta la de ahora el último día. Mostrar solo una hacía creer que el cambio se había perdido, o que ya regía.
+ */
+export function queRige<T extends ConVigencia>(filas: readonly T[], hoy: string): { vigente: T | null; proxima: T | null } {
+  const aprobadas = filas.filter((f) => f.estado === "aprobada");
+  return {
+    vigente: aprobadas.find((f) => f.vigente_desde <= hoy && (!f.vigente_hasta || f.vigente_hasta >= hoy)) ?? null,
+    proxima: aprobadas.filter((f) => f.vigente_desde > hoy).sort((a, b) => a.vigente_desde.localeCompare(b.vigente_desde))[0] ?? null,
+  };
+}
+
+/** Con lo que abre el editor. Todo lo guardado vuelve: lo que no volvía, se perdía al enviar de nuevo. */
+export interface DisponibilidadInicial { semana: SemanaTipo; excepciones: Excepcion[]; motivo: Motivo | null; desde: string; hasta: string | null; nota: string }
+
+export function inicialDe(f: { motivo: Motivo | null; nota: string | null; vigente_desde: string; vigente_hasta: string | null; disponibilidad_bloques: Bloque[] }): DisponibilidadInicial {
+  return { ...desdeBloques(f.disponibilidad_bloques), motivo: f.motivo, desde: f.vigente_desde, hasta: f.vigente_hasta, nota: f.nota ?? "" };
 }
 
 // ── Validar (espeja los CHECK y el EXCLUDE de la 0584) ───────────────────────
@@ -542,7 +626,7 @@ export function diaMes(iso: string): string {
   return `${d} ${MESES[m - 1]}`;
 }
 
-function lista(xs: string[]): string {
+export function lista(xs: string[]): string {
   if (xs.length <= 1) return xs.join("");
   return `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`;
 }
@@ -562,18 +646,26 @@ function porDias(pares: { dia: number; texto: string }[]): string[] {
     dias.length === 7 ? `todos los días${texto === "todo el día" ? "" : ` ${texto}`}` : `los ${lista(dias.map((d) => PLURAL_DIA[d]))} ${texto}`);
 }
 
+const VERBO: Record<EstadoBloque, { tu: string; ella: string }> = {
+  no_puede: { tu: "No puedes", ella: "No puede" },
+  prefiere_no: { tu: "Prefieres no", ella: "Prefiere no" },
+  prefiere_trabajar: { tu: "Prefieres trabajar", ella: "Prefiere trabajar" },
+};
+
+/** Un día en una frase corta, para la voz: «no puedes desde las 14:30», «puedes todo el día». */
+export function diaEnPalabras(dia: DiaTipo, quien: "tu" | "ella"): string {
+  const tramos = tramosDe(dia);
+  if (tramos.length === 0) return quien === "tu" ? "puedes todo el día" : "puede todo el día";
+  return lista(tramos.map((t) => `${VERBO[t.estado][quien].toLowerCase()} ${textoDeTramo(t.desde, t.hasta)}`));
+}
+
 /**
  * «No puedes: los martes de 08:30 a 14:00 y los domingos todo el día.
  *  Prefieres no: los sábados de 18:00 a 20:00. Además: el 15 nov no puedes de
  *  16:00 a 20:00.» — o «Puedes cualquier día y hora.» si no hay nada.
  */
 export function resumenEnPalabras(semana: SemanaTipo, excepciones: Excepcion[], quien: "tu" | "ella" = "tu"): string[] {
-  const verbo = (e: EstadoBloque) => {
-    const tu = quien === "tu";
-    if (e === "no_puede") return tu ? "No puedes" : "No puede";
-    if (e === "prefiere_no") return tu ? "Prefieres no" : "Prefiere no";
-    return tu ? "Prefieres trabajar" : "Prefiere trabajar";
-  };
+  const verbo = (e: EstadoBloque) => VERBO[e][quien];
   const partes: Record<EstadoBloque, { dia: number; texto: string }[]> = { no_puede: [], prefiere_no: [], prefiere_trabajar: [] };
   for (const d of ORDEN_DIAS) {
     const dia = semana[d];
