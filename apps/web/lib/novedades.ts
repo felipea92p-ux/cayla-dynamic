@@ -115,6 +115,17 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-28-un-turno-puede-no-llevar-almuerzo",
+    fecha: "2026-12-28",
+    titulo: "Ya puedes decir si una persona almuerza o no en su turno",
+    queMejoro:
+      "Al editar un turno en «Horarios» hay un interruptor nuevo: «Almuerza en su turno». Apágalo cuando la persona sale antes y almuerza " +
+      "después: el turno queda corrido, sin descontarle el almuerzo, y el mapa la cuenta en piso todo el rato.\n\n" +
+      "Vale para «Solo este día» y para «De aquí en adelante». También sirve al revés: enciéndelo el día que se queda más tiempo y sí almuerza. " +
+      "La persona lo ve en «Mis turnos».",
+    audiencia: "panel",
+  },
+  {
     id: "2026-12-28-tu-disponibilidad-se-marca-tocando",
     fecha: "2026-12-28",
     titulo: "Tu disponibilidad ahora se marca tocando",

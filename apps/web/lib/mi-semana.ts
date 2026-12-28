@@ -89,10 +89,12 @@ export function armarSemana(args: {
   feriados: Map<string, string>;
   /** null = no se sabe. Un array (aunque vacío) = la tabla se leyó. */
   puestos: PuestoFila[] | null;
+  /** Los días en que se decidió cuánto almuerza (0649), por fecha: 0 = no almuerza. */
+  almuerzos?: ReadonlyMap<string, number>;
 }): DiaDeMiSemana[] {
   return semanaDe(args.lunes).map((fecha) => {
     const horario = horarioVigente(args.tramos, fecha);
-    const esperado = esperadoDelDia(fecha, args.turnos.get(fecha) ?? null, horario);
+    const esperado = esperadoDelDia(fecha, args.turnos.get(fecha) ?? null, horario, args.almuerzos?.get(fecha) ?? null);
     const base = esperadoDelDia(fecha, null, horario);
     const puesto = args.puestos && esperado.trabaja
       ? puestoDesdeFilas(args.puestos.filter((p) => p.fecha === fecha))

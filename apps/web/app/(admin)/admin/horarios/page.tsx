@@ -24,6 +24,7 @@ import { TarjetaInfo } from "@/components/ui/tarjeta-info";
 import { Campo, CampoSelect } from "@/components/ui/campo";
 import { Filtro } from "@/components/ui/filtro";
 import { Insignia } from "@/components/ui/insignia";
+import { Interruptor } from "@/components/ui/interruptor";
 import { Modal } from "@/components/ui/modal";
 import { cuentaEnCobertura, esRolEncargada, fechaLima, horaLima, hoyLima, leCorrespondeHorario, puedeOperarEquipo, puedeVerTodasLasSedes, rangoDelDiaLima, type MarcajeDelDia, sumarDias } from "@cayla-dynamic/shared";
 import { diaDeLaSedeDe, esperadoDelDia, esTurnoEspejoViejo, horarioVigente, refrigerioDelDia, type HorarioTramo, type TurnoDia } from "@/lib/admin/jornada-esperada";
@@ -37,7 +38,7 @@ import { celdaConNombres, horasDeLaSemana, type TurnoConNombre } from "@/lib/adm
 import { PISO, aHHMM, almacenConLoReal, argumentosDeGuardado, esPiso, problemaDeTramos, puestoDesdeFilas, sugerirTramo, textoPuesto, tramosEnAlmacen, type PuestoDelDia, type TramoDecimal } from "@/lib/admin/almacen";
 import { baseEsAlmacen, baseVigenteDesde, leerPuestosResueltos, type PeriodoBase } from "@/lib/puestos-resueltos";
 import { avisoDeCopiar, conviveDarDescanso, cuerpoDelAviso, lineaDeSemana, TEXTO_CONFIRMAR_TRABAJO_EN_FERIADO, tituloDelAviso, type PersonaEnFeriado } from "@/lib/admin/prueba-en-feriado";
-import { problemaDelAlmuerzo, tramoDelAlmuerzo } from "@/lib/admin/almuerzo-planificado";
+import { minutosSiAlmuerza, planParaGuardar, problemaDelAlmuerzo, SIN_PLAN, tramoDelAlmuerzo, type PlanDeAlmuerzo } from "@/lib/admin/almuerzo-planificado";
 import type { FilaPrueba } from "@/lib/admin/pruebas";
 import type { CambioUbicacion, Ubicacion } from "@/lib/terminal/ubicacion";
 import { RepeticionDelDia } from "./repeticion-del-dia";
@@ -660,9 +661,9 @@ export default function TurnosPage() {
   const [puestoDeBase, setPuestoDeBase] = useState<Set<string>>(new Set());
   /** Los periodos en que su puesto base es el almacén, por persona; null si no se pudieron leer (0588 sin pegar). */
   const [bases, setBases] = useState<Map<string, PeriodoBase[]> | null>(new Map());
-  // A qué hora almuerza cada quien (0647), por «persona|fecha». null = no se pudo leer (la 0647 no está pegada): nadie
-  // se descuenta por almuerzo, como antes, y el editor no ofrece el campo.
-  const [almuerzos, setAlmuerzos] = useState<Map<string, string> | null>(new Map());
+  // Si almuerza cada quien, a qué hora y cuánto (0647, 0649), por «persona|fecha». null = no se pudo leer (la 0649 no está
+  // pegada): manda el refrigerio de su horario, nadie se descuenta del piso por almuerzo y el editor no ofrece el campo.
+  const [almuerzos, setAlmuerzos] = useState<Map<string, PlanDeAlmuerzo> | null>(new Map());
   // Lo marcado en el terminal (0580), por persona y día: los cambios de ubicación y la salida final, que cierra
   // un tramo abierto. null = no se pudo leer: Día sigue solo con el plan, como antes.
   const [reales, setReales] = useState<{ cambios: Map<string, CambioUbicacion[]>; marcajes: Map<string, MarcajeDelDia[]> } | null>(null);
@@ -698,6 +699,7 @@ export default function TurnosPage() {
   const [edit, setEdit] = useState<{ personaId: string; fecha: string } | null>(null);
   const [entrada, setEntrada] = useState("");
   const [salida, setSalida] = useState("");
+  const [almuerza, setAlmuerza] = useState(true);
   const [almuerzo, setAlmuerzo] = useState("");
   const [guardando, setGuardando] = useState(false);
   // Ciclo de 48h de la persona que se está editando — mismo cálculo que
@@ -819,7 +821,7 @@ export default function TurnosPage() {
       supabase.rpc("fn_compras_por_hora", { p_sede_id: sedeSel, p_desde: sumarDias(hoyLima(), -28), p_hasta: sumarDias(hoyLima(), -1) }),
       // El horario de la tienda, para no juzgar la hora en que abre o cierra a medias. Tampoco frena la semana.
       supabase.rpc("fn_sede_ventana_semanal", { p_sede_id: sedeSel }),
-      supabase.from("almuerzos_planificados").select("persona_id, fecha, desde").gte("fecha", lunes).lte("fecha", domingo),
+      supabase.from("almuerzos_planificados").select("persona_id, fecha, desde, minutos").gte("fecha", lunes).lte("fecha", domingo),
     ]);
     if (mi !== reqId.current) return; // llegó una carga más nueva; descarto ésta
     if (modo !== "fondo") cargaConMetas.current = 0;
@@ -864,7 +866,7 @@ export default function TurnosPage() {
       }
       setBases(porPersona);
     }
-    setAlmuerzos(almErr ? null : new Map((alm ?? []).map((x) => [`${x.persona_id}|${x.fecha}`, x.desde.slice(0, 5)])));
+    setAlmuerzos(almErr ? null : new Map((alm ?? []).map((x) => [`${x.persona_id}|${x.fecha}`, { desde: x.desde?.slice(0, 5) ?? null, minutos: x.minutos }])));
     if (camErr || salErr) {
       setReales(null);
     } else {
@@ -1104,7 +1106,7 @@ export default function TurnosPage() {
       const entrada = horaADecimal(c.entrada), salida = c.salida ? horaADecimal(c.salida) : HORA_FIN;
       // El plan de almacén de un día sin turno se ignora: no hay en qué piso descontarlo.
       const almacen = almacenDe(p.id, iso, { desde: entrada, hasta: salida }, conLoReal);
-      const almuerzo = tramoDelAlmuerzo(almuerzos?.get(`${p.id}|${iso}`), refrigerioDe(p.id, iso), { desde: entrada, hasta: salida });
+      const almuerzo = tramoDelAlmuerzo(almuerzos?.get(`${p.id}|${iso}`)?.desde, refrigerioDe(p.id, iso), { desde: entrada, hasta: salida });
       return [{ id: p.id, nombre: corto, entrada, salida, cuenta, lider, aparte, almacen, almuerzo }];
     });
 
@@ -1274,10 +1276,11 @@ export default function TurnosPage() {
     return () => { vivo = false; };
   }, [sedeSel, lunes, puedeVer, releerBorrador, alDia]);
 
-  // El refrigerio de esa persona ESE día, con la regla de jornada-esperada (la de «Mis turnos», Horas e Incidencias). Para mostrar.
+  // El refrigerio de esa persona ESE día: lo que se decidió para ese día (0649) y, si nadie decidió, su horario, con la regla de
+  // jornada-esperada (la de «Mis turnos», Horas e Incidencias). Para mostrar.
   const refrigerioDe = useCallback(
-    (id: string, fecha: string) => refrigerioDelDia(fecha, horarioVigente(horarios.get(id) ?? [], fecha)),
-    [horarios],
+    (id: string, fecha: string) => almuerzos?.get(`${id}|${fecha}`)?.minutos ?? refrigerioDelDia(fecha, horarioVigente(horarios.get(id) ?? [], fecha)),
+    [horarios, almuerzos],
   );
   // Para decidir si la líder puede publicarse su propio turno se cuenta como lo cuenta la base al publicar
   // (fn_publicar_semana, 0586: `almuerzo_min_minutos` del horario vigente). Con el refrigerio de cada día, el
@@ -1432,7 +1435,7 @@ export default function TurnosPage() {
         const alm = tramosEnAlmacen(puestoDe(p.id, iso), turno);
         const todoElTurno = alm.length === 1 && alm[0].desde <= turno.desde + 1e-9 && alm[0].hasta >= turno.hasta - 1e-9;
         const almacen = alm.length === 0 ? null : todoElTurno ? "todo el turno" : alm.map((a) => `${decimalAHHMM(a.desde)}–${decimalAHHMM(a.hasta)}`).join(", ");
-        const alm2 = tramoDelAlmuerzo(almuerzos?.get(`${p.id}|${iso}`), refrigerioDe(p.id, iso), turno);
+        const alm2 = tramoDelAlmuerzo(almuerzos?.get(`${p.id}|${iso}`)?.desde, refrigerioDe(p.id, iso), turno);
         return { tipo: "turno", entrada: hhmm(c.entrada), salida: c.salida ? hhmm(c.salida) : null, almacen, almuerzo: alm2 && decimalAHHMM(alm2.desde), enBorrador };
       });
       const visible = (f: string) => { const n = enCapa(p.id, f); return n === undefined ? turnoActualMin(p.id, f) : n; };
@@ -1492,18 +1495,26 @@ export default function TurnosPage() {
     setConfirmaFeriado(false);
     setEntrada(c.tipo === "turno" || c.tipo === "default" ? c.entrada : "");
     setSalida((c.tipo === "turno" || c.tipo === "default") && c.salida ? c.salida : "");
-    setAlmuerzo(almuerzos?.get(`${personaId}|${fecha}`) ?? "");
+    setAlmuerza(refrigerioDe(personaId, fecha) > 0);
+    setAlmuerzo(almuerzos?.get(`${personaId}|${fecha}`)?.desde ?? "");
   }
 
-  // ── La hora de almuerzo (0647) ───────────────────────────────────────────────
-  // Se elige en el mismo editor del turno, solo si ese día lleva refrigerio y no pasó. Cuánto dura no se elige aquí: lo
-  // dice su horario.
-  const minutosDeAlmuerzo = edit && almuerzos && edit.fecha >= hoyLima() ? refrigerioDe(edit.personaId, edit.fecha) : 0;
+  // ── El almuerzo (0647, 0649) ─────────────────────────────────────────────────
+  // Si almuerza y a qué hora se eligen en el mismo editor del turno, de hoy en adelante. Cuánto dura no se elige: lo dice su
+  // horario, y si ese día no lo lleva, lo que almuerza otros días (`minutosSiAlmuerza`).
+  const eligeAlmuerzo = edit !== null && almuerzos !== null && edit.fecha >= hoyLima();
+  const planPrevio: PlanDeAlmuerzo = (edit && almuerzos?.get(`${edit.personaId}|${edit.fecha}`)) || SIN_PLAN;
+  const horarioDelEdit = edit ? horarioVigente(horarios.get(edit.personaId) ?? [], edit.fecha) : null;
+  const minutosDeAlmuerzo = eligeAlmuerzo && almuerza ? planPrevio.minutos || minutosSiAlmuerza(edit.fecha, horarioDelEdit) : 0;
+  const planElegido = eligeAlmuerzo
+    ? planParaGuardar({ almuerza, hora: almuerzo, minutos: minutosDeAlmuerzo, delHorario: refrigerioDelDia(edit.fecha, horarioDelEdit) })
+    : planPrevio;
   const turnoEnEdicion: TramoDecimal | null = entrada ? { desde: horaADecimal(entrada), hasta: salida ? horaADecimal(salida) : HORA_FIN } : null;
   const problemaAlmuerzo = minutosDeAlmuerzo > 0 && almuerzo && turnoEnEdicion ? problemaDelAlmuerzo(almuerzo, minutosDeAlmuerzo, turnoEnEdicion) : null;
-  const cambioElAlmuerzo = edit !== null && minutosDeAlmuerzo > 0 && almuerzo !== (almuerzos?.get(`${edit.personaId}|${edit.fecha}`) ?? "");
-  const guardarAlmuerzo = async (personaId: string, fecha: string) =>
-    (await supabase.rpc("fn_set_almuerzo_del_dia", { p_persona_id: personaId, p_fecha: fecha, p_desde: almuerzo || null })).error;
+  const guardarAlmuerzo = async (personaId: string, fecha: string, plan: PlanDeAlmuerzo) =>
+    plan.desde === planPrevio.desde && plan.minutos === planPrevio.minutos
+      ? null
+      : (await supabase.rpc("fn_set_almuerzo_del_dia", { p_persona_id: personaId, p_fecha: fecha, p_desde: plan.desde, p_minutos: plan.minutos })).error;
 
   // Al abrir el modal de una persona, trae su ciclo vigente (últimos 28 días
   // de jornadas reales) para poder avisar si ya está cerca de las 48h antes de
@@ -1545,14 +1556,17 @@ export default function TurnosPage() {
     if (problemaAlmuerzo) { avisar("error", problemaAlmuerzo); return; }
     const { personaId, fecha } = edit;
     const c = celda(personaId, fecha);
-    // Si solo cambió el almuerzo, no se escribe un turno puntual: dejaría ese día pisando al horario base sin que nadie lo pidiera.
+    // Si solo cambió la HORA del almuerzo, no se escribe un turno puntual: dejaría ese día pisando al horario base sin que nadie lo
+    // pidiera. Si cambió SI almuerza, sí: sus horas de ese día ya no son las del horario, y sin turno puntual la base seguiría
+    // restando el refrigerio y diría «1 h de tiempo adicional» a quien hizo exactamente su turno (0649).
+    const soloLaHora = planElegido.minutos === planPrevio.minutos && planElegido.desde !== planPrevio.desde;
     const mismoTurno = (c.tipo === "turno" || c.tipo === "default") && hhmm(c.entrada) === hhmm(entrada) && (c.salida ? hhmm(c.salida) : "") === (salida ? hhmm(salida) : "");
     return ejecutar(async () => {
-      if (!(cambioElAlmuerzo && mismoTurno)) {
+      if (!(soloLaHora && mismoTurno)) {
         const r = await supabase.rpc("fn_set_turno", { p_persona_id: personaId, p_fecha: fecha, p_hora_entrada: entrada, p_hora_salida: salida || null });
         if (r.error) return r;
       }
-      return { error: cambioElAlmuerzo ? await guardarAlmuerzo(personaId, fecha) : null };
+      return { error: await guardarAlmuerzo(personaId, fecha, planElegido) };
     });
   };
   // "De aquí en adelante": el cambio NO es puntual, es la nueva regla. Toma el
@@ -1568,7 +1582,9 @@ export default function TurnosPage() {
     const semanal = horarioSemanalDesdeTramo(tr);
     const dow = String(diaSemana(edit.fecha));
     const previo = tr?.horario_por_dia?.[dow];
-    semanal[dow] = { e: entrada, s: salida, ...(previo?.r != null ? { r: previo.r } : {}) };
+    // El refrigerio que está a la vista en el interruptor; si no se ofreció (un día que ya pasó), el que ya tenía.
+    const r = eligeAlmuerzo ? minutosDeAlmuerzo : previo?.r;
+    semanal[dow] = { e: entrada, s: salida, ...(r != null ? { r } : {}) };
     // Mismo tope que "Hacer permanente" en Revisión de Turnos, y por la misma
     // razón (0444): un horario normal no rige desde una fecha pasada. "De aquí
     // en adelante" es, literalmente, hacia adelante; si el día que se está
@@ -1599,12 +1615,13 @@ export default function TurnosPage() {
     const eQuitar = celdaHoy && (celdaHoy.tipo === "turno" || celdaHoy.tipo === "descanso")
       ? (await supabase.rpc("fn_quitar_turno", { p_persona_id: edit.personaId, p_fecha: edit.fecha })).error
       : null;
-    const eAlmuerzo = !error && cambioElAlmuerzo ? await guardarAlmuerzo(edit.personaId, edit.fecha) : null;
+    // Si almuerza o no ya lo dice el horario nuevo: de ese día solo queda la hora.
+    const eAlmuerzo = !error && eligeAlmuerzo ? await guardarAlmuerzo(edit.personaId, edit.fecha, { desde: planElegido.desde, minutos: null }) : null;
     setGuardando(false);
     if (error) { avisar("error", mensajeDeError(error)); return; }
     setEdit(null);
     await trasGuardar();
-    if (eAlmuerzo) avisar("error", `El horario sí cambió, pero la hora de almuerzo de ese día no se guardó: ${mensajeDeError(eAlmuerzo)}`);
+    if (eAlmuerzo) avisar("error", `El horario sí cambió, pero el almuerzo de ese día no se guardó: ${mensajeDeError(eAlmuerzo)}`);
     if (eQuitar) {
       avisar("error", `El horario base de los ${DIAS_PLURAL[Number(dow)]} sí cambió, pero el turno puntual de ese día no se pudo retirar: ${mensajeDeError(eQuitar)} Mientras siga ahí, ese día manda el turno y no el horario base.`);
       return;
@@ -1616,7 +1633,12 @@ export default function TurnosPage() {
     avisar("ok", `Horario base actualizado: los ${DIAS_PLURAL[Number(dow)]} desde esa fecha.`);
   };
   const marcarDescanso = () => edit && ejecutar(() => supabase.rpc("fn_set_descanso", { p_persona_id: edit.personaId, p_fecha: edit.fecha }));
-  const quitar = () => edit && ejecutar(() => supabase.rpc("fn_quitar_turno", { p_persona_id: edit.personaId, p_fecha: edit.fecha }));
+  // Quitar devuelve el día a su horario base, y con él, si almuerza o no.
+  const quitar = () => edit && ejecutar(async () => {
+    const r = await supabase.rpc("fn_quitar_turno", { p_persona_id: edit.personaId, p_fecha: edit.fecha });
+    if (r.error || !eligeAlmuerzo || planPrevio.minutos === null) return r;
+    return { error: await guardarAlmuerzo(edit.personaId, edit.fecha, SIN_PLAN) };
+  });
 
   if (rol !== null && !puedeVer) {
     return (
@@ -1917,7 +1939,7 @@ export default function TurnosPage() {
               secciones={[
                 { titulo: "Los números", texto: "Cuántas hay en piso en el peor momento de esa hora, contra la meta. La esquina negra: en algún momento no hay líder." },
                 { titulo: "Quién suma", texto: "Solo las áreas operativas de la sede. Otras áreas y quien está en preselección salen punteadas y no suman." },
-                { titulo: "Almuerzo", texto: "Se pone al editar un turno. En ese rato la persona deja de contar en piso; sin hora, cuenta todo su turno." },
+                { titulo: "Almuerzo", texto: "Se pone al editar un turno. En ese rato la persona deja de contar en piso; sin hora, cuenta todo su turno. Si sale antes de almorzar, apaga «Almuerza en su turno» y sus horas son las del turno completo." },
                 { titulo: "Almacén", texto: "Se pone al editar un turno. Quien está en almacén no cuenta en piso. La línea azul al pie de una barra es lo que marcó en el terminal." },
                 { titulo: "Sugerir la semana", texto: "Arma una propuesta con la venta de las últimas 4 semanas, la disponibilidad aprobada, las ausencias y la jornada de cada una. No publica nada hasta que lo decidas." },
                 { titulo: "Un día que ya pasó", texto: "Se puede repetir hora por hora con lo que se marcó de verdad. Hoy cuenta lo marcado hasta ahora y el plan de ahí en adelante." },
@@ -2166,14 +2188,26 @@ export default function TurnosPage() {
                   <div className="grid grid-cols-2 gap-3">
                     <Campo etiqueta="Entrada" type="time" value={entrada} onChange={(e) => setEntrada(e.target.value)} />
                     <Campo etiqueta="Salida" type="time" value={salida} onChange={(e) => setSalida(e.target.value)} />
-                    {minutosDeAlmuerzo > 0 && (
-                      <Campo etiqueta="Almuerza a las" type="time" step={900} value={almuerzo} onChange={(e) => setAlmuerzo(e.target.value)} className="col-span-2" />
-                    )}
                   </div>
-                  {minutosDeAlmuerzo > 0 && (
-                    <p role={problemaAlmuerzo ? "alert" : undefined} className={`mt-1 flex items-center text-xs ${problemaAlmuerzo ? "text-rojo-profundo" : "text-taupe"}`}>
-                      {problemaAlmuerzo ?? <>{minutosDeAlmuerzo} min<Pista sobre="la hora de almuerzo">Solo para este día. En ese rato no cuenta en piso; no cambia sus horas ni su pago.</Pista></>}
-                    </p>
+                  {eligeAlmuerzo && (
+                    <div className="mt-3">
+                      <Interruptor activo={almuerza} alCambiar={setAlmuerza} disabled={guardando}>Almuerza en su turno</Interruptor>
+                      {almuerza ? (
+                        <>
+                          <div className="mt-1 grid grid-cols-2 gap-3">
+                            <Campo etiqueta="Almuerza a las" type="time" step={900} value={almuerzo} onChange={(e) => setAlmuerzo(e.target.value)} />
+                          </div>
+                          <p role={problemaAlmuerzo ? "alert" : undefined} className={`mt-1 flex items-center text-xs ${problemaAlmuerzo ? "text-rojo-profundo" : "text-taupe"}`}>
+                            {problemaAlmuerzo ?? <>{minutosDeAlmuerzo} min<Pista sobre="la hora de almuerzo">La hora vale solo para este día. En ese rato no cuenta en piso; moverla no cambia sus horas ni su pago.</Pista></>}
+                          </p>
+                        </>
+                      ) : (
+                        <p className="mt-1 flex items-center text-xs text-taupe">
+                          {turnoEnEdicion && salida && turnoEnEdicion.hasta > turnoEnEdicion.desde ? `Turno corrido de ${horasTexto(turnoEnEdicion.hasta - turnoEnEdicion.desde)}` : "Turno corrido"}
+                          <Pista sobre="el turno corrido">Las horas que le tocan son las del turno completo, sin descontar almuerzo, y cuenta en piso todo el rato.</Pista>
+                        </p>
+                      )}
+                    </div>
                   )}
                   {/* Una persona que está en el borrador guardado: publicarlo escribe sus días (fn_publicar_semana, on
                       conflict … do update), también el que hoy coincide con el borrador y ella cambie después. Por eso el
@@ -2212,7 +2246,7 @@ export default function TurnosPage() {
                       ¿es solo por hoy, o de ahora en adelante? Lo decide quien sabe. */}
                   <Rotulo className="mt-5 flex items-center">Guardar para
                     <Pista sobre="la diferencia">
-                      <strong>Solo este día</strong> no toca su horario base. <strong>De aquí en adelante</strong> cambia su horario base de los {DIAS_PLURAL[diaSemana(edit.fecha)]}.
+                      <strong>Solo este día</strong> no toca su horario base. <strong>De aquí en adelante</strong> cambia su horario base de los {DIAS_PLURAL[diaSemana(edit.fecha)]}{eligeAlmuerzo && ", también si almuerza o no"}.
                     </Pista>
                   </Rotulo>
                   <div className="mt-1.5 flex flex-wrap gap-2">
