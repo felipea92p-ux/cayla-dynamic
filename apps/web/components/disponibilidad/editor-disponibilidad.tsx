@@ -1,13 +1,16 @@
 "use client";
 
-import { useRef, useState, type ReactNode, type Ref } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Undo2 } from "lucide-react";
 import { hoyLima, sumarDias } from "@cayla-dynamic/shared";
 import { Boton } from "@/components/ui/boton";
-import { Campo } from "@/components/ui/campo";
+import { BotonIcono } from "@/components/ui/boton-icono";
+import { Campo, CampoSelect } from "@/components/ui/campo";
 import { AreaTexto } from "@/components/ui/area-texto";
 import { Filtro } from "@/components/ui/filtro";
 import { BannerAviso } from "@/components/ui/banner-aviso";
+import { Pestanas } from "@/components/ui/pestanas";
+import { Pista } from "@/components/ui/pista";
 import { cx } from "@/components/ui/cx";
 import {
   ATAJOS, MOTIVOS_A_ELEGIR, NOMBRE_DIA, ORDEN_DIAS, PLURAL_DIA, aBloques, aplicarAtajo, avisoDeHoras, avisosAlAprobar, avisosDelFijo, conFecha, copiarDia, dentroDeVigencia,
@@ -15,7 +18,7 @@ import {
   primeroDelMesSiguiente, rangoVisible, resumenEnPalabras, semanaVacia, soltarRelevo, validar, vigenciaInicial,
   type Bloque, type DisponibilidadInicial, type EstadoBloque, type Excepcion, type Franja, type Motivo, type SemanaTipo, type Ventana,
 } from "@/lib/disponibilidad";
-import { BarraDelDia, Pinceles, type Quien } from "./barra-del-dia";
+import { BarraDelDia, ComoSeMarca, Pinceles, type Quien } from "./barra-del-dia";
 import { CalendarioFechas } from "./calendario-fechas";
 
 /**
@@ -28,6 +31,10 @@ import { CalendarioFechas } from "./calendario-fechas";
  * tenía cuatro botones y «Por horas» abría sus propios desplegables: marcar una
  * semana costaba decenas de toques. Se fue también la primera pregunta,
  * «Cualquier día y hora» o «Quiero marcar»: no marcar nada ya lo dice.
+ *
+ * Tres partes (2026-12-28): la semana, las fechas distintas y enviar. En el teléfono se ve una a la vez, porque apiladas medían casi tres
+ * pantallas; con ancho de sobra van las tres juntas. Lo decide el ancho del formulario y no el de la ventana: también vive en un modal.
+ * Las explicaciones van detrás de una «ⓘ». Lo que cambia una decisión —lo que falta, lo que deja de valer, si alcanzan las horas— se ve siempre.
  *
  * Las fechas no arrancan vacías (CLAUDE.md, «un campo de fecha cuyo vacío
  * BLOQUEA el envío no puede arrancar en ""»).
@@ -54,28 +61,21 @@ const EJEMPLO: Record<Motivo, string> = {
 /** El turno de la mañana termina 14:15 y el de la tarde empieza 14:00: un «No puedo» que se pasa por minutos prohíbe los dos. */
 const RELEVO: Record<Franja, Record<Quien, string>> = {
   manana: {
-    tu: "Marcaste «No puedo» desde las 14:00 y el turno de la mañana termina unos minutos después, así que tampoco te pondrían en la mañana. ¿Puedes quedarte hasta las 14:30?",
-    ella: "Dice «No puede» desde las 14:00 y el turno de la mañana termina unos minutos después, así que tampoco se la pondría en la mañana. ¿Puede quedarse hasta las 14:30?",
+    tu: "El turno de la mañana termina un poco después de las 14:00: así tampoco te pondrían en la mañana. ¿Puedes hasta las 14:30?",
+    ella: "El turno de la mañana termina un poco después de las 14:00: así tampoco se la pondría en la mañana. ¿Puede hasta las 14:30?",
   },
   tarde: {
-    tu: "Marcaste «No puedo» hasta las 14:30 y el turno de la tarde empieza un poco antes, así que tampoco te pondrían en la tarde. ¿Puedes desde las 14:00?",
-    ella: "Dice «No puede» hasta las 14:30 y el turno de la tarde empieza un poco antes, así que tampoco se la pondría en la tarde. ¿Puede desde las 14:00?",
+    tu: "El turno de la tarde empieza un poco antes de las 14:30: así tampoco te pondrían en la tarde. ¿Puedes desde las 14:00?",
+    ella: "El turno de la tarde empieza un poco antes de las 14:30: así tampoco se la pondría en la tarde. ¿Puede desde las 14:00?",
   },
 };
 
-function Paso({ n, titulo, ref, children }: { n: number; titulo: string; ref?: Ref<HTMLElement>; children: ReactNode }) {
-  return (
-    <section ref={ref} tabIndex={-1} aria-label={titulo} className="flex flex-col gap-3 outline-none">
-      <h3 className="flex items-center gap-2 text-base font-medium">
-        <span aria-hidden className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-tinta text-xs tabular-nums text-crema">{n}</span>{titulo}
-      </h3>
-      {children}
-    </section>
-  );
-}
+type Parte = "semana" | "fechas" | "enviar";
+/** La semana a la izquierda y lo demás a la derecha: las dos filas usan las mismas columnas y por eso los bordes coinciden. */
+const COLUMNAS = "@2xl:grid-cols-[minmax(0,1fr)_20rem]";
 
 export function EditorDisponibilidad({
-  inicial, aprobadas = [], ventana, jornada, quien = "tu", fijo = null, textoBoton, enviando, onEnviar, onCambiarOtra,
+  inicial, aprobadas = [], ventana, jornada, quien = "tu", fijo = null, antesDeEnviar, textoBoton, enviando, onEnviar, onCambiarOtra,
 }: {
   /** Con lo que abre: lo último que dijo. */
   inicial?: DisponibilidadInicial;
@@ -86,6 +86,8 @@ export function EditorDisponibilidad({
   quien?: Quien;
   /** La casilla «Horario fijo» de quien registra por ella. */
   fijo?: boolean | null;
+  /** Lo que se le pregunta a quien registra por ella: va junto al botón, no antes de lo que se vino a marcar. */
+  antesDeEnviar?: ReactNode;
   textoBoton: string;
   enviando: boolean;
   onEnviar: (e: EnvioDisponibilidad) => void;
@@ -113,7 +115,17 @@ export function EditorDisponibilidad({
   const [intentos, setIntentos] = useState(0);
   /** Lo último que cambió, para quien usa lector de pantalla: una sola frase corta por toque. */
   const [dicho, setDicho] = useState("");
-  const porque = useRef<HTMLElement>(null);
+  const porque = useRef<HTMLDivElement>(null);
+  /** Cuál de las tres partes se ve en el teléfono. */
+  const [parte, setParte] = useState<Parte>("semana");
+  const raiz = useRef<HTMLDivElement>(null);
+  const ver = (p: Parte) => (parte === p ? "flex" : "hidden @2xl:flex");
+  const seguir = (p: Parte) => {
+    setParte(p);
+    // El botón que se tocó desaparece: el teclado y la voz van a lo nuevo, y la pantalla a su comienzo.
+    raiz.current?.focus({ preventScroll: true });
+    raiz.current?.scrollIntoView({ block: "start" });
+  };
 
   const cambiar = (s: SemanaTipo, xs: Excepcion[], decir: string) => {
     setDicho(decir);
@@ -151,9 +163,8 @@ export function EditorDisponibilidad({
   const parcial = bloques.length > 0;
   const conRestriccion = hayRestriccion(bloques);
   const libres = horasDisponibles(semana, ventana);
-  const total = horasDisponibles(semanaVacia(), ventana);
   const aviso = avisoDeHoras(libres, jornada, quien);
-  const h = (x: number) => `${Number.isInteger(x) ? x : x.toFixed(1).replace(".", ",")} h`;
+  const h = (x: number) => `${Number.isInteger(x) ? x : x.toFixed(1).replace(".", ",")}\u00a0h`;
   const sinFinDeSemana = [6, 0].every((d) => semana[d].modo === "no_puede");
   // El relevo se pregunta también en las fechas: ahí nadie lo decía, y la mitad de al lado se veía verde sin poder tocarle.
   const relevos = (["manana", "tarde"] as Franja[]).map((f) => ({
@@ -162,10 +173,10 @@ export function EditorDisponibilidad({
     fechas: fechasDe(fechas).filter((x) => pisaElRelevo(diaDeFecha(fechas, x), rango, loQueVale({ semana, excepciones: fechas }, x)) === f),
   }));
   const relevo = (f: Franja, titulo: string, soltar: () => void) => (
-    <BannerAviso key={f} variante="advertencia" titulo={titulo}>
+    <BannerAviso key={f} variante="advertencia" enLinea>
       <div className="flex flex-col items-start gap-2">
-        <span>{RELEVO[f][quien]}</span>
-        <Boton tamano="sm" className="min-h-9" onClick={soltar}>{f === "manana" ? "Sí, hasta las 14:30" : "Sí, desde las 14:00"}</Boton>
+        <span><b className="font-medium">{titulo}.</b> {RELEVO[f][quien]}</span>
+        <Boton tamano="sm" className="min-h-11 @2xl:min-h-9" onClick={soltar}>{f === "manana" ? "Sí, hasta las 14:30" : "Sí, desde las 14:00"}</Boton>
       </div>
     </BannerAviso>
   );
@@ -178,7 +189,7 @@ export function EditorDisponibilidad({
   const sinCambios = antes.length === 0 && nota === (inicial?.nota ?? "") && motivo === motivoInicial && desde === vigencia.desde && hasta === vigencia.hasta;
   const faltaPorque = conRestriccion && (!motivo || (motivo === "otro" && !nota.trim()));
   const bloqueo = validar(semana, fechas)
-    ?? (conRestriccion && !motivo ? (tu ? "Falta el paso 3: elige por qué no puedes." : "Falta el paso 3: elige el motivo.") : null)
+    ?? (conRestriccion && !motivo ? (tu ? "Falta elegir por qué no puedes." : "Falta elegir por qué no puede.") : null)
     ?? (faltaPorque ? `Elegiste «Otro»: escribe el motivo en «${tu ? "Tu mensaje" : "Mensaje"}».` : null)
     ?? (hasta !== null && hasta < desde ? "La fecha de fin es anterior a la de inicio." : null);
 
@@ -198,132 +209,159 @@ export function EditorDisponibilidad({
   };
 
   const pinceles = <Pinceles pincel={pincel} quien={quien} alElegir={setPincel} />;
+  // Siempre en su sitio, apagado si no hay qué deshacer: apareciendo y desapareciendo movería lo de al lado.
+  const botonDeshacer = <BotonIcono etiqueta="Deshacer" icono={<Undo2 aria-hidden />} tamano="lg" disabled={antes.length === 0} className="disabled:opacity-30" onClick={deshacer} />;
+  const siguiente = (p: Parte) => <Boton variante="primario" className="min-h-11 w-full @2xl:hidden" onClick={() => seguir(p)}>Siguiente</Boton>;
+  const preguntas = (cuales: "dias" | "fechas") => relevos.filter((r) => r[cuales].length > 0).length;
 
   return (
-    <div className="flex flex-col gap-7">
+    <div ref={raiz} tabIndex={-1} className="@container scroll-mt-20 outline-none">
       <p role="status" className="sr-only">{dicho}</p>
-      <Paso n={1} titulo={tu ? "Tu semana normal" : "Su semana normal"}>
-        <p className="text-sm text-taupe">
-          {tu ? "Lo verde es «Puedo». Toca la mañana o la tarde que no puedes, o el día para marcarlo entero." : "Lo verde es «Puede». Toca la mañana o la tarde que no puede, o el día para marcarlo entero."}{" "}
-          Desliza de lado para marcar horas exactas.
-        </p>
-        {pinceles}
-
-        <div>
-          <div aria-hidden className="grid grid-cols-[2.75rem_1fr_2.75rem] gap-1 pb-1">
-            <span className="relative col-start-2 h-4 text-xs tabular-nums text-taupe">
-              {[8, 11, 14, 17, 20].filter((x) => x * 60 < rango.cierra).map((x) => (
-                <span key={x} className={cx("absolute", x * 60 > rango.abre && "-translate-x-1/2")}
-                  style={{ left: `${((x * 60 - rango.abre) / (rango.cierra - rango.abre)) * 100}%` }}>{x}:00</span>
-              ))}
-            </span>
-          </div>
-          <div className="flex flex-col gap-1">
-            {ORDEN_DIAS.map((d) => (
-              <BarraDelDia key={d} nombre={NOMBRE_DIA[d]} corto={NOMBRE_DIA[d].slice(0, 3)} dia={semana[d]} rango={rango} pincel={pincel} quien={quien}
-                alCambiar={(dia) => cambiar({ ...semana, [d]: dia }, excepciones, `${NOMBRE_DIA[d]}: ${diaEnPalabras(dia, quien)}`)}
-                alCopiar={() => cambiar(copiarDia(semana, d), excepciones, `Todos los días: ${diaEnPalabras(semana[d], quien)}`)} />
-            ))}
-          </div>
-        </div>
-
-        <div role="group" aria-label="Atajos" className="flex flex-wrap items-center gap-2">
-          {ATAJOS.map((a) => {
-            const nombre = (!tu && a.deElla) || a.label;
-            return <Boton key={a.valor} tamano="sm" className="min-h-9" onClick={() => cambiar(aplicarAtajo(semana, a.valor), excepciones, `${nombre}.`)}>{nombre}</Boton>;
-          })}
-          {antes.length > 0 && (
-            <Boton variante="enlace" className="ml-1 min-h-9 text-sm" onClick={deshacer}><Undo2 aria-hidden className="mr-1 inline h-3.5 w-3.5" />Deshacer</Boton>
-          )}
-        </div>
-
-        {relevos.map(({ f, dias }) => dias.length > 0 && relevo(f, `Los ${lista(dias.map((d) => PLURAL_DIA[d]))}`,
-          () => cambiar({ ...semana, ...Object.fromEntries(dias.map((d) => [d, soltarRelevo(semana[d])])) }, excepciones, "Cambiado.")))}
-
-        {total !== null && libres !== null && (
-          <div>
-            <div aria-hidden className="h-2 overflow-hidden rounded-full bg-sand/60">
-              <div className="h-full rounded-full bg-verde" style={{ width: `${total ? (libres / total) * 100 : 0}%` }} />
-            </div>
-            {!aviso && <p className="mt-1 text-sm text-taupe">
-              {tu ? "Puedes" : "Puede"} {libres === total ? `las ${h(total)}` : `${h(libres)} de las ${h(total)}`} en que {tu ? "tu" : "su"} sede está abierta.
-              {jornada !== null && ` Alcanza para ${tu ? "tu" : "su"} jornada de ${h(jornada)}.`}
-            </p>}
-          </div>
-        )}
-        {aviso && <BannerAviso variante="advertencia">{aviso}</BannerAviso>}
-        {tu && sinFinDeSemana && (
-          <BannerAviso variante="informativo">
-            Sábado y domingo son los días en que el equipo más se necesita. Si algún fin de semana sí puedes, escríbelo en «Tu mensaje», en el paso 3.
-          </BannerAviso>
-        )}
-      </Paso>
-
-      <Paso n={2} titulo="Fechas distintas (si hay)">
-        <p className="text-sm text-taupe">Un examen, una cita, un viaje. Toca la fecha y márcala igual que arriba.</p>
-        <CalendarioFechas semana={semana} excepciones={excepciones} aprobadas={aprobadas} hoy={hoy} desde={desde} hasta={hasta} rango={rango} pincel={pincel} quien={quien} pinceles={pinceles}
-          alEmpezar={(f) => { setOtraFecha(f !== hoy && f !== proximo); empezarEl(f); }}
-          // Con cambios hechos no se ofrece: abrir la otra los perdería.
-          alCambiarOtra={sinCambios ? onCambiarOtra : undefined} cambiando={inicial?.id}
-          alCambiar={(xs, f) => cambiar(semana, xs, `${diaMes(f)}: ${diaEnPalabras(loQueVale({ semana, excepciones: xs }, f), quien)}`)} />
-        {relevos.map(({ f, fechas: fs }) => fs.length > 0 && relevo(f, `El ${lista(fs.map(diaMes))}`,
-          () => cambiar(semana, fs.reduce((xs, x) => conFecha(xs, x, soltarRelevo(diaDeFecha(xs, x))), excepciones), "Cambiado.")))}
-      </Paso>
-
-      <Paso n={3} ref={porque} titulo={conRestriccion ? (tu ? "¿Por qué no puedes?" : "¿Por qué no puede?") : "¿Algo que contar?"}>
-        {conRestriccion && (
-          <>
-            <div role="group" aria-label="Motivo" data-campo="motivo" className="flex flex-wrap gap-2">
-              {MOTIVOS_A_ELEGIR.map((m) => (
-                <Filtro key={m.valor} activo={motivo === m.valor} className="min-h-11 px-4" onClick={() => setMotivo(m.valor)}>{m.label}</Filtro>
-              ))}
-            </div>
-            <p className="text-sm text-taupe">
-              {tu ? "Lo ven solo tu líder de equipo y DO. No tienes que adjuntar nada ahora: si hace falta un papel, te lo piden después."
-                : "Lo ven solo su líder de equipo y DO."}
-            </p>
-          </>
-        )}
-        <AreaTexto etiqueta={`${tu ? "Tu mensaje" : "Mensaje"}${conRestriccion && motivo === "otro" ? ": escribe el motivo" : " (opcional)"}`}
-          value={nota} maxLength={300} rows={2} placeholder={conRestriccion && motivo && tu ? EJEMPLO[motivo] : undefined} onChange={(e) => setNota(e.target.value)} />
-      </Paso>
-
-      <Paso n={4} titulo="Desde cuándo">
-        <div role="group" aria-label="Desde cuándo" className="flex flex-wrap gap-2">
-          <Filtro activo={!otraFecha && desde === proximo} className="min-h-11" onClick={() => { setOtraFecha(false); empezarEl(proximo); }}>Desde el {diaMes(proximo)}</Filtro>
-          <Filtro activo={!otraFecha && desde === hoy} className="min-h-11" onClick={() => { setOtraFecha(false); empezarEl(hoy); }}>Desde hoy</Filtro>
-          <Filtro activo={otraFecha} className="min-h-11" onClick={() => setOtraFecha(true)}>Otra fecha</Filtro>
-        </div>
-        {otraFecha && <Campo etiqueta="Desde" type="date" value={desde} min={hoy} onChange={(e) => e.target.value && empezarEl(e.target.value)} />}
-        <div role="group" aria-label="Hasta cuándo" className="flex flex-wrap gap-2">
-          <Filtro activo={!conFin} className="min-h-11" onClick={() => setConFin(false)}>Sin fecha de fin</Filtro>
-          <Filtro activo={conFin} className="min-h-11" onClick={() => setConFin(true)}>Termina en una fecha</Filtro>
-        </div>
-        {conFin && <Campo etiqueta="Hasta" type="date" value={hastaFecha} min={desde} onChange={(e) => e.target.value && setHastaFecha(e.target.value)} />}
-      </Paso>
-
-      <div className="flex flex-col gap-3">
-        <div className="rounded-control bg-hueso p-3 text-sm">
-          <p className="font-medium">{tu ? "Lo que vas a enviar" : "Lo que queda registrado"}</p>
-          {resumenEnPalabras(semana, fechas, quien).map((l) => <p key={l}>{l}</p>)}
-          <p className="text-taupe">Desde el {diaMes(desde)}{hasta ? ` hasta el ${diaMes(hasta)}` : ", sin fecha de fin"}.{despues && ` ${despues}`}</p>
-        </div>
-        {(quita.length > 0 || mandado) && (
-          <BannerAviso variante="advertencia">
-            {mandado && <p>{tu ? "Vas a quitar lo que mandaste" : "Se quita lo que mandó"}: «{resumenEnPalabras(mandado.semana, mandado.excepciones, quien).join(" ")}»</p>}
-            {quita.map((q) => <p key={q}>{q}</p>)}
-          </BannerAviso>
-        )}
-        {tu && (
-          <p className="text-sm text-taupe">
-            Marca con honestidad: solo lo que de verdad no puedes. Con datos reales el horario sale justo para todas, y cuando a la tienda le va bien, a ti
-            también. Tu disponibilidad ayuda a armar el horario; la decisión final es de tu líder de equipo o DO, cuidando a todo el equipo. Revisa siempre tus turnos.
-          </p>
-        )}
-        {/* El botón no se apaga: al tocarlo lleva a lo que falta. Apagado no dice por qué, y con teclado ni se llega a él. */}
-        {bloqueo && <p key={intentos} id="disponibilidad-falta" role={intentos ? "alert" : undefined} className={cx("text-sm", intentos ? "text-rojo-profundo" : "text-taupe")}>{bloqueo}</p>}
-        <Boton variante="primario" className="min-h-11 self-start" cargando={enviando} aria-describedby={bloqueo ? "disponibilidad-falta" : undefined} onClick={enviar}>{textoBoton}</Boton>
+      <div className="mb-3 @2xl:hidden">
+        <Pestanas etiqueta="Partes de la disponibilidad" enBarra activa={parte} alElegir={setParte} className="[&>button]:min-h-11 [&>button]:flex-1 [&>button]:justify-center"
+          pestanas={[
+            { clave: "semana", texto: "Semana", aviso: preguntas("dias") },
+            { clave: "fechas", texto: "Fechas", aviso: preguntas("fechas") },
+            { clave: "enviar", texto: tu ? "Enviar" : "Registrar" },
+          ]} />
       </div>
+
+      <div className={cx("grid gap-x-8", COLUMNAS)}>
+        <section aria-label={tu ? "Tu semana normal" : "Su semana normal"} className={cx(ver("semana"), "min-w-0 flex-col gap-3")}>
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="hidden text-base font-medium @2xl:block">{tu ? "Tu semana normal" : "Su semana normal"}</h3>
+              <p className="flex items-center text-sm text-taupe">Toca o desliza lo que no {tu ? "puedes" : "puede"}<ComoSeMarca quien={quien} /></p>
+            </div>
+            {botonDeshacer}
+          </div>
+          {pinceles}
+
+          <div>
+            <div aria-hidden className="grid grid-cols-[2.75rem_1fr_2.75rem] gap-1 pb-1">
+              <span className="relative col-start-2 h-4 text-xs tabular-nums text-taupe">
+                {[8, 11, 14, 17, 20].filter((x) => x * 60 < rango.cierra).map((x) => (
+                  <span key={x} className={cx("absolute", x * 60 > rango.abre && "-translate-x-1/2")}
+                    style={{ left: `${((x * 60 - rango.abre) / (rango.cierra - rango.abre)) * 100}%` }}>{x}:00</span>
+                ))}
+              </span>
+            </div>
+            <div className="flex flex-col gap-1">
+              {ORDEN_DIAS.map((d) => (
+                <BarraDelDia key={d} nombre={NOMBRE_DIA[d]} corto={NOMBRE_DIA[d].slice(0, 3)} dia={semana[d]} rango={rango} pincel={pincel} quien={quien}
+                  alCambiar={(dia) => cambiar({ ...semana, [d]: dia }, excepciones, `${NOMBRE_DIA[d]}: ${diaEnPalabras(dia, quien)}`)}
+                  alCopiar={() => cambiar(copiarDia(semana, d), excepciones, `Todos los días: ${diaEnPalabras(semana[d], quien)}`)} />
+              ))}
+            </div>
+          </div>
+
+          <div role="group" aria-label="Atajos" className="grid grid-cols-4 gap-1.5 @2xl:flex">
+            {ATAJOS.map((a) => {
+              const nombre = (!tu && a.deElla) || a.label;
+              return <Boton key={a.valor} tamano="sm" className="min-h-11 px-1 leading-tight @2xl:min-h-9 @2xl:px-3" onClick={() => cambiar(aplicarAtajo(semana, a.valor), excepciones, `${nombre}.`)}>{nombre}</Boton>;
+            })}
+          </div>
+
+          {relevos.map(({ f, dias }) => dias.length > 0 && relevo(f, `Los ${lista(dias.map((d) => PLURAL_DIA[d]))}`,
+            () => cambiar({ ...semana, ...Object.fromEntries(dias.map((d) => [d, soltarRelevo(semana[d])])) }, excepciones, "Cambiado.")))}
+          {aviso ? <BannerAviso variante="advertencia" enLinea>{aviso}</BannerAviso> : libres !== null && (
+            <p className="text-sm text-taupe">
+              {tu ? "Puedes" : "Puede"} {h(libres)} a la semana{jornada !== null && ` (${tu ? "tu" : "su"} jornada: ${h(jornada)})`}.
+            </p>
+          )}
+          {tu && sinFinDeSemana && (
+            <BannerAviso variante="informativo" enLinea>El fin de semana es cuando más se necesita al equipo. Si alguno sí puedes, escríbelo en «Tu mensaje».</BannerAviso>
+          )}
+          {siguiente("fechas")}
+        </section>
+
+        <section aria-label="Fechas distintas" className={cx(ver("fechas"), "min-w-0 flex-col gap-3")}>
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="hidden text-base font-medium @2xl:block">Fechas distintas</h3>
+              <p className="text-sm text-taupe">¿Un examen, un viaje? Toca la fecha.</p>
+            </div>
+            <span className="@2xl:hidden">{botonDeshacer}</span>
+          </div>
+          <CalendarioFechas semana={semana} excepciones={excepciones} aprobadas={aprobadas} hoy={hoy} desde={desde} hasta={hasta} rango={rango} pincel={pincel} quien={quien} pinceles={pinceles}
+            alEmpezar={(f) => { setOtraFecha(f !== hoy && f !== proximo); empezarEl(f); }}
+            // Con cambios hechos no se ofrece: abrir la otra los perdería.
+            alCambiarOtra={sinCambios ? onCambiarOtra : undefined} cambiando={inicial?.id}
+            alCambiar={(xs, f) => cambiar(semana, xs, `${diaMes(f)}: ${diaEnPalabras(loQueVale({ semana, excepciones: xs }, f), quien)}`)} />
+          {relevos.map(({ f, fechas: fs }) => fs.length > 0 && relevo(f, `El ${lista(fs.map(diaMes))}`,
+            () => cambiar(semana, fs.reduce((xs, x) => conFecha(xs, x, soltarRelevo(diaDeFecha(xs, x))), excepciones), "Cambiado.")))}
+          {siguiente("enviar")}
+        </section>
+      </div>
+
+      <section aria-label={tu ? "Enviar" : "Registrar"} className={cx(ver("enviar"), "flex-col @2xl:mt-5 @2xl:border-t @2xl:border-sand @2xl:pt-4")}>
+        <div className={cx("grid gap-x-8 gap-y-4", COLUMNAS)}>
+          <div className="flex min-w-0 flex-col gap-4">
+            {antesDeEnviar}
+            {conRestriccion && (
+              <div ref={porque} tabIndex={-1} className="flex flex-col gap-2 outline-none">
+                <h3 className="flex items-center text-base font-medium">
+                  {tu ? "¿Por qué no puedes?" : "¿Por qué no puede?"}
+                  <Pista sobre="el motivo">
+                    {tu ? "Lo ven solo tu líder de equipo y DO. No tienes que adjuntar nada ahora: si hace falta un papel, te lo piden después." : "Lo ven solo su líder de equipo y DO."}
+                  </Pista>
+                </h3>
+                <div role="group" aria-label="Motivo" data-campo="motivo" className="flex flex-wrap gap-1.5">
+                  {MOTIVOS_A_ELEGIR.map((m) => (
+                    <Filtro key={m.valor} activo={motivo === m.valor} className="min-h-11 @2xl:min-h-9" onClick={() => setMotivo(m.valor)}>{m.label}</Filtro>
+                  ))}
+                </div>
+              </div>
+            )}
+            <AreaTexto etiqueta={`${tu ? "Tu mensaje" : "Mensaje"}${conRestriccion && motivo === "otro" ? ": escribe el motivo" : " (opcional)"}`}
+              value={nota} maxLength={300} rows={2} placeholder={conRestriccion && motivo && tu ? EJEMPLO[motivo] : undefined} onChange={(e) => setNota(e.target.value)} />
+            {tu && (
+              <p className="text-sm text-taupe">
+                Marca solo lo que de verdad no puedes. Decide tu líder de equipo o DO.
+                <Pista sobre="cómo se decide">
+                  Con datos reales el horario sale justo para todas, y cuando a la tienda le va bien, a ti también. Tu disponibilidad ayuda a armarlo; la decisión
+                  final es de tu líder de equipo o DO, cuidando a todo el equipo. Revisa siempre tus turnos.
+                </Pista>
+              </p>
+            )}
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-3">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+              <CampoSelect etiqueta="Empieza" value={otraFecha ? "otra" : desde === hoy ? "hoy" : "proximo"}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setOtraFecha(v === "otra");
+                  if (v !== "otra") empezarEl(v === "hoy" ? hoy : proximo);
+                }}>
+                <option value="proximo">El {diaMes(proximo)}</option>
+                <option value="hoy">Hoy</option>
+                <option value="otra">Otra fecha</option>
+              </CampoSelect>
+              <CampoSelect etiqueta="Termina" value={conFin ? "fecha" : "nunca"} onChange={(e) => setConFin(e.target.value === "fecha")}>
+                <option value="nunca">Sin fecha</option>
+                <option value="fecha">En una fecha</option>
+              </CampoSelect>
+              {otraFecha && <Campo etiqueta="Desde" type="date" className="min-w-0" value={desde} min={hoy} onChange={(e) => e.target.value && empezarEl(e.target.value)} />}
+              {conFin && <div className="col-start-2"><Campo etiqueta="Hasta" type="date" className="min-w-0" value={hastaFecha} min={desde} onChange={(e) => e.target.value && setHastaFecha(e.target.value)} /></div>}
+            </div>
+            <div className="rounded-control bg-hueso p-3 text-sm">
+              <p className="font-medium">{tu ? "Vas a enviar" : "Queda registrado"}</p>
+              {resumenEnPalabras(semana, fechas, quien).map((l) => <p key={l}>{l}</p>)}
+              <p className="text-taupe">Desde el {diaMes(desde)}{hasta ? ` hasta el ${diaMes(hasta)}` : ", sin fecha de fin"}.{despues && ` ${despues}`}</p>
+            </div>
+            {(quita.length > 0 || mandado) && (
+              <BannerAviso variante="advertencia" enLinea>
+                {mandado && <p>{tu ? "Vas a quitar lo que mandaste" : "Se quita lo que mandó"}: «{resumenEnPalabras(mandado.semana, mandado.excepciones, quien).join(" ")}»</p>}
+                {quita.map((q) => <p key={q}>{q}</p>)}
+              </BannerAviso>
+            )}
+            {/* El botón no se apaga: al tocarlo lleva a lo que falta. Apagado no dice por qué, y con teclado ni se llega a él. */}
+            {bloqueo && <p key={intentos} id="disponibilidad-falta" role={intentos ? "alert" : undefined} className={cx("text-sm", intentos ? "text-rojo-profundo" : "text-taupe")}>{bloqueo}</p>}
+            <Boton variante="primario" className="min-h-11 w-full" cargando={enviando} aria-describedby={bloqueo ? "disponibilidad-falta" : undefined} onClick={enviar}>{textoBoton}</Boton>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

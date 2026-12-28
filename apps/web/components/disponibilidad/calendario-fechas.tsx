@@ -91,7 +91,7 @@ export function CalendarioFechas({
               <button key={fecha} type="button" disabled={cerrada(fecha)} aria-expanded={abre === fecha}
                 aria-label={`${NOMBRE_DIA[diaSemanaDe(fecha)]} ${diaMes(fecha)}${propias ? ", distinta" : ""}${tramosDe(vale).length ? `: ${diaEnPalabras(vale, quien)}` : ""}`}
                 onClick={() => setAbierta((a) => (a === fecha ? null : fecha))} style={i === 0 ? { gridColumnStart: huecos + 1 } : undefined}
-                className={cx("flex min-h-11 flex-col items-center justify-center gap-1 rounded-control border-2 text-sm tabular-nums disabled:opacity-30",
+                className={cx("flex min-h-11 flex-col items-center justify-center gap-1 rounded-control border-2 text-sm tabular-nums disabled:opacity-30 @2xl:min-h-10",
                   abre === fecha ? "border-tinta" : propias ? "border-taupe font-semibold" : "border-transparent hover:border-sand")}>
                 {i + 1}
                 <span aria-hidden className={cx("relative h-1.5 w-4/5 overflow-hidden rounded-full", fecha < desde && "opacity-50")}>
@@ -108,17 +108,14 @@ export function CalendarioFechas({
           {abre < desde ? (
             <>
               <p>
-                {tu ? `Lo que envías empieza a regir el ${diaMes(desde)}.` : `Lo que registras empieza a regir el ${diaMes(desde)}.`}{" "}
-                {deAntes ? `El ${diaMes(abre)} vale lo que ya ${tu ? "tienes" : "tiene"} aprobado: ${diaEnPalabras(valeEl(abre), quien)}.`
-                  : `El ${diaMes(abre)} todavía ${tu ? "figuras" : "figura"} sin restricciones.`}
+                Esto empieza el {diaMes(desde)}.{" "}
+                {deAntes ? `El ${diaMes(abre)} vale lo ya aprobado: ${diaEnPalabras(valeEl(abre), quien)}.` : `El ${diaMes(abre)} todavía ${tu ? "figuras" : "figura"} sin restricciones.`}
               </p>
               {alCambiarOtra && deAntes && deAntes.id !== cambiando ? (
                 <Boton className="min-h-11 self-start" onClick={() => alCambiarOtra(deAntes.id)}>Cambiar lo aprobado para ese día</Boton>
               ) : (
                 <>
-                  <p>
-                    Para cambiar ese día tiene que empezar {elDia(abre)}, y {tu ? "tu" : "su"} semana normal de arriba también empezaría {elDia(abre)}.
-                  </p>
+                  <p>Si empieza {elDia(abre)}, {tu ? "tu" : "su"} semana también cambia desde ese día.</p>
                   <Boton className="min-h-11 self-start" onClick={() => { setMesElegido(mes); alEmpezar(abre); }}>Empezar {elDia(abre)}</Boton>
                 </>
               )}
@@ -127,8 +124,7 @@ export function CalendarioFechas({
             <>
               {tramosDe(deSemana).length > 0 && (
                 <p>
-                  {tu ? `Lo que marcaste para los ${PLURAL_DIA[diaSemanaDe(abre)]} también vale ese día. Si el ${diaMes(abre)} sí puedes, escríbelo en «Tu mensaje», en el paso 3.`
-                    : `Lo marcado para los ${PLURAL_DIA[diaSemanaDe(abre)]} también vale ese día. Si el ${diaMes(abre)} sí puede, escríbelo en «Mensaje», en el paso 3.`}
+                  Lo de los {PLURAL_DIA[diaSemanaDe(abre)]} también vale ese día. Si el {diaMes(abre)} sí {tu ? "puedes" : "puede"}, escríbelo en «{tu ? "Tu mensaje" : "Mensaje"}».
                 </p>
               )}
               {deSemana.modo !== "no_puede" && (

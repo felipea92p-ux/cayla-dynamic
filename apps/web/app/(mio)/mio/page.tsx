@@ -2487,11 +2487,7 @@ export default function MioPage() {
 
       {/* ── MIS TURNOS ───────────────────────────────────────────────────── */}
       {tab === "disponibilidad" && yo && (
-        <section data-tour="mio-disponibilidad-seccion" className="rounded-2xl border border-sand p-5">
-          <h2 className="mb-1 font-serif text-lg">Mi disponibilidad</h2>
-          <p className="mb-3 text-sm text-taupe">
-            Qué días u horas no puedes trabajar. Va a tu líder de equipo, que la aprueba o la conversa contigo.
-          </p>
+        <section data-tour="mio-disponibilidad-seccion" className="rounded-2xl border border-sand p-4 sm:p-5">
           <MiDisponibilidad supabase={supabase} personaId={yo.id} />
         </section>
       )}

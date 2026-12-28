@@ -18,6 +18,7 @@ import { Boton } from "@/components/ui/boton";
 import { BotonIcono } from "@/components/ui/boton-icono";
 import { CampoSelect } from "@/components/ui/campo";
 import { Filtro } from "@/components/ui/filtro";
+import { Pista } from "@/components/ui/pista";
 import { cx } from "@/components/ui/cx";
 import { MOVIMIENTO_MINIMO } from "@/lib/hoja-gesto";
 import {
@@ -51,20 +52,27 @@ const SIGNIFICA: Record<EstadoBloque, Record<Quien, string>> = {
 /** Qué se está marcando. Va junto a cada cosa que se toca: con uno solo arriba, la fecha se marcaba con lo último elegido, fuera de la vista. */
 export function Pinceles({ pincel, quien, alElegir }: { pincel: EstadoBloque; quien: Quien; alElegir: (p: EstadoBloque) => void }) {
   return (
-    <div>
-      <div role="group" aria-label="Qué estás marcando" className="flex flex-wrap gap-2">
-        {PINCELES.map((p) => {
-          const Icono = ESTADO_UI[p].icono;
-          return (
-            <Filtro key={p} activo={pincel === p} className="inline-flex min-h-11 items-center gap-1.5" onClick={() => alElegir(p)}>
-              <Icono aria-hidden className="h-3.5 w-3.5" />{ESTADO_UI[p][quien]}
-            </Filtro>
-          );
-        })}
-      </div>
-      {/* Alto fijo en el teléfono: si pasa de una línea a dos, la semana se corre bajo el dedo. */}
-      <p className="mt-1.5 min-h-10 text-sm text-taupe sm:min-h-0" aria-live="polite">{SIGNIFICA[pincel][quien]}</p>
+    <div role="group" aria-label="Qué estás marcando" className="grid grid-cols-3 gap-1.5">
+      {PINCELES.map((p) => {
+        const Icono = ESTADO_UI[p].icono;
+        return (
+          <Filtro key={p} tamano="sm" activo={pincel === p} className="flex min-h-11 items-center justify-center gap-1.5 px-1.5" onClick={() => alElegir(p)}>
+            <Icono aria-hidden className="h-3.5 w-3.5 shrink-0" /><span className="whitespace-normal text-left leading-tight">{ESTADO_UI[p][quien]}</span>
+          </Filtro>
+        );
+      })}
     </div>
+  );
+}
+
+/** Cómo se marca y qué significa cada marca. Detrás de la «ⓘ»: quien ya lo sabe no lo vuelve a leer cada mes. */
+export function ComoSeMarca({ quien }: { quien: Quien }) {
+  return (
+    <Pista sobre="cada marca">
+      Lo verde es «{quien === "tu" ? "Puedo" : "Puede"}». Toca la mañana o la tarde; el nombre del día, para marcarlo entero; desliza de lado o toca el reloj, para
+      horas exactas. Volver a tocar lo quita.
+      {PINCELES.map((p) => <span key={p} className="mt-2 block"><strong>{ESTADO_UI[p][quien]}.</strong> {SIGNIFICA[p][quien]}</span>)}
+    </Pista>
   );
 }
 
@@ -181,9 +189,9 @@ export function BarraDelDia({ nombre, corto, dia, fijo, rango, pincel, quien, al
         {/* «Prefiero trabajar» no va por día entero (Felipe, 2026-11-03): con ese pincel el nombre no marca. */}
         <button type="button" aria-label={`${nombre}, todo el día: ${palabra(entero)}`} title="Todo el día" disabled={!vaDiaEntero(pincel)}
           onClick={() => alCambiar(tocarDia(dia, pincel, rango))}
-          className="min-h-11 rounded-control text-left text-sm font-medium first-letter:uppercase enabled:hover:bg-hueso">{corto}</button>
+          className="min-h-11 rounded-control text-left text-sm font-medium first-letter:uppercase enabled:hover:bg-hueso @2xl:min-h-10">{corto}</button>
 
-        <div ref={barra} className="relative h-12 touch-pan-y touch-pinch-zoom select-none"
+        <div ref={barra} className="relative h-11 touch-pan-y touch-pinch-zoom select-none @2xl:h-10"
           onPointerDown={alApoyar} onPointerMove={alMover} onPointerUp={alSoltar}
           onPointerCancel={(e) => { if (gesto.current?.id === e.pointerId) dejar(); }}>
           <div className="absolute inset-0 overflow-hidden rounded-control"><CapasDelDia dia={visto} rango={rango} /></div>
@@ -224,7 +232,7 @@ export function BarraDelDia({ nombre, corto, dia, fijo, rango, pincel, quien, al
         </div>
 
         <button type="button" aria-expanded={conHoras} aria-label={`Horas exactas, ${nombre}`} title="Horas exactas" onClick={() => setConHoras((v) => !v)}
-          className={cx("grid min-h-11 place-items-center rounded-control text-taupe hover:bg-hueso hover:text-tinta", conHoras && "bg-hueso text-tinta")}>
+          className={cx("grid min-h-11 place-items-center rounded-control text-taupe hover:bg-hueso hover:text-tinta @2xl:min-h-10", conHoras && "bg-hueso text-tinta")}>
           <Clock aria-hidden className="h-4 w-4" />
         </button>
       </div>

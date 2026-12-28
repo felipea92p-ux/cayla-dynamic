@@ -682,10 +682,16 @@ export function avisosAlAprobar(aprobadas: readonly DisponibilidadInicial[], nue
   const tu = quien === "tu", tiene = tu ? "tienes" : "tiene";
   const dice = (q: Quitado) => `«${resumenEnPalabras(q.semana, q.excepciones, quien).join(" ")}»`;
   const noVuelve = loQueNoVuelve(aprobadas, nueva, hoy);
+  const fin = noVuelve && dice(noVuelve);
+  const quita = aprobadas.filter((a) => a.id !== propia).flatMap((a) => loQueSeQuita(a, nueva, hoy) ?? [])
+    .sort((a, b) => a.desde.localeCompare(b.desde)).map((q) => ({ desde: diaMes(q.desde), que: dice(q) }));
+  // Lo mismo que se quita es lo que después no vuelve: se dice una vez.
+  if (fin && quita.length === 1 && quita[0].que === fin) {
+    return [`Desde el ${quita[0].desde} deja de valer lo que ${tiene} aprobado, y después del ${diaMes(nueva.hasta!)} no vuelve: ${fin}`];
+  }
   return [
-    ...aprobadas.filter((a) => a.id !== propia).flatMap((a) => loQueSeQuita(a, nueva, hoy) ?? [])
-      .sort((a, b) => a.desde.localeCompare(b.desde)).map((q) => `Desde el ${diaMes(q.desde)} deja de valer lo que ${tiene} aprobado: ${dice(q)}`),
-    ...(noVuelve ? [`Después del ${diaMes(nueva.hasta!)} no vuelve lo que ${tiene} aprobado: ${dice(noVuelve)}`] : []),
+    ...quita.map((q) => `Desde el ${q.desde} deja de valer lo que ${tiene} aprobado: ${q.que}`),
+    ...(fin ? [`Después del ${diaMes(nueva.hasta!)} no vuelve lo que ${tiene} aprobado: ${fin}`] : []),
   ];
 }
 
@@ -784,8 +790,8 @@ export function avisoDeHoras(libres: number | null, jornada: number | null, quie
   if (libres === null || jornada === null || libres >= jornada) return null;
   const h = (x: number) => (Number.isInteger(x) ? `${x} h` : `${x.toFixed(1).replace(".", ",")} h`);
   return quien === "tu"
-    ? `Con lo que marcaste quedan ${h(libres)} disponibles a la semana y tu jornada es de ${h(jornada)}. Tu líder de equipo lo va a conversar contigo.`
-    : `Con lo que marcó quedan ${h(libres)} disponibles a la semana y su jornada es de ${h(jornada)}.`;
+    ? `Te quedan ${h(libres)} a la semana y tu jornada es de ${h(jornada)}. Tu líder de equipo lo va a conversar contigo.`
+    : `Le quedan ${h(libres)} a la semana y su jornada es de ${h(jornada)}.`;
 }
 
 // ── Un día, para dibujarlo ───────────────────────────────────────────────────

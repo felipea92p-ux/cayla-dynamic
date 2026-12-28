@@ -12,6 +12,19 @@ import {
 // completo, y a fin de mes no se podía tocar una fecha de lo que queda del mes.
 
 const puedo: DiaTipo = { modo: "puede", tramos: [] };
+/** Lo que se lee sin tocar nada: el HTML sin lo que va detrás de cada «ⓘ». */
+function aLaVista(html: string): string {
+  for (let i = html.indexOf("popover="); i >= 0; i = html.indexOf("popover=")) {
+    const ini = html.lastIndexOf("<span", i);
+    let fin = ini, hondo = 0;
+    do {
+      const abre = html.indexOf("<span", fin + 1), cierra = html.indexOf("</span>", fin + 1);
+      if (abre >= 0 && abre < cierra) { hondo++; fin = abre; } else { hondo--; fin = cierra; }
+    } while (hondo >= 0);
+    html = html.slice(0, ini) + html.slice(fin + "</span>".length);
+  }
+  return html.replace(/<option.*?<\/option>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+}
 const etiquetas = (html: string) => [...html.matchAll(/aria-label="([^"]+)"/g)].map((m) => m[1]);
 
 describe("una fecha dice lo que ya vale por la semana", () => {
@@ -69,7 +82,7 @@ describe("el editor", () => {
     const rige = inicialDe({ ...guardada, id: "r", vigente_desde: "2026-10-01", vigente_hasta: null });
     const temporal = inicialDe({ ...guardada, id: "t", estado: "enviada", vigente_hasta: "2026-12-31", disponibilidad_bloques: [{ dia_semana: 4, desde: "08:00:00", hasta: "14:00:00", estado: "prefiere_trabajar" }] });
     const html = editor(temporal, "tu", [rige]);
-    expect(html).toContain("Después del 31 dic no vuelve lo que tienes aprobado: «No puedes: los martes desde las 14:30.»");
+    expect(html).toContain("Desde el 27 dic deja de valer lo que tienes aprobado, y después del 31 dic no vuelve: «No puedes: los martes desde las 14:30.»");
     expect(html).toContain("Después figura que puedes cualquier día y hora.");
   });
   it("dice qué pasa con el horario fijo: a la líder según su casilla, a ella solo lo seguro", () => {
@@ -118,13 +131,31 @@ describe("el editor", () => {
   });
   it("donde manda a escribir hay un campo con ese nombre", () => {
     const finde = editor({ ...inicialDe(guardada), semana: { ...semanaVacia(), 6: { modo: "no_puede", tramos: [] }, 0: { modo: "no_puede", tramos: [] } }, motivo: "estudios" });
-    expect(finde).toContain("escríbelo en «Tu mensaje», en el paso 3");
+    expect(finde).toContain("escríbelo en «Tu mensaje»");
     expect(finde).toContain("Tu mensaje (opcional)");
   });
   it("a la líder le habla de otra persona, no de ella", () => {
     const html = editor(undefined, "ella");
     expect(html).toContain("Puede todo");
     expect(html).not.toMatch(/>(Puedo|No puedo|Prefiero)/);
+  });
+  it("en el teléfono se ve una parte a la vez, y con ancho de sobra las tres", () => {
+    const clases = [...editor().matchAll(/<section aria-label="([^"]+)" class="([^"]+)"/g)].map((m) => [m[1], m[2].split(" ").includes("hidden"), m[2].includes("@2xl:flex")]);
+    expect(clases).toEqual([["Tu semana normal", false, false], ["Fechas distintas", true, true], ["Enviar", true, true]]);
+  });
+  it("lo que explica va detrás de la «ⓘ»; lo que decide se ve sin tocar nada", () => {
+    const enero = inicialDe({ ...guardada, id: "b", vigente_desde: "2027-01-01", vigente_hasta: null });
+    const visto = aLaVista(editor({ ...enero, semana: aplicarAtajo(semanaVacia(), "solo_tardes"), motivo: null }, "tu", [enero, inicialDe(guardada)]));
+    for (const x of ["Falta elegir por qué no puedes.", "No puedes: todos los días", "deja de valer lo que tienes aprobado", "Decide tu líder de equipo o DO."]) expect(visto).toContain(x);
+    for (const x of ["Volver a tocar lo quita", "No tienes que adjuntar nada", "Revisa siempre tus turnos"]) {
+      expect(editor(enero)).toContain(x);
+      expect(visto).not.toContain(x);
+    }
+  });
+  it("el texto a la vista no vuelve a crecer: lo nuevo que explique algo va en la «ⓘ»", () => {
+    // Sin contar los días ni las mitades de cada barra. Antes de esta forma eran más del doble.
+    const palabras = aLaVista(editor()).replace(/ (lun|mar|mié|jue|vie|sáb|dom) Mañana Tarde/g, "").match(/[a-záéíóúñ]{2,}/gi)!;
+    expect(palabras.length).toBeLessThan(90);
   });
   it("no promete lo que el sistema no garantiza", () => {
     expect(editor()).not.toContain("No te ponen en ese horario");

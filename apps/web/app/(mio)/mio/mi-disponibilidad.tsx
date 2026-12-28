@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { createAdminSupabaseClient } from "@cayla-dynamic/database";
 import { fechaLima, hoyLima } from "@cayla-dynamic/shared";
 import { Boton } from "@/components/ui/boton";
 import { BannerAviso } from "@/components/ui/banner-aviso";
+import { Pista } from "@/components/ui/pista";
 import { Cargando } from "@/components/cargando";
 import { useToast } from "@/components/toast";
 import { mensajeDeError } from "@/lib/admin/mensaje-error";
@@ -19,6 +20,7 @@ import { desdeBloques, diaMes, inicialDe, queHay, resumenEnPalabras, type FilaDi
  *               Muestra lo que está vigente (aprobado), todo lo aprobado que
  *               está por empezar, lo que espera y lo que su líder quiere
  *               conversar. La jornada la ve, no la cambia.
+ *               Mientras marca se ve solo el formulario: lo aprobado y lo mandado, que estaban encima, lo empujaban fuera de la pantalla.
  * QUÉ ASUME   · la RLS de la 0584 le deja leer sus `disponibilidades` y sus
  *               bloques; `fn_sede_ventana_semanal` le da la ventana de su sede.
  *
@@ -46,6 +48,11 @@ export function MiDisponibilidad({ supabase, personaId }: { supabase: Cliente; p
   const [enviando, setEnviando] = useState(false);
   /** Cuál se está cambiando; null, ninguna. */
   const [editando, setEditando] = useState<string | null>(null);
+  const seccion = useRef<HTMLDivElement>(null);
+  const alComienzo = () => seccion.current?.scrollIntoView({ block: "start" });
+
+  // Al abrir el formulario, la pantalla va a él: en el teléfono quedaba debajo de su ficha y de los pendientes.
+  useEffect(() => { if (editando !== null) seccion.current?.scrollIntoView({ block: "start" }); }, [editando]);
 
   useEffect(() => {
     let vivo = true;
@@ -79,8 +86,23 @@ export function MiDisponibilidad({ supabase, personaId }: { supabase: Cliente; p
     return () => { vivo = false; };
   }, [supabase, personaId, recarga]);
 
-  if (error) return <BannerAviso variante="informativo">{error}</BannerAviso>;
-  if (!datos) return <Cargando />;
+  const marco = (contenido: ReactNode, salir?: ReactNode) => (
+    <div ref={seccion} className="flex scroll-mt-20 flex-col gap-3">
+      <div className="flex min-h-9 items-center justify-between gap-2">
+        <h2 className="flex items-center font-serif text-lg">
+          Mi disponibilidad
+          <Pista sobre="tu disponibilidad">
+            Dices qué días u horas no puedes trabajar. Va a tu líder de equipo, que la aprueba o la conversa contigo; hasta entonces, tus turnos siguen igual. Tu
+            jornada la fija Desarrollo Organizacional en tu contrato.
+          </Pista>
+        </h2>
+        {salir}
+      </div>
+      {contenido}
+    </div>
+  );
+  if (error) return marco(<BannerAviso variante="informativo" enLinea>{error}</BannerAviso>);
+  if (!datos) return marco(<Cargando />);
 
   const enviar = async (e: EnvioDisponibilidad) => {
     setEnviando(true);
@@ -95,6 +117,7 @@ export function MiDisponibilidad({ supabase, personaId }: { supabase: Cliente; p
     }
     toast.avisar("ok", "Listo: se la mandaste a tu líder de equipo. Hasta que la apruebe, tus turnos siguen igual.");
     setEditando(null);
+    alComienzo();
     setRecarga((n) => n + 1);
   };
 
@@ -116,63 +139,67 @@ export function MiDisponibilidad({ supabase, personaId }: { supabase: Cliente; p
   const mostrarEditor = editando !== null || !base;
   const vencida = pendiente?.vigente_hasta && pendiente.vigente_hasta < hoy ? diaMes(pendiente.vigente_hasta) : null;
 
-  return (
-    <div className="flex flex-col gap-4">
-      <p className="text-sm text-taupe">
-        {datos.jornada !== null
-          ? <>Tu jornada: <strong className="text-tinta">{datos.jornada} h por semana</strong>. La fija Desarrollo Organizacional en tu contrato; aquí solo dices cuándo puedes.</>
-          : "Tu jornada todavía no está registrada. La fija Desarrollo Organizacional; aquí solo dices cuándo puedes."}
-      </p>
+  const cambiar = (f: Fila, texto = "Cambiar") => <Boton tamano="sm" className="min-h-11" onClick={() => setEditando(f.id)}>{texto}</Boton>;
 
-      {conversar && (
-        <BannerAviso variante="advertencia" titulo="Tu líder de equipo quiere conversarlo">
-          <div className="flex flex-col gap-2">
-            <span>«{conversar.respuesta}»</span>
-            <span>Mandaste: «{enPalabras(conversar).join(" ")}» Ajústala y envíala de nuevo. Mientras tanto, tus turnos siguen como están.</span>
-          </div>
-        </BannerAviso>
-      )}
+  if (mostrarEditor) return marco(
+    <>
+      {conversar && <LoQueRespondio fila={conversar} />}
+      {pendiente && <p className="text-sm text-taupe">Al enviar, reemplaza la que mandaste el {diaMes(fechaLima(pendiente.creada_at))}.</p>}
+      <div data-tour="mio-disponibilidad-editor">
+        <EditorDisponibilidad
+          // Al cambiar de una a otra se abre de nuevo: si no, quedaría lo marcado para la primera.
+          key={base?.id ?? "nueva"}
+          inicial={base ? inicialDe(base) : undefined}
+          aprobadas={aprobadas.map(inicialDe)}
+          onCambiarOtra={elige ? setEditando : undefined}
+          ventana={datos.ventana}
+          jornada={datos.jornada}
+          textoBoton="Enviar a mi líder de equipo"
+          enviando={enviando}
+          onEnviar={(e) => void enviar(e)}
+        />
+      </div>
+    </>,
+    editando !== null && <Boton variante="enlace" className="min-h-11 text-sm" onClick={() => setEditando(null)}>Salir sin enviar</Boton>,
+  );
+
+  return marco(
+    <>
+      {conversar && <LoQueRespondio fila={conversar}>{cambiar(conversar, "Ajustarla")}</LoQueRespondio>}
 
       {pendiente && (
-        <BannerAviso variante={vencida ? "advertencia" : "informativo"} titulo={vencida ? "La que mandaste ya venció" : "Esperando a tu líder de equipo"}>
-          <div className="flex flex-col gap-2">
-            <span>
-              La mandaste el {diaMes(fechaLima(pendiente.creada_at))}.{" "}
-              {vencida ? `Terminó el ${vencida} y ya no se puede aprobar: manda la de ahora.` : "Hasta que la apruebe, se usa la anterior."}
-            </span>
+        <BannerAviso enLinea variante={vencida ? "advertencia" : "informativo"}>
+          <div className="flex flex-col gap-1">
+            <b className="font-medium">{vencida ? `Venció el ${vencida} sin respuesta: manda la de ahora` : "Esperando a tu líder de equipo"}</b>
             {enPalabras(pendiente).map((l) => <span key={l}>{l}</span>)}
-            <span>{cuando(pendiente)}</span>
-            {/* Con el editor abierto no se ofrece: retirarla lo cerraría y se perdería lo que está marcando. Al enviar, la nueva la reemplaza. */}
-            {!mostrarEditor && <Boton tamano="sm" className="self-start" onClick={() => void retirar(pendiente.id)}>Retirarla</Boton>}
+            <span>{cuando(pendiente)} La mandaste el {diaMes(fechaLima(pendiente.creada_at))}.</span>
+            <div className="mt-1 flex gap-2">
+              {cambiar(pendiente)}
+              <Boton tamano="sm" className="min-h-11" onClick={() => void retirar(pendiente.id)}>Retirarla</Boton>
+            </div>
           </div>
         </BannerAviso>
       )}
 
       {aprobadas.map((f) => (
         <LoAprobado key={f.id} titulo={f === vigente ? "Lo que rige" : `Aprobada, empieza el ${diaMes(f.vigente_desde)}`} fila={f}
-          alCambiar={elige && !mostrarEditor ? () => setEditando(f.id) : undefined} />
+          alCambiar={!pendiente && !conversar ? () => setEditando(f.id) : undefined} />
       ))}
+    </>,
+  );
+}
 
-      {!mostrarEditor ? (
-        !elige && <Boton className="self-start" onClick={() => setEditando(base!.id)}>Cambiar mi disponibilidad</Boton>
-      ) : (
-        <div data-tour="mio-disponibilidad-editor" className="flex flex-col gap-4">
-          {editando !== null && <Boton variante="enlace" className="min-h-9 self-start text-sm" onClick={() => setEditando(null)}>Dejarla como estaba</Boton>}
-          <EditorDisponibilidad
-            // Al cambiar de una a otra se abre de nuevo: si no, quedaría lo marcado para la primera.
-            key={base?.id ?? "nueva"}
-            inicial={base ? inicialDe(base) : undefined}
-            aprobadas={aprobadas.map(inicialDe)}
-            onCambiarOtra={elige ? setEditando : undefined}
-            ventana={datos.ventana}
-            jornada={datos.jornada}
-            textoBoton="Enviar a mi líder de equipo"
-            enviando={enviando}
-            onEnviar={(e) => void enviar(e)}
-          />
-        </div>
-      )}
-    </div>
+/** Lo que su líder quiere conversar, con lo que ella mandó. Se queda a la vista mientras lo ajusta: es a lo que está respondiendo. */
+function LoQueRespondio({ fila, children }: { fila: Fila; children?: ReactNode }) {
+  return (
+    <BannerAviso variante="advertencia" enLinea>
+      <div className="flex flex-col items-start gap-1">
+        <b className="font-medium">Tu líder de equipo quiere conversarlo</b>
+        <span>«{fila.respuesta}»</span>
+        <span className="text-taupe">Mandaste: «{enPalabras(fila).join(" ")}»</span>
+        {children}
+      </div>
+    </BannerAviso>
   );
 }
 
@@ -185,14 +212,16 @@ const cuando = (f: Fila) => `Desde el ${diaMes(f.vigente_desde)}${f.vigente_hast
 
 function LoAprobado({ titulo, fila, alCambiar }: { titulo: string; fila: Fila; alCambiar?: () => void }) {
   return (
-    <div className="flex flex-col gap-1 rounded-control bg-hueso p-3 text-sm">
-      <span className="text-xs font-medium uppercase tracking-wide text-taupe">{titulo}</span>
-      {enPalabras(fila).map((l) => <span key={l}>{l}</span>)}
-      <span className="text-taupe">
-        {cuando(fila)}
-        {fila.horario_fijo ? " Tu horario es fijo: la sugerencia de turnos no lo mueve." : ""}
-      </span>
-      {alCambiar && <Boton tamano="sm" className="mt-1 min-h-11 self-start" aria-label={`Cambiar: ${titulo}`} onClick={alCambiar}>Cambiar</Boton>}
+    <div className="flex items-center justify-between gap-3 rounded-control bg-hueso p-3 text-sm">
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className="text-xs font-medium uppercase tracking-wide text-taupe">{titulo}</span>
+        {enPalabras(fila).map((l) => <span key={l}>{l}</span>)}
+        <span className="text-taupe">
+          {cuando(fila)}
+          {fila.horario_fijo && <> Horario fijo.<Pista sobre="horario fijo">Conservas tu horario de siempre: la sugerencia de turnos no lo mueve.</Pista></>}
+        </span>
+      </div>
+      {alCambiar && <Boton tamano="sm" className="min-h-11 shrink-0" aria-label={`Cambiar: ${titulo}`} onClick={alCambiar}>Cambiar</Boton>}
     </div>
   );
 }

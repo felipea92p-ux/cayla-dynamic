@@ -109,10 +109,10 @@ describe("las horas libres contra la jornada", () => {
   it("sin ventana no se mide, y el aviso solo sale si no alcanza", () => {
     expect(horasDisponibles(semanaVacia(), [])).toBeNull();
     expect(avisoDeHoras(37, 45)).toBe(
-      "Con lo que marcaste quedan 37 h disponibles a la semana y tu jornada es de 45 h. Tu líder de equipo lo va a conversar contigo.");
+      "Te quedan 37 h a la semana y tu jornada es de 45 h. Tu líder de equipo lo va a conversar contigo.");
     expect(avisoDeHoras(50, 45)).toBeNull();
     expect(avisoDeHoras(30, null)).toBeNull();
-    expect(avisoDeHoras(32.5, 45, "ella")).toBe("Con lo que marcó quedan 32,5 h disponibles a la semana y su jornada es de 45 h.");
+    expect(avisoDeHoras(32.5, 45, "ella")).toBe("Le quedan 32,5 h a la semana y su jornada es de 45 h.");
   });
 });
 
@@ -538,6 +538,9 @@ describe("lo guardado: qué rige, qué viene, qué espera y qué se pierde", () 
     expect(avisosAlAprobar([inicialDe(fila({ vigente_hasta: "2026-12-31" }))], n, HOY, "ella")).toEqual([]);
     // La que se está cambiando no repite lo que le quitaron, pero sí que no vuelve.
     expect(avisosAlAprobar([rige], nueva(semanaVacia(), HOY, "2026-12-31"), HOY, "tu", rige.id)).toEqual(["Después del 31 dic no vuelve lo que tienes aprobado: «No puedes: los martes desde las 14:30.»"]);
+    // Lo que se quita y lo que no vuelve son lo mismo: una sola frase. Si lo nuevo ya cubría una parte, son dos cosas y se dicen las dos.
+    expect(avisosAlAprobar([rige], nueva(semanaVacia(), HOY, "2026-12-31"), HOY, "ella"))
+      .toEqual([`Desde el ${Number(HOY.slice(8))} dic deja de valer lo que tiene aprobado, y después del 31 dic no vuelve: «No puede: los martes desde las 14:30.»`]);
   });
   it("dice que se pierde el horario fijo cuando la nueva termina y el fijo seguía", () => {
     const fija = inicialDe(fila({ horario_fijo: true, disponibilidad_bloques: [] }));
