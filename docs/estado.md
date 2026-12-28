@@ -6,7 +6,7 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-12-28 — Un turno puede no llevar almuerzo · migración **0649 SIN PEGAR** · prueba 533 · rama `claude/practical-ramanujan-15xx42` · **sin PR**
+## 2026-12-28 — Un turno puede no llevar almuerzo · migración **0649 SIN PEGAR** · prueba 533 · rama `claude/practical-ramanujan-15xx42` · **PR abierto el 2026-12-28 por pedido de Felipe, sin fusionar: primero se pega la 0649**
 
 **Qué cambia.** Al editar un turno en Horarios hay un interruptor, «Almuerza en su turno» (pedido de Felipe). Apagado, el turno es corrido: no
 se le descuenta el refrigerio y cuenta en piso todo el rato. Encendido sirve también al revés, el día que se queda más tiempo y su horario
