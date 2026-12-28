@@ -115,6 +115,18 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-28-horarios-sabe-hasta-cuando-trabaja-cada-quien",
+    fecha: "2026-12-28",
+    titulo: "Horarios ya sabe desde y hasta cuándo trabaja cada persona",
+    queMejoro:
+      "En Horarios, quien entra a planilla aparece desde su primer día, y quien termina su contrato sale después de su último día. " +
+      "Debajo de cada nombre dice hasta cuándo se queda.\n\n" +
+      "En «Para atender» verás cuántas personas entran y salen esa semana, y de cuántas a cuántas pasa tu sede. El mapa ya cuenta solo " +
+      "a quienes van a estar.\n\n" +
+      "«Copiar la anterior» y «Sugerir la semana» también lo respetan: no le ponen turno a nadie en un día en que no está.",
+    audiencia: "panel",
+  },
+  {
     id: "2026-12-28-cambiar-un-horario-de-una-fecha-a-otra",
     fecha: "2026-12-28",
     titulo: "Un horario nuevo ahora cambia todos los días que siguen, y puede tener fecha de fin",

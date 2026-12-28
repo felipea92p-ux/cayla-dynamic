@@ -25,6 +25,8 @@ export type CasillaSemana = (
   | { tipo: "turno"; entrada: string; salida: string | null; almacen: string | null; /** «13:00», si se sabe. */ almuerzo?: string | null }
   | { tipo: "descanso" }
   | { tipo: "sin_turno" }
+  /** Ese día todavía no entra, o ya terminó su contrato (0651): no se le pone turno. */
+  | { tipo: "fuera"; cuando: "antes" | "despues" }
 ) & {
   /** Con la propuesta o el borrador a la vista: lo que esta casilla dice hoy, que lo nuevo reemplaza. */
   antes?: string;
@@ -40,6 +42,10 @@ export interface FilaSemana {
   lider: boolean;
   /** Por qué no suma a la meta («preselección», el área). Si viene, la fila va al final, punteada. */
   aparte?: string;
+  /** «hasta el 30 jun», «desde el 1 ene». Vacío si no hay nada que decir. */
+  fechas?: string;
+  /** «Falta su firma», «Falta decidir»: lo que DO tiene pendiente con su contrato. */
+  pendiente?: string;
   /** Una por día, en el orden de `dias`. */
   casillas: CasillaSemana[];
   horas: Cumple;
@@ -80,13 +86,22 @@ export function TablaSemana({ dias, filas, alTocarPersona, alTocarCasilla }: {
               <Circulo nombre={f.corto} lider={f.lider} aparte={Boolean(f.aparte)} />
               <span className="min-w-0">
                 <span className="block truncate">{f.corto}</span>
-                {f.aparte && <span className="block truncate text-[11px] font-normal text-taupe">{f.aparte}</span>}
+                {(f.aparte || f.fechas) && <span className="block truncate text-[11px] font-normal text-taupe">{[f.aparte, f.fechas].filter(Boolean).join(", ")}</span>}
+                {f.pendiente && <span className="block truncate text-[11px] font-medium text-ambar">{f.pendiente}</span>}
                 {f.lider && <span className="sr-only">, líder de equipo</span>}
               </span>
             </button>
           </div>
           {f.casillas.map((c, i) => {
             const d = dias[i];
+            if (c.tipo === "fuera") {
+              const que = c.cuando === "antes" ? "todavía no entra" : "ya no está";
+              return (
+                <div key={d.iso} role="cell" className="min-w-0" title={`${f.corto}: ${que}`}>
+                  <span className={cx(CASILLA, "border border-dashed border-sand")}><span className="sr-only">{que}</span></span>
+                </div>
+              );
+            }
             const turno = c.tipo === "turno" ? { entrada: aDecimal(c.entrada), salida: c.salida ? aDecimal(c.salida) : null } : null;
             const texto = c.tipo === "turno"
               ? `${c.entrada} a ${c.salida ?? "sin salida"}${c.almuerzo ? `, almuerza a las ${c.almuerzo}` : ""}${c.almacen ? `, almacén ${c.almacen}` : ""}`

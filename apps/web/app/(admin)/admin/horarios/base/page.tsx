@@ -38,7 +38,8 @@ import { baseEsAlmacen, baseVigenteDesde, type PeriodoBase } from "@/lib/puestos
 // cinco columnas por jornada, y esa no se lee en una columna estrecha con
 // scroll horizontal — va en Modal ancho="lg".
 import { Modal } from "@/components/ui/modal";
-import { ROLES_DO, esRolEncargada, etiquetaDeSede, hoyLima, puedeOperarEquipo, maximoSemanalPracticante, leCorrespondeHorario, type EtiquetaDeSede } from "@cayla-dynamic/shared";
+import { fueraDeSusFechas, lineaDeFechas, type Ventana, type Ventanas } from "@/lib/admin/ventanas-horario";
+import { ROLES_DO, esRolEncargada, etiquetaDeSede, hoyLima, puedeOperarEquipo, maximoSemanalPracticante, leCorrespondeHorario, sumarDias, type EtiquetaDeSede } from "@cayla-dynamic/shared";
 // horasDia() reimplementaba (salida − entrada) − refrigerio a mano, sin el
 // ajuste "si la salida no es posterior a la entrada, el turno cruza
 // medianoche" que horasEntre() ya resuelve (turnos/page.tsx también la
@@ -372,6 +373,8 @@ export default function HorariosPage() {
   const yo = usePersonaActual();
   const rol = yo?.rol ?? null;
   const [personas, setPersonas] = useState<Persona[]>([]);
+  // Desde y hasta cuándo trabaja cada quien (0651): quien pasa de honorarios a planilla ya puede recibir su horario.
+  const [ventanas, setVentanas] = useState<Ventanas>(new Map());
   const [horarios, setHorarios] = useState<Map<string, Horario>>(new Map());
   // Cuando el tramo abierto de `horarios` empieza a futuro, este mapa trae el
   // tramo que SÍ rige hoy — para no mostrar como vigente algo que todavía no
@@ -462,6 +465,7 @@ export default function HorariosPage() {
       { data: f, error: errF },
       { data: pb, error: errPb },
       { data: jo, error: errJo },
+      { data: vnt, error: errVnt },
     ] = await Promise.all([
       supabase.from("personas").select("id, nombres, apellidos, rol, sede_base_id, personal_direccion").eq("estado", "activo").eq("cuenta_de_servicio", false).order("nombres"),
       supabase.from("horarios_asignados").select("persona_id, hora_entrada, hora_salida, vigente_desde, almuerzo_min_minutos, almuerzo_max_minutos, dias_laborables, horario_por_dia").is("vigente_hasta", null),
@@ -474,6 +478,8 @@ export default function HorariosPage() {
       // El puesto base (0588) y la jornada (0584): informativos. Si fallan, la pantalla sigue sin ellos.
       supabase.from("puestos_base" as never).select("persona_id, vigente_desde, vigente_hasta"),
       supabase.from("personas").select("id, jornada_semanal_horas").eq("estado", "activo"),
+      // Informativo: si falla, quien está por honorarios sigue saliendo «Sin horario fijo», como antes.
+      supabase.rpc("fn_horarios_ventanas", {}),
     ]);
     if (errP || errH || errS) {
       if (!enSilencio) avisar("error", mensajeDeError((errP ?? errH ?? errS)!, "cargar los horarios"));
@@ -484,10 +490,14 @@ export default function HorariosPage() {
       (errF ? [] : ((f as { persona_id: string; tipo_vinculo?: string; practicante_modalidad?: string | null }[] | null) ?? []))
         .map((x) => [x.persona_id, { tipo_vinculo: x.tipo_vinculo ?? "planilla", practicante_modalidad: x.practicante_modalidad ?? null }] as const),
     );
+    const mapV: Ventanas = new Map((errVnt ? [] : (vnt ?? []) as unknown as Ventana[]).map((x) => [x.persona_id, x] as const));
+    setVentanas(mapV);
     setPersonas(
       ((p as Omit<Persona, "tipo_vinculo" | "practicante_modalidad">[]) ?? []).map((x) => {
         const v = vinculos.get(x.id);
-        return { ...x, tipo_vinculo: v?.tipo_vinculo ?? "planilla", practicante_modalidad: v?.practicante_modalidad ?? null };
+        // Por honorarios solo trae fila si tiene su pase programado: para el horario ya es de planilla, desde esa fecha.
+        const tipo = v?.tipo_vinculo ?? "planilla";
+        return { ...x, tipo_vinculo: tipo === "rxh" && mapV.has(x.id) ? "planilla" : tipo, practicante_modalidad: v?.practicante_modalidad ?? null };
       }),
     );
     // Se llega con ?persona= desde su semana: la lista abre filtrada en ella, una sola vez.
@@ -569,6 +579,16 @@ export default function HorariosPage() {
     return { con: true, tipo: a.uniforme ? "fijo" : "varia" };
   }
 
+  /**
+   * Le corresponde horario y todavía no lo tiene cargado. Quien entra después (pasa a planilla, o ingresa) no tiene por qué tener uno
+   * HOY: le basta con el que ya le cargaron para cuando entre. Y a quien ya terminó no se le pide.
+   */
+  function leFaltaHorario(p: Persona): boolean {
+    if (!leCorrespondeHorario(p.tipo_vinculo, p.personal_direccion)) return false;
+    const fuera = fueraDeSusFechas(ventanas.get(p.id), hoy);
+    return fuera === null || (fuera === "antes" && !horarios.has(p.id));
+  }
+
   // Hook: tiene que llamarse siempre, incluso en el render donde más abajo
   // se corta con "no tienes permiso" — por eso vive antes de ese return.
   const filtrados = useMemo(() => {
@@ -579,7 +599,7 @@ export default function HorariosPage() {
       if (filtroEstado || filtroTipoHorario) {
         const estado = estadoDeHoy(p);
         if (filtroEstado === "con_horario" && !estado.con) return false;
-        if (filtroEstado === "sin_horario" && (estado.con || !leCorrespondeHorario(p.tipo_vinculo, p.personal_direccion))) return false;
+        if (filtroEstado === "sin_horario" && (estado.con || !leFaltaHorario(p))) return false;
         if (filtroTipoHorario && estado.tipo !== filtroTipoHorario) return false;
       }
       if (soloProgramados) {
@@ -589,12 +609,14 @@ export default function HorariosPage() {
       return true;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- estadoDeHoy/horarioDeHoy leen horarios/vigentesHoy/hoy, ya listados
-  }, [editables, busca, filtroSede, filtroEstado, filtroTipoHorario, soloProgramados, sedes, horarios, vigentesHoy, hoy]);
+  }, [editables, busca, filtroSede, filtroEstado, filtroTipoHorario, soloProgramados, sedes, horarios, vigentesHoy, hoy, ventanas]);
 
   function abrirEdicion(p: Persona, boton?: HTMLElement | null) {
     form.aplicarAnalisis(analizar(horarios.get(p.id)));
     setEditando(p);
-    setDesde(hoyLima());
+    // Quien todavía no entra recibe su horario desde su primer día, no desde hoy.
+    const primerDia = ventanas.get(p.id)?.desde;
+    setDesde(primerDia && primerDia > hoyLima() ? primerDia : hoyLima());
     setPuestoBaseSel(bases && baseEsAlmacen(bases.get(p.id) ?? [], hoyLima()) ? "almacen" : "piso");
     setPuestoBaseDesde(hoyLima());
     setMotivo("");
@@ -839,13 +861,13 @@ export default function HorariosPage() {
   // RxH y dirección (Gerencia General) no llevan horario: no tenerlo es lo
   // correcto, así que ni cuentan como "sin horario" ni entran al aviso.
   const leCorresponde = (p: Persona) => leCorrespondeHorario(p.tipo_vinculo, p.personal_direccion);
-  const sinHorarioLista = filtrados.filter((p) => !estadoDeHoy(p).con && leCorresponde(p));
+  const sinHorarioLista = filtrados.filter((p) => !estadoDeHoy(p).con && leFaltaHorario(p));
   const porSede = [...new Set(filtrados.map((p) => sedes[p.sede_base_id] ?? "?"))].sort(porRotulo);
 
   // Resumen superior: sobre `editables` (todo lo que puedes ver), no sobre
   // `filtrados` — si no, los números cambiarían con el filtro que ellos
   // mismos activan, y dejarían de servir como ancla.
-  const sinHorarioHoy = editables.filter((p) => !estadoDeHoy(p).con && leCorresponde(p)).length;
+  const sinHorarioHoy = editables.filter((p) => !estadoDeHoy(p).con && leFaltaHorario(p)).length;
   const programadosCount = editables.filter((p) => {
     const abierto = horarios.get(p.id);
     return !!abierto && abierto.vigente_desde > hoy;
@@ -982,6 +1004,9 @@ export default function HorariosPage() {
                   const aFuturo = programado ? analizar(abierto) : null;
                   const almacen = bases !== null && baseEsAlmacen(bases.get(p.id) ?? [], hoy);
                   const prueba = pruebas.get(p.id);
+                  // Solo lo que está por cambiar: quien entra, o quien termina en los próximos 60 días (la ventana de Contratos).
+                  const v = ventanas.get(p.id);
+                  const fechas = v && ((v.desde && v.desde > hoy) || (v.hasta && v.hasta <= sumarDias(hoy, 60))) ? lineaDeFechas(v, hoy) : "";
                   return (
                     <FilaBase
                       key={p.id}
@@ -1003,8 +1028,9 @@ export default function HorariosPage() {
                           {p.tipo_vinculo === "rxh" ? "Sin horario fijo" : "No requiere horario"}
                         </span>
                       )}
-                      marcas={prueba || almacen || programado || seExcede || faltaModalidad ? (
+                      marcas={fechas || prueba || almacen || programado || seExcede || faltaModalidad ? (
                         <>
+                          {fechas && <span>{v?.entra_por === "pase" && fueraDeSusFechas(v, hoy) === "antes" ? "Pasa a planilla" : "Trabaja"} {fechas}</span>}
                           <EtiquetaPrueba fila={prueba} />
                           {almacen && <Insignia variante="neutral" tamano="sm">Almacén de base</Insignia>}
                           {programado && aFuturo && (

@@ -6,6 +6,31 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
+## 2026-12-28 — El contrato dice desde y hasta cuándo va cada quien en Horarios · migración **0651 SIN PEGAR** · prueba 535 · rama `claude/gifted-carson-n2yssq` · **sin PR**
+
+**De dónde sale.** Felipe: quienes cobran por honorarios y entran a planilla en enero no aparecían en Horarios, y quienes no renuevan seguían
+contando. Medido en producción (solo lectura): en Tienda TRU, tres con su pase programado para el 1 de enero no salían, y dos que terminan
+el 31 seguían con horario después. Con la regla nueva la tienda pasa de 10 a 11.
+
+**Qué cambia.** Horarios · Semana muestra a cada quien solo entre sus fechas: el pase a planilla cuenta desde SU fecha, aunque todavía espere el
+pago del mes para aplicarse. Bajo el nombre dice «hasta el 30 jun» y, a DO, «Falta su firma», «Falta decidir» o «Falta su contrato». En
+«Para atender», «Entran 3, salen 2: de 10 a 11» y «N contratos por decidir». DO decide «Hasta cuándo se queda» sin salir de la pantalla:
+es la misma decisión de Contratos (0633, 0638). El mapa, el teléfono, la propuesta, el borrador y «Copiar la anterior» respetan esas
+fechas. **Horario base** deja asignarle horario a quien está por entrar, desde su primer día. La regla completa: encabezado de la 0651 y
+[ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), punto 10.
+
+**0651.** `fn_horarios_ventanas` (nueva, solo lectura; la líder recibe solo su sede y solo fechas) y `fn_copiar_semana_anterior` reescrita desde
+la 0439 (md5 de partida en producción: `ecc751ab…`, igual al del repo). No toca marcajes, jornadas ni pago. **Se pega antes de fusionar.** Sin
+ella la pantalla sigue como antes y avisa que no pudo leer las fechas.
+
+**Verificado en local, con datos inventados:** pgTAP y vitest enteros; la 535 en rojo con la versión anterior de «Copiar»; en el navegador, DO y
+líder, escritorio y teléfono, claro y oscuro, mirando la base después de cada guardado. La regla, corrida como consulta sobre los datos
+reales, da las fechas esperadas en las cinco sedes. **No verificado:** la pantalla contra producción, ni Safari.
+
+**Queda para después.** Dashboard, Incidencias y el Reporte de sede siguen mirando el vínculo de hoy: quien pasa a planilla el 1 de enero no sale
+ahí hasta que su pase se aplique, y eso espera a que diciembre esté pagado del todo. «Mis turnos» de Lo mío no mira estas fechas. Un hueco
+entre dos contratos se muestra como trabajable.
+
 ## 2026-12-28 — Un horario nuevo cambia todos los días que siguen, y puede ir de una fecha a otra · migración **0650 PEGADA Y VERIFICADA (2026-12-28)** · prueba 534 · rama `claude/stoic-carson-95hsvm` · **PR abierto el 2026-12-28 por pedido de Felipe, sin fusionar**
 
 **De dónde sale.** Felipe: «cuando le doy de aquí en adelante con un horario nuevo, no se guarda». Reproducido en local, dos defectos: (1) cambiaba el

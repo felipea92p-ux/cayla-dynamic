@@ -10276,6 +10276,18 @@ export type Database = {
           tiene_expediente_formal: boolean
         }[]
       }
+      fn_horarios_ventanas: {
+        Args: { p_sede_id?: string | null }
+        Returns: {
+          desde: string | null
+          entra_por: string | null
+          hasta: string | null
+          persona_id: string
+          puede_decidir: boolean
+          situacion: string
+          vence: string | null
+        }[]
+      }
       fn_hoy_lima: { Args: never; Returns: string }
       fn_ingresos: { Args: never; Returns: Json }
       fn_jornadas_extra: {

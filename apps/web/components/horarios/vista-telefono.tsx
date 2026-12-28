@@ -36,6 +36,10 @@ export interface PersonaDeLaSemana {
   nombre: string;
   /** Su turno de cada día, o null. */
   turnos: ({ entrada: number; salida: number } | null)[];
+  /** Los días en que todavía no entra o ya terminó su contrato (0651). */
+  fuera?: boolean[];
+  /** «hasta el 31 dic». */
+  fechas?: string;
   horas: string;
   pasa48: boolean;
 }
@@ -95,8 +99,8 @@ export function VistaTelefono({ modo, dias, horas, ahora, elegida, alElegir, fal
         </div>
         {equipo.map((p) => (
           <button key={p.id} type="button" onClick={() => alTocarPersona(p.id)} aria-label={`${p.nombre}, ${p.horas} esta semana`} className="grid min-h-12 w-full grid-cols-[minmax(0,5.5rem)_minmax(0,1fr)_3.1rem] items-center gap-2 text-left text-[15px]">
-            <span className="truncate">{p.nombre}</span>
-            <BloquesDeLaSemana turnos={p.turnos} />
+            <span className="min-w-0"><span className="block truncate">{p.nombre}</span>{p.fechas && <span className="block text-[11px] leading-tight text-taupe">{p.fechas}</span>}</span>
+            <BloquesDeLaSemana turnos={p.turnos} fuera={p.fuera} />
             <span className={cx("text-right text-sm font-semibold tabular-nums", p.pasa48 ? "text-rojo-profundo" : "text-taupe")}>{p.horas}</span>
           </button>
         ))}
@@ -195,13 +199,13 @@ export function SieteDias({ dias, marcado = null }: { dias: readonly { abr: stri
 
 /** El día entero como un bloque de pie: lleno donde trabaja. De 7 a 21, el rango en que abren las tiendas. */
 const DIA = { desde: 7, hasta: 21 };
-export function BloquesDeLaSemana({ turnos, clase }: { turnos: readonly ({ entrada: number; salida: number } | null)[]; clase?: string }) {
+export function BloquesDeLaSemana({ turnos, fuera, clase }: { turnos: readonly ({ entrada: number; salida: number } | null)[]; /** Días en que no está en la sede: van punteados, no como descanso. */ fuera?: readonly boolean[]; clase?: string }) {
   return (
     <span aria-hidden className="grid grid-cols-7 gap-1">
       {turnos.map((t, i) => {
         const pos = t && enElEje(DIA, t.entrada, t.salida > t.entrada ? t.salida : DIA.hasta);
         return (
-          <span key={i} className="relative h-8 overflow-hidden rounded-md bg-sand/70">
+          <span key={i} className={cx("relative h-8 overflow-hidden rounded-md", fuera?.[i] ? "border border-dashed border-sand" : "bg-sand/70")}>
             {t && pos && <span className={cx("absolute inset-x-0 rounded-md", clase ?? CLASE_DEL_TURNO[tipoDeTurno(t.entrada, t.salida)])} style={{ top: pos.left, height: pos.width }} />}
           </span>
         );
