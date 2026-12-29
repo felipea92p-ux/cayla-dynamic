@@ -364,7 +364,10 @@ function ComoQueda({ fechas, hoy, mira, celular, alMirar }: { fechas: readonly {
     <div className="flex items-center gap-2.5 max-sm:w-full">
       <span className="text-[13px] text-taupe max-sm:hidden">Cómo queda</span>
       <Conmutador etiqueta="Cómo queda desde qué fecha" valor={mira} alCambiar={alMirar} className="!auto-cols-auto max-sm:!auto-cols-fr max-sm:w-full max-sm:[&_button]:min-h-11 max-sm:[&_button]:px-1.5"
-        opciones={[{ valor: hoy, texto: "Hoy" }, ...fechas.map((f) => ({ valor: f.desde, texto: `${celular ? "" : "Desde el "}${diaCorto(f.desde, hoy)}`, cuantos: f.quienes.length }))]} />
+        opciones={[{ valor: hoy, texto: "Hoy" }, ...fechas.map((f) => ({
+          valor: f.desde,
+          texto: <>{celular ? "" : "Desde el "}{diaCorto(f.desde, hoy)} <span className="min-w-[18px] rounded-pildora bg-pizarra px-1.5 text-center text-[11px] font-semibold leading-[18px] tabular-nums text-crema">{f.quienes.length}</span></>,
+        }))]} />
     </div>
   );
 }
