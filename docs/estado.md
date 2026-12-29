@@ -6,7 +6,7 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-12-29 — La semana por persona se edita como en Excel (parte 1 de 4) · sin SQL · prueba `tests/edicion-semana.test.ts` · rama `claude/upbeat-mccarthy-ug21ah` · **subida a su rama el 2026-12-29 por pedido de Felipe, para verla en su computadora; sin PR**
+## 2026-12-29 — La semana por persona se edita como en Excel (parte 1 de 4) · sin SQL · prueba `tests/edicion-semana.test.ts` · rama `claude/upbeat-mccarthy-ug21ah` · **Felipe la vio en su computadora el 2026-12-29 y pidió abrir el PR; sin fusionar**
 
 **De dónde sale.** Felipe: poder «editar tipo excel arrastrando el cursor para seleccionar días», y que el mismo horario se vea como «celdas
 combinadas». Antes de construir se comparó con UKG, Workday, Dayforce, Deputy, Microsoft Shifts y Quinyx:
@@ -18,6 +18,9 @@ junto con `fn_publicar_semana` (0586). Un clic elige y la ventana del día pasa 
 leen en «Atajos», en la esquina de la tabla, que parpadea hasta que se abre una vez. La regla
 completa: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), punto 13. El teléfono, Horario base y la propuesta de la semana no cambian.
 
+**En la misma rama, aparte:** la siembra de datos locales (`scripts/local/sembrar.mjs`) se cortaba el 29 y el 30 de cada mes, e iba a cortarse de marzo
+a mayo de 2027. Lo vigila `tests/siembra-local.test.ts`.
+
 **Verificado en local, con datos inventados:** vitest entero; en el navegador, con DO y con líder, mirando la base después de cada guardado
 (cambian solo los días pedidos, el horario base queda igual, cada día deja su rastro, y si uno falla no se guarda ninguno); claro, oscuro,
 tableta táctil y teléfono. **No se probó en Safari**: el contenedor solo trae Chromium. Ahí, mirar pegar con ⌘V sobre la tabla.
@@ -25,7 +28,7 @@ tableta táctil y teléfono. **No se probó en Safari**: el contenedor solo trae
 **Lo que queda corto:** cambiar un turno largo por uno corto deja el descuento de almuerzo que ese día tenía. La franja lo avisa, pero se
 arregla abriendo día por día. Conviene que la migración de la parte 2 guarde también el almuerzo.
 
-**Falta:** que Felipe la apruebe en su computadora, y las partes 2 (dejarlo fijo a varias personas, con migración), 3 (Horario base con la misma tabla) y 4 (ordenar
+**Falta:** las partes 2 (dejarlo fijo a varias personas, con migración), 3 (Horario base con la misma tabla) y 4 (ordenar
 los turnos que no coinciden con su base).
 
 ---
