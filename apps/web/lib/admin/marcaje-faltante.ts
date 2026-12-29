@@ -27,6 +27,13 @@
 //
 // Es solo un valor de arranque: la persona del panel lo cambia con un clic, y
 // lo que elija manda sobre la sugerencia.
+//
+// Cuando no falta nada, NO hay valor de arranque (2026-12-29). Hasta ese día la
+// pantalla reemplazaba el `null` de `tipoQueFalta` por «entrada»: a un día
+// completo con 25 min de tardanza le proponía «Entrada, 09:00». La base acepta
+// una segunda entrada y el cálculo usa la primera del día, así que aceptar esa
+// sugerencia borraba la tardanza y pagaba esos minutos. `entradaYaMarcada` es la
+// otra mitad: aunque alguien elija «Entrada» a mano, no se ofrece guardarla.
 // ============================================================================
 import { determinarSiguienteAccion, type MarcajeDelDia, type TipoMarca } from "@cayla-dynamic/shared";
 import type { Esperado } from "@/lib/admin/jornada-esperada";
@@ -72,4 +79,13 @@ export function tipoQueFalta(marcas: MarcajeDelDia[], esperado: Esperado | null,
   if (siguiente.modo === "cerrado") return null;
   const diaTerminado = momento.fecha < momento.hoy || horaDelHorario("salida_final", esperado, momento) !== null;
   return diaTerminado ? "salida_final" : null;
+}
+
+/**
+ * La entrada que el día ya tiene, si se quiere agregar otra; `null` si no hay choque. Un día lleva una sola entrada: si la
+ * que está es la equivocada, se corrige o se anula, no se le suma otra encima.
+ */
+export function entradaYaMarcada<M extends { tipo: TipoMarca; timestamp_marca: string }>(tipo: TipoMarca | null, activas: readonly M[]): M | null {
+  if (tipo !== "entrada") return null;
+  return activas.filter((m) => m.tipo === "entrada").sort((a, b) => Date.parse(a.timestamp_marca) - Date.parse(b.timestamp_marca))[0] ?? null;
 }

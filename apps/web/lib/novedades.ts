@@ -115,6 +115,17 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-29-correcciones-dice-que-le-falta-a-cada-dia",
+    fecha: "2026-12-29",
+    titulo: "Correcciones te dice qué le falta a cada día",
+    queMejoro:
+      "En «Correcciones», a la izquierda, cada pendiente ya dice su problema: «Falta la entrada», «Entrada repetida», «Salida por confirmar». Al abrirlo ves " +
+      "el día en una línea, con la marca que falta en su sitio y el botón para arreglarlo.\n\n" +
+      "Para cambiar una hora, tócala. Antes de guardar ves cómo estaba y cómo queda, y después puedes pasar directo al siguiente pendiente. El historial " +
+      "de cada persona se abre a un costado, y en el teléfono todo entra en la pantalla.",
+    audiencia: "panel",
+  },
+  {
     id: "2026-12-29-horario-base-dice-que-cambia",
     fecha: "2026-12-29",
     titulo: "Horario base te dice qué cambia y qué revisar",

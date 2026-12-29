@@ -1,3 +1,5 @@
+import { TZ_LIMA } from "@cayla-dynamic/shared";
+
 /**
  * La hora que se escribe a mano en Correcciones, convertida al instante que
  * guarda la base.
@@ -28,6 +30,11 @@ export function instanteDeMarca(fecha: string, hora: string | null | undefined):
   const hhmm = horaCompleta(hora);
   if (!hhmm || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return null;
   return `${fecha}T${hhmm}:00-05:00`;
+}
+
+/** «14:35», la hora de Lima de una marca: la misma forma que entiende un campo de hora. `en-GB` porque a medianoche da «00:05» y no «24:05». */
+export function horaDeMarca(instante: string): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: TZ_LIMA, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(instante));
 }
 
 export const AVISO_HORA_INCOMPLETA =
