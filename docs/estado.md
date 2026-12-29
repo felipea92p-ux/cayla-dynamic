@@ -6,6 +6,25 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
+## 2026-12-29 — El Historial de Horarios deja de esconder cambios · sin SQL · prueba `tests/historial-horario.test.ts` · rama `claude/cool-gauss-96l462` · **Felipe vio las capturas el 2026-12-29 y pidió el PR; sin fusionar**
+
+**De dónde sale.** Felipe abrió el Historial y lo vio vacío, el día después de cambiar horarios. Medido en producción (solo lectura): los cambios
+estaban guardados, 140 de Tienda TRU y 6 de Oficina TRU ese día; la pantalla se había abierto en Central, que nunca tuvo uno.
+
+**Qué cambia.** (1) Quien ve todas las sedes empieza en «Todas las sedes», con la sede bajo cada nombre, y el vacío dice de qué sede y de qué
+período habla. (2) Se leía un máximo de 300 sin avisarlo: Tienda TRU tenía 759 en 30 días y 459 no salían. Ahora dice cuántos son y «Ver más» trae
+la tanda que sigue; el tipo de cambio se le pregunta a la base, así un tipo poco usado no sale vacío por haber quedado en otra tanda. (3) Los
+descansos dicen su día: `fn_set_descanso` escribe otra frase y no se leía (62 en producción). También en «Cambios a tu horario», de Lo mío.
+
+**Verificado en local, con datos inventados:** 432 cambios en la base y 432 en pantalla tras «Ver más»; DO, líder de Tienda TRU y de Tienda AQP,
+teléfono y oscuro; un cambio hecho entre las dos lecturas no repite ni pierde filas; si «Ver más» falla, lo avisa y conserva lo que ya se veía.
+**No se probó en Safari.**
+
+**Lo que queda corto:** la disponibilidad se busca por el día en que se envió. Una enviada hace dos meses y aprobada ayer no sale en «Últimos 30
+días». Hoy no hay ningún caso.
+
+---
+
 ## 2026-12-29 — Horarios dice con palabras si falta gente · sin SQL · prueba `tests/vista-horarios.test.ts` · rama `claude/zealous-maxwell-kke006` · **visto en capturas el 2026-12-29 y pedido el PR en el chat**
 
 **De dónde sale.** Pedido en el chat: los números con suma y resta del mapa no se entienden sin preguntar, y lo van a usar las colaboradoras.

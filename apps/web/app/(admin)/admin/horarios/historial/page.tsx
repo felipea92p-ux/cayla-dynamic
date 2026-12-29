@@ -16,27 +16,31 @@ import { usePersonaActual } from "@/lib/admin/use-rol";
 import { Cargando } from "@/components/cargando";
 import { CabeceraHorarios } from "@/components/horarios/cabecera-horarios";
 import { BannerAviso } from "@/components/ui/banner-aviso";
+import { Boton } from "@/components/ui/boton";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
 import { CampoSelect } from "@/components/ui/campo";
 import { Filtro } from "@/components/ui/filtro";
 import { TIPOS, type TipoCambio } from "@/lib/historial-horario";
 import { ListaHistorial, useHistorialHorario } from "@/components/historial-horario/historial-horario";
 
-interface Persona { id: string; nombres: string; apellidos: string }
+interface Persona { id: string; nombres: string; apellidos: string; sede_base_id: string | null }
 
 const PERIODOS = [
-  { dias: 30, label: "Últimos 30 días" },
-  { dias: 90, label: "Últimos 3 meses" },
-  { dias: 365, label: "Último año" },
+  { dias: 30, label: "Últimos 30 días", frase: "en los últimos 30 días" },
+  { dias: 90, label: "Últimos 3 meses", frase: "en los últimos 3 meses" },
+  { dias: 365, label: "Último año", frase: "en el último año" },
 ];
+
+/** El valor del selector cuando no se eligió una sede. */
+const TODAS = "";
 
 export default function CambiosDeHorario() {
   const supabase = useMemo(() => createAdminSupabaseClient(), []);
   const yo = usePersonaActual();
   const [sedes, setSedes] = useState<{ id: string; nombre: string }[]>([]);
   const [sedeId, setSedeId] = useState<string | null>(null);
-  const [personas, setPersonas] = useState<Persona[] | null>(null);
-  const [nombres, setNombres] = useState<Map<string, string>>(new Map());
+  const [equipo, setEquipo] = useState<{ sede: string; personas: Persona[] } | null>(null);
+  const [deOtroLado, setDeOtroLado] = useState<Map<string, string>>(new Map());
   const [personaId, setPersonaId] = useState<string>("todas");
   const [tipo, setTipo] = useState<TipoCambio | "todo">("todo");
   const [dias, setDias] = useState(30);
@@ -54,57 +58,67 @@ export default function CambiosDeHorario() {
     return () => { vivo = false; };
   }, [supabase]);
 
-  const sedeElegida = sedeId ?? yo?.sedeBaseId ?? null;
+  // Quien ve todas las sedes empieza en todas. Hasta el 2026-12-29 empezaba en la suya, y desde Central, donde nadie cambia
+  // horarios, el Historial salía vacío el mismo día en que Tienda TRU tenía 257 cambios.
+  const veTodas = puedeVerTodasLasSedes(yo?.rol);
+  const sedeElegida = sedeId ?? (yo ? (veTodas ? TODAS : yo.sedeBaseId) : null);
   const desdeIso = rangoDelDiaLima(sumarDias(hoyLima(), -dias)).inicio;
 
   useEffect(() => {
-    if (!yo || !puedeVerTodasLasSedes(yo.rol)) return;
+    if (!veTodas) return;
     let vivo = true;
     void supabase.from("sedes").select("id, nombre").eq("activa", true).order("nombre")
       .then(({ data }) => { if (vivo) setSedes((data as { id: string; nombre: string }[]) ?? []); });
     return () => { vivo = false; };
-  }, [supabase, yo]);
+  }, [supabase, veTodas]);
 
   useEffect(() => {
-    if (!sedeElegida) return;
+    if (sedeElegida === null) return;
     let vivo = true;
-    void supabase.from("personas").select("id, nombres, apellidos")
-      .eq("sede_base_id", sedeElegida).eq("cuenta_de_servicio", false).order("nombres")
-      .then(({ data }) => {
-        if (!vivo) return;
-        const ps = (data as Persona[]) ?? [];
-        setPersonas(ps);
-      });
+    let q = supabase.from("personas").select("id, nombres, apellidos, sede_base_id").eq("cuenta_de_servicio", false);
+    if (sedeElegida !== TODAS) q = q.eq("sede_base_id", sedeElegida);
+    void q.order("nombres").then(({ data }) => { if (vivo) setEquipo({ sede: sedeElegida, personas: (data as Persona[]) ?? [] }); });
     return () => { vivo = false; };
   }, [supabase, sedeElegida]);
 
-  const ids = personas ? (personaId === "todas" ? personas.map((p) => p.id) : [personaId]) : null;
-  const historial = useHistorialHorario(supabase, ids, desdeIso, "ella");
+  // Al cambiar de sede, el equipo de la anterior deja de valer hasta que llegue el nuevo.
+  const personas = equipo && equipo.sede === sedeElegida ? equipo.personas : null;
+  const enTodas = sedeElegida === TODAS;
+  const ids = personaId !== "todas" ? [personaId] : enTodas ? "todas" as const : personas ? personas.map((p) => p.id) : null;
+  const historial = useHistorialHorario(supabase, ids, desdeIso, "ella", tipo);
+
+  const delEquipo = useMemo(() => new Map((personas ?? []).map((p) => [p.id, p])), [personas]);
 
   // Los nombres de quien hizo cada cambio: suele ser alguien de otra sede (DO).
   // Se piden aparte; si la RLS no deja leer a esa persona, se dice su papel.
   useEffect(() => {
-    const conocidos = new Map((personas ?? []).map((p) => [p.id, `${p.nombres} ${p.apellidos}`]));
-    const faltan = [...new Set(historial.entradas.map((e) => e.quien).filter((q): q is string => !!q && !conocidos.has(q)))];
+    if (!personas) return;
+    const faltan = [...new Set(historial.entradas.map((e) => e.quien).filter((q): q is string => !!q && !delEquipo.has(q)))];
+    if (faltan.length === 0) return;
     let vivo = true;
-    void (faltan.length
-      ? supabase.from("personas").select("id, nombres, apellidos").in("id", faltan)
-      : Promise.resolve({ data: [] as Persona[] })
-    ).then(({ data }) => {
-      if (!vivo) return;
-      for (const p of (data as Persona[]) ?? []) conocidos.set(p.id, `${p.nombres} ${p.apellidos}`);
-      setNombres(conocidos);
+    void supabase.from("personas").select("id, nombres, apellidos").in("id", faltan).then(({ data }) => {
+      if (vivo) setDeOtroLado(new Map((data ?? []).map((p) => [p.id, `${p.nombres} ${p.apellidos}`])));
     });
     return () => { vivo = false; };
-  }, [supabase, personas, historial.entradas]);
+  }, [supabase, personas, delEquipo, historial.entradas]);
 
   if (!yo) return <Cargando />;
   if (!puedeVerDisponibilidadEquipo(yo.rol)) {
     return <BannerAviso variante="informativo">Esta pantalla es de la líder de equipo y de Desarrollo Organizacional.</BannerAviso>;
   }
 
-  const visibles = tipo === "todo" ? historial.entradas : historial.entradas.filter((e) => e.tipo === tipo);
-  const nombreDe = (id: string) => nombres.get(id) ?? "Desarrollo Organizacional";
+  const nombreDe = (id: string) => {
+    const p = delEquipo.get(id);
+    return p ? `${p.nombres} ${p.apellidos}` : deOtroLado.get(id) ?? "Desarrollo Organizacional";
+  };
+  const nombreDeSede = (id: string | null | undefined) => sedes.find((s) => s.id === id)?.nombre ?? null;
+  const opciones = (ps: Persona[]) => ps.map((p) => <option key={p.id} value={p.id}>{p.nombres} {p.apellidos}</option>);
+  const enSedesCerradas = (personas ?? []).filter((p) => !nombreDeSede(p.sede_base_id));
+
+  // El vacío dice de quién, de dónde y de cuándo habla: «No hubo cambios en este período», a secas, se leía como que no se registraban.
+  const que = tipo === "todo" ? "cambios de horario" : `cambios de «${TIPOS.find((t) => t.valor === tipo)!.label}»`;
+  const deQuien = personaId !== "todas" ? `de ${nombreDe(personaId)} ` : enTodas ? "en ninguna sede " : nombreDeSede(sedeElegida) ? `en ${nombreDeSede(sedeElegida)} ` : "";
+  const cuando = PERIODOS.find((p) => p.dias === dias)!.frase;
 
   return (
     <div className="flex flex-1 flex-col">
@@ -115,8 +129,9 @@ export default function CambiosDeHorario() {
           controles={
             <div className="flex w-full flex-wrap gap-2 sm:w-auto">
               {sedes.length > 1 && (
-                <div className="w-full sm:w-40">
-                  <CampoSelect tamano="sm" aria-label="Sede" value={sedeElegida ?? ""} onChange={(e) => { setPersonaId("todas"); setSedeId(e.target.value); }}>
+                <div className="w-full sm:w-44">
+                  <CampoSelect tamano="sm" aria-label="Sede" value={sedeElegida ?? TODAS} onChange={(e) => { setPersonaId("todas"); setSedeId(e.target.value); }}>
+                    <option value={TODAS}>Todas las sedes</option>
                     {sedes.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
                   </CampoSelect>
                 </div>
@@ -124,7 +139,15 @@ export default function CambiosDeHorario() {
               <div className="min-w-0 flex-1 sm:w-44 sm:flex-none">
                 <CampoSelect tamano="sm" aria-label="Persona" value={personaId} onChange={(e) => setPersonaId(e.target.value)}>
                   <option value="todas">Todo el equipo</option>
-                  {(personas ?? []).map((p) => <option key={p.id} value={p.id}>{p.nombres} {p.apellidos}</option>)}
+                  {enTodas && sedes.length > 0 ? (
+                    <>
+                      {sedes.map((s) => {
+                        const suyas = (personas ?? []).filter((p) => p.sede_base_id === s.id);
+                        return suyas.length > 0 && <optgroup key={s.id} label={s.nombre}>{opciones(suyas)}</optgroup>;
+                      })}
+                      {enSedesCerradas.length > 0 && <optgroup label="Otra sede">{opciones(enSedesCerradas)}</optgroup>}
+                    </>
+                  ) : opciones(personas ?? [])}
                 </CampoSelect>
               </div>
               <div className="min-w-0 flex-1 sm:w-40 sm:flex-none">
@@ -147,9 +170,33 @@ export default function CambiosDeHorario() {
         {(!personas || (historial.cargando && personas.length > 0)) && !historial.error && <Cargando />}
         {personas && personas.length === 0 && <EstadoVacio>No hay personas en esta sede.</EstadoVacio>}
         {personas && personas.length > 0 && !historial.cargando && !historial.error && (
-          visibles.length === 0
-            ? <EstadoVacio>No hubo cambios de horario en este período.</EstadoVacio>
-            : <ListaHistorial entradas={visibles} nombreDe={nombreDe} mostrarPersona={personaId === "todas"} />
+          historial.entradas.length === 0
+            ? (
+              <EstadoVacio accion={veTodas && !enTodas && personaId === "todas" && <Boton onClick={() => setSedeId(TODAS)}>Ver todas las sedes</Boton>}>
+                No hubo {que} {deQuien}{cuando}.
+              </EstadoVacio>
+            ) : (
+              <>
+                {historial.faltan > 0 && (
+                  <p className="mb-4 text-sm text-taupe tabular-nums">
+                    Ves los {historial.entradas.length} cambios más recientes de {historial.entradas.length + historial.faltan}.
+                  </p>
+                )}
+                <ListaHistorial
+                  entradas={historial.entradas} nombreDe={nombreDe} mostrarPersona={personaId === "todas"}
+                  sedeDe={enTodas ? (id) => nombreDeSede(delEquipo.get(id)?.sede_base_id) : undefined}
+                />
+                {historial.faltan > 0 && (
+                  <div className="mt-5 flex flex-col items-center gap-2 border-t border-sand pt-5 text-sm text-taupe">
+                    {historial.errorAlSumar && <BannerAviso variante="alerta" role="alert">{historial.errorAlSumar}</BannerAviso>}
+                    <Boton cargando={historial.sumando} onClick={historial.verMas}>Ver más</Boton>
+                    <p aria-live="polite" className="tabular-nums">
+                      {historial.faltan === 1 ? "Falta 1 cambio anterior." : `Faltan ${historial.faltan} cambios anteriores.`}
+                    </p>
+                  </div>
+                )}
+              </>
+            )
         )}
       </main>
     </div>

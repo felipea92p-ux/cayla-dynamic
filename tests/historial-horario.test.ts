@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  armarHistorial, desdeAuditoria, desdeDisponibilidad, diaDelMotivo,
+  armarHistorial, desdeAuditoria, desdeDisponibilidad, diaDelMotivo, loQueSeVe,
   type FilaAuditoria, type FilaDisponibilidad,
 } from "@/lib/historial-horario";
 
@@ -27,6 +27,10 @@ describe("el día que afecta sale del motivo que arma la función", () => {
   it("turno y puesto traen el día; si no, no se inventa", () => {
     expect(diaDelMotivo("Turno del 12/11/2026 cambiado desde la pantalla de Turnos.")).toBe("2026-11-12");
     expect(diaDelMotivo("Puesto del 05/12/2026 planificado desde la pantalla de Turnos.")).toBe("2026-12-05");
+    // fn_set_descanso escribe otra frase (0298). Sin ella, los 62 descansos que había en producción salían sin día.
+    expect(diaDelMotivo("El 10/01/2027 pasa a descanso desde la pantalla de Turnos. Ese día deja de esperarse trabajo.")).toBe("2027-01-10");
+    // Lo que escribe una persona en el motivo de su horario base no es el día que afecta.
+    expect(diaDelMotivo("El 05/01/2027 empieza el instituto")).toBeNull();
     expect(diaDelMotivo("Cambio de horario por estudios")).toBeNull();
     expect(diaDelMotivo(null)).toBeNull();
   });
@@ -101,5 +105,29 @@ describe("todo junto", () => {
       [disp({})],
     );
     expect(h.map((e) => e.clave)).toEqual(["a-t1", "d-d1-resuelta", "d-d1-envio", "a-h1"]);
+  });
+});
+
+describe("lo que todavía no se leyó se dice, no se esconde", () => {
+  const t = (id: string, dia: string) => aud("turnos.horario", "a", "b", "Turno del 12/11/2026 x", `2026-11-${dia}T10:00:00+00:00`, id);
+
+  it("con todo leído se ve todo y no falta nada", () => {
+    const h = armarHistorial([t("t1", "05")], [disp({})]);
+    expect(loQueSeVe(h, 0)).toEqual({ visibles: h, faltan: 0 });
+  });
+
+  it("una disponibilidad más vieja que el último cambio leído espera su tanda, y se cuenta", () => {
+    // Leídos dos turnos (6 y 5 de nov.) de cinco: la disponibilidad del 4 y del 3 está más atrás de lo que ya se sabe.
+    const h = armarHistorial([t("t2", "06"), t("t1", "05")], [disp({})]);
+    const { visibles, faltan } = loQueSeVe(h, 3);
+    expect(visibles.map((e) => e.clave)).toEqual(["a-t2", "a-t1"]);
+    expect(faltan).toBe(5);
+  });
+
+  it("la que cae entre dos cambios leídos sí se ve", () => {
+    const h = armarHistorial([t("t2", "06"), t("t0", "02")], [disp({})]);
+    const { visibles, faltan } = loQueSeVe(h, 1);
+    expect(visibles.map((e) => e.clave)).toEqual(["a-t2", "d-d1-resuelta", "d-d1-envio", "a-t0"]);
+    expect(faltan).toBe(1);
   });
 });

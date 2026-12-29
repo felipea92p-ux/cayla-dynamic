@@ -23,8 +23,13 @@
 // EL DÍA QUE AFECTA
 //   Un turno o un puesto es de UN día, pero la auditoría no lo guarda en una
 //   columna: va dentro del motivo que arma la función («Turno del 12/11/2026 …»,
-//   «Puesto del 12/11/2026 …»). Se lee de ahí; si el texto no lo trae, la
-//   entrada sale sin día en vez de inventarlo.
+//   «Puesto del 12/11/2026 …», y un descanso, «El 12/11/2026 pasa a descanso …»).
+//   Se lee de ahí; si el texto no lo trae, la entrada sale sin día en vez de
+//   inventarlo.
+//
+// NADA SE ESCONDE EN SILENCIO (2026-12-29)
+//   Se lee por tandas, y `loQueSeVe` dice cuántos cambios faltan por mostrar.
+//   Antes se cortaba en 300 sin decirlo: Tienda TRU tenía 759 en 30 días.
 
 import { rotuloDeCampo } from "@cayla-dynamic/shared";
 import { describirCambio, type Auditoria } from "@/lib/admin/historial-correcciones";
@@ -93,9 +98,9 @@ export interface EntradaHistorial {
   motivo: string | null;
 }
 
-/** «Turno del 12/11/2026 …» → «2026-11-12». */
+/** «Turno del 12/11/2026 …» → «2026-11-12». También el descanso: fn_set_descanso (0298) escribe «El 12/11/2026 pasa a descanso …». */
 export function diaDelMotivo(motivo: string | null | undefined): string | null {
-  const m = (motivo ?? "").match(/^(?:Turno|Puesto|Almuerzo) del (\d{2})\/(\d{2})\/(\d{4})/);
+  const m = (motivo ?? "").match(/^(?:(?:Turno|Puesto|Almuerzo) del|El(?= \S+ pasa a descanso)) (\d{2})\/(\d{2})\/(\d{4})/);
   return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
 }
 
@@ -173,4 +178,17 @@ export function armarHistorial(
     ...disponibilidades.flatMap((d) => desdeDisponibilidad(d, quien)),
   ];
   return todas.sort((a, b) => b.cuando.localeCompare(a.cuando) || b.clave.localeCompare(a.clave));
+}
+
+/**
+ * Qué mostrar cuando todavía quedan cambios de la auditoría por leer, y cuántos faltan.
+ *
+ * La disponibilidad se lee entera y la auditoría por tandas. Más atrás del último cambio leído ya no se sabe qué hubo: una
+ * disponibilidad suelta ahí haría leer «entre estas dos no pasó nada». Se guarda para la tanda que llega hasta su fecha, y se cuenta.
+ */
+export function loQueSeVe(entradas: EntradaHistorial[], porLeer: number): { visibles: EntradaHistorial[]; faltan: number } {
+  if (porLeer <= 0) return { visibles: entradas, faltan: 0 };
+  const ultimoLeido = entradas.findLastIndex((e) => e.tipo !== "disponibilidad");
+  const visibles = entradas.slice(0, ultimoLeido + 1);
+  return { visibles, faltan: porLeer + entradas.length - visibles.length };
 }
