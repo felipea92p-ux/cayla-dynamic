@@ -2,10 +2,12 @@
 
 // Lo que comparten el mapa, el panel, el día abierto, la tabla y el teléfono en Horarios (ADR 0010).
 
+import { Hourglass, ReceiptText, Utensils, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cx } from "@/components/ui/cx";
 import { CLASE_DEL_TURNO, type TipoDeTurno } from "@/lib/turno-color";
 import { horaCorta, iniciales } from "@/lib/admin/vista-horarios";
+import { NOMBRE_DE_QUIEN_SE_SUMA, type SeSuma } from "@/lib/admin/quienes-se-suman";
 import type { CeldaConNombres } from "@/lib/admin/semana-con-nombres";
 import { tonoDeHora } from "@/lib/admin/semana-por-persona";
 
@@ -29,6 +31,17 @@ export function Circulo({ nombre, turno, lider, aparte, grande = false }: {
       {iniciales(nombre)}
     </span>
   );
+}
+
+/** El tenedor del terminal de marcaje: ese turno lleva almuerzo. Uno solo en todo Horarios; antes aquí era una taza y allá un tenedor. */
+export const IconoAlmuerzo = Utensils;
+
+const ICONO_DE_QUIEN_SE_SUMA: Record<SeSuma, LucideIcon> = { honorarios: ReceiptText, preseleccion: Hourglass };
+
+/** El recibo (por honorarios) o el reloj de arena (preselección). Con su nombre para quien no ve el ícono, salvo que ya esté escrito al lado. */
+export function IconoDeQuienSeSuma({ quien, className, escrito = false }: { quien: SeSuma; className?: string; /** El nombre va escrito junto al ícono. */ escrito?: boolean }) {
+  const Icono = ICONO_DE_QUIEN_SE_SUMA[quien];
+  return <Icono aria-hidden={escrito || undefined} aria-label={escrito ? undefined : NOMBRE_DE_QUIEN_SE_SUMA[quien]} className={cx("shrink-0", className)} />;
 }
 
 const TAMANO = { dia: "text-2xl", horas: "text-3xl", hora: "text-4xl tracking-tight" } as const;

@@ -2,14 +2,15 @@
 
 // Quiénes están en la hora elegida (ADR 0010): los puntos dicen si alcanza, los círculos quiénes son.
 
-import { Coffee, Moon, Package } from "lucide-react";
+import { Moon, Package } from "lucide-react";
 import type { ReactNode } from "react";
 import { cx } from "@/components/ui/cx";
 import { Insignia } from "@/components/ui/insignia";
 import type { CeldaConNombres } from "@/lib/admin/semana-con-nombres";
 import { cuentaEnPalabras, genteDeLaHora, horaCorta, notaDeLaHora, puntos, type DiaVista, type Punto } from "@/lib/admin/vista-horarios";
 import { tipoDeTurno } from "@/lib/turno-color";
-import { Circulo, Grande } from "./piezas";
+import { NOMBRE_DE_QUIEN_SE_SUMA } from "@/lib/admin/quienes-se-suman";
+import { Circulo, Grande, IconoAlmuerzo, IconoDeQuienSeSuma } from "./piezas";
 
 const PUNTO: Record<Punto, string> = {
   en_piso: "bg-turno-tarde",
@@ -63,6 +64,7 @@ export function PanelHora({ dia, celda, ahora, descansan, alTocarPersona }: {
                   className="flex w-full flex-col items-center gap-1.5 text-center text-xs leading-tight hover:underline">
                   <Circulo grande nombre={g.nombre} turno={turnoDe(g.id)} lider={g.lider} aparte={Boolean(g.aparte)} />
                   <span className="w-full truncate">{g.nombre}</span>
+                  {g.seSuma && <span title={NOMBRE_DE_QUIEN_SE_SUMA[g.seSuma]}><IconoDeQuienSeSuma quien={g.seSuma} className="h-3.5 w-3.5 text-pizarra" /></span>}
                   {nota && <span className="w-full text-center text-[11px] font-medium tabular-nums text-pizarra">{nota}</span>}
                   {g.lider && <span className="sr-only">, líder de equipo</span>}
                 </button>
@@ -71,7 +73,7 @@ export function PanelHora({ dia, celda, ahora, descansan, alTocarPersona }: {
           })}
         </ul>
       )}
-      {almuerzo.length > 0 && <Renglon icono={<Coffee aria-hidden className="h-4 w-4" />} nombre="Almorzando">{almuerzo.map((g) => g.nombre).join(", ")}</Renglon>}
+      {almuerzo.length > 0 && <Renglon icono={<IconoAlmuerzo aria-hidden className="h-4 w-4" />} nombre="Almorzando">{almuerzo.map((g) => g.nombre).join(", ")}</Renglon>}
       {almacen.length > 0 && <Renglon icono={<Package aria-hidden className="h-4 w-4" />} nombre="En almacén">{almacen.map((g) => g.nombre).join(", ")}</Renglon>}
       {descansan.length > 0 && <Renglon icono={<Moon aria-hidden className="h-4 w-4" />} nombre="Descansan">{descansan.map((p) => p.nombre).join(", ")}</Renglon>}
     </div>

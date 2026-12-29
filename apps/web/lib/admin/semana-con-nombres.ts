@@ -27,6 +27,8 @@
 // rojo de 18:15 en adelante.
 // ============================================================================
 
+import type { SeSuma } from "./quienes-se-suman";
+
 export interface TurnoConNombre {
   id: string;
   nombre: string;
@@ -51,6 +53,10 @@ export interface TurnoConNombre {
    * como líder en piso. Sin él no se sabe a qué hora almuerza, y sigue contada: no se inventa una hora.
    */
   almuerzo?: { desde: number; hasta: number } | null;
+  /** Su turno de ese día lleva almuerzo, se sepa o no a qué hora. */
+  almuerza?: boolean;
+  /** Ese día no cuenta normalmente: por honorarios o en preselección (quienes-se-suman.ts). Solo para dibujarlo. */
+  seSuma?: SeSuma | null;
 }
 
 export interface PersonaEnLaHora {
@@ -59,6 +65,8 @@ export interface PersonaEnLaHora {
   cuenta: boolean;
   lider: boolean;
   aparte?: string;
+  /** Por honorarios o en preselección: se dibuja con su ícono. */
+  seSuma?: SeSuma | null;
   /** Si entra dentro de esta hora, a qué hora; si no, null. */
   entra: number | null;
   /** Si sale dentro de esta hora, a qué hora; si no, null. */
@@ -174,7 +182,7 @@ export function celdaConNombres(args: {
   const gente = turnos
     .filter((t) => t.entrada < hasta && t.salida > desde)
     .map((t) => ({
-      id: t.id, nombre: t.nombre, cuenta: t.cuenta, lider: t.lider, aparte: t.aparte,
+      id: t.id, nombre: t.nombre, cuenta: t.cuenta, lider: t.lider, aparte: t.aparte, seSuma: t.seSuma,
       entra: t.entrada > desde ? t.entrada : null,
       sale: t.salida < hasta ? t.salida : null,
       ...almacenEnLaHora(t, desde, hasta),

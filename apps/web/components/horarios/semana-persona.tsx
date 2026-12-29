@@ -3,7 +3,7 @@
 // La semana de UNA persona (ADR 0010): siete columnas con su turno puesto donde cae en el día, y cuánto lleva de 48 horas.
 // En el teléfono las columnas se acuestan: siete columnas de 40 px no dejaban leer ni la hora de entrada.
 
-import { ArrowLeft, Coffee, Moon, Package } from "lucide-react";
+import { ArrowLeft, Moon, Package } from "lucide-react";
 import Link from "next/link";
 import { Boton } from "@/components/ui/boton";
 import { BotonIcono } from "@/components/ui/boton-icono";
@@ -14,7 +14,8 @@ import { RUTA_HORARIOS } from "@/lib/admin/secciones-horarios";
 import { enElEje, horaCorta, type Eje } from "@/lib/admin/vista-horarios";
 import { CLASE_DEL_TURNO, tipoDeTurno } from "@/lib/turno-color";
 import type { Tramo } from "./barras-del-dia";
-import { Grande } from "./piezas";
+import { NOMBRE_DE_QUIEN_SE_SUMA, type SeSuma } from "@/lib/admin/quienes-se-suman";
+import { Grande, IconoAlmuerzo, IconoDeQuienSeSuma } from "./piezas";
 
 export interface DiaDePersona {
   iso: string;
@@ -24,7 +25,7 @@ export interface DiaDePersona {
   /** Ese día todavía no entra, o ya terminó su contrato (0653). */
   fuera?: "antes" | "despues" | null;
   /** null = no trabaja ese día. */
-  turno: { entrada: number; salida: number; almuerzo: Tramo | null; almacen: Tramo[]; horas: string } | null;
+  turno: { entrada: number; salida: number; almuerzo: Tramo | null; /** Lleva almuerzo, se sepa o no a qué hora. */ almuerza?: boolean; almacen: Tramo[]; horas: string } | null;
 }
 
 export const TOPE_SEMANAL = 48;
@@ -42,10 +43,12 @@ export const horasTexto = (h: number) => `${(Math.round(h * 10) / 10).toLocaleSt
 
 const TEXTO_FUERA = { antes: "Todavía no entra", despues: "Ya no está" } as const;
 
-export function SemanaPersona({ id, nombre, lider, horas, dias, eje, contrato, alDecidir, alVolver, alTocarDia }: {
+export function SemanaPersona({ id, nombre, lider, seSuma, horas, dias, eje, contrato, alDecidir, alVolver, alTocarDia }: {
   id: string;
   nombre: string;
   lider: boolean;
+  /** Por honorarios o en preselección toda la semana. */
+  seSuma?: SeSuma | null;
   horas: Cumple;
   dias: DiaDePersona[];
   eje: Eje;
@@ -65,6 +68,7 @@ export function SemanaPersona({ id, nombre, lider, horas, dias, eje, contrato, a
           <BotonIcono etiqueta="Volver a todo el equipo" icono={<ArrowLeft aria-hidden />} onClick={alVolver} />
           <h2 className="min-w-0 font-serif text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">{nombre}</h2>
           {lider && <Insignia>Líder</Insignia>}
+          {seSuma && <span className="flex items-center gap-1.5 text-sm text-taupe"><IconoDeQuienSeSuma quien={seSuma} escrito className="h-4 w-4 text-pizarra" />{NOMBRE_DE_QUIEN_SE_SUMA[seSuma]}</span>}
         </div>
         <div className="w-full sm:w-64" title={textoCumple(horas)}>
           <p className="flex items-baseline justify-between text-sm text-taupe">
@@ -93,13 +97,13 @@ export function SemanaPersona({ id, nombre, lider, horas, dias, eje, contrato, a
                 <button type="button" disabled={!alTocarDia} onClick={() => alTocarDia?.(d.iso)} title={alTocarDia ? "Cambiar su turno" : undefined}
                   className={cx("absolute inset-x-0 flex flex-col items-center justify-between rounded-xl py-2 text-sm font-bold tabular-nums enabled:hover:brightness-95 disabled:cursor-default", CLASE_DEL_TURNO[tipoDeTurno(d.turno.entrada, d.turno.salida)])}
                   style={alto(d.turno.entrada, d.turno.salida)}>
-                  <span className="text-center leading-tight">{horaCorta(d.turno.entrada)}<span className="block text-xs font-medium">{d.turno.horas}</span></span><span>{horaCorta(d.turno.salida)}</span>
+                  <span className="text-center leading-tight">{horaCorta(d.turno.entrada)}<span className="block text-xs font-medium">{d.turno.horas}</span></span>{d.turno.almuerza && !d.turno.almuerzo && <IconoAlmuerzo aria-label="Con almuerzo" className="h-4 w-4" />}<span>{horaCorta(d.turno.salida)}</span>
                 </button>
               ) : (
                 <button type="button" disabled={!alTocarDia} onClick={() => alTocarDia?.(d.iso)} aria-label="Descansa. Cambiar" className="absolute inset-0 grid place-items-center rounded-xl text-taupe enabled:hover:bg-hueso"><Moon aria-hidden className="h-6 w-6" strokeWidth={1.6} /></button>
               )}
               {d.turno?.almacen.map((a) => <span key={a.desde} title="Almacén" className="pointer-events-none absolute inset-x-1.5 grid place-items-center rounded-md bg-azul text-crema" style={alto(a.desde, a.hasta)}><Package aria-label="Almacén" className="h-4 w-4" /></span>)}
-              {d.turno?.almuerzo && <span title="Almuerzo" className="pointer-events-none absolute inset-x-1.5 grid place-items-center rounded-md bg-papel text-taupe" style={alto(d.turno.almuerzo.desde, d.turno.almuerzo.hasta)}><Coffee aria-label="Almuerzo" className="h-4 w-4" /></span>}
+              {d.turno?.almuerzo && <span title="Almuerzo" className="pointer-events-none absolute inset-x-1.5 grid place-items-center rounded-md bg-papel text-taupe" style={alto(d.turno.almuerzo.desde, d.turno.almuerzo.hasta)}><IconoAlmuerzo aria-label="Almuerzo" className="h-4 w-4" /></span>}
             </div>
           </li>
         ))}
@@ -112,7 +116,7 @@ export function SemanaPersona({ id, nombre, lider, horas, dias, eje, contrato, a
               <span className={cx("text-xs leading-tight", d.hoy ? "font-semibold text-tinta" : "text-taupe")}>{d.abr}<Grande className="text-tinta">{d.num}</Grande></span>
               {d.turno ? (
                 <span>
-                  <span className="mb-1.5 flex justify-between text-[15px] font-semibold tabular-nums">{horaCorta(d.turno.entrada)} – {horaCorta(d.turno.salida)}<span className="text-sm font-normal text-taupe">{d.turno.horas}</span></span>
+                  <span className="mb-1.5 flex justify-between text-[15px] font-semibold tabular-nums">{horaCorta(d.turno.entrada)} – {horaCorta(d.turno.salida)}<span className="flex items-center gap-1.5 text-sm font-normal text-taupe">{d.turno.almuerza && !d.turno.almuerzo && <IconoAlmuerzo aria-label="Con almuerzo" className="h-3.5 w-3.5" />}{d.turno.horas}</span></span>
                   <BarraAcostada eje={eje} {...d.turno} />
                 </span>
               ) : d.fuera ? <span className="text-[15px] text-taupe">{TEXTO_FUERA[d.fuera]}</span> : <span className="flex items-center gap-2 text-[15px] text-taupe"><Moon aria-hidden className="h-4 w-4" />Descanso</span>}
@@ -135,7 +139,7 @@ export function BarraAcostada({ eje, entrada, salida, almuerzo, almacen, apagada
     <span aria-hidden className="relative block h-[18px]">
       <span className={cx("absolute inset-y-0 rounded-md", CLASE_DEL_TURNO[tipoDeTurno(entrada, salida)], apagada && "opacity-40")} style={enElEje(eje, entrada, salida)} />
       {almacen.map((a) => <span key={a.desde} className="absolute inset-y-0 grid place-items-center bg-azul text-crema" style={enElEje(eje, a.desde, a.hasta)}><Package className="h-3 w-3" /></span>)}
-      {almuerzo && <span className="absolute inset-y-0 grid place-items-center bg-papel text-taupe" style={enElEje(eje, almuerzo.desde, almuerzo.hasta)}><Coffee className="h-3.5 w-3.5" /></span>}
+      {almuerzo && <span className="absolute inset-y-0 grid place-items-center bg-papel text-taupe" style={enElEje(eje, almuerzo.desde, almuerzo.hasta)}><IconoAlmuerzo className="h-3.5 w-3.5" /></span>}
     </span>
   );
 }
