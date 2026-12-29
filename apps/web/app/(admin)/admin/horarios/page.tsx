@@ -673,6 +673,8 @@ export default function TurnosPage() {
   // Lo que se cambió en la tabla y todavía no se guarda (ADR 0010, 2026-12-29): el mapa, las horas y lo que falta se cuentan con eso puesto.
   const { cambios, cambiar, deshacer, seDeshace, descartar, olvidar } = useCambiosDeSemana();
   const [guardandoCambios, setGuardandoCambios] = useState(false);
+  /** Lo que la franja de esos cambios tiene que decir ya: no se guardaron, o alguien quiso irse sin guardarlos. */
+  const [urgente, setUrgente] = useState<string | null>(null);
   const fueraEl = useCallback((personaId: string, iso: string) => fueraDeSusFechas(ventanas.get(personaId), iso), [ventanas]);
   const diaAbierto = diaElegido !== null && dias.includes(diaElegido) ? diaElegido : null;
   const supabase = useMemo(() => createAdminSupabaseClient(), []);
@@ -1099,7 +1101,7 @@ export default function TurnosPage() {
     esOperativa(p) || esEncargada(p) ? undefined : p.tipoVinculo === "prueba" ? "preselección" : areaCorto(areas, p.funcion);
   const turnosConNombreDe = (iso: string, conLoReal = false): TurnoConNombre[] =>
     personas.flatMap((p) => {
-      const cambio = cambios.get(claveDe(p.id, iso));
+      const cambio = pendientes.get(claveDe(p.id, iso));
       const c: Celda = !cambio ? celda(p.id, iso) : cambio.turno ? { tipo: "turno", entrada: aHHMM(cambio.turno.entrada / 60), salida: aHHMM(cambio.turno.salida / 60) } : { tipo: "descanso" };
       if (c.tipo !== "turno" && c.tipo !== "default") return [];
       const cuenta = esOperativa(p), lider = esEncargada(p);
@@ -1123,8 +1125,11 @@ export default function TurnosPage() {
   const propuestaVigente = propuesta && propuesta.lunes === lunes && propuesta.sede === sedeSel ? propuesta : null;
   // Lo que tiene hoy cada persona cada día, en minutos (turno puntual u horario base); null = descansa.
   const turnoActualMin = useCallback((personaId: string, fecha: string): TurnoMin | null => enMinutos(celda(personaId, fecha)), [celda]);
-  const sinGuardar = porGuardar(cambios, turnoActualMin);
-  const pideGuardar = () => avisar("error", "Tienes cambios sin guardar en esta semana. Guárdalos o descártalos antes de seguir.");
+  // Un cambio de alguien que mientras tanto dejó la sede, o de un día que ya llegó, no se puede guardar y haría fallar a los demás.
+  const hoyIso = hoyLima();
+  const sinGuardar = porGuardar(cambios, turnoActualMin).filter((c) => c.fecha > hoyIso && personas.some((p) => p.id === c.personaId) && fueraEl(c.personaId, c.fecha) === null);
+  const pendientes = new Map(sinGuardar.map((c) => [claveDe(c.personaId, c.fecha), c]));
+  const pideGuardar = () => setUrgente("Guarda o descarta estos cambios antes de seguir.");
   useNoPerderCambios(sinGuardar.length > 0, pideGuardar);
   /** Envuelve lo que se llevaría esos cambios por delante: otra semana, otra sede, copiar, sugerir. */
   const siNadaPendiente = (hacer: () => void) => { if (sinGuardar.length > 0) return pideGuardar(); olvidar(); hacer(); };
@@ -1312,7 +1317,6 @@ export default function TurnosPage() {
         lider: esRolEncargada(rol) && yo ? { id: yo.id, jornada: jornadasSede.get(yo.id) ?? null } : undefined,
       })
     : null;
-  const hoyIso = hoyLima();
   const filasBorradorFuturas = publicacionBorrador?.filas.filter((f) => f.fecha > hoyIso) ?? [];
   const nombreLargo = (id: string) => {
     const p = personas.find((x) => x.id === id);
@@ -1421,7 +1425,7 @@ export default function TurnosPage() {
   // Lo que está sin guardar se ve igual que una propuesta: lo nuevo, con lo de antes tachado.
   const textoTurno = (t: TurnoMin | null) => (t ? `${decimalAHHMM(t.entrada / 60)}–${decimalAHHMM(t.salida / 60)}` : "descanso");
   const enCapa = (personaId: string, iso: string): TurnoMin | null | undefined =>
-    capa ? (capa.ids.has(personaId) ? (capa.turnos[personaId]?.[iso] ?? null) : undefined) : cambios.get(claveDe(personaId, iso))?.turno;
+    capa ? (capa.ids.has(personaId) ? (capa.turnos[personaId]?.[iso] ?? null) : undefined) : pendientes.get(claveDe(personaId, iso))?.turno;
   const cambiaEnBorrador = (personaId: string, iso: string) =>
     Boolean(semanaBorrador?.[personaId]) && !mismoTurno(semanaBorrador![personaId][iso] ?? null, turnoActualMin(personaId, iso));
   const filasDeLaSemana = (): FilaSemana[] =>
@@ -1514,7 +1518,7 @@ export default function TurnosPage() {
 
   function abrir(personaId: string, fecha: string) {
     // La ventana parte de lo guardado: abrirla sobre un cambio pendiente mostraría una hora y dejaría otra.
-    if (sinGuardar.some((x) => x.personaId === personaId && x.fecha === fecha)) { avisar("error", "Ese día tiene un cambio sin guardar. Guárdalo o descártalo antes de abrirlo."); return; }
+    if (sinGuardar.some((x) => x.personaId === personaId && x.fecha === fecha)) { setUrgente("Ese día tiene un cambio sin guardar: guárdalo o descártalo antes de abrirlo."); return; }
     const c = celda(personaId, fecha);
     const trabaja = c.tipo === "turno" || c.tipo === "default";
     const propuesto = trabaja ? null : turnoHabitual(suSemana(personaId, fecha), fecha);
@@ -1945,13 +1949,14 @@ export default function TurnosPage() {
   // Qué casillas se cambian de a varias: las de días que todavía no llegan (lo que acepta fn_publicar_semana). A una líder la base no le
   // deja cambiarse a sí misma ni a alguien de administración: una sola de esas casillas haría fallar el guardado de todas.
   const seEdita = (personaId: string, iso: string) => {
-    if (iso <= hoyLima() || fueraEl(personaId, iso) !== null) return false;
+    if (iso <= hoyIso || fueraEl(personaId, iso) !== null) return false;
     return esAdmin || !(personaId === yo?.id || puedeVerTodasLasSedes(nombrePersona(personaId)?.rol ?? null));
   };
   function cambiarVarios(pedidos: Pedido[]): string {
     if (guardandoCambios) return "Espera a que termine de guardar."; // lo que se sume ahora se soltaría al terminar
     const { pedidos: van, quedan } = sinPisarFeriados(pedidos, (f) => feriadosSemana.has(f), turnoActualMin);
     const cuantos = cambiar(van, turnoActualMin);
+    setUrgente(null);
     // En una semana vacía la tabla sale en las dos vistas; con el primer turno, «Por hora» pasaría al mapa y se la llevaría.
     if (cuantos > 0 && modoVista === "hora") setModoVista("persona");
     const feriado = quedan.length > 0 ? `${quedan.map((f) => `${etiquetaDia(f).abr} ${etiquetaDia(f).num}`).join(" y ")} es feriado y se quedó igual: para ponerle turno, elígelo solo.` : "";
@@ -1962,8 +1967,9 @@ export default function TurnosPage() {
   async function guardarCambios() {
     const dias = sinGuardar.length, quienes = new Set(sinGuardar.map((c) => c.personaId)).size;
     setGuardandoCambios(true);
+    setUrgente(null);
     const { error } = await supabase.rpc("fn_publicar_semana", { p_sede_id: sedeSel, p_lunes: lunes, p_turnos: filasDeCambios(sinGuardar) as unknown as Json });
-    if (error) { setGuardandoCambios(false); avisar("error", mensajeDeError(error, "guardar los cambios")); return; }
+    if (error) { setGuardandoCambios(false); setUrgente(`No se guardó nada. ${mensajeDeError(error, "guardar los cambios")}`); return; }
     // Primero se lee lo guardado y después se suelta lo pendiente: al revés, la tabla mostraría un instante los turnos de antes.
     await trasGuardar();
     olvidar();
@@ -1979,7 +1985,7 @@ export default function TurnosPage() {
     return (
       <CambiosSinGuardar
         cuantos={sinGuardar.length} personas={new Set(sinGuardar.map((c) => c.personaId)).size}
-        guardando={guardandoCambios} alGuardar={() => void guardarCambios()} alDeshacer={deshacer} alDescartar={descartar}
+        guardando={guardandoCambios} alGuardar={() => void guardarCambios()} alDeshacer={deshacer} alDescartar={() => { setUrgente(null); descartar(); }} urgente={urgente}
         porConfirmar={sinGuardar.filter((c) => c.turno && pruebaDeLaPersona(c.personaId, c.fecha)).map((c) => `${corto(c.personaId)}, ${dia(c.fecha)}`)}
         avisos={avisosDeLosCambios({
           cambios: sinGuardar, fechas: dias, tiene: turnoActualMin, horas: (id) => horasDe.get(id) ?? 0, refrigerio: refrigerioDe,
@@ -1995,12 +2001,12 @@ export default function TurnosPage() {
 
   function tablaDeTurnos(vista: DiaVista[], filas: FilaSemana[], tocarPersona: (id: string) => void): ReactNode {
     // Con una propuesta o un borrador a la vista se mira y se publica eso: las casillas abren su ventana, como antes.
-    if (puedeVer && !capa && dias.some((d) => d > hoyLima())) {
+    if (puedeVer && !capa && dias.some((d) => d > hoyIso)) {
       return (
         <EditorSemana
           key={`${sedeSel}|${lunes}`} dias={vista} filas={filas} tipo={tipoElegido} alTocarPersona={tocarPersona} alAbrir={abrir} seEdita={seEdita}
-          usados={turnosMasUsados(personas.flatMap((p) => dias.map((d) => turnoActualMin(p.id, d))))} queda={(id, f) => { const c = cambios.get(claveDe(id, f)); return c ? c.turno : turnoActualMin(id, f); }}
-          alCambiar={cambiarVarios} alDeshacer={deshacer} pie={cambiosPendientes()}
+          usados={turnosMasUsados(personas.flatMap((p) => dias.map((d) => turnoActualMin(p.id, d))))} queda={(id, f) => { const c = pendientes.get(claveDe(id, f)); return c ? c.turno : turnoActualMin(id, f); }}
+          alCambiar={cambiarVarios} alDeshacer={() => { if (!guardandoCambios) deshacer(); }} pie={cambiosPendientes()}
         />
       );
     }
@@ -2023,7 +2029,7 @@ export default function TurnosPage() {
               titulo="Cómo se arma la semana"
               intro="Un turno puntual manda sobre el horario base ese día, y de él depende si se cuenta tardanza o falta."
               secciones={[
-                { titulo: "Cambiar varios días a la vez", texto: "En «Por persona», arrastra sobre las casillas, o suma sueltas con Ctrl y clic. Escribe la hora (14-20:45) o toca uno de los turnos de abajo, y guarda todo junto. También se copia y se pega, aquí o con Excel, y el cuadrito rojo de la esquina repite lo elegido hacia donde lo arrastres. El almuerzo, el almacén y dejarlo fijo están en «Abrir el día», o con doble clic." },
+                { titulo: "Cambiar varios días a la vez", texto: "En «Por persona», arrastra sobre las casillas, o suma sueltas con Ctrl (⌘ en Mac) y clic. Escribe la hora (14-20:45) o toca uno de los turnos de abajo, y guarda todo junto. También se copia y se pega, aquí o con Excel, y el cuadrito rojo de la esquina repite lo elegido hacia donde lo arrastres. El almuerzo, el almacén y dejarlo fijo están en «Abrir el día», o con doble clic." },
                 { titulo: "Los números", texto: "Cuántas hay en piso en el peor momento de esa hora, contra la meta. La esquina negra: en algún momento no hay líder." },
                 { titulo: "Quién suma", texto: "Solo las áreas operativas de la sede. Otras áreas y quien está en preselección salen punteadas y no suman." },
                 { titulo: "Quién entra y quién sale", texto: "Sale de su contrato: quien pasa a planilla aparece desde ese día, y quien no continúa, hasta su último día. Bajo cada nombre dice hasta cuándo. Un día punteado es uno en que todavía no entra o ya no está." },

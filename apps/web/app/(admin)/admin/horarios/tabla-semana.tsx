@@ -333,13 +333,15 @@ function useCasillas(personas: string[], fechas: string[], edicion: EdicionDeTab
     else if (/^\d$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && edicion.elegidas.size > 0) { e.preventDefault(); edicion.alEscribir(e.key); }
   }
 
+  // Una sola parada de tabulador para toda la tabla; adentro se camina con las flechas. Si un filtro escondió la de antes, la primera.
+  const enPie = foco !== null && personas.includes(partesDe(foco).personaId) && fechas.includes(partesDe(foco).fecha);
+  const parada = enPie || !edicion ? foco : personas.flatMap((p) => fechas.map((f) => claveDe(p, f))).find(seEdita) ?? null;
   const propsDe = (personaId: string, iso: string) => {
     const k = claveDe(personaId, iso);
     if (!edicion) return { onClick: () => alAbrir?.(personaId, iso) };
     return {
       "data-casilla": k,
-      // Una sola parada de tabulador para toda la tabla; adentro se camina con las flechas.
-      tabIndex: (foco ?? claveDe(personas[0], fechas.find((f) => edicion.seEdita(personas[0], f)) ?? fechas[0])) === k ? 0 : -1,
+      tabIndex: parada === k ? 0 : -1,
       onPointerDown: (e: ToqueDePuntero<HTMLButtonElement>) => apretar(e, k),
       onClick: () => tocar(personaId, iso),
       onDoubleClick: () => { if (seEdita(k) && !conDedo.current) alAbrir?.(personaId, iso); },
