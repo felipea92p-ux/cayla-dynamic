@@ -13,7 +13,7 @@
 // ============================================================================
 
 import { X } from "lucide-react";
-import { useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from "react";
 import { AtajosDeLaTabla } from "@/components/horarios/atajos-de-la-tabla";
 import { Boton } from "@/components/ui/boton";
 import { BotonIcono } from "@/components/ui/boton-icono";
@@ -112,9 +112,33 @@ export function EditorSemana({ dias, filas, tipo, alTocarPersona, alAbrir, seEdi
     }
   }
 
+  // Con cambios por guardar la franja crece, y puede tapar justo a quien se está cambiando: la página se corre lo que haga falta. Mientras se
+  // arrastra, no: la casilla de abajo del dedo sería otra. Y al desplazarse a mano tampoco se pelea: solo mira cuando la franja cambia de alto.
+  const franja = useRef<HTMLDivElement>(null);
+  const apretado = useRef(false);
+  const hayPie = Boolean(pie);
+  useEffect(() => {
+    const suya = franja.current;
+    if (!suya || !hayPie) return;
+    const mira = new ResizeObserver(() => {
+      const ultima = [...(tabla.current?.querySelectorAll<HTMLElement>('[role="gridcell"][aria-selected="true"]') ?? [])].at(-1);
+      if (!ultima || apretado.current) return;
+      ultima.style.scrollMarginBottom = `${suya.offsetHeight + 32}px`;
+      ultima.scrollIntoView({ block: "nearest" });
+    });
+    mira.observe(suya);
+    return () => mira.disconnect();
+  }, [hayPie]);
+  useEffect(() => {
+    const suelta = () => { apretado.current = false; };
+    window.addEventListener("pointerup", suelta);
+    window.addEventListener("pointercancel", suelta);
+    return () => { window.removeEventListener("pointerup", suelta); window.removeEventListener("pointercancel", suelta); };
+  }, []);
+
   const una = vigentes.size === 1 ? partesDe([...vigentes][0]) : null;
   return (
-    <section ref={tabla} aria-label="Turnos de la semana, por persona" onKeyDown={alTeclear} onPaste={alPegar}>
+    <section ref={tabla} aria-label="Turnos de la semana, por persona" onKeyDown={alTeclear} onPaste={alPegar} onPointerDownCapture={(e) => { apretado.current = !franja.current?.contains(e.target as Node); }}>
       <TablaSemana
         dias={dias} filas={filas} tipo={tipo} alTocarPersona={alTocarPersona} alTocarCasilla={alAbrir} esquina={<AtajosDeLaTabla />}
         edicion={{
@@ -124,7 +148,7 @@ export function EditorSemana({ dias, filas, tipo, alTocarPersona, alAbrir, seEdi
         }}
       />
       {(vigentes.size > 0 || pie) && (
-        <div className={FRANJA}>
+        <div ref={franja} className={FRANJA}>
           {vigentes.size > 0 && (
             <div role="group" aria-label="Cambiar lo elegido" className="relative flex flex-wrap items-center gap-x-3 gap-y-2 pr-10">
               <p className="min-w-36 text-sm"><strong className="font-medium">{cuenta(vigentes.size, "casilla", "casillas")}</strong>, {cuenta(personas, "persona", "personas")}</p>

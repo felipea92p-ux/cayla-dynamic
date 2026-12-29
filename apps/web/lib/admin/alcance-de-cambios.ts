@@ -70,13 +70,18 @@ export function resumenDeVarias(plan: readonly FilaDeVarias[], pedido: {
   // Entre fechas, quien no tiene ningún día en ese rango no sale: no le cambia nada.
   const quienes = gente.flatMap((g) => {
     if (alcance === "fechas" && !plan.some((f) => f.persona_id === g.id)) return [];
-    const porTurno = new Map<string, { texto: string; dias: number[] }>();
+    const porTurno = new Map<string, number[]>();
     for (const c of [...g.suyos].sort((a, b) => a.fecha.localeCompare(b.fecha))) {
-      const texto = c.turno ? `${horaCorta(c.turno.entrada / 60)}–${horaCorta(c.turno.salida / 60)}${c.refrigerio === 0 ? " sin almuerzo" : c.refrigerio ? " con almuerzo" : ""}` : "descansa";
-      const v = porTurno.get(texto);
-      if (v) v.dias.push(diaDe(c.fecha)); else porTurno.set(texto, { texto, dias: [diaDe(c.fecha)] });
+      const texto = c.turno ? `${horaCorta(c.turno.entrada / 60)}–${horaCorta(c.turno.salida / 60)}` : "descansa";
+      porTurno.set(texto, [...(porTurno.get(texto) ?? []), diaDe(c.fecha)]);
     }
-    return [{ id: g.id, nombre: g.nombre, texto: [...porTurno.values()].map((v) => `${v.texto} ${diasEnPalabras(v.dias)}`).join("; ") }];
+    // Aparte y como acción: «sin almuerzo los martes» hacía pensar que los otros días sí almuerza, y quizá nunca lo llevaron.
+    const almuerzo = (pone: boolean) => {
+      const dias = g.suyos.filter((c) => c.turno && c.refrigerio !== undefined && c.refrigerio > 0 === pone).map((c) => diaDe(c.fecha));
+      const deQue = dias.length === g.suyos.filter((c) => c.turno).length ? "" : ` ${diasEnPalabras(dias)}`;
+      return dias.length ? [`se ${pone ? "agrega" : "quita"} el almuerzo${deQue}`] : [];
+    };
+    return [{ id: g.id, nombre: g.nombre, texto: [...[...porTurno].map(([texto, dias]) => `${texto} ${diasEnPalabras(dias)}`), ...almuerzo(false), ...almuerzo(true)].join("; ") }];
   });
 
   const elegido = (g: (typeof gente)[number], f: string) => g.suyos.some((c) => c.fecha === f);

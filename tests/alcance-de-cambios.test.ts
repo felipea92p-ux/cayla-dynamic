@@ -29,9 +29,13 @@ describe("fijo desde una fecha", () => {
   it("una línea por persona, en orden, con lo que le queda", () => {
     const r = resumen([f("luz", "01-04", "horario"), f("ana", "01-04", "horario")],
       [c("luz", 5, TARDE, 0), c("ana", 4, MANANA), c("ana", 5, MANANA), c("ana", 6, MANANA), c("ana", 9, null)]);
-    expect(r.quienes).toEqual(["Ana T.: 7:45–14:15 de lunes a miércoles; descansa los sábados", "Luz Q.: 14:00–20:45 sin almuerzo los martes"]);
+    expect(r.quienes).toEqual(["Ana T.: 7:45–14:15 de lunes a miércoles; descansa los sábados", "Luz Q.: 14:00–20:45 los martes; se quita el almuerzo"]);
     expect(r).toMatchObject({ ademas: [], nada: false, descansos: 0 });
   });
+  it("si el almuerzo cambia solo algunos días, dice cuáles: los otros quizá nunca lo llevaron", () =>
+    expect(resumen([], [c("ana", 5, MANANA, 0), c("ana", 6, MANANA), c("ana", 7, TARDE, 60)]).quienes).toEqual([
+      "Ana T.: 7:45–14:15 los martes y miércoles; 14:00–20:45 los jueves; se quita el almuerzo los martes; se agrega el almuerzo los jueves",
+    ]));
   it("lo que no se ve en esta semana: turnos ya puestos, el horario cargado para después y los descansos que se quedan", () => {
     const r = resumen([
       f("ana", "01-04", "horario"), f("ana", "02-01", "horario"), f("ana", "01-04", "libera"), f("ana", "01-11", "libera"), f("ana", "01-18", "cambia"),

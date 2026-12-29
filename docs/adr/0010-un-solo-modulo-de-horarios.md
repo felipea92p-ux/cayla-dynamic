@@ -82,6 +82,7 @@ piso a quien estaba almorzando: en el horario de diciembre, 47 de las 68 casilla
       pago de quien tiene jornada pactada. Con otra hora se vuelve a preguntar, porque la respuesta era para ese turno.
     - **A quien cobra por honorarios no se le deja un horario fijo**, salvo con su pase a planilla programado: no tiene jornada que cumplir.
     - **La franja no puede sacar «Guardar» de la pantalla**: los avisos y lo que cambia se desplazan dentro de un tope. En 1280 × 720 lo sacaban.
+      Y si al crecer tapa a quien se está cambiando, la página se corre lo justo; nunca mientras se arrastra ni al desplazarse a mano.
 
 ## Lo que se descartó
 
