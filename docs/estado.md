@@ -31,6 +31,23 @@ y «de aquí en adelante», en claro y oscuro. El aviso en la tabla que se edita
 
 ---
 
+## 2026-12-29 — Horarios marca «Hoy» y resalta las horas de una persona · sin SQL · rama `claude/quirky-cori-ss4k3p` · **Felipe lo vio en la demo el 2026-12-29 y pidió abrir el PR; sin fusionar**
+
+**De dónde sale.** Felipe: que se distinga el horario de hoy, y que al pasar por el nombre de una colaboradora se noten más sus horas, solo desde los
+nombres de la izquierda. Eligió sobre una demo con tres maneras de marcar hoy y dos de resaltar a la persona.
+
+**Qué cambia, en Horarios · Semana · Por persona.** La fecha de hoy lleva encima la etiqueta «Hoy». Al pasar por un nombre, o al llegar a él con el
+teclado, las otras filas se apagan y crecen la hora de sus turnos y su total. Es solo hoja de estilos (`estilos/vidrio/pantallas.css`): ningún
+dato ni ninguna cuenta cambia, y donde no hay ratón no existe.
+
+**Lo que Felipe no quiso:** una franja clara, un marco o los otros días apagados en la columna de hoy, y separar el día de hoy de los bloques de varios
+días. Los bloques siguen unidos.
+
+**Verificado con datos inventados:** vitest, typecheck y linter; en Chromium, la tabla sola a 800, 1024 y 1500 px, claro y oscuro: nada cambia de lugar y ninguna
+hora se sale de su casilla. **No verificado:** la pantalla entera con la base, ni Safari.
+
+---
+
 ## 2026-12-29 — El Historial de Horarios deja de esconder cambios · sin SQL · prueba `tests/historial-horario.test.ts` · rama `claude/cool-gauss-96l462` · **Felipe vio las capturas el 2026-12-29 y pidió el PR; sin fusionar**
 
 **De dónde sale.** Felipe abrió el Historial y lo vio vacío, el día después de cambiar horarios. Medido en producción (solo lectura): los cambios

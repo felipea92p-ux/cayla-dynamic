@@ -116,6 +116,30 @@
     margin-left: 6px;
   }
 
+  /* ---------- Horarios: pasar por un nombre ----------
+     La semana por persona (tabla-semana.tsx). Las otras filas se apagan y las horas de esa persona crecen: la de cada turno y su total. Solo desde el nombre —con el ratón
+     encima o llegando con el teclado—, no desde las casillas: ahí se está eligiendo. Crece con `scale` y no con el tamaño de la letra, así nada de la tabla cambia de lugar.
+     Donde no hay ratón no existe: tocar un nombre abre su semana. */
+  @media (hover: hover) {
+    [data-vidrio="panel"] [data-tabla-semana]:has([data-nombre]:is(:hover, :focus-visible)) [data-fila]:not(:has([data-nombre]:is(:hover, :focus-visible))) {
+      opacity: 0.26;
+    }
+    [data-vidrio="panel"] [data-tabla-semana] [data-fila]:has([data-nombre]:is(:hover, :focus-visible)) [data-hora] {
+      scale: 1.14;
+    }
+    [data-vidrio="panel"] [data-tabla-semana] [data-fila]:has([data-nombre]:is(:hover, :focus-visible)) [data-total] {
+      scale: 1.45;
+    }
+  }
+  [data-vidrio="panel"] [data-tabla-semana] [data-total] {
+    transform-origin: right bottom;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-vidrio="panel"] [data-tabla-semana] :is([data-fila], [data-hora], [data-total]) {
+      transition: opacity 160ms var(--ease-cayla), scale 160ms var(--ease-cayla);
+    }
+  }
+
   /* ---------- Un título con sus botones al lado ----------
      En el teléfono el botón se apretaba a tres renglones (la constancia del bono). Baja a su propia línea. */
   @media (max-width: 639px) {

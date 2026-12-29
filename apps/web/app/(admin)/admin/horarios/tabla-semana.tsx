@@ -15,6 +15,9 @@
 // una pantalla táctil, tocándolas una por una (ahí arrastrar es bajar por la página). Aquí solo se elige: qué hora se pone lo decide
 // EditorSemana. Una casilla que no se puede cambiar de a varias —hoy, un día que pasó— abre su ventana con un clic, como siempre.
 //
+// Al pasar por un nombre (2026-12-29), las otras filas se apagan y las horas de esa persona crecen: la de cada turno y su total. Lo hace la hoja de
+// estilos (`data-tabla-semana`, en estilos/vidrio/pantallas.css) y solo desde el nombre, porque sobre las casillas se está eligiendo.
+//
 // Solo dibuja. Qué le toca a cada persona cada día lo resuelve jornada-esperada.ts, y las horas y la jornada,
 // borrador-semana.ts.
 // ============================================================================
@@ -111,13 +114,14 @@ export function TablaSemana({ dias, filas, tipo = null, alTocarPersona, alTocarC
   const celda = edicion ? "gridcell" : "cell";
   const elDia = (iso: string) => (edicion ? ordenadas.filter((f, i) => f.casillas[dias.findIndex((d) => d.iso === iso)].tipo !== "fuera" && edicion.seEdita(ordenadas[i].id, iso)).map((f) => claveDe(f.id, iso)) : []);
   return (
-    <div ref={tabla} role={edicion ? "grid" : "table"} aria-multiselectable={edicion ? true : undefined} aria-label="Turnos de la semana, por persona" className={cx("@container flex flex-col", edicion && "select-none")}>
-      <div role="row" className={cx(COLUMNAS, "pb-1 text-xs text-taupe")}>
+    <div ref={tabla} role={edicion ? "grid" : "table"} aria-multiselectable={edicion ? true : undefined} aria-label="Turnos de la semana, por persona" data-tabla-semana className={cx("@container flex flex-col", edicion && "select-none")}>
+      <div role="row" className={cx(COLUMNAS, "!items-end pb-1 text-xs text-taupe")}>
         <span role="columnheader"><span className="sr-only">Persona</span>{esquina}</span>
         {dias.map((d) => {
           const claves = elDia(d.iso);
           return (
-            <span key={d.iso} role="columnheader" className={cx("text-center", d.hoy && "font-semibold text-tinta")}>
+            <span key={d.iso} role="columnheader" aria-current={d.hoy ? "date" : undefined} className={cx("text-center", d.hoy && "font-semibold text-tinta")}>
+              {d.hoy && <span className="mx-auto mb-0.5 block w-fit rounded-pildora bg-tinta px-2 text-micro text-crema">Hoy</span>}
               {claves.length === 0 ? <>{d.abr} {d.num}</> : (
                 <button type="button" title="Elegir a todas ese día" onClick={() => edicion?.alElegir(new Set(claves))} className="w-full rounded-md py-0.5 hover:bg-tinta/10">{d.abr} {d.num}</button>
               )}
@@ -127,9 +131,9 @@ export function TablaSemana({ dias, filas, tipo = null, alTocarPersona, alTocarC
         <span role="columnheader"><span className="sr-only">Horas de la semana</span></span>
       </div>
       {ordenadas.map((f, fila) => (
-        <div key={f.id} role="row" className={cx(COLUMNAS, "py-1")}>
+        <div key={f.id} role="row" data-fila className={cx(COLUMNAS, "py-1")}>
           <div role="rowheader" style={{ gridColumn: 1, gridRow: 1 }} className="min-w-0">
-            <button type="button" onClick={() => alTocarPersona(f.id)} title={`Ver la semana de ${f.nombre}`} className="flex min-h-10 w-full min-w-0 items-center gap-2.5 text-left text-sm font-medium hover:underline">
+            <button type="button" data-nombre onClick={() => alTocarPersona(f.id)} title={`Ver la semana de ${f.nombre}`} className="flex min-h-10 w-full min-w-0 items-center gap-2.5 text-left text-sm font-medium hover:underline">
               <Circulo nombre={f.corto} lider={f.lider} aparte={Boolean(f.aparte)} />
               <span className="min-w-0">
                 <span className="flex items-center gap-1.5"><span className="truncate">{f.corto}</span>{f.seSuma && <IconoDeQuienSeSuma quien={f.seSuma} escrito={!f.fechas} className="h-3.5 w-3.5 text-pizarra" />}</span>
@@ -176,7 +180,7 @@ export function TablaSemana({ dias, filas, tipo = null, alTocarPersona, alTocarC
             );
           })}
           <div role={celda} style={{ gridColumn: 9, gridRow: 1 }} className="pl-2" title={textoCumple(f.horas)}>
-            <span className={cx("block text-right text-sm font-semibold tabular-nums", f.horas.pasa48 ? "text-rojo-profundo" : f.horas.estado === "faltan" || f.horas.estado === "sobra" ? "text-ambar" : "text-tinta")}>
+            <span data-total className={cx("block text-right text-sm font-semibold tabular-nums", f.horas.pasa48 ? "text-rojo-profundo" : f.horas.estado === "faltan" || f.horas.estado === "sobra" ? "text-ambar" : "text-tinta")}>
               {horasTexto(f.horas.horas)}<span className="sr-only">. {textoCumple(f.horas)}</span>
             </span>
             <BarraDeHoras horas={f.horas.horas} className="mt-1" />
@@ -229,7 +233,7 @@ function Bloques({ casillas, dias, tipo, apagada }: { casillas: CasillaSemana[];
       <Fragment key={clave}>
         <span aria-hidden style={lugar} className={cx(CASILLA, color, apagada && "opacity-60")} />
         <span aria-hidden style={lugar} className={cx(CASILLA, color, "pointer-events-none z-[2] !bg-transparent", cede, apagada && "opacity-60")}>
-          <span className="flex items-center gap-1 whitespace-nowrap">
+          <span data-hora className="flex items-center gap-1 whitespace-nowrap">
             {recibo && <span className={cx("contents", uno && "@[52rem]:hidden @[66rem]:contents")}>{recibo}</span>}
             {uno ? <HorasDelTurno entrada={turno.entrada} salida={turno.salida} /> : `${horaCorta(turno.entrada)}–${turno.salida === null ? "…" : horaCorta(turno.salida)}`}
             {cuantos > 1 && <span className="hidden font-normal @[52rem]:inline">{nombreDelTramo(tramo, abr)}</span>}
