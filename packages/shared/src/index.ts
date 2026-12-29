@@ -23,3 +23,4 @@ export * from "./capa-activa";
 export * from "./terminos";
 export * from "./liquidacion-constancias";
 export * from "./parametros";
+export * from "./modulos";

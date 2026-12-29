@@ -127,6 +127,18 @@ export const NOVEDADES: readonly Novedad[] = [
     audiencia: "panel",
   },
   {
+    id: "2026-12-28-cada-rol-enciende-y-apaga-sus-modulos",
+    fecha: "2026-12-28",
+    titulo: "Ahora decides qué puede abrir cada rol",
+    queMejoro:
+      "En Configuración hay una pantalla nueva, «Roles». Eliges un rol y enciendes o apagas cada módulo con un interruptor; al lado ves " +
+      "cómo le quedaría el menú. Lo que apagas también queda cerrado por dentro, no solo escondido.\n\n" +
+      "Puedes crear roles a medida, elegir a qué pantalla entran y dárselos a alguien. Cada quien cambia solo los roles por debajo del suyo, y en " +
+      "«Actividad» queda quién cambió qué.\n\n" +
+      "Todos los roles empiezan con todo encendido: hasta que muevas algo, nadie nota un cambio.",
+    audiencia: "do",
+  },
+  {
     id: "2026-12-28-filtrar-los-horarios-por-turno",
     fecha: "2026-12-28",
     titulo: "En Horarios ya puedes ver solo a quienes hacen la mañana o la tarde",

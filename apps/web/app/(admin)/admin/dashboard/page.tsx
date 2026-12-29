@@ -30,7 +30,9 @@ import {
   TZ_LIMA, cuentaEnCobertura, etiquetaDeSede, hoyLima, formatoMinutos, puedeVerTodasLasSedes,
 } from "@cayla-dynamic/shared";
 import { esFeriadoSinTurno, esperadoDelDia, horarioVigente, SEDE_SIN_TURNOS, type HorarioTramo, type TurnoDia } from "@/lib/admin/jornada-esperada";
+import { useAcceso } from "@/lib/admin/acceso";
 import { usePersonaActual } from "@/lib/admin/use-rol";
+import { moduloApagadoEn } from "../nav-items";
 import { useFiltroGuardado } from "@/lib/admin/use-filtro-guardado";
 import {
   calcularCoberturaSede, causaMetaImposible, coincideConFiltroDeEstado, enPausaAhora, faltanTexto, fechaConDia, fechaCorta, llegaronTarde, llegoTarde, loQueFalta,
@@ -417,6 +419,7 @@ export default function DashboardPage() {
   const router = useRouter();
   const yo = usePersonaActual();
   const esAdmin = puedeVerTodasLasSedes(yo?.rol ?? null);
+  const acceso = useAcceso();
   const [filas, setFilas] = useState<FilaPersona[]>([]);
   // Fuente de verdad de qué sedes existen: la tabla `sedes`, igual que las
   // demás 14 pantallas del panel — nunca derivada de quién pasó el filtro de
@@ -1319,7 +1322,7 @@ export default function DashboardPage() {
                     { href: "/admin/ausencias", texto: "Registrar ausencia" },
                     { href: "/admin/horarios", texto: "Ver turnos" },
                     esAdmin ? { href: "/admin/documentacion", texto: "Aprobar documentos" } : { href: "/admin/correcciones", texto: "Corregir marcas" },
-                  ].map((a) => (
+                  ].filter((a) => moduloApagadoEn(a.href, acceso.modulos, yo?.rol) === null).map((a) => (
                     <Link key={a.href} href={a.href} className="shrink-0 whitespace-nowrap rounded-control border border-sand bg-papel px-3 py-1.5 text-sm font-medium text-tinta transition-colors hover:border-taupe">{a.texto}</Link>
                   ))}
                 </nav>

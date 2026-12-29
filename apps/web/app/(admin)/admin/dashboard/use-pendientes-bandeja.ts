@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { lectorDeLaBandeja, useLecturaBandeja } from "@/lib/admin/bandeja-compartida";
+import { useAcceso } from "@/lib/admin/acceso";
 import { resumenDeLaBandeja, type ResumenPendientes } from "@/lib/admin/pendientes-resumen";
 
 // Los pendientes de la Bandeja para el indicador opcional del Dashboard.
@@ -36,7 +37,8 @@ export function usePendientesBandeja(
   personaId: string | null | undefined,
   rol: string | null | undefined,
 ): EstadoPendientes {
-  const lector = useMemo(() => (activo ? lectorDeLaBandeja(personaId, rol) : null), [activo, personaId, rol]);
+  const { listo, modulos } = useAcceso();
+  const lector = useMemo(() => (activo && listo ? lectorDeLaBandeja(personaId, rol, modulos) : null), [activo, listo, modulos, personaId, rol]);
   const lectura = useLecturaBandeja(lector);
   const [fallo, setFallo] = useState(false);
 

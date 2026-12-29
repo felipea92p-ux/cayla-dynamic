@@ -1,5 +1,5 @@
 import type { ClienteCayla } from "@cayla-dynamic/database";
-import { puedeVerConstancias } from "@cayla-dynamic/shared";
+import { puedeVerConstancias, type ModulosEncendidos } from "@cayla-dynamic/shared";
 import {
   cuentaDeLaBandeja, pendientesPorPersona, traerFuentesBandeja,
   type CuentaBandeja, type FuentesBandeja, type ParteBandeja,
@@ -81,10 +81,11 @@ export async function traerFuentesYNormas(
   rol: string | null | undefined,
   alFallar?: (que: string, error: unknown) => void,
   parcial?: { solo: ReadonlySet<ParteBandeja>; anterior: FuentesYNormas },
+  encendidos?: ModulosEncendidos,
 ): Promise<FuentesYNormas> {
   const tocaNormas = !parcial || parcial.solo.has("constanciasNormas") || parcial.anterior.normasPorReintentar;
   const [fuentes, normas] = await Promise.all([
-    traerFuentesBandeja(supabase, rol, alFallar, undefined, parcial && { solo: parcial.solo, anterior: parcial.anterior.fuentes }),
+    traerFuentesBandeja(supabase, rol, alFallar, undefined, parcial && { solo: parcial.solo, anterior: parcial.anterior.fuentes }, encendidos),
     !rolEsDo(rol)
       ? { n: 0, fallo: false }
       : !tocaNormas

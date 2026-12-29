@@ -123,7 +123,14 @@ insert into decision (tabla, estado, tema) values
   ('organigrama_personas', 'excluida', null),             -- la pantalla relee al guardar y al volver a ella, y nadie
   ('organigrama_lineas', 'excluida', null),               -- necesita verlo moverse en vivo
   ('organigrama_publicacion', 'excluida', null),
-  ('escala_salarial_fechada', 'excluida', null);          -- solo cambia por migración (0635)
+  ('escala_salarial_fechada', 'excluida', null),          -- solo cambia por migración (0635)
+  ('modulos_panel', 'excluida', null),                    -- el catálogo de módulos (0651): solo cambia por migración
+  ('modulos_panel_recursos', 'excluida', null),           -- qué usa cada módulo (0652): solo cambia por migración
+  ('roles_acceso', 'excluida', null),                     -- los roles (0651) los cambia la dirección muy de vez en cuando:
+  ('roles_acceso_apagados', 'excluida', null),            -- la pantalla relee al guardar, dos personas a la vez se enteran
+  ('roles_acceso_personas', 'excluida', null),            -- por la versión del rol, y a quien le cambia lo suyo le llega
+  ('roles_acceso_historial', 'excluida', null),           -- al volver a la pestaña
+  ('roles_acceso_recursos_apagados', 'excluida', null);   -- derivada de las anteriores
 
 -- ── 1–4. Las cuatro funciones ───────────────────────────────────────────────
 select ok(to_regprocedure('fn_tiempo_real_enviar(text)') is not null, 'existe fn_tiempo_real_enviar(text)');

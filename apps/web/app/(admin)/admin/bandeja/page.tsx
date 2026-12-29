@@ -67,6 +67,7 @@ import { TarjetaSistema } from "@/components/bandeja/tarjeta-sistema";
 import { PanelPrueba } from "@/components/pruebas/panel-prueba";
 import { textoDeHoras } from "@/lib/admin/pruebas";
 import { resumenDeNormas, type ResumenNormas } from "@/lib/admin/bandeja-equipo";
+import { useAcceso } from "@/lib/admin/acceso";
 import {
   EDAD_PARA_PINTAR_MS, HOLGURA_MISMA_ENTRADA_MS, lectorDeLaBandeja, type LecturaBandeja,
 } from "@/lib/admin/bandeja-compartida";
@@ -198,7 +199,8 @@ export default function BandejaPage() {
   // ALCANCE, no permiso: la encargada ya recibe solo su sede, así que no se le
   // ofrece un filtro que no tiene nada que filtrar.
   const puedeTodasLasSedes = puedeVerTodasLasSedes(rol);
-  const modulos = useMemo(() => modulosDeLaBandeja(rol), [rol]);
+  const { listo: accesoListo, modulos: misModulos } = useAcceso();
+  const modulos = useMemo(() => modulosDeLaBandeja(rol, misModulos), [rol, misModulos]);
 
   const [cargando, setCargando] = useState(true);
   const [fuentes, setFuentes] = useState<FuentesBandeja>(FUENTES_VACIAS);
@@ -246,7 +248,10 @@ export default function BandejaPage() {
   // Las fuentes salen del lector que esta pantalla comparte con el menú (`lib/admin/bandeja-compartida.ts`), no de
   // una ronda propia de consultas. Hasta el 2026-11-17 la pantalla pedía las ~28 por su cuenta y esperaba a la más
   // lenta (0,9 s de media y 4,5 s la peor, medido en producción) aunque el menú acababa de traer lo mismo.
-  const lector = useMemo(() => lectorDeLaBandeja(persona?.id, rol), [persona?.id, rol]);
+  const lector = useMemo(
+    () => (accesoListo ? lectorDeLaBandeja(persona?.id, rol, misModulos) : null),
+    [accesoListo, misModulos, persona?.id, rol],
+  );
   // Desde cuándo tiene que haber SALIDO una lectura para que esta pantalla la tome. Sube cada vez que algo cambia
   // aquí (resolver una fila, cerrar un diálogo que guardó): una lectura que salió antes traería de vuelta la fila
   // que la persona acaba de resolver.

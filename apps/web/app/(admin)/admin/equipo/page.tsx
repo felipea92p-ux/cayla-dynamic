@@ -35,6 +35,7 @@ import { mensajeDeError } from "@/lib/admin/mensaje-error";
 import { pedirInvitacionesAutomaticas, textoInvitacionesEnviadas } from "@/lib/admin/invitacion-automatica";
 import { montoAsignacionFamiliar, type MontoAsignacionFamiliar } from "@/lib/admin/asignacion-familiar-monto";
 import { pendientesPorPersona } from "@/lib/admin/bandeja-fuentes";
+import { useAcceso } from "@/lib/admin/acceso";
 import { EDAD_PARA_CONTAR_MS, lectorDeLaBandeja, useLecturaBandeja } from "@/lib/admin/bandeja-compartida";
 import {
   hoyLima, primeroDeMesLima, rangoDelMesLima, puedeAdministrarEquipo, puedeVerPlanilla, etiquetaDeSede,
@@ -474,7 +475,11 @@ export default function EquipoPage() {
   // Sale del lector que comparte con el menú y la Bandeja (`lib/admin/bandeja-compartida.ts`): el menú ya trajo estas
   // fuentes para su número, así que Equipo no las vuelve a pedir, y el aviso se mueve con cada lectura nueva.
   const yoEnEquipo = usePersonaActual();
-  const lectorBandeja = useMemo(() => lectorDeLaBandeja(yoEnEquipo?.id, rol), [yoEnEquipo?.id, rol]);
+  const { listo: accesoListo, modulos: misModulos } = useAcceso();
+  const lectorBandeja = useMemo(
+    () => (accesoListo ? lectorDeLaBandeja(yoEnEquipo?.id, rol, misModulos) : null),
+    [accesoListo, misModulos, yoEnEquipo?.id, rol],
+  );
   const lecturaBandeja = useLecturaBandeja(lectorBandeja);
   const pendientes = useMemo(
     () => (lecturaBandeja ? pendientesPorPersona(lecturaBandeja.valor.fuentes) : new Map<string, string[]>()),

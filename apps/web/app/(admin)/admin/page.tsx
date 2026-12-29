@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createAdminSupabaseClient } from "@cayla-dynamic/database";
 import { Boton } from "@/components/ui/boton";
+import { traerMiAcceso } from "@/lib/admin/acceso";
+import { aterrizajeDe } from "./nav-items";
 
 export default function AdminIndexPage() {
   const router = useRouter();
@@ -15,9 +17,14 @@ export default function AdminIndexPage() {
     const supabase = createAdminSupabaseClient();
     supabase.auth
       .getSession()
-      .then(({ data }) => {
-        if (!cancelado) router.replace(data.session ? "/admin/dashboard" : "/admin/login");
+      .then(async ({ data }) => {
+        if (!data.session) return "/admin/login";
+        // Si su rol eligió otra pantalla para entrar (0651), esa. Lo demás lo resuelve el marco: al Dashboard, y de ahí
+        // a la primera de su menú si no lo tiene.
+        const acceso = await traerMiAcceso(supabase);
+        return acceso?.pantallaAlEntrar ? aterrizajeDe(acceso.nivel, acceso.modulos, acceso.pantallaAlEntrar) : "/admin/dashboard";
       })
+      .then((destino) => { if (!cancelado) router.replace(destino); })
       .catch(() => {
         // Sin esto, un fallo de red (sede sin wifi, Supabase caído) dejaba el
         // "Cargando…" para siempre: no había ninguna señal de que algo falló,

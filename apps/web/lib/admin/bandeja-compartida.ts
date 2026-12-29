@@ -30,6 +30,7 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 import { createAdminSupabaseClient, type ClienteCayla } from "@cayla-dynamic/database";
+import type { ModulosEncendidos } from "@cayla-dynamic/shared";
 import { crearLectorCompartido, type Lectura, type LectorCompartido } from "@/lib/lector-compartido";
 import { traerFuentesYNormas, type FuentesYNormas } from "./bandeja-equipo";
 import type { ParteBandeja } from "./bandeja-fuentes";
@@ -75,10 +76,12 @@ let actual: { clave: string; lector: LectorBandeja } | null = null;
  * Un lector de la Bandeja para ese rol: lee todo de una vez o, fuente por fuente, lo que se le pida. Aparte de
  * `lectorDeLaBandeja` solo lo usan las pruebas, que le dan un cliente y un reloj de mentira.
  */
-export function crearLectorDeLaBandeja(cliente: () => ClienteCayla, rol: string, ahora?: () => number): LectorBandeja {
+export function crearLectorDeLaBandeja(
+  cliente: () => ClienteCayla, rol: string, ahora?: () => number, encendidos?: ModulosEncendidos,
+): LectorBandeja {
   const leer = async (parcial?: { solo: ReadonlySet<ParteBandeja>; anterior: ContenidoBandeja }): Promise<ContenidoBandeja> => {
     const fallos: FalloDeFuente[] = [];
-    const leido = await traerFuentesYNormas(cliente(), rol, (que, error) => { fallos.push({ que, error }); }, parcial);
+    const leido = await traerFuentesYNormas(cliente(), rol, (que, error) => { fallos.push({ que, error }); }, parcial, encendidos);
     return { ...leido, fallos };
   };
   return crearLectorCompartido<ContenidoBandeja, ParteBandeja>(
@@ -88,12 +91,17 @@ export function crearLectorDeLaBandeja(cliente: () => ClienteCayla, rol: string,
   );
 }
 
-/** El lector de esta persona con este rol. `null` mientras no se sabe quién es. */
-export function lectorDeLaBandeja(personaId: string | null | undefined, rol: string | null | undefined): LectorBandeja | null {
+/**
+ * El lector de esta persona con este rol y estos módulos encendidos. `null` mientras no se sabe quién es. Los módulos
+ * van en la llave: si le apagan uno con el panel abierto, lo que ya se había leído de ese módulo no se queda en pantalla.
+ */
+export function lectorDeLaBandeja(
+  personaId: string | null | undefined, rol: string | null | undefined, encendidos: ModulosEncendidos,
+): LectorBandeja | null {
   if (!personaId || !rol) return null;
-  const clave = `${personaId}:${rol}`;
+  const clave = `${personaId}:${rol}:${encendidos?.join(",") ?? "todos"}`;
   if (actual === null || actual.clave !== clave) {
-    actual = { clave, lector: crearLectorDeLaBandeja(createAdminSupabaseClient, rol) };
+    actual = { clave, lector: crearLectorDeLaBandeja(createAdminSupabaseClient, rol, undefined, encendidos) };
   }
   return actual.lector;
 }
