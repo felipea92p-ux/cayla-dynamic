@@ -50,6 +50,8 @@ import { PropuestaDeLaSemana } from "./sugerencia-semana";
 import { BorradorDeLaSemana, type FilaComparativa } from "./borrador-de-la-semana";
 import { CambioEnFechas } from "./cambio-en-fechas";
 import { HacerPermanente, type TurnoParaSiempre } from "./hacer-permanente";
+import { CambiosSinGuardar } from "./cambios-sin-guardar";
+import { EditorSemana, FRANJA } from "./editor-semana";
 import { TablaSemana, type CasillaSemana, type FilaSemana } from "./tabla-semana";
 import { CambioDelEquipoDetalle } from "./cambio-del-equipo";
 import { HastaCuando } from "./hasta-cuando";
@@ -70,6 +72,8 @@ import { leerMetasDeCobertura } from "@/lib/admin/leer-metas";
 import { MetasDeCobertura } from "./metas-de-cobertura";
 import { semillaDe, sugerirSemana, type DiaSugerencia, type PersonaSugerencia, type Propuesta, type Turno as TurnoMin } from "@/lib/admin/sugerencia-turnos";
 import { aMinutos, diaDeLaSemana, diasDeAusencia, filasParaPublicar, promedioDeCompras, restriccionesDesdeDisponibilidad } from "@/lib/admin/sugerencia-entrada";
+import { claveDe, mismoTurno, porGuardar, sinPisarFeriados, turnosMasUsados, type Pedido } from "@/lib/admin/edicion-semana";
+import { useCambiosDeSemana, useNoPerderCambios } from "@/lib/admin/use-cambios-de-semana";
 import { cambioDelEquipo, estaEnLaSemana, fraseDeFechas, fueraDeSusFechas, lineaDeFechas, pendienteDeSuContrato, porDecidir, semanaCortada, textoDelCambio, type Ventana, type Ventanas } from "@/lib/admin/ventanas-horario";
 import { interruptoresVidrio } from "@/lib/vidrio";
 import { prefiereQuieto } from "@/lib/vidrio-movimiento";
@@ -671,6 +675,8 @@ export default function TurnosPage() {
   const dias = useMemo(() => Array.from({ length: 7 }, (_, i) => sumarDias(lunes, i)), [lunes]);
   // Quien todavía no entra, o ya terminó, no sale en esa semana: ni en el mapa, ni en la tabla, ni en la propuesta.
   const personas = useMemo(() => equipo.filter((p) => estaEnLaSemana(ventanas.get(p.id), dias)), [equipo, ventanas, dias]);
+  // Lo que se cambió en la tabla y todavía no se guarda (ADR 0010, 2026-12-29): el mapa, las horas y lo que falta se cuentan con eso puesto.
+  const { cambios, cambiar, olvidar } = useCambiosDeSemana();
   const fueraEl = useCallback((personaId: string, iso: string) => fueraDeSusFechas(ventanas.get(personaId), iso), [ventanas]);
   const diaAbierto = diaElegido !== null && dias.includes(diaElegido) ? diaElegido : null;
   const supabase = useMemo(() => createAdminSupabaseClient(), []);
@@ -1097,7 +1103,8 @@ export default function TurnosPage() {
     esOperativa(p) || esEncargada(p) ? undefined : p.tipoVinculo === "prueba" ? "preselección" : areaCorto(areas, p.funcion);
   const turnosConNombreDe = (iso: string, conLoReal = false): TurnoConNombre[] =>
     personas.flatMap((p) => {
-      const c = celda(p.id, iso);
+      const cambio = cambios.get(claveDe(p.id, iso));
+      const c: Celda = !cambio ? celda(p.id, iso) : cambio.turno ? { tipo: "turno", entrada: aHHMM(cambio.turno.entrada / 60), salida: aHHMM(cambio.turno.salida / 60) } : { tipo: "descanso" };
       if (c.tipo !== "turno" && c.tipo !== "default") return [];
       const cuenta = esOperativa(p), lider = esEncargada(p);
       const aparte = aparteDe(p);
@@ -1120,6 +1127,11 @@ export default function TurnosPage() {
   const propuestaVigente = propuesta && propuesta.lunes === lunes && propuesta.sede === sedeSel ? propuesta : null;
   // Lo que tiene hoy cada persona cada día, en minutos (turno puntual u horario base); null = descansa.
   const turnoActualMin = useCallback((personaId: string, fecha: string): TurnoMin | null => enMinutos(celda(personaId, fecha)), [celda]);
+  const sinGuardar = porGuardar(cambios, turnoActualMin);
+  const pideGuardar = () => avisar("error", "Tienes cambios sin guardar en esta semana. Guárdalos o descártalos antes de seguir.");
+  useNoPerderCambios(sinGuardar.length > 0, pideGuardar);
+  /** Envuelve lo que se llevaría esos cambios por delante: otra semana, otra sede, copiar, sugerir. */
+  const siNadaPendiente = (hacer: () => void) => { if (sinGuardar.length > 0) return pideGuardar(); olvidar(); hacer(); };
 
   async function sugerirLaSemana() {
     if (!(lunes > hoyLima())) return;
@@ -1410,13 +1422,12 @@ export default function TurnosPage() {
   // Con la propuesta o el borrador a la vista (la misma `capa` que dibuja la Integrada), la casilla que cambia muestra
   // lo nuevo con lo de antes tachado, y las horas se miden con lo nuevo. Con un borrador guardado que no se está
   // mirando, sus días quedan marcados: si la líder cambia uno, publicar el borrador escribe encima.
-  const igualTurno = (a: TurnoMin | null, b: TurnoMin | null) =>
-    (a === null && b === null) || (a !== null && b !== null && a.entrada === b.entrada && a.salida === b.salida);
+  // Lo que está sin guardar se ve igual que una propuesta: lo nuevo, con lo de antes tachado.
   const textoTurno = (t: TurnoMin | null) => (t ? `${decimalAHHMM(t.entrada / 60)}–${decimalAHHMM(t.salida / 60)}` : "descanso");
   const enCapa = (personaId: string, iso: string): TurnoMin | null | undefined =>
-    capa && capa.ids.has(personaId) ? (capa.turnos[personaId]?.[iso] ?? null) : undefined;
+    capa ? (capa.ids.has(personaId) ? (capa.turnos[personaId]?.[iso] ?? null) : undefined) : cambios.get(claveDe(personaId, iso))?.turno;
   const cambiaEnBorrador = (personaId: string, iso: string) =>
-    Boolean(semanaBorrador?.[personaId]) && !igualTurno(semanaBorrador![personaId][iso] ?? null, turnoActualMin(personaId, iso));
+    Boolean(semanaBorrador?.[personaId]) && !mismoTurno(semanaBorrador![personaId][iso] ?? null, turnoActualMin(personaId, iso));
   const filasDeLaSemana = (): FilaSemana[] =>
     personas.map((p) => {
       const casillas = dias.map((iso): CasillaSemana => {
@@ -1424,7 +1435,7 @@ export default function TurnosPage() {
         if (cuando) return { tipo: "fuera", cuando };
         const actual = turnoActualMin(p.id, iso);
         const nuevo = enCapa(p.id, iso);
-        if (nuevo !== undefined && !igualTurno(nuevo, actual)) {
+        if (nuevo !== undefined && !mismoTurno(nuevo, actual)) {
           const antes = textoTurno(actual);
           return nuevo
             ? { tipo: "turno", entrada: decimalAHHMM(nuevo.entrada / 60), salida: decimalAHHMM(nuevo.salida / 60), almacen: null, antes }
@@ -1506,6 +1517,8 @@ export default function TurnosPage() {
   };
 
   function abrir(personaId: string, fecha: string) {
+    // La ventana parte de lo guardado: abrirla sobre un cambio pendiente mostraría una hora y dejaría otra.
+    if (sinGuardar.some((x) => x.personaId === personaId && x.fecha === fecha)) { avisar("error", "Ese día tiene un cambio sin guardar. Guárdalo o descártalo antes de abrirlo."); return; }
     const c = celda(personaId, fecha);
     const trabaja = c.tipo === "turno" || c.tipo === "default";
     const propuesto = trabaja ? null : turnoHabitual(suSemana(personaId, fecha), fecha);
@@ -1661,8 +1674,8 @@ export default function TurnosPage() {
             viendo={verBorrador && !propuestaVigente}
             publicando={publicandoBorrador}
             guardando={guardandoBorrador}
-            onVer={() => setVerBorrador((v) => !v)}
-            onPublicar={() => void publicarElBorrador()}
+            onVer={() => siNadaPendiente(() => setVerBorrador((v) => !v))}
+            onPublicar={() => siNadaPendiente(() => void publicarElBorrador())}
             onDescartar={() => void descartarElBorrador()}
             onGuardarNotas={(notas) => void guardarBorrador(semanaBorrador, borradorVigente.origen, notas).then((ok) => { if (ok) avisar("ok", "Se guardaron las notas del borrador."); })}
           />
@@ -1721,13 +1734,13 @@ export default function TurnosPage() {
 
   const semanaFutura = lunes > hoyLima();
   /** En la semana en curso, lleva a la próxima; ya en una que no empieza, arma la propuesta. */
-  const armarLaSemana = () => {
+  const armarLaSemana = () => siNadaPendiente(() => {
     setPersonaElegida(null);
     setDiaElegido(null);
     if (semanaFutura) { verLaSemana("persona"); void sugerirLaSemana(); } // los cambios se ven persona por persona
     else setLunes(sumarDias(lunesDeLaSemana(hoyLima()), 7));
-  };
-  const irASemana = (l: string) => { setHoraElegida(null); setDiaElegido(null); setAtender(null); setConfirmarCopiar(false); setLunes(l); };
+  });
+  const irASemana = (l: string) => siNadaPendiente(() => { setHoraElegida(null); setDiaElegido(null); setAtender(null); setConfirmarCopiar(false); setLunes(l); });
   const flechasDeSemana = (
     <div className="flex items-center justify-between gap-1">
       <BotonIcono etiqueta="Semana anterior" icono={<ChevronLeft aria-hidden />} disabled={cargando} onClick={() => irASemana(sumarDias(lunes, -7))} />
@@ -1798,7 +1811,8 @@ export default function TurnosPage() {
     // cobertura salen de `celdas`, que siguen contando a todo el equipo.
     const semanaDe = (id: string) => vista.map((d) => d.turnos.find((t) => t.id === id) ?? null);
     const filtroDeTurnos = (equipo: readonly TurnosDe[]) => <FiltroDeTurnos elegido={tipoElegido} cuantas={cuantasHacen(equipo)} alElegir={setTipoElegido} />;
-    const filasVisibles = filas.filter((f) => haceTurno(semanaDe(f.id), tipoElegido));
+    // A quien se le está cambiando el turno no se la esconde: con «Mañana» elegido, pasarla a la tarde la haría desaparecer.
+    const filasVisibles = filas.filter((f) => haceTurno(semanaDe(f.id), tipoElegido) || sinGuardar.some((c) => c.personaId === f.id));
     const barrasDe = (d: DiaVista): BarraDelDia[] => d.turnos.filter((t) => haceTurno([t], tipoElegido))
       .sort((a, b) => a.entrada - b.entrada || a.salida - b.salida || a.nombre.localeCompare(b.nombre, "es"))
       .map((t) => ({
@@ -1834,8 +1848,8 @@ export default function TurnosPage() {
         ]}
         activa={atender}
         alTocar={(clave) => {
-          if (clave === "pedidos") return router.push(RUTA_HORARIOS.disponibilidad);
-          if (clave === "sin") return router.push(RUTA_HORARIOS.base);
+          if (clave === "pedidos") return siNadaPendiente(() => router.push(RUTA_HORARIOS.disponibilidad));
+          if (clave === "sin") return siNadaPendiente(() => router.push(RUTA_HORARIOS.base));
           const nueva = atender === clave ? null : (clave as NonNullable<typeof atender>);
           setAtender(nueva);
           const primera = nueva === "falta" ? pide.falta[0] : nueva === "lider" ? pide.sinLider[0] : undefined;
@@ -1932,7 +1946,37 @@ export default function TurnosPage() {
     );
   }
 
+  // Qué casillas se cambian de a varias: las de días que todavía no llegan (lo que acepta fn_publicar_semana). A una líder la base no le
+  // deja cambiarse a sí misma ni a alguien de administración: una sola de esas casillas haría fallar el guardado de todas.
+  const seEdita = (personaId: string, iso: string) => {
+    if (iso <= hoyLima() || fueraEl(personaId, iso) !== null) return false;
+    return esAdmin || !(personaId === yo?.id || puedeVerTodasLasSedes(nombrePersona(personaId)?.rol ?? null));
+  };
+  function cambiarVarios(pedidos: Pedido[]): string {
+    const { pedidos: van, quedan } = sinPisarFeriados(pedidos, (f) => feriadosSemana.has(f), turnoActualMin);
+    const cuantos = cambiar(van, turnoActualMin);
+    // En una semana vacía la tabla sale en las dos vistas; con el primer turno, «Por hora» pasaría al mapa y se la llevaría.
+    if (cuantos > 0 && modoVista === "hora") setModoVista("persona");
+    const feriado = quedan.length > 0 ? `${quedan.map((f) => `${etiquetaDia(f).abr} ${etiquetaDia(f).num}`).join(" y ")} es feriado y se quedó igual: para ponerle turno, elígelo solo.` : "";
+    // Cuántas cambiaron lo dice la línea de «sin guardar», justo debajo: aquí va solo lo que no se ve.
+    return feriado || (cuantos === 0 ? "Ya estaba así." : "");
+  }
+  /** Lo que está por guardar. Va en la franja de la tabla y, en las otras vistas, en la suya. */
+  function cambiosPendientes(): ReactNode {
+    if (sinGuardar.length === 0) return null;
+    return <CambiosSinGuardar cuantos={sinGuardar.length} personas={new Set(sinGuardar.map((c) => c.personaId)).size} alDescartar={olvidar} />;
+  }
+
   function tablaDeTurnos(vista: DiaVista[], filas: FilaSemana[], tocarPersona: (id: string) => void): ReactNode {
+    // Con una propuesta o un borrador a la vista se mira y se publica eso: las casillas abren su ventana, como antes.
+    if (puedeVer && !capa && dias.some((d) => d > hoyLima())) {
+      return (
+        <EditorSemana
+          key={`${sedeSel}|${lunes}`} dias={vista} filas={filas} tipo={tipoElegido} alTocarPersona={tocarPersona} alAbrir={abrir} seEdita={seEdita}
+          usados={turnosMasUsados(personas.flatMap((p) => dias.map((d) => turnoActualMin(p.id, d))))} alCambiar={cambiarVarios} pie={cambiosPendientes()}
+        />
+      );
+    }
     return (
       <section aria-label="Turnos de la semana, por persona">
         <TablaSemana dias={vista} filas={filas} tipo={tipoElegido} alTocarPersona={tocarPersona} alTocarCasilla={puedeVer ? abrir : undefined} />
@@ -1967,12 +2011,12 @@ export default function TurnosPage() {
             <Menu trigger={({ abierto, alternar }) => <BotonIcono etiqueta="Más opciones" icono={<MoreHorizontal aria-hidden />} aria-expanded={abierto} onClick={alternar} />}>
               <MenuItem onClick={() => setMetasAbierto(true)}>Metas de cobertura</MenuItem>
               <MenuItem onClick={armarLaSemana}>{semanaFutura ? "Sugerir la semana" : "Armar la próxima semana"}</MenuItem>
-              {Boolean(copiarDisponibles) && <MenuItem onClick={() => setConfirmarCopiar(true)}>Copiar la semana anterior</MenuItem>}
+              {Boolean(copiarDisponibles) && <MenuItem onClick={() => siNadaPendiente(() => setConfirmarCopiar(true))}>Copiar la semana anterior</MenuItem>}
             </Menu>
           ) : (
             <div className="flex flex-wrap gap-2">
               {/* La meta de cobertura (0590). La cambian admin y DO; la líder la ve. */}
-              {Boolean(copiarDisponibles) && <Boton variante="secundario" disabled={cargando} onClick={() => setConfirmarCopiar(true)}>Copiar la anterior</Boton>}
+              {Boolean(copiarDisponibles) && <Boton variante="secundario" disabled={cargando} onClick={() => siNadaPendiente(() => setConfirmarCopiar(true))}>Copiar la anterior</Boton>}
               <Boton variante="secundario" disabled={cargando} onClick={() => setMetasAbierto(true)}>Metas</Boton>
               <Boton variante="primario" disabled={cargando || sugiriendo || Boolean(propuestaVigente)} onClick={armarLaSemana}
                 title={semanaFutura ? "Arma una propuesta con la venta de las últimas 4 semanas, la disponibilidad aprobada y la jornada de cada una" : undefined}>
@@ -1990,7 +2034,7 @@ export default function TurnosPage() {
               {esAdmin && (
                 <div className="w-full sm:w-44">
                   {/* El nombre, no el código: quien arma turnos piensa en «Tienda LIM», no en «003». */}
-                  <CampoSelect tamano="sm" aria-label="Sede" value={sedeSel} onChange={(e) => { setSedeSel(e.target.value); setPersonaElegida(null); setHoraElegida(null); setTipoElegido(null); }}>
+                  <CampoSelect tamano="sm" aria-label="Sede" value={sedeSel} onChange={(e) => { const id = e.target.value; siNadaPendiente(() => { setSedeSel(id); setPersonaElegida(null); setHoraElegida(null); setTipoElegido(null); }); }}>
                     {sedes.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
                   </CampoSelect>
                 </div>
@@ -2039,9 +2083,10 @@ export default function TurnosPage() {
         )}
 
         {cargando ? <Cargando /> : laSemana()}
+        {!cargando && (celular || modoVista === "hora" || personaElegida !== null) && sinGuardar.length > 0 && <div className={FRANJA}>{cambiosPendientes()}</div>}
 
         {sedeSel && <AlertaSobretiempo sedeSel={sedeSel} abierto={atender === "tope"} onConteo={conteoTope} />}
-        {sedeSel && <RevisionTurnos sedeSel={sedeSel} ventanas={ventanas} onIrADia={irARevisar} abierto={atender === "base"} onConteo={conteoBase} alDia={alDia} onCambio={alCambiarDesdeRevision} />}
+        {sedeSel && <RevisionTurnos sedeSel={sedeSel} ventanas={ventanas} onIrADia={(iso) => siNadaPendiente(() => irARevisar(iso))} abierto={atender === "base"} onConteo={conteoBase} alDia={alDia} onCambio={alCambiarDesdeRevision} />}
 
         {quedaEdit && ventanas.get(quedaEdit) && (() => {
           const p = equipo.find((x) => x.id === quedaEdit);

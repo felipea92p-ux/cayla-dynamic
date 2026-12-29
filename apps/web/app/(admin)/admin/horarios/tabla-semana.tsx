@@ -11,18 +11,22 @@
 // lugar: el color, la casilla que se toca y, encima, lo escrito. Lo escrito va arriba para que nada de lo que le pase a
 // una casilla tape la hora.
 //
+// Con `edicion`, las casillas se eligen como en una hoja de cálculo: arrastrando, con Mayús o Ctrl y clic, con las flechas o, en
+// una pantalla táctil, tocándolas una por una (ahí arrastrar es bajar por la página). Aquí solo se elige: qué hora se pone lo decide
+// EditorSemana. Una casilla que no se puede cambiar de a varias —hoy, un día que pasó— abre su ventana con un clic, como siempre.
+//
 // Solo dibuja. Qué le toca a cada persona cada día lo resuelve jornada-esperada.ts, y las horas y la jornada,
 // borrador-semana.ts.
 // ============================================================================
 
 import { Coffee, Package } from "lucide-react";
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useRef, useState, type KeyboardEvent, type PointerEvent as ToqueDePuntero, type ReactNode } from "react";
 import { BarraDeHoras, horasTexto } from "@/components/horarios/semana-persona";
 import { CASILLA, Circulo, HorasDelTurno } from "@/components/horarios/piezas";
 import { cx } from "@/components/ui/cx";
 import { textoCumple, type Cumple } from "@/lib/admin/borrador-semana";
 import { aDecimal } from "@/lib/admin/almacen";
-import { diasIguales, nombreDelTramo } from "@/lib/admin/edicion-semana";
+import { claveDe, diasIguales, nombreDelTramo, partesDe, rectangulo } from "@/lib/admin/edicion-semana";
 import { horaCorta } from "@/lib/admin/vista-horarios";
 import { claseDelTurno, tipoDeTurno, type TipoDeTurno } from "@/lib/turno-color";
 
@@ -63,12 +67,23 @@ export interface DiaDeLaTabla {
   hoy: boolean;
 }
 
+/** Elegir varias casillas para cambiarlas juntas. */
+export interface EdicionDeTabla {
+  elegidas: ReadonlySet<string>;
+  alElegir: (claves: ReadonlySet<string>) => void;
+  /** Si no, la casilla abre su ventana al tocarla. */
+  seEdita: (personaId: string, iso: string) => boolean;
+  /** Empezó a escribir sobre la tabla: la primera tecla, o "" si fue Enter. */
+  alEscribir: (tecla: string) => void;
+  alBorrar: () => void;
+}
+
 /** Un turno sin hora de salida se pinta como si llegara al cierre: es lo mismo que cuenta el mapa. */
 const HASTA_EL_CIERRE = 21;
 const orden = (f: FilaSemana) => (f.lider ? 0 : f.aparte ? 2 : 1);
 const COLUMNAS = "grid grid-cols-[minmax(8.5rem,1.3fr)_repeat(7,minmax(0,1fr))_5.5rem] items-center gap-1.5";
 
-export function TablaSemana({ dias, filas, tipo = null, alTocarPersona, alTocarCasilla }: {
+export function TablaSemana({ dias, filas, tipo = null, alTocarPersona, alTocarCasilla, edicion }: {
   dias: DiaDeLaTabla[];
   filas: FilaSemana[];
   /** El tipo de turno elegido en el filtro: los otros días de la fila se quedan, sin color. */
@@ -76,17 +91,31 @@ export function TablaSemana({ dias, filas, tipo = null, alTocarPersona, alTocarC
   alTocarPersona: (personaId: string) => void;
   /** Sin esto (quien solo mira) las casillas no se tocan. */
   alTocarCasilla?: (personaId: string, iso: string) => void;
+  edicion?: EdicionDeTabla;
 }) {
   // `sort` es estable: dentro de cada grupo queda el orden por nombre con que llegan.
   const ordenadas = [...filas].sort((a, b) => orden(a) - orden(b));
+  const { tabla, propsDe } = useCasillas(ordenadas.map((f) => f.id), dias.map((d) => d.iso), edicion, alTocarCasilla);
+  const elegida = (fila: number, dia: number) => Boolean(edicion && ordenadas[fila] && dias[dia] && edicion.elegidas.has(claveDe(ordenadas[fila].id, dias[dia].iso)));
+  const celda = edicion ? "gridcell" : "cell";
+  const elDia = (iso: string) => (edicion ? ordenadas.filter((f, i) => f.casillas[dias.findIndex((d) => d.iso === iso)].tipo !== "fuera" && edicion.seEdita(ordenadas[i].id, iso)).map((f) => claveDe(f.id, iso)) : []);
   return (
-    <div role="table" aria-label="Turnos de la semana, por persona" className="@container flex flex-col">
+    <div ref={tabla} role={edicion ? "grid" : "table"} aria-multiselectable={edicion ? true : undefined} aria-label="Turnos de la semana, por persona" className={cx("@container flex flex-col", edicion && "select-none")}>
       <div role="row" className={cx(COLUMNAS, "pb-1 text-xs text-taupe")}>
         <span role="columnheader"><span className="sr-only">Persona</span></span>
-        {dias.map((d) => <span key={d.iso} role="columnheader" className={cx("text-center", d.hoy && "font-semibold text-tinta")}>{d.abr} {d.num}</span>)}
+        {dias.map((d) => {
+          const claves = elDia(d.iso);
+          return (
+            <span key={d.iso} role="columnheader" className={cx("text-center", d.hoy && "font-semibold text-tinta")}>
+              {claves.length === 0 ? <>{d.abr} {d.num}</> : (
+                <button type="button" title="Elegir a todas ese día" onClick={() => edicion?.alElegir(new Set(claves))} className="w-full rounded-md py-0.5 hover:bg-tinta/10">{d.abr} {d.num}</button>
+              )}
+            </span>
+          );
+        })}
         <span role="columnheader"><span className="sr-only">Horas de la semana</span></span>
       </div>
-      {ordenadas.map((f) => (
+      {ordenadas.map((f, fila) => (
         <div key={f.id} role="row" className={cx(COLUMNAS, "py-1")}>
           <div role="rowheader" style={{ gridColumn: 1, gridRow: 1 }} className="min-w-0">
             <button type="button" onClick={() => alTocarPersona(f.id)} title={`Ver la semana de ${f.nombre}`} className="flex min-h-10 w-full min-w-0 items-center gap-2.5 text-left text-sm font-medium hover:underline">
@@ -105,30 +134,30 @@ export function TablaSemana({ dias, filas, tipo = null, alTocarPersona, alTocarC
             const lugar = { gridColumn: i + 2, gridRow: 1 };
             if (c.tipo === "fuera") {
               const que = c.cuando === "antes" ? "todavía no entra" : "ya no está";
-              return <div key={d.iso} role="cell" style={lugar} className="h-10 min-w-0" title={`${f.corto}: ${que}`}><span className="sr-only">{que}</span></div>;
+              return <div key={d.iso} role={celda} style={lugar} className="h-10 min-w-0" title={`${f.corto}: ${que}`}><span className="sr-only">{que}</span></div>;
             }
             const texto = c.tipo === "turno"
               ? `${c.entrada} a ${c.salida ?? "sin salida"}${c.almuerzo ? `, almuerza a las ${c.almuerzo}` : ""}${c.almacen ? `, almacén ${c.almacen}` : ""}`
               : c.tipo === "descanso" ? "descanso" : "sin turno";
             const aviso = c.antes !== undefined ? `, antes ${c.antes}` : c.enBorrador ? ", el borrador cambia este día" : "";
             return (
-              <div key={d.iso} role="cell" style={lugar} className="z-[1] min-w-0">
+              // La casilla que se toca llena todo el alto de la fila y el espacio entre columnas: así lo elegido es un solo marco.
+              <div key={d.iso} role={celda} aria-selected={edicion ? elegida(fila, i) : undefined} style={lugar} className="z-[1] -mx-[3px] -my-1 min-w-0 self-stretch">
                 <button
                   type="button"
                   disabled={!alTocarCasilla}
-                  onClick={() => alTocarCasilla?.(f.id, d.iso)}
+                  {...propsDe(f.id, d.iso)}
                   aria-label={`${f.nombre}, ${d.abr} ${d.num}: ${texto}${aviso}`}
                   title={c.enBorrador ? "El borrador de la semana cambia este día: si lo cambias aquí y después se publica el borrador, se queda lo del borrador." : texto}
-                  className={cx(
-                    "block h-10 w-full rounded-[9px] enabled:hover:bg-tinta/10 disabled:cursor-default",
-                    // Lo que cambia la propuesta o el borrador: el borde de «en revisión».
-                    (c.antes !== undefined || c.enBorrador) && "outline outline-2 outline-offset-1 outline-dashed outline-pizarra",
-                  )}
-                />
+                  className={cx("group flex h-full w-full items-center px-[3px] focus-visible:outline-offset-[-2px] disabled:cursor-default", elegida(fila, i) && "bg-rojo/15")}
+                  style={elegida(fila, i) ? { boxShadow: marco(elegida(fila - 1, i), elegida(fila, i + 1), elegida(fila + 1, i), elegida(fila, i - 1)) } : undefined}
+                >
+                  <span className="block h-10 w-full rounded-[9px] group-enabled:group-hover:bg-tinta/10" />
+                </button>
               </div>
             );
           })}
-          <div role="cell" style={{ gridColumn: 9, gridRow: 1 }} className="pl-2" title={textoCumple(f.horas)}>
+          <div role={celda} style={{ gridColumn: 9, gridRow: 1 }} className="pl-2" title={textoCumple(f.horas)}>
             <span className={cx("block text-right text-sm font-semibold tabular-nums", f.horas.pasa48 ? "text-rojo-profundo" : f.horas.estado === "faltan" || f.horas.estado === "sobra" ? "text-ambar" : "text-tinta")}>
               {horasTexto(f.horas.horas)}<span className="sr-only">. {textoCumple(f.horas)}</span>
             </span>
@@ -144,10 +173,20 @@ export function TablaSemana({ dias, filas, tipo = null, alTocarPersona, alTocarC
 const seUnen = (a: CasillaSemana, b: CasillaSemana) =>
   a.tipo === "turno" && b.tipo === "turno" && a.entrada === b.entrada && a.salida === b.salida && a.almacen === b.almacen;
 
+/** Lo que cambia la propuesta, el borrador o lo que está sin guardar. */
+const cambia = (c: CasillaSemana) => c.antes !== undefined || Boolean(c.enBorrador);
+
 /** El color y lo escrito de una fila. No se lee en voz alta: cada casilla ya dice lo suyo. */
 function Bloques({ casillas, dias, tipo, apagada }: { casillas: CasillaSemana[]; dias: DiaDeLaTabla[]; tipo: TipoDeTurno | null; apagada: boolean }) {
   const abr = dias.map((d) => d.abr);
-  return diasIguales(casillas, seUnen).map((tramo) => {
+  const bloques = diasIguales(casillas, seUnen);
+  const bloqueDe = (i: number) => bloques.findIndex((b) => i <= b.hasta);
+  // El borde de «en revisión» rodea el tramo que cambia, no cada día: uno por día pasaba por encima de la hora del bloque.
+  const enRevision = diasIguales(casillas.map((c, i) => ({ c, i })), (a, b) => cambia(a.c) && cambia(b.c) && bloqueDe(a.i) === bloqueDe(b.i)).filter((t) => cambia(casillas[t.desde]));
+  return [...enRevision.map((t) => (
+    <span key={`cambia-${t.desde}`} aria-hidden style={{ gridColumn: `${t.desde + 2} / span ${t.hasta - t.desde + 1}`, gridRow: 1 }}
+      className={cx(CASILLA, "pointer-events-none z-[2] outline outline-2 outline-offset-1 outline-dashed outline-pizarra")} />
+  )), ...bloques.map((tramo) => {
     const c = casillas[tramo.desde], cuantos = tramo.hasta - tramo.desde + 1;
     const lugar = { gridColumn: `${tramo.desde + 2} / span ${cuantos}`, gridRow: 1 };
     const clave = dias[tramo.desde].iso;
@@ -177,7 +216,7 @@ function Bloques({ casillas, dias, tipo, apagada }: { casillas: CasillaSemana[];
         </span>
       </Fragment>
     );
-  });
+  })];
 }
 
 /** El segundo renglón de un día: lo que decía antes, si algo lo cambia; si no, a qué hora almuerza. */
@@ -185,4 +224,100 @@ function detalleDe(c: CasillaSemana): { clave: string; dibujo: ReactNode } {
   if (c.antes !== undefined) return { clave: `antes ${c.antes}`, dibujo: <span className="hidden text-[11px] font-normal line-through @[52rem]:block">{c.antes}</span> };
   if (c.tipo !== "turno" || !c.almuerzo) return { clave: "", dibujo: null };
   return { clave: c.almuerzo, dibujo: <span className="hidden items-center gap-0.5 text-[11px] font-normal @[52rem]:flex"><Coffee className="h-3 w-3" />{horaCorta(aDecimal(c.almuerzo))}</span> };
+}
+
+/** El marco de lo elegido va solo por fuera: se dibuja el lado que no tiene otra casilla elegida al lado. */
+const marco = (arriba: boolean, derecha: boolean, abajo: boolean, izquierda: boolean) =>
+  [!arriba && "inset 0 2px", !derecha && "inset -2px 0", !abajo && "inset 0 -2px", !izquierda && "inset 2px 0"]
+    .filter(Boolean).map((lado) => `${lado} 0 var(--color-rojo)`).join(", ") || "none";
+
+const FLECHAS: Record<string, readonly [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+
+/** Los gestos de la tabla: qué casillas quedan elegidas al arrastrar, tocar o moverse con el teclado. */
+function useCasillas(personas: string[], fechas: string[], edicion: EdicionDeTabla | undefined, alAbrir?: (personaId: string, iso: string) => void) {
+  const tabla = useRef<HTMLDivElement>(null);
+  /** Desde dónde se extiende lo elegido. */
+  const ancla = useRef<string | null>(null);
+  /** Con qué se tocó por última vez: el clic que sigue a un dedo no trae ese dato en todos los navegadores. */
+  const conDedo = useRef(false);
+  const [foco, setFoco] = useState<string | null>(null);
+
+  const seEdita = (k: string) => { const { personaId, fecha } = partesDe(k); return Boolean(edicion?.seEdita(personaId, fecha)); };
+  const hasta = (a: string, b: string) => rectangulo(personas, fechas, a, b).filter(seEdita);
+  const botonDe = (k: string) => tabla.current?.querySelector<HTMLElement>(`[data-casilla="${CSS.escape(k)}"]`) ?? null;
+
+  function apretar(e: ToqueDePuntero<HTMLButtonElement>, k: string) {
+    conDedo.current = e.pointerType === "touch";
+    if (!edicion || e.button !== 0 || conDedo.current || !seEdita(k)) return;
+    e.currentTarget.focus(); // Safari no le da el foco a un botón al tocarlo, y sin foco el teclado no llega
+    setFoco(k);
+    if (e.shiftKey && ancla.current) { edicion.alElegir(new Set(hasta(ancla.current, k))); return; }
+    const previas = new Set(e.ctrlKey || e.metaKey ? edicion.elegidas : []);
+    if (previas.delete(k)) { edicion.alElegir(previas); return; }
+    ancla.current = k;
+    edicion.alElegir(new Set([...previas, k]));
+    let ultima = k;
+    const mover = (ev: PointerEvent) => {
+      const aqui = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>("[data-casilla]")?.dataset.casilla;
+      if (!aqui || aqui === ultima) return;
+      ultima = aqui;
+      edicion.alElegir(new Set([...previas, ...hasta(k, aqui)]));
+    };
+    const soltar = () => { window.removeEventListener("pointermove", mover); window.removeEventListener("pointerup", soltar); window.removeEventListener("pointercancel", soltar); };
+    window.addEventListener("pointermove", mover);
+    window.addEventListener("pointerup", soltar);
+    window.addEventListener("pointercancel", soltar);
+  }
+
+  function tocar(personaId: string, iso: string) {
+    const k = claveDe(personaId, iso);
+    if (!edicion || !seEdita(k)) { alAbrir?.(personaId, iso); return; }
+    if (!conDedo.current) return; // con ratón ya se eligió al apretar
+    const nuevas = new Set(edicion.elegidas);
+    if (!nuevas.delete(k)) nuevas.add(k);
+    ancla.current = k;
+    setFoco(k);
+    edicion.alElegir(nuevas);
+  }
+
+  function teclear(e: KeyboardEvent<HTMLButtonElement>, k: string) {
+    if (!edicion) return;
+    const flecha = FLECHAS[e.key];
+    if (flecha) {
+      e.preventDefault();
+      const { personaId, fecha } = partesDe(k);
+      // La siguiente casilla que existe: un día fuera de su contrato no tiene dónde pararse, y se salta.
+      let f = personas.indexOf(personaId), d = fechas.indexOf(fecha), boton: HTMLElement | null = null;
+      while (!boton) {
+        f += flecha[0]; d += flecha[1];
+        if (!personas[f] || !fechas[d]) return;
+        boton = botonDe(claveDe(personas[f], fechas[d]));
+      }
+      const aqui = claveDe(personas[f], fechas[d]);
+      if (!e.shiftKey || !ancla.current) ancla.current = aqui;
+      setFoco(aqui);
+      boton.focus();
+      edicion.alElegir(new Set(hasta(ancla.current, aqui)));
+    } else if (!seEdita(k)) return;
+    else if (e.key === "Enter") { e.preventDefault(); edicion.alEscribir(""); }
+    else if (e.key === " ") { e.preventDefault(); const n = new Set(edicion.elegidas); if (!n.delete(k)) n.add(k); ancla.current = k; edicion.alElegir(n); }
+    else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); edicion.alBorrar(); }
+    else if (e.key === "Escape") edicion.alElegir(new Set());
+    else if (/^\d$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && edicion.elegidas.size > 0) { e.preventDefault(); edicion.alEscribir(e.key); }
+  }
+
+  const propsDe = (personaId: string, iso: string) => {
+    const k = claveDe(personaId, iso);
+    if (!edicion) return { onClick: () => alAbrir?.(personaId, iso) };
+    return {
+      "data-casilla": k,
+      // Una sola parada de tabulador para toda la tabla; adentro se camina con las flechas.
+      tabIndex: (foco ?? claveDe(personas[0], fechas.find((f) => edicion.seEdita(personas[0], f)) ?? fechas[0])) === k ? 0 : -1,
+      onPointerDown: (e: ToqueDePuntero<HTMLButtonElement>) => apretar(e, k),
+      onClick: () => tocar(personaId, iso),
+      onDoubleClick: () => { if (seEdita(k) && !conDedo.current) alAbrir?.(personaId, iso); },
+      onKeyDown: (e: KeyboardEvent<HTMLButtonElement>) => teclear(e, k),
+    };
+  };
+  return { tabla, propsDe };
 }

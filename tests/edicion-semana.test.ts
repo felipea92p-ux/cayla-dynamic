@@ -1,6 +1,7 @@
 // La semana por persona, editada como una hoja de cálculo (ADR 0010).
 import { describe, expect, it } from "vitest";
-import { diasIguales, nombreDelTramo } from "@/lib/admin/edicion-semana";
+import { claveDe, conPedidos, diasIguales, filasDeCambios, leerHoras, nombreDelTramo, porGuardar, rectangulo, sinPisarFeriados, turnosMasUsados, type Cambios, type Pedido } from "@/lib/admin/edicion-semana";
+import type { Turno } from "@/lib/admin/sugerencia-turnos";
 
 const ABR = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 const mismos = (a: string, b: string) => a === b && a !== "";
@@ -24,4 +25,89 @@ describe("nombreDelTramo", () => {
     expect(nombreDelTramo({ desde: 5, hasta: 6 }, ABR)).toBe("sáb y dom");
     expect(nombreDelTramo({ desde: 2, hasta: 2 }, ABR)).toBe("mié");
   });
+});
+
+const T = (entrada: string, salida: string): Turno => {
+  const m = (h: string) => Number(h.split(":")[0]) * 60 + Number(h.split(":")[1]);
+  return { entrada: m(entrada), salida: m(salida) };
+};
+const TARDE = T("14:00", "20:45"), MANANA = T("07:45", "14:15");
+
+describe("leerHoras: lo que se escribe sobre una casilla", () => {
+  it.each([
+    ["14:00-20:45", TARDE], ["14-20:45", TARDE], ["1400 2045", TARDE], ["14:00 a 20:45", TARDE], ["14:00–20:45", TARDE], ["2 a 8:45", TARDE],
+    ["2-8:45", TARDE], ["2p-8:45p", TARDE], ["2:00 p. m. a 8:45 p. m.", TARDE], ["2 pm - 8:45 pm", TARDE], ["14:00:", undefined],
+    ["7:45-14:15", MANANA], ["745-1415", MANANA], ["7:45-2:15", MANANA], ["7:45a-2:15p", MANANA],
+    ["8-4:30", T("8:00", "16:30")], ["8a-4p", T("8:00", "16:00")], ["8 a 4:30", T("8:00", "16:30")], ["8 a. m. a 4 p. m.", T("8:00", "16:00")], ["9-12", T("9:00", "12:00")], ["9-5", T("9:00", "17:00")], ["12-8", T("12:00", "20:00")], ["12p-8p", T("12:00", "20:00")],
+  ])("«%s»", (texto, esperado) => expect(leerHoras(texto)).toEqual(esperado));
+  it.each(["descanso", "Descanso", " d ", "libre"])("«%s» es descanso", (t) => expect(leerHoras(t)).toBeNull());
+  // Con una de estas mal leída alguien quedaría con una hora de entrada que nadie quiso poner, y de ahí sale su tardanza.
+  it.each(["", "14:00", "8", "hola", "14:00-25:00", "8:75-16:00", "8-16-20", "20:45-14:00", "6-23:30", "13p-20:00", "0a-8a"])("«%s» no se entiende", (t) => expect(leerHoras(t)).toBeUndefined());
+});
+
+describe("rectangulo: lo que abarca un arrastre", () => {
+  const P = ["ana", "luz", "eva"], F = ["d1", "d2", "d3"];
+  it("da lo mismo desde qué esquina se arrastre", () => {
+    const esperado = ["ana|d2", "ana|d3", "luz|d2", "luz|d3"];
+    expect(rectangulo(P, F, "ana|d2", "luz|d3")).toEqual(esperado);
+    expect(rectangulo(P, F, "luz|d3", "ana|d2")).toEqual(esperado);
+    expect(rectangulo(P, F, "ana|d3", "luz|d2")).toEqual(esperado);
+  });
+  it("si la primera ya no está a la vista, no inventa: solo la de ahora", () => expect(rectangulo(P, F, "ida|d1", "luz|d2")).toEqual(["luz|d2"]));
+});
+
+describe("turnosMasUsados", () => {
+  it("los que más se repiten, en orden de hora", () => {
+    expect(turnosMasUsados([TARDE, MANANA, TARDE, null, T("9:00", "18:00"), MANANA, TARDE], 2)).toEqual([MANANA, TARDE]);
+    expect(turnosMasUsados([null, null])).toEqual([]);
+  });
+});
+
+describe("lo que está por guardar", () => {
+  const base: Record<string, Turno | null> = { "ana|d1": MANANA, "ana|d2": null };
+  const tiene = (p: string, f: string) => base[claveDe(p, f)] ?? null;
+  const vacio: Cambios = new Map();
+  const pide = (fecha: string, turno: Turno | null): Pedido => ({ personaId: "ana", fecha, turno });
+
+  it("anota lo que cambia y con qué estaba", () => {
+    const r = conPedidos(vacio, [pide("d1", TARDE), pide("d2", TARDE)], tiene);
+    expect(r.cuantos).toBe(2);
+    expect(r.cambios.get("ana|d1")).toEqual({ personaId: "ana", fecha: "d1", turno: TARDE, antes: MANANA });
+  });
+  it("pedir lo que ya tiene no es un cambio", () => expect(conPedidos(vacio, [pide("d1", MANANA), pide("d2", null)], tiene)).toEqual({ cambios: vacio, cuantos: 0 }));
+  it("volver un día a como estaba lo saca de la lista", () => {
+    const uno = conPedidos(vacio, [pide("d1", TARDE)], tiene).cambios;
+    const r = conPedidos(uno, [pide("d1", MANANA)], tiene);
+    expect(r).toEqual({ cambios: new Map(), cuantos: 1 });
+  });
+  it("cambiarlo dos veces recuerda cómo estaba al principio, no lo del medio", () => {
+    const uno = conPedidos(vacio, [pide("d1", TARDE)], tiene).cambios;
+    expect(conPedidos(uno, [pide("d1", null)], tiene).cambios.get("ana|d1")).toMatchObject({ turno: null, antes: MANANA });
+  });
+  it("no toca la lista que recibió: «Deshacer» vuelve a ella", () => {
+    const uno = conPedidos(vacio, [pide("d1", TARDE)], tiene).cambios;
+    conPedidos(uno, [pide("d2", TARDE)], tiene);
+    expect([...uno.keys()]).toEqual(["ana|d1"]);
+  });
+  it("si otra persona ya lo dejó así, no hay nada que guardar", () => {
+    const { cambios } = conPedidos(vacio, [pide("d1", TARDE), pide("d2", TARDE)], tiene);
+    expect(porGuardar(cambios, (p, f) => (f === "d1" ? TARDE : tiene(p, f))).map((c) => c.fecha)).toEqual(["d2"]);
+  });
+  it("las filas que se guardan: horas con cero delante, y un descanso sin horas", () => {
+    expect(filasDeCambios([pide("d1", MANANA), pide("d2", null)])).toEqual([
+      { persona_id: "ana", fecha: "d1", entrada: "07:45", salida: "14:15" }, { persona_id: "ana", fecha: "d2", entrada: null, salida: null },
+    ]);
+  });
+});
+
+describe("sinPisarFeriados", () => {
+  const tiene = (_: string, f: string) => (f === "fer2" ? MANANA : null), esFeriado = (f: string) => f.startsWith("fer");
+  const pide = (fecha: string, turno: Turno | null = TARDE): Pedido => ({ personaId: "ana", fecha, turno });
+  it("un arrastre que pasa por un feriado sin turno lo deja como está, y lo dice", () => {
+    const r = sinPisarFeriados([pide("lun"), pide("fer1"), pide("fer2")], esFeriado, tiene);
+    expect(r.pedidos.map((p) => p.fecha)).toEqual(["lun", "fer2"]);
+    expect(r.quedan).toEqual(["fer1"]);
+  });
+  it("si es lo único elegido, alguien lo decidió", () => expect(sinPisarFeriados([pide("fer1")], esFeriado, tiene)).toEqual({ pedidos: [pide("fer1")], quedan: [] }));
+  it("dar descanso en un feriado no necesita cuidado", () => expect(sinPisarFeriados([pide("lun", null), pide("fer1", null)], esFeriado, tiene).quedan).toEqual([]));
 });
