@@ -6,6 +6,23 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
+## 2026-12-29 — Horarios marca «Hoy» y resalta las horas de una persona · sin SQL · rama `claude/quirky-cori-ss4k3p` · **construido en local, sin subir: falta que Felipe lo vea**
+
+**De dónde sale.** Felipe: que se distinga el horario de hoy, y que al pasar por el nombre de una colaboradora se noten más sus horas, solo desde los
+nombres de la izquierda. Eligió sobre una demo con tres maneras de marcar hoy y dos de resaltar a la persona.
+
+**Qué cambia, en Horarios · Semana · Por persona.** La fecha de hoy lleva encima la etiqueta «Hoy». Al pasar por un nombre, o al llegar a él con el
+teclado, las otras filas se apagan y crecen la hora de sus turnos y su total. Es solo hoja de estilos (`estilos/vidrio/pantallas.css`): ningún
+dato ni ninguna cuenta cambia, y donde no hay ratón no existe.
+
+**Lo que Felipe no quiso:** una franja clara, un marco o los otros días apagados en la columna de hoy, y separar el día de hoy de los bloques de varios
+días. Los bloques siguen unidos.
+
+**Verificado con datos inventados:** vitest, typecheck y linter; en Chromium, la tabla sola a 800, 1024 y 1500 px, claro y oscuro: nada cambia de lugar y ninguna
+hora se sale de su casilla. **No verificado:** la pantalla entera con la base, ni Safari.
+
+---
+
 ## 2026-12-29 — Horarios dice con palabras si falta gente · sin SQL · prueba `tests/vista-horarios.test.ts` · rama `claude/zealous-maxwell-kke006` · **visto en capturas el 2026-12-29 y pedido el PR en el chat**
 
 **De dónde sale.** Pedido en el chat: los números con suma y resta del mapa no se entienden sin preguntar, y lo van a usar las colaboradoras.
