@@ -12,7 +12,7 @@
 -- contar sin borrarse; y que el cierre de las que esperaban toque solo esas.
 -- ============================================================================
 begin;
-select plan(30);
+select plan(31);
 
 insert into sedes (id, codigo, nombre, activa, tipo)
 values ('00000000-0000-0000-0000-000000054000', 'ZZLIM', 'Sede de laboratorio', true, 'tienda');
@@ -104,7 +104,9 @@ select is((select string_agg(right(id::text, 2), ',' order by id) from disponibi
   'a2,a3', 'se cierran la de «Otro» y la de «puede todo», y ninguna más');
 select throws_ok($$update disponibilidades set respuesta = null where id = '00000000-0000-0000-0000-0000000540a2'$$, '23514', null, 'una cerrada siempre dice por qué');
 
--- ── 28-30 · El máximo sale de Parámetros, y no hay sobrecargas ───────────────
+-- ── 28-31 · El máximo sale de Parámetros, y no hay sobrecargas ───────────────
+select is((select clase || ' ' || valor_min || '..' || valor_max || ' ' || valor_defecto || ' ' || array_to_string(roles_cambia, ',') from parametros_catalogo
+            where parametro = 'limite_horario_meses' and editable), 'operativo 1..12 6 admin,lider_do', 'DO y administración lo cambian en Parámetros, de 1 a 12 meses');
 select set_config('cayla.parametro_motivo', 'Prueba 540', true);
 update configuracion set valor = '3'::jsonb where clave = 'limite_horario_meses';
 select is(fn_limite_meses_maximo(), 3, 'el máximo es el de Parámetros');

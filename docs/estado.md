@@ -17,14 +17,17 @@ encima de un límite aprobado avisa antes de guardar, y «Para atender» lista l
 
 **0656 — no toca turnos, horas, jornadas ni pago.** Suma `disponibilidades.sustento` y el estado `cerrada`; el parámetro `limite_horario_meses` (6);
 y reescribe `fn_disponibilidad_guardar_interno`, `_enviar`, `_resolver`, `_registrar` y `_vigente` desde la 0584 y la 0589 (md5 de partida en producción,
-2026-12-29: los cinco iguales al repo, en el encabezado). **Cambia filas:** cierra las que esperan respuesta sin un motivo válido; ese día eran 7 de 11.
+2026-12-29: los cinco iguales al repo, en el encabezado; de llegada: `d989a257…`, `564f942b…`, `892b57b5…`, `21f02ebd…` y `3883c6ae…`). **Cambia filas:** cierra las que esperan respuesta sin un motivo válido; ese día eran 7 de 11.
 Las otras 4 siguen esperando y hay que responderlas. **Se pega de una vez y se fusiona enseguida:** entre lo uno y lo otro, la pantalla de antes no
 puede aprobar ni registrar un límite, y dice que se actualice la página.
 
 **Queda como está.** Dos límites ya aprobados sin fecha de fin siguen valiendo; llevarán una cuando se cambien. Horario base no avisa al guardar: el
 choque sale en Semana.
 
-**Verificado en local, con datos inventados:** @@VERIFICADO@@ **No verificado:** Safari, un iPhone de verdad, ni la pantalla contra producción.
+**Verificado en local, con datos inventados:** las pgTAP enteras sobre una base limpia (441 archivos, 7018 pruebas); vitest (5075), typecheck y
+linter; la 0656 pegada dos veces sobre filas viejas, cerrando solo las que debe; y en el navegador, con DO, líder e integrante: aprobar sin contestar la
+constancia (se niega) y contestándola, registrar por alguien, mandar un límite desde el teléfono, y el aviso en «Para atender», en el editor del día
+y «de aquí en adelante», en claro y oscuro. El aviso en la tabla que se edita como Excel, solo con pruebas. **No verificado:** Safari, un iPhone de verdad, ni la pantalla contra producción.
 
 ---
 
