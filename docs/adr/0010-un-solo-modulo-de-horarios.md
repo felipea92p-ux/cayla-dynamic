@@ -70,8 +70,16 @@ piso a quien estaba almorzando: en el horario de diciembre, 47 de las 68 casilla
     por la esquina derecha del turno, y con hora su tramo se pinta del mismo ámbar. El tenedor suelto, del color de la letra, se probó y se
     descartó: no resaltaba. También se descartaron seis dibujos distintos: Felipe pidió «solo un ícono sobresaliente como en el terminal».
     En un bloque de varios días va uno por día: uno solo al final, sobre el domingo, parecía decir que ese era el único con almuerzo.
+16. **El mapa se dice con palabras, no con signos** (2026-12-29, pedido en el chat: «me costó unos minutos entender para qué eran esos números de
+    suma y resta»). Cada casilla lleva cuántas hay y, debajo, «falta 1», «justo» o «1 de más»; decía «5 −1» y se leía como una resta. El panel
+    da la cuenta entera, «5 en piso, se necesitan 6»; decía «8 de 7». Las palabras salen de un solo sitio (`estadoEnPalabras` y
+    `cuentaEnPalabras`, en `vista-horarios.ts`). La leyenda de colores sale solo con un día abierto, donde las casillas no tienen ancho para la
+    palabra. Precisa el punto 8: el texto mínimo es el que hace falta para entender, y un número sin su unidad no alcanza.
 
 ## Lo que se descartó
+
+- **«5 de 6» en cada casilla.** Se entiende cuando falta gente y deja de entenderse cuando sobra: «8 de 7».
+- **«Faltó 1» en las horas que ya pasaron.** En un sistema de asistencia, «faltó» es que alguien no vino.
 
 - **Celdas combinadas de verdad**, como en Excel: un turno de lunes a jueves en una sola fila. Cambiar el miércoles obligaría a separarlas, y
   todo lo que lee turnos lo hace por día.

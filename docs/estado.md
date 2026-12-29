@@ -6,7 +6,7 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-12-29 — Horario base avisa lo que callaba · sin SQL · prueba `tests/horario-base.test.ts` · rama `claude/dazzling-lovelace-tsz6oo` · **sin PR: falta que Felipe lo vea**
+## 2026-12-29 — Horario base avisa lo que callaba · sin SQL · prueba `tests/horario-base.test.ts` · rama `claude/dazzling-lovelace-tsz6oo` · **Felipe lo vio en capturas el 2026-12-29 y pidió abrir el PR; sin fusionar**
 
 **De dónde sale.** Felipe preguntó si la pestaña Horario base se quita, se cambia o se reemplaza. Se queda: es lo que manda cuando no hay turno
 puesto. El análisis, con las 12 tareas: [`pantallas/admin-horarios-base.md`](pantallas/admin-horarios-base.md). Eligió empezar por cuatro defectos.
@@ -22,6 +22,20 @@ teléfono, claro y oscuro, repitiendo los pasos con los que se encontraron los d
 
 **Falta, y no es código:** en la captura de Felipe hay al menos una persona cuyo contrato termina el 31 de diciembre con un horario programado desde
 el 5 de enero. Mientras no se registre que sigue, Semana no la muestra en enero.
+
+---
+
+## 2026-12-29 — Horarios dice con palabras si falta gente · sin SQL · prueba `tests/vista-horarios.test.ts` · rama `claude/zealous-maxwell-kke006` · **visto en capturas el 2026-12-29 y pedido el PR en el chat**
+
+**De dónde sale.** Pedido en el chat: los números con suma y resta del mapa no se entienden sin preguntar, y lo van a usar las colaboradoras.
+
+**Qué cambia, solo cómo se lee.** Cada casilla dice cuántas hay y, debajo, «falta 1», «justo» o «1 de más», en vez de «5 −1». El panel dice «5 en
+piso, se necesitan 6», de qué hora a qué hora, quién es líder y quiénes descansan; y si hay más personas a la vista que las que se cuentan, dice por qué.
+La cabecera del día dice «vienen 10». «Lo primero» y el botón rojo del teléfono dicen que son horas de la semana. Ninguna cuenta cambia.
+Decisión: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), punto 16.
+
+**Verificado en local, con datos inventados:** vitest y typecheck enteros; en el navegador, la semana de 768 a 1920 px sin que ninguna palabra se salga de su
+casilla, un día abierto, oscuro, teléfono, y una sede sin metas. **No verificado:** Safari, ni que alguien de una tienda lo lea sin ayuda.
 
 ---
 

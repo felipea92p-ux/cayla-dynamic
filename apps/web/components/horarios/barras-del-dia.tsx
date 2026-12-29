@@ -117,7 +117,7 @@ export function BarrasDelDia({ dia, eje, ahora, elegida, alElegirHora, barras, d
       })}
       {descansan.length > 0 && (
         <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-taupe">
-          <Moon aria-hidden className="h-4 w-4" /><span className="sr-only">No vienen: </span>
+          <Moon aria-hidden className="h-4 w-4" /><span className="font-medium text-tinta">No vienen:</span>
           {descansan.map((p) => alTocarBarra
             ? <Boton key={p.id} variante="secundario" tamano="sm" title={`Ponerle turno a ${p.nombre}`} onClick={() => alTocarBarra(p.id)}>{p.nombre}</Boton>
             : <span key={p.id}>{p.nombre}</span>)}
