@@ -1,7 +1,7 @@
 // Lo que la sección «Semana» de Horarios decide antes de dibujar.
 import { describe, expect, it } from "vitest";
 import { celdaConNombres, type TurnoConNombre } from "@/lib/admin/semana-con-nombres";
-import { cuentaEnPalabras, enElEje, genteDeLaHora, horaCorta, iniciales, lugarInicial, notaDeLaHora, porAtender, puntos, vozDeLaCelda, yaPaso, type DiaVista } from "@/lib/admin/vista-horarios";
+import { cuantasVienen, cuentaEnPalabras, enElEje, estadoEnPalabras, genteDeLaHora, horaCorta, iniciales, lugarInicial, notaDeLaHora, porAtender, puntos, vozDeLaCelda, yaPaso, type DiaVista } from "@/lib/admin/vista-horarios";
 
 const p = (id: string, entrada: number, salida: number, mas: Partial<TurnoConNombre> = {}): TurnoConNombre =>
   ({ id, nombre: id, entrada, salida, cuenta: true, lider: false, ...mas });
@@ -63,12 +63,23 @@ describe("lo que se lee y dónde se dibuja", () => {
     expect(puntos(0, 0)).toEqual([]);
   });
   it("las palabras de la cuenta", () => {
-    const con = (n: number, meta: number) => cuentaEnPalabras(celdaConNombres({ turnos: Array.from({ length: n }, (_, i) => p(`${i}`, 8, 12)).concat(p("x", 8, 12, { cuenta: false, lider: true })), hora: 9, metaEn: () => meta, metaLideres: 0 }));
-    expect([con(1, 2), con(1, 3), con(3, 2), con(2, 0)]).toEqual(["Falta 1", "Faltan 2", "3 de 2", "2 en piso"]);
+    const con = (n: number, meta: number) => {
+      const c = celdaConNombres({ turnos: Array.from({ length: n }, (_, i) => p(`${i}`, 8, 12)).concat(p("x", 8, 12, { cuenta: false, lider: true })), hora: 9, metaEn: () => meta, metaLideres: 0 });
+      return [cuentaEnPalabras(c), estadoEnPalabras(c)];
+    };
+    expect(con(1, 2)).toEqual(["1 en piso, se necesitan 2", "falta 1"]);
+    expect(con(1, 3)).toEqual(["1 en piso, se necesitan 3", "faltan 2"]);
+    expect(con(0, 1)).toEqual(["0 en piso, se necesita 1", "falta 1"]);
+    expect(con(2, 2)).toEqual(["2 en piso, se necesitan 2", "justo"]);
+    expect(con(3, 2)).toEqual(["3 en piso, se necesitan 2", "1 de más"]);
+    expect(con(2, 0)).toEqual(["2 en piso", null]); // sin meta no hay contra qué decir que falta o sobra
+  });
+  it("la cabecera de un día dice cuántas vienen, y cuenta una vez a quien tiene dos turnos", () => {
+    expect([[], [p("a", 8, 12)], [p("a", 8, 10), p("a", 11, 12), p("b", 8, 12)]].map((t) => cuantasVienen(dia("2026-12-14", t)))).toEqual(["nadie viene", "viene 1", "vienen 2"]);
   });
   it("la voz de una casilla dice lo mismo que su color", () => {
     const d = dia("2026-12-14", UNA_Y_MEDIA, 2, 1);
-    expect(vozDeLaCelda(d, d.celdas[2])).toBe("Lunes 14, 10:00 a 11:00: 1 en piso, falta 1, sin líder en algún momento");
+    expect(vozDeLaCelda(d, d.celdas[2])).toBe("Lunes 14, 10:00 a 11:00: 1 en piso, se necesitan 2, falta 1, sin líder en algún momento");
   });
   it("horas, eje e iniciales", () => {
     expect([horaCorta(7.75), horaCorta(13), horaCorta(24)]).toEqual(["7:45", "13:00", "0:00"]);

@@ -15,7 +15,7 @@ import { cx } from "@/components/ui/cx";
 import { Insignia } from "@/components/ui/insignia";
 import { TarjetaInfo } from "@/components/ui/tarjeta-info";
 import { tonoDeHora } from "@/lib/admin/semana-por-persona";
-import { cuentaEnPalabras, ejeDe, enElEje, horaCorta, puntos, vozDeLaCelda, yaPaso, type Ahora, type DiaVista, type Lugar, type Punto } from "@/lib/admin/vista-horarios";
+import { cuentaEnPalabras, ejeDe, enElEje, estadoEnPalabras, horaCorta, puntos, vozDeLaCelda, yaPaso, type Ahora, type DiaVista, type Lugar, type Punto } from "@/lib/admin/vista-horarios";
 import { CLASE_DEL_TURNO, tipoDeTurno, type TipoDeTurno } from "@/lib/turno-color";
 import type { BarraDelDia } from "./barras-del-dia";
 import { NOMBRE_DE_QUIEN_SE_SUMA, type SeSuma } from "@/lib/admin/quienes-se-suman";
@@ -76,7 +76,7 @@ export function VistaTelefono({ modo, dias, horas, ahora, elegida, alElegir, fal
   const celda = dia.celdas[elegida.hora];
   const max = Math.max(1, ...dia.celdas.map((c) => Math.max(c.enPiso, c.meta)));
   const alto = Math.min(8, Math.floor(ALTO / max) - 2);
-  const falta = celda.meta > 0 && celda.enPiso < celda.meta;
+  const falta = celda.meta > 0 && celda.enPiso < celda.meta, estado = estadoEnPalabras(celda);
   const esAhora = dia.hoy && celda.desde <= ahora.hora && ahora.hora < celda.hasta;
 
   const arrastrar = (e: PointerEvent<HTMLDivElement>) => {
@@ -147,7 +147,10 @@ export function VistaTelefono({ modo, dias, horas, ahora, elegida, alElegir, fal
       {faltas.length > 0 && (
         <button type="button" onClick={() => alElegir(faltas[0])} className="flex min-h-13 items-center gap-3 rounded-superficie bg-rojo px-4 py-2 text-left text-crema">
           <Grande>{faltas.length}</Grande>
-          <span className="flex-1 text-[15px] font-semibold">Falta gente: {dias[faltas[0].dia].abr.toLowerCase()} {dias[faltas[0].dia].num}, {horaCorta(horas[faltas[0].hora])}</span>
+          <span className="flex-1 text-[15px] font-semibold leading-tight">
+            {faltas.length === 1 ? "hora" : "horas"} con falta de gente
+            <span className="block text-sm font-normal">{faltas.length > 1 && "La primera: "}{dias[faltas[0].dia].abr.toLowerCase()} {dias[faltas[0].dia].num}, {horaCorta(horas[faltas[0].hora])}</span>
+          </span>
           <ChevronRight aria-hidden className="h-5 w-5 shrink-0" />
         </button>
       )}
@@ -162,9 +165,10 @@ export function VistaTelefono({ modo, dias, horas, ahora, elegida, alElegir, fal
             </p>
             <span className="flex items-center gap-2">
               {celda.sinLider && <Insignia variante="alerta" tamano="sm">Sin líder</Insignia>}
-              <strong aria-live="polite" className={cx("tabular-nums", falta && "text-rojo-profundo")}>{celda.fuera ? "Cerrado" : cuentaEnPalabras(celda)}</strong>
+              <strong className={cx("inline-block tabular-nums first-letter:uppercase", falta && "text-rojo-profundo")}>{celda.fuera ? "Cerrado" : estado}</strong>
             </span>
           </div>
+          {!celda.fuera && <p aria-live="polite" className="mt-0.5 text-sm tabular-nums">{cuentaEnPalabras(celda)}{estado && <span className="sr-only">, {estado}</span>}</p>}
           <div onPointerDown={arrastrar} onPointerMove={arrastrar} className="relative mt-1.5 grid touch-pan-y" style={{ gridTemplateColumns: `repeat(${horas.length}, minmax(0, 1fr))`, height: ALTO + 26 }}>
             {dia.celdas.map((c, i) => c.fuera ? <span key={c.desde} aria-hidden /> : (
               <button key={c.desde} type="button" aria-current={i === elegida.hora ? "true" : undefined} aria-label={vozDeLaCelda(dia, c)} onClick={() => alElegir({ dia: elegida.dia, hora: i })}
@@ -200,7 +204,7 @@ export function VistaTelefono({ modo, dias, horas, ahora, elegida, alElegir, fal
           })}
           {barras.length === 0 && <div className="relative">{vacio}</div>}
         </div>
-        {descansan.length > 0 && <p className="flex items-start gap-2.5 border-t border-sand py-3 text-sm text-taupe"><Moon aria-hidden className="mt-0.5 h-4 w-4 shrink-0" /><span><span className="sr-only">Descansan: </span>{descansan.map((p) => p.nombre).join(", ")}</span></p>}
+        {descansan.length > 0 && <p className="flex items-start gap-2.5 border-t border-sand py-3 text-sm text-taupe"><Moon aria-hidden className="mt-0.5 h-4 w-4 shrink-0" /><span><span className="font-medium text-tinta">Descansan:</span> {descansan.map((p) => p.nombre).join(", ")}</span></p>}
       </TarjetaInfo>
     </div>
   );
