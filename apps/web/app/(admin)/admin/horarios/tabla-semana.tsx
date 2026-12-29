@@ -19,7 +19,7 @@ import { cx } from "@/components/ui/cx";
 import { textoCumple, type Cumple } from "@/lib/admin/borrador-semana";
 import { aDecimal } from "@/lib/admin/almacen";
 import { horaCorta } from "@/lib/admin/vista-horarios";
-import { CLASE_DEL_TURNO, tipoDeTurno } from "@/lib/turno-color";
+import { claseDelTurno, tipoDeTurno, type TipoDeTurno } from "@/lib/turno-color";
 
 export type CasillaSemana = (
   | { tipo: "turno"; entrada: string; salida: string | null; almacen: string | null; /** «13:00», si se sabe. */ almuerzo?: string | null }
@@ -57,9 +57,11 @@ const HASTA_EL_CIERRE = 21;
 const orden = (f: FilaSemana) => (f.lider ? 0 : f.aparte ? 2 : 1);
 const COLUMNAS = "grid grid-cols-[minmax(8.5rem,1.3fr)_repeat(7,minmax(0,1fr))_5.5rem] items-center gap-1.5";
 
-export function TablaSemana({ dias, filas, alTocarPersona, alTocarCasilla }: {
+export function TablaSemana({ dias, filas, tipo = null, alTocarPersona, alTocarCasilla }: {
   dias: DiaDeLaTabla[];
   filas: FilaSemana[];
+  /** El tipo de turno elegido en el filtro: los otros días de la fila se quedan, sin color. */
+  tipo?: TipoDeTurno | null;
   alTocarPersona: (personaId: string) => void;
   /** Sin esto (quien solo mira) las casillas no se tocan. */
   alTocarCasilla?: (personaId: string, iso: string) => void;
@@ -102,7 +104,7 @@ export function TablaSemana({ dias, filas, alTocarPersona, alTocarCasilla }: {
                   title={c.enBorrador ? "El borrador de la semana cambia este día: si lo cambias aquí y después se publica el borrador, se queda lo del borrador." : texto}
                   className={cx(
                     CASILLA, "enabled:hover:brightness-95 disabled:cursor-default",
-                    turno ? CLASE_DEL_TURNO[tipoDeTurno(turno.entrada, turno.salida ?? HASTA_EL_CIERRE)] : "bg-sand/40 text-taupe",
+                    turno ? claseDelTurno(tipoDeTurno(turno.entrada, turno.salida ?? HASTA_EL_CIERRE), tipo) : "bg-sand/40 text-taupe",
                     turno && f.aparte && "opacity-60",
                     // Lo que cambia la propuesta o el borrador: el borde de «en revisión».
                     (c.antes !== undefined || c.enBorrador) && "outline outline-2 outline-offset-1 outline-dashed outline-pizarra",

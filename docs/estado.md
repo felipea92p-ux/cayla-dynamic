@@ -6,6 +6,19 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
+## 2026-12-28 — Horarios se filtra por mañana, día largo o tarde · sin SQL · rama `claude/relaxed-hamilton-ea5he9` · **PR abierto el 2026-12-28 tras verlo en capturas, sin fusionar**
+
+**De dónde sale.** Pedido en el chat: «realizar un filtraje de las chicas q trabajen en la mañana y en la tarde en los horarios».
+
+**Qué cambia.** La leyenda de colores de los turnos se toca: deja solo a quienes hacen ese turno y dice cuántas son. Está en Semana · Por
+persona (mira la semana), en un día abierto (mira ese día), en el teléfono y en Horario base. Los días en que esa persona hace otro turno se
+quedan con su hora y sin color, porque en las tiendas se rota dentro de la semana. Los cortes son los de `lib/turno-color.ts`, que no
+cambiaron: mañana sale a las 15:00 o antes, tarde entra desde las 12:00, y quien cruza las dos es «Día largo», no mañana ni tarde. La
+cobertura no se mueve al filtrar.
+
+**Verificado en local, con datos inventados:** en el navegador, escritorio, tableta y teléfono (360 y 390 px), claro y oscuro, con el teclado,
+con una sede donde nadie hace la tarde; vitest entero y typecheck. **No verificado:** Safari, ni la pantalla contra producción.
+
 ## 2026-12-28 — Poner turno en un día libre · sin migración · rama `claude/charming-lovelace-wd9lhs` · **PR #802 abierto el 2026-12-28 por pedido de Felipe, sin fusionar**
 
 **Qué pasaba.** El editor de Horarios abría los días libres con las dos horas vacías, y Safari pinta una hora vacía como «12:30 p. m.». Felipe

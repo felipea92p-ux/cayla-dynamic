@@ -6,7 +6,7 @@
 import type { ReactNode } from "react";
 import { cx } from "@/components/ui/cx";
 import { horaCorta } from "@/lib/admin/vista-horarios";
-import { CLASE_DEL_TURNO, tipoDeTurno } from "@/lib/turno-color";
+import { claseDelTurno, tipoDeTurno, type TipoDeTurno } from "@/lib/turno-color";
 import { CASILLA, Circulo, HorasDelTurno } from "./piezas";
 import { BloquesDeLaSemana } from "./vista-telefono";
 
@@ -14,7 +14,7 @@ export type DiaBase = { entrada: number; salida: number } | null;
 
 export const COLUMNAS_BASE = "grid grid-cols-[1.25rem_minmax(8.5rem,1.3fr)_repeat(7,minmax(0,1fr))_7rem_2rem] items-center gap-1.5";
 
-export function FilaBase({ nombre, corto, marcas, elegida, alElegir, semana, sinSemana, horas, detalle, menu, alCambiar, celular }: {
+export function FilaBase({ nombre, corto, marcas, elegida, alElegir, semana, tipo = null, sinSemana, horas, detalle, menu, alCambiar, celular }: {
   nombre: string;
   corto: string;
   /** Preselección, almacén de base, lo programado, un aviso legal. */
@@ -23,6 +23,8 @@ export function FilaBase({ nombre, corto, marcas, elegida, alElegir, semana, sin
   alElegir: () => void;
   /** De lunes a domingo; null = hoy no tiene horario. */
   semana: DiaBase[] | null;
+  /** El tipo de turno elegido en el filtro: los otros días se quedan, sin color. */
+  tipo?: TipoDeTurno | null;
   /** Lo que va en vez de los días cuando no tiene horario. */
   sinSemana: ReactNode;
   horas: string | null;
@@ -45,7 +47,7 @@ export function FilaBase({ nombre, corto, marcas, elegida, alElegir, semana, sin
         {menu}
         <div className="col-span-4">
           {semana ? (
-            <button type="button" onClick={(e) => alCambiar(e.currentTarget)} aria-label={`Cambiar el horario de ${nombre}: ${enVoz(semana)}`} className="block w-full"><BloquesDeLaSemana turnos={semana} /></button>
+            <button type="button" onClick={(e) => alCambiar(e.currentTarget)} aria-label={`Cambiar el horario de ${nombre}: ${enVoz(semana)}`} className="block w-full"><BloquesDeLaSemana turnos={semana} tipo={tipo} /></button>
           ) : sinSemana}
         </div>
         {marcas && <div className="col-span-4 flex flex-wrap items-center gap-1.5 text-xs text-taupe">{marcas}</div>}
@@ -61,7 +63,7 @@ export function FilaBase({ nombre, corto, marcas, elegida, alElegir, semana, sin
       </button>
       {semana ? semana.map((d, i) => (
         <button key={i} type="button" onClick={(e) => alCambiar(e.currentTarget)} aria-label={`${nombre}, ${DIA[i]}: ${d ? `${horaCorta(d.entrada)} a ${horaCorta(d.salida)}` : "descansa"}. Cambiar`}
-          className={cx(CASILLA, "hover:brightness-95", d ? CLASE_DEL_TURNO[tipoDeTurno(d.entrada, d.salida)] : "bg-sand/40")}>
+          className={cx(CASILLA, "hover:brightness-95", d ? claseDelTurno(tipoDeTurno(d.entrada, d.salida), tipo) : "bg-sand/40")}>
           {d && <HorasDelTurno entrada={d.entrada} salida={d.salida} />}
         </button>
       )) : <div className="col-span-7">{sinSemana}</div>}

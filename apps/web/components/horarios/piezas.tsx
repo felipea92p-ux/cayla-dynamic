@@ -4,7 +4,7 @@
 
 import type { ReactNode } from "react";
 import { cx } from "@/components/ui/cx";
-import { CLASE_DEL_TURNO, NOMBRE_DEL_TURNO, TIPOS_DE_TURNO, type TipoDeTurno } from "@/lib/turno-color";
+import { CLASE_DEL_TURNO, type TipoDeTurno } from "@/lib/turno-color";
 import { horaCorta, iniciales } from "@/lib/admin/vista-horarios";
 import type { CeldaConNombres } from "@/lib/admin/semana-con-nombres";
 import { tonoDeHora } from "@/lib/admin/semana-por-persona";
@@ -75,14 +75,6 @@ function Muestra({ clase, children, adentro }: { clase: string; children: ReactN
 }
 
 const FILA_LEYENDA = "flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-taupe";
-
-export function LeyendaDeTurnos({ className }: { className?: string }) {
-  return (
-    <div role="group" aria-label="Colores de los turnos" className={cx(FILA_LEYENDA, className)}>
-      {TIPOS_DE_TURNO.map((t) => <Muestra key={t} clase={CLASE_DEL_TURNO[t]}>{NOMBRE_DEL_TURNO[t]}</Muestra>)}
-    </div>
-  );
-}
 
 export function LeyendaDeHoras({ className }: { className?: string }) {
   return (
