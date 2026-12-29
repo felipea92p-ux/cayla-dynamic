@@ -43,8 +43,13 @@ piso a quien estaba almorzando: en el horario de diciembre, 47 de las 68 casilla
     pase a planilla, la fecha de fin, la decisión de renovar y el contrato que sigue— por una sola función, `fn_horarios_ventanas`. Quien
     todavía no entra o ya terminó no sale en esa semana, no cuenta en el mapa y no recibe turno al copiar ni al sugerir. DO decide «hasta
     cuándo se queda» desde aquí, pero es la misma decisión de Contratos, no una fecha aparte. La líder ve las fechas y no el motivo.
+12. **La parte de arriba tiene tres filas y cada una contesta una pregunta** (2026-12-29, Felipe eligió mirando siete diseños). Qué pantalla
+    es; de qué sede y de qué semana; qué falta y cómo se mira. Los avisos van en un botón con su cuenta y el más urgente escrito al lado
+    (`<PendientesDeLaSemana>`): eran hasta ocho pastillas con la misma forma que los filtros. El que se elige queda a la vista con una equis.
+    La sede lleva un emblema que sale de su tipo y su ciudad (`lib/emblema-de-sede.ts`), con los colores que Retail ya usa. Solo en la
+    computadora: el teléfono es otro diseño (punto 6). El selector es una pieza nueva: si pasa a otra pantalla, primero se propone en Retail.
 
-12. **La semana por persona se edita como una hoja de cálculo** (2026-12-29, pedido de Felipe). Se eligen casillas arrastrando, se escribe la
+13. **La semana por persona se edita como una hoja de cálculo** (2026-12-29, pedido de Felipe). Se eligen casillas arrastrando, se escribe la
     hora y se guarda todo junto, para esa semana. Sale de comparar cómo lo hacen seis sistemas de turnos: UKG escribe en la casilla, Workday
     junta los cambios y guarda una vez. Es la parte 1 de cuatro; las que siguen son dejar algo fijo a varias personas, Horario base con la
     misma tabla, y ordenar los turnos que ya no coinciden con su base.
