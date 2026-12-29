@@ -1,6 +1,6 @@
 // La semana por persona, editada como una hoja de cálculo (ADR 0010).
 import { describe, expect, it } from "vitest";
-import { claveDe, conPedidos, diasIguales, filasDeCambios, leerHoras, nombreDelTramo, porGuardar, rectangulo, sinPisarFeriados, turnosMasUsados, type Cambios, type Pedido } from "@/lib/admin/edicion-semana";
+import { avisosDeLosCambios, claveDe, conPedidos, diasIguales, filasDeCambios, leerHoras, nombreDelTramo, porGuardar, rectangulo, sinPisarFeriados, turnosMasUsados, type Cambio, type Cambios, type Pedido } from "@/lib/admin/edicion-semana";
 import type { Turno } from "@/lib/admin/sugerencia-turnos";
 
 const ABR = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
@@ -110,4 +110,44 @@ describe("sinPisarFeriados", () => {
   });
   it("si es lo único elegido, alguien lo decidió", () => expect(sinPisarFeriados([pide("fer1")], esFeriado, tiene)).toEqual({ pedidos: [pide("fer1")], quedan: [] }));
   it("dar descanso en un feriado no necesita cuidado", () => expect(sinPisarFeriados([pide("lun", null), pide("fer1", null)], esFeriado, tiene).quedan).toEqual([]));
+});
+
+describe("avisosDeLosCambios: lo que conviene mirar antes de guardar", () => {
+  const F = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"], LARGO = T("07:45", "20:45");
+  const cambio = (fecha: string, turno: Turno | null, antes: Turno | null = null, personaId = "ana"): Cambio => ({ personaId, fecha, turno, antes });
+  const mira = (cambios: Cambio[], mas: Partial<Parameters<typeof avisosDeLosCambios>[0]> = {}) => avisosDeLosCambios({
+    cambios, fechas: F, tiene: () => null, horas: () => 40, refrigerio: () => 0, almuerza: () => null, esFeriado: () => false, enBorrador: () => false,
+    nombre: (id) => ({ ana: "Ana T.", luz: "Luz Q." })[id] ?? id, dia: (f) => f, ...mas,
+  });
+
+  it("si no hay nada que mirar, no dice nada", () => expect(mira([cambio("lun", MANANA), cambio("mar", TARDE)])).toEqual([]));
+  it("pasar de 48 h; con 48 justas, no", () => {
+    expect(mira([cambio("lun", LARGO)], { horas: () => 54.75 })).toEqual(["Ana T. queda en 54.8 h, y el máximo es 48."]);
+    expect(mira([cambio("lun", LARGO)], { horas: () => 48 })).toEqual([]);
+  });
+  it("menos de 12 h entre un turno y el otro; con 12 justas, no", () => {
+    expect(mira([cambio("lun", LARGO), cambio("mar", LARGO), cambio("mié", LARGO)])).toEqual(["Ana T. descansa menos de 12 h entre un turno y el otro: de lun a mar y mar a mié."]);
+    expect(mira([cambio("lun", T("08:00", "20:00")), cambio("mar", T("08:00", "20:00"))])).toEqual([]);
+  });
+  it("mira también el día de al lado, que no se cambió", () => expect(mira([cambio("mar", MANANA)], { tiene: (_, f) => (f === "lun" ? TARDE : null) })).toEqual(["Ana T. descansa menos de 12 h entre un turno y el otro: de lun a mar."]));
+  it("un descanso corto que ya estaba no es noticia de este guardado", () => expect(mira([cambio("sáb", MANANA)], { tiene: (_, f) => (f === "lun" || f === "mar" ? LARGO : null) })).toEqual([]));
+  it("si alguien más cambió ese día mientras tanto, va primero", () => {
+    const r = mira([cambio("lun", TARDE, MANANA)], { tiene: (_, f) => (f === "lun" ? LARGO : null), horas: () => 50 });
+    expect(r[0]).toBe("Otra persona cambió a Ana T. (lun) mientras editabas: si guardas, queda lo tuyo.");
+    expect(r).toHaveLength(2);
+  });
+  it("el almuerzo que se descuenta y no toma, y el que toma y no se descuenta", () => {
+    expect(mira([cambio("lun", MANANA), cambio("mar", MANANA)], { refrigerio: () => 60, almuerza: () => false })[0]).toBe("A Ana T. se le descuenta el almuerzo (lun y mar), y con un turno así no suele almorzar.");
+    expect(mira([cambio("lun", LARGO)], { refrigerio: () => 0, almuerza: () => true })[0]).toBe("Ana T. queda sin almuerzo (lun), y con un turno así sí suele almorzar.");
+    expect(mira([cambio("lun", LARGO)], { refrigerio: () => 60, almuerza: () => true })).toEqual([]);
+    expect(mira([cambio("lun", MANANA)], { refrigerio: () => 60, almuerza: () => null })).toEqual([]);
+  });
+  it("un descanso no necesita almuerzo", () => expect(mira([cambio("lun", null, MANANA)], { tiene: (_, f) => (f === "lun" ? MANANA : null), refrigerio: () => 60, almuerza: () => false })).toEqual([]));
+  it("un feriado con turno dice qué pasa si no viene, y junta a quienes son", () => {
+    const esFeriado = (f: string) => f === "vie";
+    expect(mira([cambio("vie", MANANA)], { esFeriado })).toEqual(["Ana T. queda con turno en feriado (vie): si no viene, cuenta como falta."]);
+    expect(mira([cambio("vie", MANANA, null, "luz"), cambio("vie", MANANA)], { esFeriado })).toEqual(["Ana T. y Luz Q. quedan con turno en feriado (vie): si no vienen, cuenta como falta."]);
+    expect(mira([cambio("vie", null)], { esFeriado })).toEqual([]);
+  });
+  it("si hay un borrador que la cambia, dice cuál manda", () => expect(mira([cambio("lun", MANANA)], { enBorrador: () => true })).toEqual(["El borrador guardado también cambia a Ana T.: si después se publica, manda el borrador."]));
 });

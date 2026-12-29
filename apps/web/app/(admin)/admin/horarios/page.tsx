@@ -72,7 +72,7 @@ import { leerMetasDeCobertura } from "@/lib/admin/leer-metas";
 import { MetasDeCobertura } from "./metas-de-cobertura";
 import { semillaDe, sugerirSemana, type DiaSugerencia, type PersonaSugerencia, type Propuesta, type Turno as TurnoMin } from "@/lib/admin/sugerencia-turnos";
 import { aMinutos, diaDeLaSemana, diasDeAusencia, filasParaPublicar, promedioDeCompras, restriccionesDesdeDisponibilidad } from "@/lib/admin/sugerencia-entrada";
-import { claveDe, mismoTurno, porGuardar, sinPisarFeriados, turnosMasUsados, type Pedido } from "@/lib/admin/edicion-semana";
+import { avisosDeLosCambios, claveDe, DESCANSO_MINIMO_HORAS, filasDeCambios, mismoTurno, porGuardar, sinPisarFeriados, turnosMasUsados, type Pedido } from "@/lib/admin/edicion-semana";
 import { useCambiosDeSemana, useNoPerderCambios } from "@/lib/admin/use-cambios-de-semana";
 import { cambioDelEquipo, estaEnLaSemana, fraseDeFechas, fueraDeSusFechas, lineaDeFechas, pendienteDeSuContrato, porDecidir, semanaCortada, textoDelCambio, type Ventana, type Ventanas } from "@/lib/admin/ventanas-horario";
 import { interruptoresVidrio } from "@/lib/vidrio";
@@ -173,11 +173,6 @@ const rangoTxt = (e: string | null, s: string | null) => (e ? `${e}${s ? `–${s
 // calendario); avisar recién al llegar sería llegar tarde para reorganizar el
 // turno — el sentido de esto es avisar ANTES, no contar el exceso ya pagado.
 const UMBRAL_AVISO_SOBRETIEMPO = 40;
-// Descanso mínimo entre el fin de una jornada y el inicio de la siguiente. No
-// bloquea guardar — la encargada en piso sigue decidiendo, igual que con el
-// aviso de 48h — solo avisa dentro del modal, antes de que el turno quede
-// guardado, en vez de enterarse después en Incidencias.
-const DESCANSO_MINIMO_HORAS = 12;
 
 // Quién está cerca (o ya pasó) el tope de 48h de SU ciclo de 7 días vigente
 // hoy — el mismo ciclo que calcula fn_planilla_calcular_nucleo, portado a
@@ -677,6 +672,7 @@ export default function TurnosPage() {
   const personas = useMemo(() => equipo.filter((p) => estaEnLaSemana(ventanas.get(p.id), dias)), [equipo, ventanas, dias]);
   // Lo que se cambió en la tabla y todavía no se guarda (ADR 0010, 2026-12-29): el mapa, las horas y lo que falta se cuentan con eso puesto.
   const { cambios, cambiar, olvidar } = useCambiosDeSemana();
+  const [guardandoCambios, setGuardandoCambios] = useState(false);
   const fueraEl = useCallback((personaId: string, iso: string) => fueraDeSusFechas(ventanas.get(personaId), iso), [ventanas]);
   const diaAbierto = diaElegido !== null && dias.includes(diaElegido) ? diaElegido : null;
   const supabase = useMemo(() => createAdminSupabaseClient(), []);
@@ -1953,6 +1949,7 @@ export default function TurnosPage() {
     return esAdmin || !(personaId === yo?.id || puedeVerTodasLasSedes(nombrePersona(personaId)?.rol ?? null));
   };
   function cambiarVarios(pedidos: Pedido[]): string {
+    if (guardandoCambios) return "Espera a que termine de guardar."; // lo que se sume ahora se soltaría al terminar
     const { pedidos: van, quedan } = sinPisarFeriados(pedidos, (f) => feriadosSemana.has(f), turnoActualMin);
     const cuantos = cambiar(van, turnoActualMin);
     // En una semana vacía la tabla sale en las dos vistas; con el primer turno, «Por hora» pasaría al mapa y se la llevaría.
@@ -1961,10 +1958,39 @@ export default function TurnosPage() {
     // Cuántas cambiaron lo dice la línea de «sin guardar», justo debajo: aquí va solo lo que no se ve.
     return feriado || (cuantos === 0 ? "Ya estaba así." : "");
   }
+  // Todo o nada (fn_publicar_semana, 0586): si un día no se puede, no se guarda ninguno y lo pendiente sigue en la pantalla.
+  async function guardarCambios() {
+    const dias = sinGuardar.length, quienes = new Set(sinGuardar.map((c) => c.personaId)).size;
+    setGuardandoCambios(true);
+    const { error } = await supabase.rpc("fn_publicar_semana", { p_sede_id: sedeSel, p_lunes: lunes, p_turnos: filasDeCambios(sinGuardar) as unknown as Json });
+    if (error) { setGuardandoCambios(false); avisar("error", mensajeDeError(error, "guardar los cambios")); return; }
+    // Primero se lee lo guardado y después se suelta lo pendiente: al revés, la tabla mostraría un instante los turnos de antes.
+    await trasGuardar();
+    olvidar();
+    setGuardandoCambios(false);
+    avisar("ok", `Listo: ${dias === 1 ? "un día" : `${dias} días`} de ${quienes === 1 ? "una persona" : `${quienes} personas`}.`);
+  }
   /** Lo que está por guardar. Va en la franja de la tabla y, en las otras vistas, en la suya. */
   function cambiosPendientes(): ReactNode {
     if (sinGuardar.length === 0) return null;
-    return <CambiosSinGuardar cuantos={sinGuardar.length} personas={new Set(sinGuardar.map((c) => c.personaId)).size} alDescartar={olvidar} />;
+    const corto = (id: string) => { const p = nombrePersona(id); return p ? nombreCorto(p) : ""; };
+    const dia = (f: string) => { const { abr, num } = etiquetaDia(f); return `${abr.toLowerCase()} ${num.split(" ")[0]}`; };
+    const horasDe = new Map(filasDeLaSemana().map((f) => [f.id, f.horas.horas]));
+    return (
+      <CambiosSinGuardar
+        cuantos={sinGuardar.length} personas={new Set(sinGuardar.map((c) => c.personaId)).size}
+        guardando={guardandoCambios} alGuardar={() => void guardarCambios()} alDescartar={olvidar}
+        porConfirmar={sinGuardar.filter((c) => c.turno && pruebaDeLaPersona(c.personaId, c.fecha)).map((c) => `${corto(c.personaId)}, ${dia(c.fecha)}`)}
+        avisos={avisosDeLosCambios({
+          cambios: sinGuardar, fechas: dias, tiene: turnoActualMin, horas: (id) => horasDe.get(id) ?? 0, refrigerio: refrigerioDe,
+          almuerza: (id, t) => almuerzaConEseTurno(aHHMM(t.entrada / 60), aHHMM(t.salida / 60), dias.flatMap((f) => {
+            const c = celda(id, f);
+            return "entrada" in c && c.salida ? [{ fecha: f, entrada: hhmm(c.entrada), salida: hhmm(c.salida), refrigerioMin: refrigerioDe(id, f) }] : [];
+          })),
+          esFeriado: (f) => feriadosSemana.has(f), enBorrador: (id) => Boolean(semanaBorrador?.[id]), nombre: corto, dia,
+        })}
+      />
+    );
   }
 
   function tablaDeTurnos(vista: DiaVista[], filas: FilaSemana[], tocarPersona: (id: string) => void): ReactNode {

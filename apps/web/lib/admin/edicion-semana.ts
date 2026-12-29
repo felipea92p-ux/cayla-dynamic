@@ -10,6 +10,8 @@
 //          · guardar. Eso es fn_publicar_semana (0586), todo o nada.
 //          · impedir. Los avisos dicen; quien arma la semana decide.
 // ============================================================================
+import { lista } from "@/lib/disponibilidad";
+import { MAXIMO_LEGAL_H } from "./borrador-semana";
 import { aHHMM, type FilaPublicar } from "./sugerencia-entrada";
 import type { Turno } from "./sugerencia-turnos";
 
@@ -144,4 +146,74 @@ export function sinPisarFeriados(pedidos: readonly Pedido[], esFeriado: (fecha: 
   const libre = (p: Pedido) => p.turno !== null && esFeriado(p.fecha) && tiene(p.personaId, p.fecha) === null;
   if (pedidos.every((p) => esFeriado(p.fecha))) return { pedidos: [...pedidos], quedan: [] };
   return { pedidos: pedidos.filter((p) => !libre(p)), quedan: [...new Set(pedidos.filter(libre).map((p) => p.fecha))] };
+}
+
+// ── Lo que conviene mirar antes de guardar ───────────────────────────────────
+
+/** Entre el fin de un turno y el inicio del siguiente. No impide guardar: lo dice. */
+export const DESCANSO_MINIMO_HORAS = 12;
+
+const horasEnTexto = (h: number) => (Math.round(h * 10) / 10).toLocaleString("es-PE");
+
+/**
+ * Los avisos de lo que está por guardar, del que más pesa al que menos. Solo hablan de lo que se está cambiando: lo que ya estaba así
+ * no es noticia de este guardado, y un aviso que sale siempre se deja de leer.
+ */
+export function avisosDeLosCambios(a: {
+  cambios: readonly Cambio[];
+  /** Los siete días que se miran. */
+  fechas: readonly string[];
+  tiene: LoQueTiene;
+  /** Las horas de su semana con los cambios puestos. */
+  horas: (personaId: string) => number;
+  /** Los minutos de almuerzo que se le descuentan ese día. Cambiar el turno no los cambia. */
+  refrigerio: (personaId: string, fecha: string) => number;
+  /** ¿Con un turno así suele almorzar? null = no hay con qué compararlo. */
+  almuerza: (personaId: string, turno: Turno) => boolean | null;
+  esFeriado: (fecha: string) => boolean;
+  /** El borrador guardado también cambia a esta persona. */
+  enBorrador: (personaId: string) => boolean;
+  nombre: (personaId: string) => string;
+  /** «mié 6». */
+  dia: (fecha: string) => string;
+}): string[] {
+  const { cambios, fechas, tiene } = a;
+  const porPersona = new Map<string, Map<string, Cambio>>();
+  for (const c of cambios) porPersona.set(c.personaId, (porPersona.get(c.personaId) ?? new Map()).set(c.fecha, c));
+  const gente = [...porPersona].map(([id, suyos]) => ({ id, suyos, nombre: a.nombre(id) })).sort((x, y) => x.nombre.localeCompare(y.nombre, "es"));
+  const diasDe = (cs: readonly Cambio[]) => lista(cs.map((c) => c.fecha).sort().map(a.dia));
+
+  const otraPersona: string[] = [], pasa48: string[] = [], descanso: string[] = [], almuerzo: string[] = [];
+  for (const { id, suyos, nombre } of gente) {
+    const deElla = [...suyos.values()];
+    const pisados = deElla.filter((c) => !mismoTurno(c.antes, tiene(id, c.fecha)));
+    if (pisados.length) otraPersona.push(`Otra persona cambió a ${nombre} (${diasDe(pisados)}) mientras editabas: si guardas, queda lo tuyo.`);
+
+    const horas = a.horas(id);
+    if (horas > MAXIMO_LEGAL_H + 1e-9) pasa48.push(`${nombre} queda en ${horasEnTexto(horas)} h, y el máximo es ${MAXIMO_LEGAL_H}.`);
+
+    const queda = (f: string) => (suyos.has(f) ? suyos.get(f)!.turno : tiene(id, f));
+    const pares = fechas.slice(1).flatMap((f, i) => {
+      const ayer = queda(fechas[i]), hoy = queda(f);
+      const cambia = suyos.has(f) || suyos.has(fechas[i]);
+      return cambia && ayer && hoy && 24 * 60 - ayer.salida + hoy.entrada < DESCANSO_MINIMO_HORAS * 60 ? [`${a.dia(fechas[i])} a ${a.dia(f)}`] : [];
+    });
+    if (pares.length) descanso.push(`${nombre} descansa menos de ${DESCANSO_MINIMO_HORAS} h entre un turno y el otro: de ${lista(pares)}.`);
+
+    const conTurno = deElla.filter((c): c is Cambio & { turno: Turno } => c.turno !== null);
+    const deMas = conTurno.filter((c) => a.refrigerio(id, c.fecha) > 0 && a.almuerza(id, c.turno) === false);
+    const deMenos = conTurno.filter((c) => a.refrigerio(id, c.fecha) === 0 && a.almuerza(id, c.turno) === true);
+    if (deMas.length) almuerzo.push(`A ${nombre} se le descuenta el almuerzo (${diasDe(deMas)}), y con un turno así no suele almorzar.`);
+    if (deMenos.length) almuerzo.push(`${nombre} queda sin almuerzo (${diasDe(deMenos)}), y con un turno así sí suele almorzar.`);
+  }
+  const feriados = fechas.filter(a.esFeriado).flatMap((f) => {
+    const quienes = gente.filter((g) => g.suyos.get(f)?.turno).map((g) => g.nombre);
+    return quienes.length ? [`${lista(quienes)} ${quienes.length === 1 ? "queda" : "quedan"} con turno en feriado (${a.dia(f)}): si no viene${quienes.length === 1 ? "" : "n"}, cuenta como falta.`] : [];
+  });
+  const conBorrador = gente.filter((g) => a.enBorrador(g.id)).map((g) => g.nombre);
+  return [
+    ...otraPersona, ...pasa48, ...descanso, ...feriados,
+    ...almuerzo, ...(almuerzo.length ? ["El almuerzo se cambia al abrir el día, después de guardar."] : []),
+    ...(conBorrador.length ? [`El borrador guardado también cambia a ${lista(conBorrador)}: si después se publica, manda el borrador.`] : []),
+  ];
 }
