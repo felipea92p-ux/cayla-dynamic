@@ -6,7 +6,7 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-12-29 — Horarios suma a honorarios y preselección, y el almuerzo se ve · migración **0654 SIN PEGAR** · prueba 538 · rama `claude/gifted-carson-n2yssq` · **sin PR**
+## 2026-12-29 — Horarios suma a honorarios y preselección, y el almuerzo se ve · migración **0654 pegada** · prueba 538 · rama `claude/gifted-carson-n2yssq` · **en PR, sin publicar**
 
 **De dónde sale.** Felipe: poder ver y simular el horario de quien está en preselección o por honorarios, con un ícono que las distinga, y un
 tenedor como el del terminal en los turnos que llevan almuerzo.
@@ -19,7 +19,7 @@ tenga hora. Las decisiones: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), 
 
 **0654 — corrige un defecto de la 0653 que está en producción.** «Guardar borrador» rechazaba la semana entera si en ella estaba alguien con el
 pase a planilla programado y todavía sin aplicar. Publicar directo sí funcionaba y no se perdió nada. Reescribe `fn_turnos_borrador_guardar`
-desde la 0593 (md5 de partida en producción, 2026-12-29: `156a4265…`, igual al del repo). No toca pago. **Se pega antes de fusionar.**
+desde la 0593 (md5 de partida en producción, 2026-12-29: `156a4265…`, igual al del repo). No toca pago. **Pegada en producción el 2026-12-29 a las 15:54 (Lima), a pedido de Felipe:** md5 de llegada `59fb6d22…`, igual al del repo.
 
 **Verificado en local, con datos inventados:** la 538 con su control en rojo; las pgTAP enteras sobre una base limpia (440 archivos, 6992 pruebas); vitest y typecheck enteros; en el navegador, DO y líder, escritorio
 (de 800 a 1680 px: el sello no toca la hora ni la casilla vecina) y teléfono, en claro y oscuro; y publicar la semana con el botón encendido, con los turnos por honorarios
