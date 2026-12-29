@@ -10531,6 +10531,15 @@ export type Database = {
           vigente_hasta: string
         }[]
       }
+      fn_horario_base_guardar: {
+        Args: {
+          p_cambios: Json | null
+          p_descansos?: boolean | null
+          p_desde: string | null
+          p_motivo?: string | null
+        }
+        Returns: number
+      }
       fn_horario_en_fechas_plan: {
         Args: {
           p_desde: string | null
