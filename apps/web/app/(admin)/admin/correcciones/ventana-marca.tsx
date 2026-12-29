@@ -3,39 +3,37 @@
 // ============================================================================
 // Una sola ventana para agregar, corregir, anular, reactivar y confirmar una marca
 // ============================================================================
-// QUÉ PROMETE   · mostrar qué había y qué queda antes de guardar, pedir el motivo y entregar el cambio completo. No llama a la
-//                 base: eso lo hace la pantalla.
+// ORDEN · qué marca y a qué hora; cómo queda el día con eso; qué pasó; guardar. De arriba abajo, sin volver.
+// QUÉ PROMETE   · mostrar el día con el cambio puesto antes de guardar, pedir el motivo y entregar el cambio completo. No llama a
+//                 la base: eso lo hace la pantalla.
 // QUÉ NO DICE   · cuántas horas quedarían. Eso lo calcula `fn_recalcular_jornada`; hacerlo aquí sería una segunda versión del
 //                 pago. Va cuando la base pueda ensayarlo.
 //
 // Se monta con una `key` por acción: cada apertura arranca limpia, sin un efecto que resetee campos.
 // ============================================================================
-import { useRef, useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { useState } from "react";
 import { TIPOS_MARCA, TIPO_MARCA_LABELS, hoyLima, horaLima, type TipoMarca } from "@cayla-dynamic/shared";
-import { AreaTexto } from "@/components/ui/area-texto";
 import { BannerAviso } from "@/components/ui/banner-aviso";
 import { Boton } from "@/components/ui/boton";
 import { Campo, CampoCasilla, CampoSelect } from "@/components/ui/campo";
+import { CampoHora } from "@/components/ui/campo-hora";
 import { Modal } from "@/components/ui/modal";
-import { AVISO_HORA_INCOMPLETA, horaCompleta, horaDeMarca, instanteDeMarca } from "@/lib/admin/hora-de-marca";
+import { asiQueda, quizaDeLaTarde, type CambioPensado } from "@/lib/admin/asi-queda";
+import { horaDeMarca, instanteDeMarca } from "@/lib/admin/hora-de-marca";
+import { leerHora } from "@/lib/admin/hora-escrita";
 import type { Esperado } from "@/lib/admin/jornada-esperada";
 import { entradaYaMarcada, horaDelHorario } from "@/lib/admin/marcaje-faltante";
 import { avisoAlAgregar } from "@/lib/admin/salida-del-sistema";
+import { AsiQuedaElDia } from "./asi-queda-el-dia";
+import { CampoMotivo, SIN_MOTIVO, motivoListo, textoDelMotivo } from "./campo-motivo";
 import { familiaDe, type Accion, type CambioListo, type Marcaje } from "./tipos";
 
-// Lo que casi siempre pasó. Un toque llena el motivo y se puede seguir escribiendo: lo que se guarda es el texto.
-const MOTIVOS_FRECUENTES = ["Olvidó marcar", "Falló el terminal", "Marcó dos veces", "Eligió otro tipo de marca"] as const;
-
-const TITULO: Record<Accion["modo"], string> = {
-  agregar: "Agregar una marca",
-  editar: "Corregir la marca",
-  anular: "Anular la marca",
-  reactivar: "Devolver la marca al día",
-  confirmar: "Confirmar la salida del sistema",
-};
-const BOTON: Record<Accion["modo"], string> = {
-  agregar: "Agregar", editar: "Guardar", anular: "Anular", reactivar: "Devolver al día", confirmar: "Confirmar",
+const VENTANA: Record<Accion["modo"], { titulo: string; boton: string; motivos: readonly string[] }> = {
+  agregar: { titulo: "Registrar una marca", boton: "Registrar", motivos: ["Olvidó marcar", "Falló el terminal"] },
+  editar: { titulo: "Corregir la marca", boton: "Guardar", motivos: ["Olvidó marcar", "Falló el terminal", "Eligió otra marca", "Marcó por error"] },
+  anular: { titulo: "Anular la marca", boton: "Anular", motivos: ["Marcó dos veces", "Marcó por error"] },
+  reactivar: { titulo: "Devolver la marca al día", boton: "Devolver", motivos: ["Se anuló por error"] },
+  confirmar: { titulo: "Confirmar la salida", boton: "Confirmar", motivos: ["La hora es correcta"] },
 };
 
 export function VentanaMarca({
@@ -63,165 +61,127 @@ export function VentanaMarca({
   alAnular: (m: Marcaje) => void;
   alGuardar: (cambio: CambioListo) => void;
 }) {
+  const v = VENTANA[accion.modo];
   const marca = accion.modo === "agregar" ? null : accion.marcaje;
+  const horaDeAntes = marca ? horaDeMarca(marca.timestamp_marca) : null;
   const activas = marcajes.filter((m) => m.anulada_at === null);
-  const momento = { fecha, hoy: hoyLima(), ahora: horaLima() };
 
   const [tipo, setTipo] = useState<TipoMarca | null>(accion.modo === "agregar" ? accion.tipo : accion.marcaje.tipo);
   // `null` = nadie la tocó: manda la sugerencia. Lo que se ve y lo que se guarda son el mismo valor derivado.
   const [horaEscrita, setHoraEscrita] = useState<string | null>(null);
   const [motivoOtro, setMotivoOtro] = useState("");
-  const [motivo, setMotivo] = useState("");
+  const [motivo, setMotivo] = useState(SIN_MOTIVO);
   // Las marcas de después de una salida final casi siempre sobran: se proponen marcadas, pero a la vista.
   const [conservar, setConservar] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<{ campo: "tipo" | "hora" | "motivo"; texto: string } | null>(null);
-  const horaRef = useRef<HTMLInputElement>(null);
+  const errorDe = (campo: "tipo" | "hora" | "motivo") => (error?.campo === campo ? error.texto : undefined);
 
-  const sugerida = accion.modo === "agregar" && tipo ? horaDelHorario(tipo, esperado, momento) : null;
-  const hora = horaEscrita ?? (marca ? horaDeMarca(marca.timestamp_marca) : sugerida ?? "");
+  const sugerida = accion.modo === "agregar" && tipo ? horaDelHorario(tipo, esperado, { fecha, hoy: hoyLima(), ahora: horaLima() }) : null;
+  const textoHora = horaEscrita ?? horaDeAntes ?? sugerida ?? "";
+  const hora = leerHora(textoHora);
   const editaCampos = accion.modo === "agregar" || accion.modo === "editar";
+  const cambia = accion.modo !== "editar" || tipo !== accion.marcaje.tipo || hora !== horaDeAntes;
 
   const otraEntrada = accion.modo === "agregar" ? entradaYaMarcada(tipo, activas) : null;
   const avisoSistema = accion.modo === "agregar" && tipo ? avisoAlAgregar(tipo, marcajes) : null;
   const impedido = otraEntrada !== null || avisoSistema?.clase === "confirmada";
 
-  const instante = instanteDeMarca(fecha, hora);
-  const cambia = accion.modo !== "editar" || tipo !== accion.marcaje.tipo || horaCompleta(hora) !== horaDeMarca(accion.marcaje.timestamp_marca);
   // Recién con un cambio: al abrir la ventana todavía no se está decidiendo nada sobre las otras marcas.
+  const instante = instanteDeMarca(fecha, hora);
   const posteriores = accion.modo === "editar" && cambia && tipo === "salida_final" && instante
     ? activas.filter((m) => m.id !== accion.marcaje.id && Date.parse(m.timestamp_marca) > Date.parse(instante))
     : [];
+  const anularTambien = posteriores.filter((p) => !conservar[p.id]);
+
+  // La salida del sistema se retira sola al poner la real: en el día que queda ya no está.
+  const base = avisoSistema?.clase === "se_retira" ? activas.filter((m) => m.id !== avisoSistema.sistema.id) : activas;
+  const pensado: CambioPensado = accion.modo === "agregar" ? { modo: "agregar", tipo, hora }
+    : accion.modo === "editar" ? { modo: "editar", id: accion.marcaje.id, tipo: tipo ?? accion.marcaje.tipo, hora, anularTambien: anularTambien.map((p) => p.id) }
+    : accion.modo === "reactivar" ? { modo: "reactivar", marca: accion.marcaje }
+    : { modo: accion.modo, id: accion.marcaje.id };
+  const resultado = asiQueda(base, pensado, fecha);
+  const tarde = cambia ? quizaDeLaTarde(base, pensado, fecha) : null;
 
   const opciones = marca ? TIPOS_MARCA.filter((t) => familiaDe(t) === familiaDe(marca.tipo)) : TIPOS_MARCA;
-  const antes = marca ? `${TIPO_MARCA_LABELS[marca.tipo]}, ${horaDeMarca(marca.timestamp_marca)}` : "Sin marca";
-  const despues = accion.modo === "anular" ? "No cuenta para el día"
-    : accion.modo === "reactivar" ? "Vuelve a contar"
-    : accion.modo === "confirmar" ? "Confirmada"
-    : !cambia ? "Sin cambios todavía"
-    : tipo && horaCompleta(hora) ? `${TIPO_MARCA_LABELS[tipo]}, ${horaCompleta(hora)}` : "—";
 
   function guardar() {
-    if (editaCampos && !tipo) { setError({ campo: "tipo", texto: "Elige qué marca falta." }); return; }
-    // Lo que el campo tiene AHORA, no lo último que avisó: el navegador puede completar la hora sin disparar el evento.
-    const horaFinal = horaCompleta(horaRef.current?.value) ?? horaCompleta(hora);
-    if (editaCampos && !horaFinal) { setError({ campo: "hora", texto: hora ? AVISO_HORA_INCOMPLETA : "Escribe la hora." }); return; }
-    if (accion.modo === "editar" && !cambia && horaFinal === horaDeMarca(accion.marcaje.timestamp_marca)) {
-      setError({ campo: "hora", texto: "Todavía no cambiaste nada." });
-      return;
-    }
-    const m = motivo.trim();
-    if (m.length < 3) { setError({ campo: "motivo", texto: "Escribe el motivo: queda en el historial." }); return; }
+    if (editaCampos && !tipo) { setError({ campo: "tipo", texto: "Elige la marca" }); return; }
+    if (editaCampos && !hora) { setError({ campo: "hora", texto: textoHora ? "Hora incompleta" : "Escribe la hora" }); return; }
+    if (!cambia) { setError({ campo: "hora", texto: "Sin cambios" }); return; }
+    if (!motivoListo(motivo)) { setError({ campo: "motivo", texto: "Elige o escribe qué pasó." }); return; }
     setError(null);
-    if (accion.modo === "agregar") alGuardar({ modo: "agregar", tipo: tipo!, hora: horaFinal!, motivoOtro: motivoOtro.trim(), motivo: m });
-    else if (accion.modo === "editar") {
-      alGuardar({ modo: "editar", marcaje: accion.marcaje, nuevoTipo: tipo!, nuevaHora: horaFinal!, anularTambien: posteriores.filter((p) => !conservar[p.id]), motivo: m });
-    } else alGuardar({ modo: accion.modo, marcaje: accion.marcaje, motivo: m });
+    const m = textoDelMotivo(motivo);
+    if (accion.modo === "agregar") alGuardar({ modo: "agregar", tipo: tipo!, hora: hora!, motivoOtro: motivoOtro.trim(), motivo: m });
+    else if (accion.modo === "editar") alGuardar({ modo: "editar", marcaje: accion.marcaje, nuevoTipo: tipo!, nuevaHora: hora!, anularTambien, motivo: m });
+    else alGuardar({ modo: accion.modo, marcaje: accion.marcaje, motivo: m });
   }
 
   return (
-    <Modal abierto onCerrar={alCerrar} bloqueado={procesando} titulo={TITULO[accion.modo]}>
-      <p className="-mt-2 mb-4 text-sm text-taupe">{nombre}, {dia.toLocaleLowerCase("es")}</p>
+    <Modal abierto onCerrar={alCerrar} bloqueado={procesando} titulo={v.titulo}>
+      <div className="flex flex-col gap-5">
+        <p className="-mt-4 text-sm text-taupe">{nombre}, {dia.toLocaleLowerCase("es")}</p>
 
-      {editaCampos && (
-        <div className="mb-4 grid grid-cols-1 gap-3 min-[420px]:grid-cols-[minmax(0,1fr)_9rem]">
-          <CampoSelect
-            etiqueta="Marca"
-            value={tipo ?? ""}
-            disabled={opciones.length === 1}
-            error={error?.campo === "tipo" ? error.texto : undefined}
-            onChange={(e) => { setTipo((e.target.value || null) as TipoMarca | null); setError(null); }}
-          >
-            {tipo === null && <option value="">Elige una</option>}
-            {opciones.map((t) => <option key={t} value={t}>{TIPO_MARCA_LABELS[t]}</option>)}
-          </CampoSelect>
-          <Campo
-            etiqueta="Hora"
-            type="time"
-            ref={horaRef}
-            value={hora}
-            error={error?.campo === "hora" ? error.texto : undefined}
-            onChange={(e) => { setHoraEscrita(e.target.value); setError(null); }}
-            onBlur={(e) => setHoraEscrita(e.currentTarget.value === hora ? horaEscrita : e.currentTarget.value)}
-          />
-          {/* Un valor que llega solo tiene que decir de dónde salió. */}
-          {horaEscrita === null && sugerida && (
-            <p className="text-xs text-taupe min-[420px]:col-span-2">Las {sugerida} es la hora de su horario. Cámbiala si marcó a otra.</p>
-          )}
-          {accion.modo === "agregar" && tipo === "salida_otro" && (
-            <div className="min-[420px]:col-span-2">
-              <Campo etiqueta="A qué salió" value={motivoOtro} onChange={(e) => setMotivoOtro(e.target.value)} placeholder="ej. trámite en el banco" />
+        {editaCampos && (
+          <div>
+            <div className="grid grid-cols-[minmax(0,1fr)_7rem] items-start gap-3">
+              <CampoSelect
+                etiqueta="Marca"
+                className="h-11"
+                value={tipo ?? ""}
+                disabled={opciones.length === 1}
+                error={errorDe("tipo")}
+                onChange={(e) => { setTipo((e.target.value || null) as TipoMarca | null); setError(null); }}
+              >
+                {tipo === null && <option value="">Elige una</option>}
+                {opciones.map((t) => <option key={t} value={t}>{TIPO_MARCA_LABELS[t]}</option>)}
+              </CampoSelect>
+              <CampoHora etiqueta="Hora" texto={textoHora} error={errorDe("hora")} alEscribir={(t) => { setHoraEscrita(t); setError(null); }} />
             </div>
-          )}
-        </div>
-      )}
-
-      {otraEntrada && (
-        <BannerAviso enLinea className="mb-4 leading-relaxed">
-          Este día ya tiene una entrada a las {horaDeMarca(otraEntrada.timestamp_marca)}. Si está mal, corrígela o anúlala: un día lleva una sola.
-        </BannerAviso>
-      )}
-      {avisoSistema?.clase === "se_retira" && (
-        <BannerAviso enLinea variante="informativo" className="mb-4 leading-relaxed">
-          El sistema le puso la salida a las {horaDeMarca(avisoSistema.sistema.timestamp_marca)}. Al agregar la real, esa se anula sola y queda en el historial.
-        </BannerAviso>
-      )}
-      {avisoSistema?.clase === "confirmada" && (
-        <BannerAviso enLinea className="mb-4 leading-relaxed">
-          La salida que puso el sistema ({horaDeMarca(avisoSistema.sistema.timestamp_marca)}) ya se confirmó. Corrige su hora o anúlala; después podrás agregar la real.
-        </BannerAviso>
-      )}
-
-      <dl className="mb-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 rounded-control bg-sand/30 px-4 py-3 text-sm">
-        <div>
-          <dt className="text-xs text-taupe">Antes</dt>
-          <dd className="text-tinta">{antes}</dd>
-        </div>
-        <ArrowRight size={16} strokeWidth={1.8} className="text-taupe" aria-hidden />
-        <div>
-          <dt className="text-xs text-taupe">Después</dt>
-          <dd className="font-medium text-tinta">{despues}</dd>
-        </div>
-      </dl>
-      {accion.modo === "anular" && <p className="mb-4 text-sm text-taupe">Se queda en el historial y se puede devolver al día.</p>}
-      {accion.modo === "confirmar" && (
-        <p className="mb-4 text-sm text-taupe">El día deja de estar pendiente y se mide entero, incluida la salida anticipada y el tiempo adicional.</p>
-      )}
-
-      {posteriores.length > 0 && (
-        <BannerAviso enLinea className="mb-4">
-          <p className="mb-2 text-taupe">
-            Después de esa salida {posteriores.length === 1 ? "queda una marca. Se anulará" : `quedan ${posteriores.length} marcas. Se anularán`} con el mismo motivo; desmarca la que quieras conservar.
-          </p>
-          {posteriores.map((p) => (
-            <CampoCasilla
-              key={p.id}
-              checked={!conservar[p.id]}
-              onChange={(e) => setConservar({ ...conservar, [p.id]: !e.target.checked })}
-              etiqueta={`${TIPO_MARCA_LABELS[p.tipo]}, ${horaDeMarca(p.timestamp_marca)}${p.origen === "auto_cierre" ? " (del sistema)" : ""}`}
-            />
-          ))}
-        </BannerAviso>
-      )}
-
-      {accion.modo !== "confirmar" && accion.modo !== "reactivar" && (
-        <div className="mb-2 flex flex-wrap gap-1.5" role="group" aria-label="Motivos frecuentes">
-          {MOTIVOS_FRECUENTES.map((m) => (
-            <Boton key={m} variante="sutil" tamano="sm" className="min-h-11 md:min-h-0" onClick={() => { setMotivo(m); setError(null); }}>{m}</Boton>
-          ))}
-        </div>
-      )}
-      <label className="mb-1 flex flex-col gap-1 text-sm text-taupe">
-        Motivo
-        <AreaTexto value={motivo} onChange={(e) => { setMotivo(e.target.value); setError(null); }} rows={2} placeholder="Qué pasó y quién lo confirmó" />
-      </label>
-      <p role="alert" className="mb-4 min-h-4 text-xs text-rojo-profundo">{error?.campo === "motivo" ? error.texto : ""}</p>
-
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {accion.modo === "editar" && (
-          <Boton variante="peligro" className="mr-auto" disabled={procesando} onClick={() => alAnular(accion.marcaje)}>Anular</Boton>
+            {/* Un valor que llega solo tiene que decir de dónde salió. */}
+            {horaEscrita === null && sugerida && <p className="mt-1 text-xs text-taupe">Es la hora de su horario. Cámbiala si fue otra.</p>}
+            {tarde && (
+              <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-taupe">
+                ¿Fue en la tarde? <Boton tamano="sm" className="max-md:min-h-11!" onClick={() => setHoraEscrita(tarde)}>Usar {tarde}</Boton>
+              </p>
+            )}
+            {accion.modo === "agregar" && tipo === "salida_otro" && (
+              <div className="mt-3"><Campo etiqueta="A qué salió" value={motivoOtro} onChange={(e) => setMotivoOtro(e.target.value)} placeholder="ej. trámite en el banco" /></div>
+            )}
+          </div>
         )}
-        <Boton onClick={alCerrar} disabled={procesando}>Cancelar</Boton>
-        <Boton variante="primario" onClick={guardar} cargando={procesando} disabled={impedido}>{BOTON[accion.modo]}</Boton>
+
+        {otraEntrada ? (
+          <BannerAviso enLinea>Ya tiene una entrada a las {horaDeMarca(otraEntrada.timestamp_marca)}. Corrígela o anúlala: un día lleva una sola.</BannerAviso>
+        ) : avisoSistema?.clase === "confirmada" ? (
+          <BannerAviso enLinea>La salida del sistema ({horaDeMarca(avisoSistema.sistema.timestamp_marca)}) ya se confirmó. Corrígela o anúlala primero.</BannerAviso>
+        ) : (
+          <AsiQuedaElDia resultado={resultado} horaAnterior={accion.modo === "editar" && hora !== horaDeAntes ? horaDeAntes : null} />
+        )}
+        {avisoSistema?.clase === "se_retira" && (
+          <p className="-mt-3 text-xs text-taupe">La salida que puso el sistema ({horaDeMarca(avisoSistema.sistema.timestamp_marca)}) se anula sola.</p>
+        )}
+
+        {posteriores.length > 0 && (
+          <div className="flex flex-col gap-1.5 text-sm">
+            <p className="text-taupe">Se {posteriores.length === 1 ? "anula" : "anulan"} también, por ser después de la salida:</p>
+            {posteriores.map((p) => (
+              <CampoCasilla
+                key={p.id}
+                checked={!conservar[p.id]}
+                onChange={(e) => setConservar({ ...conservar, [p.id]: !e.target.checked })}
+                etiqueta={`${TIPO_MARCA_LABELS[p.tipo]}, ${horaDeMarca(p.timestamp_marca)}${p.origen === "auto_cierre" ? " (del sistema)" : ""}`}
+              />
+            ))}
+          </div>
+        )}
+
+        {!impedido && <CampoMotivo opciones={v.motivos} valor={motivo} alCambiar={(cambio) => { setMotivo((antes) => ({ ...antes, ...cambio })); setError(null); }} error={errorDe("motivo")} />}
+
+        <div className="flex items-center justify-end gap-2">
+          {accion.modo === "editar" && <Boton variante="peligro" className="mr-auto" disabled={procesando} onClick={() => alAnular(accion.marcaje)}>Anular</Boton>}
+          <Boton className="min-w-24" onClick={alCerrar} disabled={procesando}>Cancelar</Boton>
+          <Boton variante="primario" className="min-w-24" onClick={guardar} cargando={procesando} disabled={impedido}>{v.boton}</Boton>
+        </div>
       </div>
     </Modal>
   );

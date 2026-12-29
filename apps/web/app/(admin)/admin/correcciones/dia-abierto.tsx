@@ -49,18 +49,19 @@ function Atender({ variante, titulo, children, botones }: { variante: Variante; 
     <BannerAviso enLinea variante={variante}>
       {/* El texto pide su ancho: si con los botones no alcanza, bajan ellos y no se aprieta la explicación. */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <div className="min-w-0 flex-[1_1_15rem]">
+        <div className="min-w-0 flex-[1_1_12rem]">
           <p className="font-medium text-tinta">{titulo}</p>
           {children && <p className="text-taupe">{children}</p>}
         </div>
-        {botones && <div className="flex w-full flex-col gap-2 min-[420px]:w-auto min-[420px]:flex-row min-[420px]:flex-wrap">{botones}</div>}
+        {botones && <div className="flex w-full gap-2 @lg:w-auto">{botones}</div>}
       </div>
     </BannerAviso>
   );
 }
 
 // Con `!`: el vidrio fija 40 px en el botón primario, y con el dedo tienen que ser 44.
-const BOTON_AVISO = "max-md:min-h-11!";
+// Parejos: con ancho, todos miden lo mismo como mínimo; sin ancho, se reparten la línea y no se salen del aviso.
+const BOTON_AVISO = "min-w-0 flex-1 whitespace-nowrap max-md:min-h-11! @max-lg:px-2! @lg:min-w-32 @lg:flex-none";
 
 export function DiaAbierto({
   fecha,
@@ -126,11 +127,13 @@ export function DiaAbierto({
     ? tipoQueFalta(activas.map((m) => ({ tipo: m.tipo, timestamp: m.timestamp_marca })), esperado, { fecha, hoy, ahora: "00:00" })
     : null;
 
-  const textoArreglo = (a: Arreglo): string => {
-    if (a.clase === "agregar") return `Registrar ${laMarca(a.tipo)}`;
+  // Rótulos cortos y parejos: qué marca es ya lo dice el aviso. Solo si hay dos para elegir, la hora las distingue. El lector de
+  // pantalla oye la frase completa.
+  const rotulo = (a: Arreglo): { corto: string; completo: string } => {
+    if (a.clase === "agregar") return { corto: "Registrar", completo: `Registrar ${laMarca(a.tipo)}` };
     const m = porId.get(a.id);
-    if (!m) return "";
-    return a.clase === "anular" ? `Anular la de las ${horaDeMarca(m.timestamp_marca)}` : `Corregir ${laMarca(m.tipo)}`;
+    const verbo = a.clase === "anular" ? "Anular" : "Corregir";
+    return m ? { corto: `${verbo} ${horaDeMarca(m.timestamp_marca)}`, completo: `${verbo} ${laMarca(m.tipo)} de las ${horaDeMarca(m.timestamp_marca)}` } : { corto: verbo, completo: verbo };
   };
   const hacer = (a: Arreglo) => {
     if (a.clase === "agregar") { alAccion({ modo: "agregar", tipo: a.tipo }); return; }
@@ -138,13 +141,13 @@ export function DiaAbierto({
     if (marcaje) alAccion({ modo: a.clase, marcaje });
   };
   const botonesDe = (arreglos: Arreglo[]) => puedeCorregir && arreglos.map((a, i) => (
-    <Boton key={textoArreglo(a)} variante={i === 0 ? "primario" : "secundario"} className={BOTON_AVISO} onClick={() => hacer(a)}>{textoArreglo(a)}</Boton>
+    <Boton key={rotulo(a).completo} aria-label={rotulo(a).completo} variante={i === 0 ? "primario" : "secundario"} className={BOTON_AVISO} onClick={() => hacer(a)}>{rotulo(a).corto}</Boton>
   ));
 
   // Arriba a la derecha si hay ancho; debajo de las marcas en el teléfono, para no separar la fecha de su línea.
   const agregarOtra = (clase: string) => puedeCorregir && activas.length > 0 && (
     <Boton variante="sutil" tamano="sm" className={`${clase} min-h-11 items-center gap-1 md:min-h-0`} onClick={() => alAccion({ modo: "agregar", tipo: null })}>
-      <Plus size={13} strokeWidth={2} aria-hidden /> Agregar otra marca
+      <Plus size={13} strokeWidth={2} aria-hidden /> Agregar marca
     </Boton>
   );
 
@@ -210,16 +213,15 @@ export function DiaAbierto({
         <Atender
           key={a.id}
           variante="alerta"
-          titulo={`Marcó ${a.tipo in TIPO_MARCA_LABELS ? laMarca(a.tipo as TipoMarca) : a.tipo} a las ${horaDeMarca(a.timestamp_cliente)} y no llegó a registrarse`}
+          titulo={`${TIPO_MARCA_LABELS[a.tipo as TipoMarca] ?? a.tipo} de las ${horaDeMarca(a.timestamp_cliente)} sin registrar`}
           botones={puedeCorregir && (
             <>
-              <Boton variante="primario" className={BOTON_AVISO} onClick={() => alApartada(a, "repuesta")}>Registrar con su hora</Boton>
-              <Boton className={BOTON_AVISO} onClick={() => alApartada(a, "improcedente")}>No corresponde</Boton>
+              <Boton variante="primario" className={BOTON_AVISO} onClick={() => alApartada(a, "repuesta")}>Registrar</Boton>
+              <Boton className={BOTON_AVISO} onClick={() => alApartada(a, "improcedente")}>Descartar</Boton>
             </>
           )}
         >
-          El terminal la guardó porque no pudo enviarla. Sin ella, el día se paga como si no hubiera venido.
-          {a.ultimo_error && <> Lo que dijo el terminal: {a.ultimo_error}.</>}
+          Sí marcó, pero el terminal no pudo enviarla.
         </Atender>
       ))}
 
@@ -227,40 +229,39 @@ export function DiaAbierto({
       {dosSalidas ? (
         <Atender
           variante="alerta"
-          titulo="Este día tiene dos salidas finales"
+          titulo="Dos salidas finales"
           botones={botonesDe([{ clase: "anular", id: dosSalidas.sistema.id }, { clase: "anular", id: dosSalidas.otra.id }])}
         >
-          La que puso el sistema a las {horaDeMarca(dosSalidas.sistema.timestamp_marca)} y otra a las {horaDeMarca(dosSalidas.otra.timestamp_marca)}.
-          Hoy se paga la más tarde, la de las {horaDeMarca(dosSalidas.pagada.timestamp_marca)}.
+          {horaDeMarca(dosSalidas.sistema.timestamp_marca)} del sistema y {horaDeMarca(dosSalidas.otra.timestamp_marca)}. Se paga la de las {horaDeMarca(dosSalidas.pagada.timestamp_marca)}.
         </Atender>
       ) : incoherente ? (
         problema ? (
           <Atender variante="advertencia" titulo={problema.titulo} botones={botonesDe(problema.arreglos)}>{problema.explicacion}</Atender>
         ) : (
-          <Atender variante="advertencia" titulo="Las marcas de este día no cuadran">
-            Corrige la hora o el tipo de la que esté mal, o anula la que sobre. El aviso se va en cuanto el día cuadre.
+          <Atender variante="advertencia" titulo="Las marcas no cuadran">
+            Toca la que esté mal para corregirla o anularla.
           </Atender>
         )
       ) : delSistema ? (
         <Atender
           variante="informativo"
-          titulo={`Nadie marcó la salida: el sistema puso las ${horaDeMarca(delSistema.timestamp_marca)}`}
+          titulo="Salida por confirmar"
           botones={puedeCorregir && (
             <>
               {sePuedeConfirmar(delSistema, marcajes) && (
                 <Boton variante="primario" className={BOTON_AVISO} onClick={() => alAccion({ modo: "confirmar", marcaje: delSistema })}>
-                  Confirmar las {horaDeMarca(delSistema.timestamp_marca)}
+                  Confirmar
                 </Boton>
               )}
-              <Boton className={BOTON_AVISO} onClick={() => alAccion({ modo: "agregar", tipo: "salida_final" })}>Poner la hora real</Boton>
+              <Boton className={BOTON_AVISO} onClick={() => alAccion({ modo: "agregar", tipo: "salida_final" })}>Cambiar</Boton>
             </>
           )}
         >
-          Hasta que alguien la revise, ese día no mide salida anticipada ni tiempo adicional.
+          Nadie la marcó. El sistema puso las {horaDeMarca(delSistema.timestamp_marca)}.
         </Atender>
       ) : faltaAlFinal ? (
         <Atender variante="advertencia" titulo={`Falta ${laMarca(faltaAlFinal)}`} botones={botonesDe([{ clase: "agregar", tipo: faltaAlFinal }])}>
-          Sin ella no se pueden contar las horas de ese día.
+          Sin ella no se cuentan las horas.
         </Atender>
       ) : null}
 
@@ -269,11 +270,11 @@ export function DiaAbierto({
         <div className="flex flex-col items-center gap-3 py-6 text-center text-sm text-taupe">
           <p className="max-w-md">
             {fecha > hoy ? "Este día todavía no llega."
-              : esperado?.trabaja ? "No hay marcas este día y su horario decía que trabajaba. Si vino y no marcó, agrega su entrada. Si no vino, se ve en Incidencias."
-              : "No hay marcas este día."}
+              : esperado?.trabaja ? "Sin marcas, y su horario decía que trabajaba. Si no vino, se ve en Incidencias."
+              : "Sin marcas este día."}
           </p>
           {puedeCorregir && fecha <= hoy && (
-            <Boton className={BOTON_AVISO} onClick={() => alAccion({ modo: "agregar", tipo: "entrada" })}>Agregar la entrada</Boton>
+            <Boton className="min-w-32 max-md:min-h-11!" onClick={() => alAccion({ modo: "agregar", tipo: "entrada" })}>Registrar</Boton>
           )}
         </div>
       )}
@@ -283,10 +284,10 @@ export function DiaAbierto({
           variante="positivo"
           titulo="Corrección guardada"
           botones={siguiente && !hayAlgoQueAtender && (
-            <Boton className={BOTON_AVISO} onClick={() => alSiguiente(siguiente)}>Siguiente: {siguiente.nombre}, {diaCorto(siguiente.fecha).toLocaleLowerCase("es")}</Boton>
+            <Boton className={BOTON_AVISO} onClick={() => alSiguiente(siguiente)}>Siguiente</Boton>
           )}
         >
-          Quedó en el historial con su motivo.
+          {siguiente && !hayAlgoQueAtender ? <>Sigue {siguiente.nombre}, {diaCorto(siguiente.fecha).toLocaleLowerCase("es")}.</> : "Quedó en el historial."}
         </Atender>
       )}
 
@@ -318,7 +319,7 @@ export function DiaAbierto({
             {anuladas.map((m) => (
               <li key={m.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm text-taupe">
                 <span className="min-w-0"><s>{TIPO_MARCA_LABELS[m.tipo]}, {horaDeMarca(m.timestamp_marca)}</s>{m.anulada_motivo && <> (“{m.anulada_motivo}”)</>}</span>
-                {puedeCorregir && <Boton variante="sutil" tamano="sm" className={BOTON_AVISO} onClick={() => alAccion({ modo: "reactivar", marcaje: m })}>Devolver al día</Boton>}
+                {puedeCorregir && <Boton variante="sutil" tamano="sm" className="max-md:min-h-11!" onClick={() => alAccion({ modo: "reactivar", marcaje: m })}>Devolver</Boton>}
               </li>
             ))}
           </ul>
@@ -327,31 +328,31 @@ export function DiaAbierto({
 
       {/* Lo que explica el cálculo y no se corrige aquí. */}
       {cambioDespues && (
-        <BannerAviso enLinea variante="neutral" titulo="Su horario cambió después de calcular este día.">
+        <BannerAviso enLinea variante="neutral" titulo="Su horario cambió después.">
           <span className="text-taupe">
-            Se calculó con {aplicado.es_descanso ? "descanso" : aplicado.entrada ? `entrada a las ${aplicado.entrada.slice(0, 5)}` : "ningún horario"}; ahora, para esta fecha, dice {esperado.entrada ? `entrada a las ${esperado.entrada}` : "que no hay entrada"}.
+            El día se calculó con {aplicado.es_descanso ? "descanso" : aplicado.entrada ? `entrada ${aplicado.entrada.slice(0, 5)}` : "ningún horario"} y ahora dice {esperado.entrada ? `entrada ${esperado.entrada}` : "sin entrada"}.
           </span>
         </BannerAviso>
       )}
       {/* Caso Diana (set-2026): un turno puntual que copia un horario que la persona ya no tiene sigue mandando sobre una tardanza real. */}
       {turnoViejo && (
-        <BannerAviso enLinea titulo="Este turno coincide con un horario que ya no tiene.">
-          <span className="text-taupe">Puede haber quedado desactualizado cuando cambió su horario base. Revísalo en Horarios.</span>
+        <BannerAviso enLinea titulo="El turno puede estar desactualizado.">
+          <span className="text-taupe">Copia un horario que ya no tiene. Revísalo en Horarios.</span>
         </BannerAviso>
       )}
       {esperado?.origen === "sin_horario" && leTocaHorario && activas.length > 0 && (
-        <BannerAviso enLinea titulo="No tiene horario vigente en esa fecha.">
-          <span className="text-taupe">Sin horario no se mide tardanza, salida anticipada ni tiempo adicional, aunque tenga marcas. Se carga en Horarios.</span>
+        <BannerAviso enLinea titulo="Sin horario vigente.">
+          <span className="text-taupe">No se mide tardanza ni tiempo adicional. Se carga en Horarios.</span>
         </BannerAviso>
       )}
       {motivoAviso === "grupo_pagado_periodo_abierto" && (
-        <BannerAviso enLinea variante="informativo" titulo="El pago de su grupo ya se marcó y el periodo sigue abierto.">
-          <span className="text-taupe">Mientras siga así, las horas de este día no se vuelven a calcular. Se revisa en Planilla.</span>
+        <BannerAviso enLinea variante="informativo" titulo="Su grupo ya figura pagado.">
+          <span className="text-taupe">Las horas de este día no se recalculan. Se revisa en Planilla.</span>
         </BannerAviso>
       )}
       {motivoAviso === "sello_sin_levantar" && !hayAlgoQueAtender && (
         <BannerAviso enLinea variante="neutral" titulo="Este día ya cuadra.">
-          <span className="text-taupe">Quedó señalado de cuando estuvo desordenado. Sale de la lista en cuanto se corrija algo de ese día.</span>
+          <span className="text-taupe">No hay nada que corregir.</span>
         </BannerAviso>
       )}
     </TarjetaInfo>
@@ -389,7 +390,7 @@ function Tardanza({ jornada, esperado, fallas, levantada, puedeCorregir, alLevan
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <span className="font-medium text-rojo-profundo">{minutos}</span>
       {fallas.levantamiento ? <span className="text-xs text-taupe">No se pudo comprobar si fue levantada.</span>
-        : puedeCorregir && <Boton variante="sutil" tamano="sm" className={BOTON_AVISO} onClick={alLevantar}>Levantar</Boton>}
+        : puedeCorregir && <Boton variante="sutil" tamano="sm" className="max-md:min-h-11!" onClick={alLevantar}>Levantar</Boton>}
     </span>
   );
 }

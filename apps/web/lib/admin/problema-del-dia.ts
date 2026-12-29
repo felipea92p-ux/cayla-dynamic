@@ -55,7 +55,6 @@ const SALIDA_DE = Object.fromEntries(
   Object.entries(PARES_SALIDA_RETORNO).map(([salida, retorno]) => [retorno, salida]),
 ) as Partial<Record<TipoMarca, TipoMarca>>;
 
-const mayuscula = (t: string) => t[0].toLocaleUpperCase("es") + t.slice(1);
 const hora = (m: MarcaDeSecuencia) => horaDeMarca(m.timestamp_marca);
 
 function falta(tipo: TipoMarca, antesDe: MarcaDeSecuencia, explicacion: string, otros: Arreglo[] = []): ProblemaDelDia {
@@ -66,8 +65,8 @@ function falta(tipo: TipoMarca, antesDe: MarcaDeSecuencia, explicacion: string, 
 function cruzadas(primera: MarcaDeSecuencia, segunda: MarcaDeSecuencia): ProblemaDelDia {
   return {
     corto: "Marcas cruzadas",
-    titulo: "Hay dos marcas en el orden equivocado",
-    explicacion: `${mayuscula(laMarca(primera.tipo))} (${hora(primera)}) está antes que ${laMarca(segunda.tipo)} (${hora(segunda)}).`,
+    titulo: "Marcas cruzadas",
+    explicacion: `${TIPO_MARCA_LABELS[primera.tipo]} ${hora(primera)}, antes que ${laMarca(segunda.tipo)}, ${hora(segunda)}.`,
     ids: [primera.id, segunda.id],
     falta: null,
     arreglos: [{ clase: "editar", id: primera.id }, { clase: "editar", id: segunda.id }],
@@ -78,7 +77,7 @@ function repetida(primera: MarcaDeSecuencia, segunda: MarcaDeSecuencia, corto: s
   return {
     corto,
     titulo: corto,
-    explicacion: `Hay una a las ${hora(primera)} y otra a las ${hora(segunda)}. ${nota}`,
+    explicacion: `${hora(primera)} y ${hora(segunda)}. ${nota}`,
     ids: [primera.id, segunda.id],
     falta: null,
     arreglos: [{ clase: "anular", id: segunda.id }, { clase: "anular", id: primera.id }],
@@ -99,15 +98,15 @@ export function problemaDelDia(marcas: readonly MarcaDeSecuencia[]): ProblemaDel
     if (!entrada) {
       if (m.tipo === "entrada") { entrada = m; continue; }
       const tardia = despues("entrada");
-      return tardia ? cruzadas(m, tardia) : falta("entrada", m, `Su primera marca es ${laMarca(m.tipo)}, a las ${hora(m)}.`);
+      return tardia ? cruzadas(m, tardia) : falta("entrada", m, `La primera marca es de las ${hora(m)}.`);
     }
 
     if (final) {
-      if (m.tipo === "salida_final") return repetida(final, m, "Dos salidas finales", "El día se calcula con la última.");
+      if (m.tipo === "salida_final") return repetida(final, m, "Dos salidas finales", "Cuenta la última.");
       return {
         corto: "Marcas después de salir",
-        titulo: "Hay marcas después de la salida final",
-        explicacion: `Salió a las ${hora(final)} y después está ${laMarca(m.tipo)}, a las ${hora(m)}. Quizá esa salida no era la final.`,
+        titulo: "Marcas después de salir",
+        explicacion: `Salió a las ${hora(final)} y volvió a marcar a las ${hora(m)}.`,
         ids: [final.id, m.id],
         falta: null,
         arreglos: [{ clase: "editar", id: final.id }, { clase: "anular", id: m.id }],
@@ -119,19 +118,19 @@ export function problemaDelDia(marcas: readonly MarcaDeSecuencia[]): ProblemaDel
       if (m.tipo === regreso) { abierta = null; continue; }
       const tardio = despues(regreso);
       if (tardio) return cruzadas(m, tardio);
-      if (m.tipo === abierta.tipo) return repetida(abierta, m, `${TIPO_MARCA_LABELS[m.tipo]} repetida`, "Falta el regreso entre las dos, o una sobra.");
-      return falta(regreso, m, `Salió a las ${hora(abierta)} y la siguiente marca es ${laMarca(m.tipo)}, a las ${hora(m)}.`);
+      if (m.tipo === abierta.tipo) return repetida(abierta, m, `${TIPO_MARCA_LABELS[m.tipo]} repetida`, "Falta el regreso o una sobra.");
+      return falta(regreso, m, `Salió a las ${hora(abierta)} y no marcó al volver.`);
     }
 
     // Está adentro.
     if (m.tipo === "salida_final") { final = m; continue; }
     if (m.tipo in PARES_SALIDA_RETORNO) { abierta = m; continue; }
-    if (m.tipo === "entrada") return repetida(entrada, m, "Entrada repetida", "El día se calcula con la primera.");
+    if (m.tipo === "entrada") return repetida(entrada, m, "Entrada repetida", "Cuenta la primera.");
     const salida = SALIDA_DE[m.tipo] as TipoMarca;
     const salidaTardia = despues(salida);
     return salidaTardia
       ? cruzadas(m, salidaTardia)
-      : falta(salida, m, `Hay un regreso a las ${hora(m)}, pero no cuándo salió.`, [{ clase: "anular", id: m.id }]);
+      : falta(salida, m, `Volvió a las ${hora(m)} y no marcó al salir.`, [{ clase: "anular", id: m.id }]);
   }
   return null;
 }

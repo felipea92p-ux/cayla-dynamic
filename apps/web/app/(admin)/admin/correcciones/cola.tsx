@@ -151,7 +151,7 @@ export function Cola({
           <>
             {sinRegistrar > 1 && !busqueda.trim() && (
               <Boton tamano="sm" className="mb-2 min-h-11 w-full md:min-h-0" onClick={alRegistrarTodas}>
-                Registrar las {sinRegistrar} marcas del terminal
+                Registrar todas ({sinRegistrar})
               </Boton>
             )}
             {pendientes.length === 0 ? vacioPendientes : <ul className="flex flex-col gap-0.5">{pendientes.map(renglon)}</ul>}

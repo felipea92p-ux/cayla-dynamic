@@ -353,7 +353,7 @@ export default function CorreccionesPage() {
     setGuardadoEn(clave);
     avisar("ok", resolucion === "repuesta"
       ? "Marca registrada con su hora original. El aviso del terminal bajará solo en unos minutos."
-      : "Quedó como que no corresponde. No se registró ningún marcaje.");
+      : "Marca descartada. No se registró ningún marcaje.");
   }
 
   // Una por una y en orden de hora: la máquina de estados del marcaje exige entrada antes que salida, y repuestas al revés se

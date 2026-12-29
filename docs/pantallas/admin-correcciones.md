@@ -76,6 +76,8 @@ El prototipo no muestra marcas sin registrar, salida del sistema, periodo pagado
 ## 7 · Las 12 tareas, por importancia
 **Hecho en local el 2026-12-29, sin publicar:** 1, 3, 4, 5, 6, 7, 9, 10, 11 y 12. Los números de línea son los de antes. **Faltan la 2 y la 8**, que llevan SQL. Al hacerlas cambió una decisión: la línea horizontal sí se tomó, porque las marcas que no entran bajan a otra fila; en el teléfono va de arriba abajo. La pantalla ya no ofrece una segunda entrada, pero la base todavía la acepta por otro camino.
 
+Ajustes pedidos el mismo día: la hora se escribe en 24 h sin depender del navegador (`components/ui/campo-hora.tsx`), los íconos son los del panel de marcaje, los botones dicen una palabra y la ventana muestra cómo queda el día en vez de «Antes / Después».
+
 ### #1 · [Corregir] No proponer una entrada cuando no falta ninguna
 - **Dónde:** `page.tsx:692`. Sin sugerencia, el formulario queda cerrado detrás de «Agregar otra marca» y sin tipo elegido.
 - **Cómo lo verificas tú:** abre un día completo; no aparece «Entrada, 09:00».
