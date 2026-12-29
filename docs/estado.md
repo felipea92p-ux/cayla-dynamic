@@ -6,6 +6,27 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
+## 2026-12-29 — Un día lleva una sola entrada, y salir pasada la medianoche no rompe el día siguiente · migración **0658 SIN PEGAR** · prueba 542 · rama `claude/una-entrada-por-dia`
+
+**De dónde sale.** De probar la pantalla nueva de Correcciones (rama `claude/corrections-interface-analysis-355e6f`, sin publicar) contra una base con
+todas las migraciones. Los dos defectos son de la base y ya existían.
+
+**Qué cambia.** (1) Agregar, reponer una marca del terminal o devolver una anulada se rechaza si ese día ya tiene una entrada, y dice a qué hora. Antes
+entraba, y el cálculo usa la primera: medido, un día de 8.58 h con 25 min de tardanza quedó en 9.00 h y 0 min. (2) Si un día está roto se decide por
+jornada y no por calendario: quien salía a las 00:20 dejaba el día siguiente «por revisar», y con eso puesto la planilla no se puede cerrar.
+
+**El terminal no se toca.** Una entrada atrasada de la cola sin conexión entra igual y queda por revisar.
+
+**Verificado.** La 542 (28 pruebas): sin la migración fallan 13. La suite de base entera, sin y con el cambio: fallan los mismos archivos, por los datos
+sembrados a mano en esa base. La 146 rompía el día con una segunda entrada y ahora lo hace con un regreso suelto. Revertir devuelve las siete funciones a
+su md5. Dos personas agregando la entrada a la vez: entra una.
+
+**Falta.** Felipe la pega (`./scripts/dame-el-sql.sh 658`); no depende de fusionar nada. Antes o después, `entradas_repetidas_y_sellos_de_madrugada.sql` dice
+qué días están afectados hoy: los de dos entradas los decide DO. Los sellos de más los levanta `levantar_sellos_de_madrugada.sql`, que se detiene si alguna
+hora o tardanza cambiaría. **No se midió en producción** cuántos hay.
+
+---
+
 ## 2026-12-29 — Horario base con la misma tabla que Semana (parte 3 de 4) · migración **0657 PEGADA (2026-12-29)** · prueba 541, `tests/horario-base.test.ts` y `tests/pendientes-de-la-base.test.ts` · rama `claude/horario-base-tabla` · **Felipe la vio en capturas el 2026-12-29 y pidió abrir el PR; sin fusionar**
 
 **De dónde sale.** Felipe aprobó [la maqueta](https://claude.ai/artifact/A9D97U3KKP26agzfnmsyMA) y, con una versión más simple al lado, eligió la completa.
