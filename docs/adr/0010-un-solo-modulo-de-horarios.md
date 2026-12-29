@@ -58,6 +58,8 @@ piso a quien estaba almorzando: en el horario de diciembre, 47 de las 68 casilla
     - **El bloque une lo que se ve, no lo que se guarda.** Cada día sigue siendo una fila: la tardanza y el pago se miden por día.
     - **Lo pendiente se cuenta antes de guardar**, en la tabla, las horas y el mapa, con las mismas funciones de siempre.
     - **Los avisos no apagan «Guardar»**, uno por tema. La excepción es la que ya existía: preselección en feriado se confirma.
+    - **Los atajos están en la esquina de la tabla y parpadean hasta que se abren una vez** (pedido de Felipe). Parpadean aunque las animaciones
+      estén apagadas: es la única señal que no es de espera (`data-senal`), y dura menos de cinco segundos cada vez que se entra.
     - **Un arrastre no le pone turno a un feriado que no lo tenía** (0650): con turno puesto, si no viene cuenta como falta. Elegido solo, sí.
 
 ## Lo que se descartó

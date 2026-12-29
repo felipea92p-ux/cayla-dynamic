@@ -16,7 +16,7 @@
 //   una tablet chica: ahí una columna de 84 px deja 556 px para una tabla.
 
 import { prefiereQuieto } from "@/lib/vidrio-movimiento";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Menu, Search, X } from "lucide-react";
 import { alejarFondo, devolverFondo, moverFondo } from "@/lib/fondo-de-la-hoja";
@@ -25,6 +25,7 @@ import { useFocoAtrapado } from "@/lib/use-foco-atrapado";
 import { useCerrarConElDedo } from "@/lib/use-cerrar-con-el-dedo";
 import { useEsCelular, useLateralPlegado } from "@/lib/use-vidrio-lateral";
 import { alternarLateral } from "@/lib/vidrio-lateral";
+import { useEsMac } from "@/lib/use-es-mac";
 import type { FilaMenu, HojaMenu } from "@/lib/vidrio-menu";
 import { BotonMovimiento } from "@/components/vidrio/boton-movimiento";
 import { BotonTema } from "@/components/vidrio/boton-tema";
@@ -34,13 +35,9 @@ import { OndaBotones } from "@/components/vidrio/onda-botones";
 import { PlacaPersona, type PersonaDeLaPlaca } from "@/components/vidrio/placa-persona";
 
 // La tecla que se muestra es la de la máquina que se tiene delante. Retail y el Dynamic de hoy muestran una sola para todos.
-const nada = () => () => {};
 function useTeclaDelBuscador(): string {
-  return useSyncExternalStore(
-    nada,
-    () => (/mac|iphone|ipad/i.test(navigator.platform) ? "⌘K" : "Ctrl K"),
-    () => "",
-  );
+  const mac = useEsMac();
+  return mac === null ? "" : mac ? "⌘K" : "Ctrl K";
 }
 
 export function MarcoVidrio({

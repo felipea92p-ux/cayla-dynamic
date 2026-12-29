@@ -87,7 +87,7 @@ const orden = (f: FilaSemana) => (f.lider ? 0 : f.aparte ? 2 : 1);
 export const enOrden = (filas: readonly FilaSemana[]) => [...filas].sort((a, b) => orden(a) - orden(b));
 const COLUMNAS = "grid grid-cols-[minmax(8.5rem,1.3fr)_repeat(7,minmax(0,1fr))_5.5rem] items-center gap-1.5";
 
-export function TablaSemana({ dias, filas, tipo = null, alTocarPersona, alTocarCasilla, edicion }: {
+export function TablaSemana({ dias, filas, tipo = null, alTocarPersona, alTocarCasilla, edicion, esquina }: {
   dias: DiaDeLaTabla[];
   filas: FilaSemana[];
   /** El tipo de turno elegido en el filtro: los otros días de la fila se quedan, sin color. */
@@ -96,6 +96,8 @@ export function TablaSemana({ dias, filas, tipo = null, alTocarPersona, alTocarC
   /** Sin esto (quien solo mira) las casillas no se tocan. */
   alTocarCasilla?: (personaId: string, iso: string) => void;
   edicion?: EdicionDeTabla;
+  /** Lo que va encima de los nombres, donde la tabla no tiene nada que decir. */
+  esquina?: ReactNode;
 }) {
   const ordenadas = enOrden(filas);
   const { tabla, propsDe, estirando, propsDelCuadrito } = useCasillas(ordenadas.map((f) => f.id), dias.map((d) => d.iso), edicion, alTocarCasilla);
@@ -107,7 +109,7 @@ export function TablaSemana({ dias, filas, tipo = null, alTocarPersona, alTocarC
   return (
     <div ref={tabla} role={edicion ? "grid" : "table"} aria-multiselectable={edicion ? true : undefined} aria-label="Turnos de la semana, por persona" className={cx("@container flex flex-col", edicion && "select-none")}>
       <div role="row" className={cx(COLUMNAS, "pb-1 text-xs text-taupe")}>
-        <span role="columnheader"><span className="sr-only">Persona</span></span>
+        <span role="columnheader"><span className="sr-only">Persona</span>{esquina}</span>
         {dias.map((d) => {
           const claves = elDia(d.iso);
           return (

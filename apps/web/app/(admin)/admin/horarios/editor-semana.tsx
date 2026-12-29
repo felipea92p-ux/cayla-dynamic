@@ -14,6 +14,7 @@
 
 import { X } from "lucide-react";
 import { useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from "react";
+import { AtajosDeLaTabla } from "@/components/horarios/atajos-de-la-tabla";
 import { Boton } from "@/components/ui/boton";
 import { BotonIcono } from "@/components/ui/boton-icono";
 import { Campo } from "@/components/ui/campo";
@@ -115,7 +116,7 @@ export function EditorSemana({ dias, filas, tipo, alTocarPersona, alAbrir, seEdi
   return (
     <section ref={tabla} aria-label="Turnos de la semana, por persona" onKeyDown={alTeclear} onPaste={alPegar}>
       <TablaSemana
-        dias={dias} filas={filas} tipo={tipo} alTocarPersona={alTocarPersona} alTocarCasilla={alAbrir}
+        dias={dias} filas={filas} tipo={tipo} alTocarPersona={alTocarPersona} alTocarCasilla={alAbrir} esquina={<AtajosDeLaTabla />}
         edicion={{
           elegidas: vigentes, alElegir: elegir, seEdita, alBorrar: () => { if (vigentes.size) poner(null); },
           alEstirar: (destino) => cambiarY(pedidosDeEstirar(enTabla, vigentes, destino, queda)),

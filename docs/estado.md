@@ -14,7 +14,8 @@ combinadas». Antes de construir se comparó con UKG, Workday, Dayforce, Deputy,
 
 **Qué cambia.** En Horarios · Semana · Por persona: los días iguales se unen en un bloque; se eligen casillas arrastrando, con Ctrl o Mayús, con
 las flechas o tocándolas; se escribe «14-20:45» o se toca un turno usado; se copia y se pega, también con Excel; se deshace; y se guarda todo
-junto con `fn_publicar_semana` (0586). Un clic elige y la ventana del día pasa a doble clic o «Abrir el día» (decisión de Felipe). La regla
+junto con `fn_publicar_semana` (0586). Un clic elige y la ventana del día pasa a doble clic o «Abrir el día» (decisión de Felipe). Los atajos se
+leen en «Atajos», en la esquina de la tabla, que parpadea hasta que se abre una vez. La regla
 completa: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), punto 13. El teléfono, Horario base y la propuesta de la semana no cambian.
 
 **Verificado en local, con datos inventados:** vitest entero; en el navegador, con DO y con líder, mirando la base después de cada guardado

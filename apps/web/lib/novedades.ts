@@ -122,7 +122,8 @@ export const NOVEDADES: readonly Novedad[] = [
       "En «Horarios», elige «Por persona» y arrastra sobre las casillas que quieras cambiar. Escribe la hora, por ejemplo 14-20:45, o toca uno " +
       "de los turnos que más usa tu sede. Se cambian todas a la vez, ves de inmediato cuántas horas hace cada quien y cuánta gente falta, y nada se " +
       "guarda hasta que tocas «Guardar».\n\n" +
-      "Los días seguidos con el mismo horario ahora se ven como un solo bloque. También puedes copiar y pegar, incluso desde Excel, y deshacer.\n\n" +
+      "Los días seguidos con el mismo horario ahora se ven como un solo bloque. También puedes copiar y pegar, incluso desde Excel, y deshacer. " +
+      "En la esquina de la tabla, «Atajos» los dice todos.\n\n" +
       "Un clic ahora elige la casilla. Para abrir la ventana del día, donde están el almuerzo, el almacén y dejarlo fijo, haz doble clic o toca «Abrir " +
       "el día». Hoy y los días que ya pasaron se siguen abriendo con un clic.",
     audiencia: "panel",
