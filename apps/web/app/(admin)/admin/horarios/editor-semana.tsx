@@ -28,9 +28,12 @@ import { enOrden, TablaSemana, type DiaDeLaTabla, type FilaSemana } from "./tabl
 /** La franja de abajo: la misma caja que «Cambios sin guardar» en Roles. */
 export const FRANJA = "sticky bottom-4 z-20 mt-4 flex w-full flex-col gap-3 rounded-superficie border border-taupe/35 bg-papel px-4 py-3";
 
+/** Lo que cambia de nombre cuando la tabla no es de una semana en particular (Horario base). */
+const DE_LA_SEMANA = { tabla: "Turnos de la semana, por persona", abrir: "Abrir el día" };
+
 const cuenta = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
-export function EditorSemana({ dias, filas, tipo, alTocarPersona, alAbrir, seEdita, usados, queda, alCambiar, alDeshacer, pie }: {
+export function EditorSemana({ dias, filas, tipo, alTocarPersona, alAbrir, seEdita, usados, queda, alCambiar, alDeshacer, pie, textos = DE_LA_SEMANA }: {
   dias: DiaDeLaTabla[];
   filas: FilaSemana[];
   tipo: TipoDeTurno | null;
@@ -47,6 +50,7 @@ export function EditorSemana({ dias, filas, tipo, alTocarPersona, alAbrir, seEdi
   alDeshacer: () => void;
   /** Lo que está por guardar, si hay. */
   pie: ReactNode;
+  textos?: typeof DE_LA_SEMANA;
 }) {
   const [elegidas, setElegidas] = useState<ReadonlySet<string>>(new Set());
   const [texto, setTexto] = useState("");
@@ -138,7 +142,7 @@ export function EditorSemana({ dias, filas, tipo, alTocarPersona, alAbrir, seEdi
 
   const una = vigentes.size === 1 ? partesDe([...vigentes][0]) : null;
   return (
-    <section ref={tabla} aria-label="Turnos de la semana, por persona" onKeyDown={alTeclear} onPaste={alPegar} onPointerDownCapture={(e) => { apretado.current = !franja.current?.contains(e.target as Node); }}>
+    <section ref={tabla} aria-label={textos.tabla} onKeyDown={alTeclear} onPaste={alPegar} onPointerDownCapture={(e) => { apretado.current = !franja.current?.contains(e.target as Node); }}>
       <TablaSemana
         dias={dias} filas={filas} tipo={tipo} alTocarPersona={alTocarPersona} alTocarCasilla={alAbrir} esquina={<AtajosDeLaTabla />}
         edicion={{
@@ -171,7 +175,7 @@ export function EditorSemana({ dias, filas, tipo, alTocarPersona, alAbrir, seEdi
                 })}
                 <Boton tamano="sm" onClick={() => poner(null)}>Descanso</Boton>
               </div>
-              {una && <Boton variante="enlace" className="text-xs" onClick={() => alAbrir(una.personaId, una.fecha)}>Abrir el día</Boton>}
+              {una && <Boton variante="enlace" className="text-xs" onClick={() => alAbrir(una.personaId, una.fecha)}>{textos.abrir}</Boton>}
               <span className="absolute -top-1 right-0"><BotonIcono etiqueta="Soltar lo elegido" icono={<X aria-hidden />} onClick={() => elegir(new Set())} /></span>
             </div>
           )}

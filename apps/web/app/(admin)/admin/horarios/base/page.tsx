@@ -368,6 +368,7 @@ export default function HorariosPage() {
   // La misma sede que Semana: quien pasa de una sección a la otra sigue mirando la suya.
   const [sedeSel, setSedeSel] = useFiltroGuardado("turnos.sede", "");
   const [cargando, setCargando] = useState(true);
+  const [version, setVersion] = useState(0);
   /** Periodos en que su puesto base es el almacén (0588); null si no se pudieron leer. */
   const [bases, setBases] = useState<Map<string, PeriodoBase[]> | null>(new Map());
   /** La jornada que fijó DO (0584), contra la que se mide el total de la semana; sin ella, la meta general. */
@@ -485,6 +486,7 @@ export default function HorariosPage() {
     }
     setJornadas(new Map(errJo ? [] : ((jo ?? []) as { id: string; jornada_semanal_horas: number | null }[])
       .filter((x) => x.jornada_semanal_horas !== null).map((x) => [x.id, Number(x.jornada_semanal_horas)] as const)));
+    setVersion((v) => v + 1);
     setCargando(false);
   }, [router, avisar]);
 
@@ -723,7 +725,7 @@ export default function HorariosPage() {
         {cargando ? <Cargando /> : (
           <SemanaBase
             rol={rol} sedes={conGente} personas={editables} tramos={tramos} ventanas={ventanas} jornadas={jornadas} bases={bases} celular={celular}
-            enPreseleccion={(id) => pruebas.has(id)} sede={sede} alElegirSede={setSedeSel} alAbrir={abrir}
+            enPreseleccion={(id) => pruebas.has(id)} sede={sede} version={version} alElegirSede={setSedeSel} alAbrir={abrir} alGuardar={() => cargar(true)}
             ayuda={
               <AyudaPantalla
                 titulo="Cómo funciona el horario base"

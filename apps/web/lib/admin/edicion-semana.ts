@@ -183,6 +183,8 @@ export function avisosDeLosCambios(a: {
   /** Los siete días que se miran. */
   fechas: readonly string[];
   tiene: LoQueTiene;
+  /** Lo que rige los días que no se tocan, si no es lo que se está mirando: en Horario base el cambio puede empezar cuando ya rige otro. */
+  alrededor?: LoQueTiene;
   /** Las horas de su semana con los cambios puestos. */
   horas: (personaId: string) => number;
   /** Los minutos de almuerzo que se le descontarían ese día. Cambiar el turno no los cambia: se deciden aparte. */
@@ -197,7 +199,7 @@ export function avisosDeLosCambios(a: {
   /** «mié 6». */
   dia: (fecha: string) => string;
 }): Aviso[] {
-  const { cambios, fechas, tiene } = a;
+  const { cambios, fechas, tiene, alrededor = tiene } = a;
   const porPersona = new Map<string, Map<string, Cambio>>();
   for (const c of cambios) porPersona.set(c.personaId, (porPersona.get(c.personaId) ?? new Map()).set(c.fecha, c));
   const gente = [...porPersona].map(([id, suyos]) => ({ id, suyos, nombre: a.nombre(id) })).sort((x, y) => x.nombre.localeCompare(y.nombre, "es"));
@@ -212,7 +214,7 @@ export function avisosDeLosCambios(a: {
   const otraPersona = aQuienes((g) => enDias([...g.suyos.values()].filter((c) => !mismoTurno(c.antes, tiene(g.id, c.fecha)))));
   const pasa48 = aQuienes((g) => { const h = a.horas(g.id); return h > MAXIMO_LEGAL_H + 1e-9 ? [`${(Math.round(h * 10) / 10).toLocaleString("es-PE")} h`] : []; });
   const descanso = aQuienes((g) => {
-    const queda = (f: string) => (g.suyos.has(f) ? g.suyos.get(f)!.turno : tiene(g.id, f));
+    const queda = (f: string) => (g.suyos.has(f) ? g.suyos.get(f)!.turno : alrededor(g.id, f));
     return fechas.slice(1).flatMap((f, i) => {
       const ayer = queda(fechas[i]), hoy = queda(f);
       const cambia = g.suyos.has(f) || g.suyos.has(fechas[i]);

@@ -36,6 +36,11 @@ describe("fijo desde una fecha", () => {
     expect(resumen([], [c("ana", 5, MANANA, 0), c("ana", 6, MANANA), c("ana", 7, TARDE, 60)]).quienes).toEqual([
       "Ana T.: 7:45–14:15 los martes y miércoles; 14:00–20:45 los jueves; se quita el almuerzo los martes; se agrega el almuerzo los jueves",
     ]));
+  it("en Horario base los cambios son de «los lunes», no de un lunes: ninguno queda fuera de la fecha elegida", () => {
+    const lunesTipo = { ...c("ana", 4, MANANA), fecha: "2001-01-01" };
+    expect(resumen([], [lunesTipo], { sinFechas: true })).toMatchObject({ quienes: ["Ana T.: 7:45–14:15 los lunes"], ademas: [] });
+    expect(resumen([], [lunesTipo]).ademas).toEqual(["Queda fuera de esas fechas y no cambia: Ana T. (lun 1 ene)."]);
+  });
   it("lo que no se ve en esta semana: turnos ya puestos, el horario cargado para después y los descansos que se quedan", () => {
     const r = resumen([
       f("ana", "01-04", "horario"), f("ana", "02-01", "horario"), f("ana", "01-04", "libera"), f("ana", "01-11", "libera"), f("ana", "01-18", "cambia"),

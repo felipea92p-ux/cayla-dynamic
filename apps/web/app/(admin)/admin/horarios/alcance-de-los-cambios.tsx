@@ -57,7 +57,7 @@ export function QueVaACambiar({ de, guardando }: { de: Alcance; guardando: boole
           <ul className="space-y-0.5">{!resumen.nada && resumen.quienes.map((q) => <li key={q.id}><strong className="font-medium">{q.nombre}</strong>: {q.texto}</li>)}</ul>
           {resumen.ademas.map((t) => <p key={t} className="text-taupe">{t}</p>)}
           {(descansos || resumen.descansos > 0) && (
-            <CampoCasilla etiqueta="Que también trabajen sus días de descanso de las otras semanas" checked={descansos} disabled={guardando} onChange={(e) => elegir({ descansos: e.target.checked })} />
+            <CampoCasilla etiqueta={de.sinFechas ? "Que también trabajen los descansos que ya tienen puestos" : "Que también trabajen sus días de descanso de las otras semanas"} checked={descansos} disabled={guardando} onChange={(e) => elegir({ descansos: e.target.checked })} />
           )}
         </>) : <p className="text-taupe">Viendo qué días cambian…</p>}
     </div>

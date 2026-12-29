@@ -10,7 +10,7 @@
 // está en preselección trabaja un feriado solo si alguien lo confirma, porque ese día se paga más.
 // ============================================================================
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { BannerAviso } from "@/components/ui/banner-aviso";
 import { Boton } from "@/components/ui/boton";
 import { CampoCasilla } from "@/components/ui/campo";
@@ -22,7 +22,7 @@ import { BotonesDeAlcance, QueVaACambiar } from "./alcance-de-los-cambios";
 /** Más avisos que estos se cuentan. Fijo o entre fechas, menos: lo primero que se lee es qué va a cambiar. */
 const A_LA_VISTA = { semana: 4, fijo: 2, fechas: 2 };
 
-export function CambiosSinGuardar({ cuantos, personas, avisos, alCorregirAlmuerzo, urgente, porConfirmar, alcance, manana, guardando, alGuardar, alDeshacer, alDescartar }: {
+export function CambiosSinGuardar({ cuantos, personas, avisos, alCorregirAlmuerzo, urgente, porConfirmar, alcance, manana, controles, textoGuardar, guardando, alGuardar, alDeshacer, alDescartar }: {
   cuantos: number;
   personas: number;
   /** Del que más pesa al que menos. */
@@ -36,6 +36,9 @@ export function CambiosSinGuardar({ cuantos, personas, avisos, alCorregirAlmuerz
   /** Solo esta semana, fijo o entre fechas; y qué cambiaría. */
   alcance: Alcance;
   manana: string;
+  /** En vez de los tres botones de alcance: Horario base solo pregunta desde cuándo. */
+  controles?: ReactNode;
+  textoGuardar?: string;
   guardando: boolean;
   alGuardar: () => void;
   alDeshacer: () => void;
@@ -76,7 +79,7 @@ export function CambiosSinGuardar({ cuantos, personas, avisos, alCorregirAlmuerz
         </div>
       )}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <BotonesDeAlcance de={alcance} manana={manana} guardando={guardando} />
+        {controles ?? <BotonesDeAlcance de={alcance} manana={manana} guardando={guardando} />}
         {/* Juntos: si no entran al lado del alcance, bajan los cuatro y «Guardar» sigue en su esquina. */}
         <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
           <p role="status" className="text-sm">
@@ -84,7 +87,7 @@ export function CambiosSinGuardar({ cuantos, personas, avisos, alCorregirAlmuerz
           </p>
           <Boton disabled={guardando} onClick={alDeshacer}>Deshacer</Boton>
           <Boton disabled={guardando} onClick={alDescartar}>Descartar</Boton>
-          <Boton variante="primario" cargando={guardando} disabled={!listo || !alcance.listo} onClick={alGuardar}>{alcance.alcance === "fijo" ? "Dejar fijo" : "Guardar"}</Boton>
+          <Boton variante="primario" cargando={guardando} disabled={!listo || !alcance.listo} onClick={alGuardar}>{textoGuardar ?? (alcance.alcance === "fijo" ? "Dejar fijo" : "Guardar")}</Boton>
         </div>
       </div>
     </div>

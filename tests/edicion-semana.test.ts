@@ -130,6 +130,8 @@ describe("avisosDeLosCambios: lo que conviene mirar antes de guardar", () => {
     expect(mira([cambio("lun", LARGO), cambio("mar", LARGO), cambio("mié", LARGO)])).toEqual(["Menos de 12 h entre un turno y el otro: Ana T. (lun a mar y mar a mié)."]);
     expect(mira([cambio("lun", T("08:00", "20:00")), cambio("mar", T("08:00", "20:00"))])).toEqual([]);
   });
+  it("si el cambio empieza cuando ya rige otro horario, el día de al lado es el de ese horario", () =>
+    expect(mira([cambio("mar", MANANA)], { tiene: () => null, alrededor: (_, f) => (f === "lun" ? TARDE : null) })).toEqual(["Menos de 12 h entre un turno y el otro: Ana T. (lun a mar)."]));
   it("mira también el día de al lado, que no se cambió", () => expect(mira([cambio("mar", MANANA)], { tiene: (_, f) => (f === "lun" ? TARDE : null) })).toEqual(["Menos de 12 h entre un turno y el otro: Ana T. (lun a mar)."]));
   it("un descanso corto que ya estaba no es noticia de este guardado", () => expect(mira([cambio("sáb", MANANA)], { tiene: (_, f) => (f === "lun" || f === "mar" ? LARGO : null) })).toEqual([]));
   it("si alguien más cambió ese día mientras tanto, va primero", () => {

@@ -52,8 +52,10 @@ export function resumenDeVarias(plan: readonly FilaDeVarias[], pedido: {
   hasta: string;
   cambios: readonly Cambio[];
   nombre: (personaId: string) => string;
+  /** Los cambios son de «los lunes» y no de un lunes: ninguno puede quedar fuera de las fechas elegidas (Horario base). */
+  sinFechas?: boolean;
 }): ResumenDeVarias {
-  const { alcance, desde, hasta, cambios, nombre } = pedido;
+  const { alcance, desde, hasta, cambios, nombre, sinFechas = false } = pedido;
   const gente = [...new Set(cambios.map((c) => c.personaId))].map((id) => ({ id, nombre: nombre(id), suyos: cambios.filter((c) => c.personaId === id) }))
     .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
   const del = (id: string, ...que: string[]) => plan.filter((f) => f.persona_id === id && que.includes(f.que));
@@ -65,7 +67,7 @@ export function resumenDeVarias(plan: readonly FilaDeVarias[], pedido: {
     });
     return { cuantas: filas.length, texto: filas.length <= PERSONAS ? lista(filas) : `${filas.slice(0, PERSONAS - 1).join(", ")} y ${filas.length - PERSONAS + 1} personas más` };
   };
-  const dentro = (f: string) => f >= desde && (alcance === "fijo" || f <= hasta);
+  const dentro = (f: string) => sinFechas || (f >= desde && (alcance === "fijo" || f <= hasta));
 
   // Entre fechas, quien no tiene ningún día en ese rango no sale: no le cambia nada.
   const quienes = gente.flatMap((g) => {
