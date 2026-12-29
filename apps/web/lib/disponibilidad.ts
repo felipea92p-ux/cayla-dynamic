@@ -2,10 +2,13 @@
 //
 // QUÉ PROMETE
 //   Pasar de lo que la colaboradora toca en pantalla (una semana tipo de 7
-//   días, cada uno «puedo / no puedo / prefiero no / solo algunas horas», más
-//   fechas puntuales) a los BLOQUES que guarda la 0584, y de vuelta; decirlo
-//   en palabras; aplicar los atajos; y medir cuántas horas le quedan libres
-//   contra su jornada.
+//   días con lo que NO puede, más fechas puntuales) a los BLOQUES que guarda la
+//   0584, y de vuelta; decirlo en palabras; aplicar los atajos; y medir cuántas
+//   horas le quedan libres contra su jornada.
+//
+//   Desde la 0656 solo se marca «no puede», por uno de cuatro motivos y con fecha
+//   de fin. «Prefiere no» y «prefiere trabajar» quedan en los tipos para leer lo
+//   que se guardó antes: el historial lo muestra, y `inicialDe` lo deja fuera.
 //
 // QUÉ ASUME
 //   · El modelo es el de la 0584: un bloque es de un día de la semana (0 =
@@ -81,28 +84,44 @@ export const MOTIVOS: readonly { valor: Motivo; label: string }[] = [
   { valor: "preferencia", label: "Solo preferencias" },
 ];
 
-/**
- * Los que la persona puede elegir: son motivos de por qué NO puede. «preferencia»
- * (0591) la pone la pantalla sola cuando solo se marcó lo que se prefiere
- * trabajar —no hay nada que justificar—, así que nunca es un botón.
- */
-export const MOTIVOS_A_ELEGIR = MOTIVOS.filter((m) => m.valor !== "preferencia");
+export type MotivoLimite = "estudios" | "salud" | "hijos" | "otro_trabajo";
 
-/** ¿Algún bloque limita de verdad (no puede / prefiere no)? «Prefiero trabajar» no limita. */
-export function hayRestriccion(bloques: readonly { estado: EstadoBloque }[]): boolean {
-  return bloques.some((b) => b.estado !== "prefiere_trabajar");
-}
+/**
+ * Los que sustentan un límite (0656) y qué se muestra para aprobarlo. «Otro» era la puerta de la conveniencia: medido el 2026-12-29, ninguno
+ * de los cinco que lo usaban bloqueaba más de un día. `pide` lo lee quien lo manda; `mira`, quien lo aprueba. El papel no se guarda.
+ */
+export const LIMITES: readonly { valor: MotivoLimite; label: string; pide: string; mira: string }[] = [
+  { valor: "estudios", label: "Estudios", pide: "Ten a la mano tu horario de clases o tu matrícula: te lo van a pedir.", mira: "Su horario de clases o su matrícula." },
+  { valor: "salud", label: "Salud", pide: "Ten a la mano la constancia de tu cita o tratamiento. No hace falta decir qué tienes.", mira: "La constancia de su cita o tratamiento. No le preguntes el diagnóstico." },
+  { valor: "hijos", label: "Carga familiar", pide: "Si hay un papel que lo explique, muéstralo. Si no, cuéntalo en tu mensaje.", mira: "Si hay un papel que lo explique. Si no, basta con conversarlo." },
+  { valor: "otro_trabajo", label: "Otro trabajo", pide: "Ten a la mano tu horario del otro trabajo: te lo van a pedir.", mira: "Su horario del otro trabajo." },
+];
+
+export const limiteDe = (m: Motivo | null) => LIMITES.find((x) => x.valor === m) ?? null;
+
+/** Lo que dijo quien aprobó: si vio la constancia (0656). Igual al CHECK de la base. */
+export type Sustento = "visto" | "no_hace_falta";
+export const SUSTENTOS: readonly { valor: Sustento; label: string }[] = [
+  { valor: "visto", label: "Vi su constancia" },
+  { valor: "no_hace_falta", label: "No hace falta" },
+];
+
+/** Cuántos meses dura un límite si no se pudo leer `fn_limite_meses_maximo`. La base tiene la última palabra. */
+export const MESES_MAXIMO = 6;
+/** Hasta cuándo puede llegar uno que empieza ese día. */
+export const finMaximo = (desde: string, meses: number): string => sumarMeses(desde, meses);
+export const enMeses = (n: number): string => (n === 1 ? "1 mes" : `${n} meses`);
 
 /** Los estados que un día ENTERO puede tener (el otro modo, «horas», abre tramos). Sin «prefiere_trabajar»: ese va por horas. */
 const ESTADOS_DE_DIA = ["no_puede", "prefiere_no"] as const;
 type EstadoDeDia = (typeof ESTADOS_DE_DIA)[number];
 const esEstadoDeDia = (m: ModoDia | EstadoBloque): m is EstadoDeDia => (ESTADOS_DE_DIA as readonly string[]).includes(m);
 
+/** Un día entero de «prefiere trabajar» no existe como modo: se lee como un horario que lo cubre. */
+const vaDiaEntero = (e: EstadoBloque): boolean => e !== "prefiere_trabajar";
+
 /** Los estados de un horario (un tramo de «Por horas» o unas horas de un día puntual), en el orden en que se dicen. */
 export const ESTADOS_DE_TRAMO: readonly EstadoBloque[] = ["no_puede", "prefiere_no", "prefiere_trabajar"];
-
-/** ¿Este estado puede ir en un día entero? «Prefiero trabajar» no: solo por horas. */
-export const vaDiaEntero = (e: EstadoBloque): boolean => e !== "prefiere_trabajar";
 
 /**
  * Por qué la registró otra persona (su líder o DO) y no ella (0589). De lo más
@@ -231,14 +250,6 @@ export function copiarDia(semana: SemanaTipo, origen: number): SemanaTipo {
   const s: SemanaTipo = {};
   for (let d = 0; d < 7; d++) s[d] = structuredClone(fuente);
   return s;
-}
-
-export function semanaSinRestricciones(semana: SemanaTipo): boolean {
-  return ORDEN_DIAS.every((d) => {
-    const dia = semana[d];
-    if (dia.modo === "puede") return true;
-    return dia.modo === "horas" && dia.tramos.every((t) => t.estado === "prefiere_trabajar");
-  });
 }
 
 // ── Atajos ───────────────────────────────────────────────────────────────────
@@ -481,21 +492,6 @@ export function loMasEstricto(dia: DiaTipo, que: DiaTipo): DiaTipo {
 export const loQueVale = (d: { semana: SemanaTipo; excepciones: readonly Excepcion[] }, fecha: string): DiaTipo =>
   juntar(diaDeFecha(d.excepciones, fecha), d.semana[diaSemanaDe(fecha)]);
 
-/**
- * Lo de las fechas que de verdad cuenta con ESTA semana: es lo que se dice y lo que se envía. En la pantalla se guarda lo que ella marcó,
- * entero, aunque la semana ya lo diga: recortarlo al marcar hacía que un viaje de «todo el día» perdiera horas si después soltaba la semana.
- * Solo se deja fuera un «Prefiero trabajar» donde la semana dice que no: no tendría efecto y le haría creer a su líder que esa tarde sí.
- */
-export function fechasQueCuentan(excepciones: readonly Excepcion[], semana: SemanaTipo): Excepcion[] {
-  return fechasDe(excepciones).reduce<Excepcion[]>((xs, f) => {
-    const [dia, deSemana] = [diaDeFecha(excepciones, f), semana[diaSemanaDe(f)]];
-    return conFecha(xs, f, porMediaHora((m) => {
-      const a = estadoEntre(dia, m, m + 30);
-      return a === "prefiere_trabajar" && PESO[estadoEntre(deSemana, m, m + 30)] > PESO[a] ? "puede" : a;
-    }));
-  }, []);
-}
-
 export const fechasDe = (excepciones: readonly Excepcion[]): string[] => [...new Set(excepciones.map((x) => x.fecha))].sort();
 
 /** Las que entran en la vigencia: las de afuera no se envían (la base las rechazaría) y la pantalla lo dice. */
@@ -541,6 +537,7 @@ const cubre = (f: { vigente_desde: string; vigente_hasta: string | null }, fecha
  *   pendiente  la que espera respuesta (la base deja una sola).
  *   conversar  la que su líder quiere conversar, solo si es lo ÚLTIMO que pasó: esa fila no cambia de estado nunca, y sin mirar la fecha
  *              el aviso seguía ahí después de que le aprobaran otra.
+ *   cerrada    la que se cerró sin aprobarse (0656), también solo si es lo último.
  */
 export function queHay<T extends ConEstado>(filas: readonly T[], hoy: string) {
   const aprobadas = filas.filter((f) => f.estado === "aprobada");
@@ -550,6 +547,7 @@ export function queHay<T extends ConEstado>(filas: readonly T[], hoy: string) {
     proximas: aprobadas.filter((f) => f.vigente_desde > hoy).sort((a, b) => a.vigente_desde.localeCompare(b.vigente_desde)),
     pendiente: filas.find((f) => f.estado === "enviada") ?? null,
     conversar: ultima?.estado === "conversar" ? ultima : null,
+    cerrada: ultima?.estado === "cerrada" ? ultima : null,
   };
 }
 
@@ -586,19 +584,24 @@ export const fotoDe = (filas: readonly Pick<FilaDisponibilidad, "id" | "estado" 
 
 /** Con lo que abre el editor. Todo lo guardado vuelve: lo que no volvía, se perdía al enviar de nuevo. */
 export interface DisponibilidadInicial {
-  id: string; semana: SemanaTipo; excepciones: Excepcion[]; motivo: Motivo | null; desde: string; hasta: string | null; nota: string;
+  id: string; semana: SemanaTipo; excepciones: Excepcion[]; motivo: MotivoLimite | null; desde: string; hasta: string | null; nota: string;
   /** Solo se lee: lo decide quien aprueba. */
   fijo: boolean;
 }
 
+/** De los bloques guardados, los que cuentan: las preferencias de antes de la 0656 ya no las lee la sugerencia. */
+export const soloLimites = (bloques: readonly Bloque[]): Bloque[] => bloques.filter((b) => b.estado === "no_puede");
+
+/** «Otro» y «Solo preferencias» no vuelven: quien reabre uno de esos elige el motivo de nuevo. */
 export function inicialDe(f: FilaDisponibilidad): DisponibilidadInicial {
-  return { id: f.id, ...desdeBloques(f.disponibilidad_bloques), motivo: f.motivo, desde: f.vigente_desde, hasta: f.vigente_hasta, nota: f.nota ?? "", fijo: f.horario_fijo };
+  return { id: f.id, ...desdeBloques(soloLimites(f.disponibilidad_bloques)), motivo: limiteDe(f.motivo)?.valor ?? null, desde: f.vigente_desde, hasta: f.vigente_hasta, nota: f.nota ?? "", fijo: f.horario_fijo };
 }
 
 /**
  * Las fechas con que abre. Lo que todavía no empieza vuelve igual. De lo que ya empezó se propone desde cuándo cambia, y si termina antes de
- * ese día, hoy: saltar al mes siguiente le quitaba el fin y volvía permanente algo de unos días. Con el fin ya pasado sigue siendo
- * temporal: termina con el mes en que empieza, a la vista para cambiarlo.
+ * ese día, hoy: saltar al mes siguiente le quitaba el fin y volvía largo algo de unos días. Con el fin ya pasado sigue siendo temporal: termina
+ * con el mes en que empieza, a la vista para cambiarlo. `hasta` null = la pantalla propone el máximo (también lo de antes de la 0656, que podía
+ * no terminar).
  */
 export function vigenciaInicial(ini: Pick<DisponibilidadInicial, "desde" | "hasta"> | undefined, hoy: string): { desde: string; hasta: string | null } {
   const sugerido = desdeSugerido(hoy);
@@ -716,7 +719,7 @@ export function loDeDespues(aprobadas: readonly DisponibilidadInicial[], nueva: 
   if (hasta === null || (aBloques(nueva.semana, [...nueva.excepciones]).length === 0 && !laQueNoVuelve(aprobadas, nueva))) return "";
   const siguiente = aprobadas.map((a) => a.desde).filter((d) => d > hasta).sort()[0];
   if (siguiente === sumarDias(hasta, 1)) return `Después vale lo aprobado desde el ${diaMes(siguiente)}.`;
-  return `Después${siguiente ? `, y hasta el ${diaMes(sumarDias(siguiente, -1))},` : ""} figura que ${quien === "tu" ? "puedes" : "puede"} cualquier día y hora.`;
+  return `Después${siguiente ? `, y hasta el ${diaMes(sumarDias(siguiente, -1))},` : ""} ${quien === "tu" ? "quedas" : "queda"} sin límites.`;
 }
 
 // ── Validar (espeja los CHECK y el EXCLUDE de la 0584) ───────────────────────
@@ -799,27 +802,25 @@ export function avisoDeHoras(libres: number | null, jornada: number | null, quie
 export interface TrozoDelDia {
   desde: number;
   hasta: number;
-  estado: "puede" | "prefiere_no" | "no_puede";
+  estado: "puede" | "no_puede";
 }
 
 /**
- * El día partido en trozos seguidos, en minutos y dentro de [abre, cierra]: qué puede, qué prefiere que no y qué no puede.
- * «Prefiere trabajar» se dibuja como puede. Si dos tramos se pisan manda el más restrictivo.
+ * El día partido en trozos seguidos, en minutos y dentro de [abre, cierra]: qué puede y qué no.
  *
  * La disponibilidad se marca de media en media hora y las tiendas abren 7:45: «no puede de 8:00 a 14:00» deja 15 minutos libres
  * que nadie ofreció. Un trozo de menos de media hora se suma al de al lado.
  */
 export function trozosDelDia(dia: DiaTipo | undefined, abre: number, cierra: number): TrozoDelDia[] {
   if (cierra <= abre) return [];
-  if (!dia || dia.modo === "puede") return [{ desde: abre, hasta: cierra, estado: "puede" }];
-  if (dia.modo !== "horas") return [{ desde: abre, hasta: cierra, estado: dia.modo }];
+  if (!dia || dia.modo !== "horas") return [{ desde: abre, hasta: cierra, estado: dia?.modo === "no_puede" ? "no_puede" : "puede" }];
   const cortes = [...new Set([abre, cierra, ...dia.tramos.flatMap((t) => [aMinutos(t.desde), aMinutos(t.hasta)])])]
     .filter((m) => m >= abre && m <= cierra).sort((a, b) => a - b);
   const out: TrozoDelDia[] = [];
   for (let i = 0; i + 1 < cortes.length; i++) {
     const [desde, hasta] = [cortes[i], cortes[i + 1]];
-    const aca = dia.tramos.filter((t) => aMinutos(t.desde) <= desde && aMinutos(t.hasta) >= hasta).map((t) => t.estado);
-    const estado = aca.includes("no_puede") ? "no_puede" : aca.includes("prefiere_no") ? "prefiere_no" : "puede";
+    const aca = dia.tramos.some((t) => t.estado === "no_puede" && aMinutos(t.desde) <= desde && aMinutos(t.hasta) >= hasta);
+    const estado = aca ? "no_puede" : "puede";
     const ult = out[out.length - 1];
     if (ult && ult.estado === estado) ult.hasta = hasta;
     else out.push({ desde, hasta, estado });
@@ -837,14 +838,13 @@ export function trozosDelDia(dia: DiaTipo | undefined, abre: number, cierra: num
 
 const horaDe = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
 
-/** Lo que se escribe encima: «hasta 16:30», «desde 14:00», «9:00–13:00». null si puede todo, nada o por partes: el dibujo ya lo dice. */
-export function textoDelDia(trozos: readonly TrozoDelDia[]): string | null {
-  const libres = trozos.filter((t) => t.estado !== "no_puede");
-  if (libres.length === 0 || libres.length === trozos.length) return null;
-  const abre = trozos[0].desde, cierra = trozos[trozos.length - 1].hasta;
-  const desde = libres[0].desde, hasta = libres[libres.length - 1].hasta;
-  if (trozos.some((t) => t.estado === "no_puede" && t.desde > desde && t.hasta < hasta)) return null;
-  return desde === abre ? `hasta ${horaDe(hasta)}` : hasta === cierra ? `desde ${horaDe(desde)}` : `${horaDe(desde)}–${horaDe(hasta)}`;
+/** Lo que se escribe encima, siempre del límite: «No puede», «No desde 14:30», «No antes de 14:00», «No 10:00–12:00». null si puede, o si son varios. */
+export function textoDelLimite(trozos: readonly TrozoDelDia[]): string | null {
+  const no = trozos.filter((t) => t.estado === "no_puede");
+  if (no.length !== 1) return null;
+  const abre = trozos[0].desde, cierra = trozos[trozos.length - 1].hasta, [{ desde, hasta }] = no;
+  if (desde === abre) return hasta === cierra ? "No puede" : `No antes de ${horaDe(hasta)}`;
+  return hasta === cierra ? `No desde ${horaDe(desde)}` : `No ${horaDe(desde)}–${horaDe(hasta)}`;
 }
 
 // ── En palabras ──────────────────────────────────────────────────────────────

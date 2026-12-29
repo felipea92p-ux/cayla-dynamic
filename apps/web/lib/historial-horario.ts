@@ -61,7 +61,7 @@ export interface FilaDisponibilidad {
   id: string;
   persona_id: string;
   tipo: "total" | "parcial";
-  estado: "enviada" | "aprobada" | "conversar" | "reemplazada" | "retirada";
+  estado: "enviada" | "aprobada" | "conversar" | "reemplazada" | "retirada" | "cerrada";
   vigente_desde: string;
   vigente_hasta: string | null;
   horario_fijo: boolean;
@@ -87,7 +87,7 @@ export interface EntradaHistorial {
   dia: string | null;
   accion: string;
   detalle: string;
-  /** Id de quien lo hizo; null si fue la propia persona (enviar o retirar su disponibilidad). */
+  /** Id de quien lo hizo; null si fue la propia persona (enviar o retirar su disponibilidad) o si no fue nadie en particular (la 0656 cerró las que esperaban). */
   quien: string | null;
   /** El motivo escrito, cuando lo hay y dice algo más que la frase de la función. */
   motivo: string | null;
@@ -142,6 +142,12 @@ export function desdeDisponibilidad(d: FilaDisponibilidad, quien: "tu" | "ella" 
       accion: d.estado === "conversar" ? "Disponibilidad: pidió conversarla" : "Disponibilidad aprobada",
       detalle: d.estado === "conversar" ? `«${d.respuesta ?? ""}»` : `${lo}${d.horario_fijo ? " Con horario fijo." : ""}`,
       quien: d.resuelta_por, motivo: null,
+    });
+  }
+  if (d.estado === "cerrada" && d.resuelta_at) {
+    out.push({
+      clave: `d-${d.id}-resuelta`, personaId: d.persona_id, tipo: "disponibilidad", cuando: d.resuelta_at, dia: null,
+      accion: "Disponibilidad cerrada sin aprobar", detalle: d.respuesta ?? "", quien: null, motivo: null,
     });
   }
   if (d.estado === "retirada") {
