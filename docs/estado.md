@@ -48,7 +48,7 @@ sabotajes. 72 guardados cruzados, tres a la vez, sin bloqueos.
 
 ---
 
-## 2026-12-29 — La disponibilidad es solo límites con sustento · migración **0656 SIN PEGAR** · prueba 540 · rama `claude/epic-allen-ijhj6h` · **PR abierto el 2026-12-29 por pedido en el chat, tras ver las capturas; sin fusionar**
+## 2026-12-29 — La disponibilidad es solo límites con sustento · migración **0656 PEGADA Y VERIFICADA (2026-12-29)** · prueba 540 · rama `claude/epic-allen-ijhj6h` · **PUBLICADO el 2026-12-29 (#813)**
 
 **De dónde sale.** Pedido en el chat: saber si Disponibilidad es necesaria, porque algunas personas marcan lo que les conviene. Se midió en
 producción (solo lectura, en conteos) y se decidió dejarla solo para límites. Las cifras y las siete reglas: [ADR 0011](adr/0011-el-horario-del-mes.md), «Solo límites».
@@ -59,12 +59,15 @@ encima de un límite aprobado avisa antes de guardar, y «Para atender» lista l
 
 **0656 — no toca turnos, horas, jornadas ni pago.** Suma `disponibilidades.sustento` y el estado `cerrada`; el parámetro `limite_horario_meses` (6);
 y reescribe `fn_disponibilidad_guardar_interno`, `_enviar`, `_resolver`, `_registrar` y `_vigente` desde la 0584 y la 0589 (md5 de partida en producción,
-2026-12-29: los cinco iguales al repo, en el encabezado; de llegada: `d989a257…`, `564f942b…`, `892b57b5…`, `21f02ebd…` y `3883c6ae…`). **Cambia filas:** cierra las que esperan respuesta sin un motivo válido; ese día eran 7 de 11.
-Las otras 4 siguen esperando y hay que responderlas. **Se pega de una vez y se fusiona enseguida:** entre lo uno y lo otro, la pantalla de antes no
-puede aprobar ni registrar un límite, y dice que se actualice la página.
+2026-12-29: los cinco iguales al repo, en el encabezado; de llegada: `d989a257…`, `564f942b…`, `892b57b5…`, `21f02ebd…` y `3883c6ae…`). **Cambia filas:** cierra las que
+esperaban respuesta sin un motivo válido. **Pegada a mano a las 17:38 (Lima), antes de fusionar;** una sesión comprobó en producción, solo con lecturas, que
+las seis funciones quedaron iguales al repo: 7 cerradas y 4 que siguen esperando. El PR se fusionó a las 17:41 y Vercel lo publicó a las 17:42.
 
-**Queda como está.** Dos límites ya aprobados sin fecha de fin siguen valiendo; llevarán una cuando se cambien. Horario base no avisa al guardar: el
-choque sale en Semana.
+**Pendiente, y no es código.** Medido en producción el 2026-12-29 después de publicar: de las 4 que esperan respuesta, 2 ya vencieron (se les pide la de
+ahora con «Conversar»), y 2 solo las puede responder DO o administración. Y 7 turnos de ese día en adelante caen encima de un límite aprobado,
+algunos por minutos: están en Semana, «Para atender».
+
+**Queda como está.** Dos límites ya aprobados sin fecha de fin siguen valiendo; llevarán una cuando se cambien. Horario base también avisa desde el #814.
 
 **Verificado en local, con datos inventados:** las pgTAP enteras sobre una base limpia (441 archivos, 7018 pruebas); vitest (5075), typecheck y
 linter; la 0656 pegada dos veces sobre filas viejas, cerrando solo las que debe; y en el navegador, con DO, líder e integrante: aprobar sin contestar la
