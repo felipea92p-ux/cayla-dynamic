@@ -102,18 +102,32 @@ export function puntos(enPiso: number, meta: number): Punto[] {
   return Array.from({ length: Math.max(enPiso, meta) }, (_, i) => (i >= enPiso ? "falta" : meta > 0 && i >= meta ? "de_mas" : "en_piso"));
 }
 
-/** «Falta 1», «Faltan 2», «7 de 6», «5 en piso». */
-export function cuentaEnPalabras(c: CeldaConNombres): string {
-  if (c.meta <= 0) return `${c.enPiso} en piso`;
-  const f = c.meta - c.enPiso;
-  return f > 0 ? (f === 1 ? "Falta 1" : `Faltan ${f}`) : `${c.enPiso} de ${c.meta}`;
+/**
+ * Cómo está una hora contra su meta: «falta 1», «faltan 3», «justo», «1 de más». null si no hay meta contra qué medirla.
+ * Es la única que lo dice: el mapa, el panel, el teléfono y el lector de pantalla usan estas mismas palabras. Hasta el 2026-12-29 el mapa
+ * escribía la diferencia con signo («5 −1») y el panel «8 de 7», y quien no sabía de la meta lo leía como una resta.
+ */
+export function estadoEnPalabras(c: CeldaConNombres): string | null {
+  const t = tonoDeHora(c), dif = c.enPiso - c.meta;
+  if (t === "falta") return dif === -1 ? "falta 1" : `faltan ${-dif}`;
+  if (t === "sobra") return `${dif} de más`;
+  return t === "ok" ? "justo" : null;
 }
 
-/** Lo que lee un lector de pantalla en una casilla. */
+/** De dónde sale ese estado: «8 en piso, se necesitan 7». */
+export function cuentaEnPalabras(c: CeldaConNombres): string {
+  return c.meta <= 0 ? `${c.enPiso} en piso` : `${c.enPiso} en piso, se ${c.meta === 1 ? "necesita" : "necesitan"} ${c.meta}`;
+}
+
+/** «vienen 10», «viene 1», «nadie viene»: lo que dice la cabecera de un día. */
+export const cuantasVienen = (d: DiaVista): string => {
+  const n = new Set(d.turnos.map((t) => t.id)).size;
+  return n === 0 ? "nadie viene" : n === 1 ? "viene 1" : `vienen ${n}`;
+};
+
+/** Una casilla en una frase: la lee un lector de pantalla y sale al dejar el ratón encima. */
 export function vozDeLaCelda(d: DiaVista, c: CeldaConNombres): string {
-  const t = tonoDeHora(c);
-  const estado = t === "falta" ? `falta ${c.meta - c.enPiso}` : t === "sobra" ? `sobra ${c.enPiso - c.meta}` : t === "sin_meta" ? "sin meta" : "justo";
-  return `${d.largo} ${d.num}, ${horaCorta(c.desde)} a ${horaCorta(c.hasta)}: ${c.enPiso} en piso, ${estado}${c.sinLider ? ", sin líder en algún momento" : ""}`;
+  return `${d.largo} ${d.num}, ${horaCorta(c.desde)} a ${horaCorta(c.hasta)}: ${cuentaEnPalabras(c)}, ${estadoEnPalabras(c) ?? "sin meta"}${c.sinLider ? ", sin líder en algún momento" : ""}`;
 }
 
 /** El eje de horas de un día dibujado de lado: de la primera fila del mapa a la última. */
