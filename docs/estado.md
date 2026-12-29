@@ -6,7 +6,7 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-12-29 — La parte de arriba de Horarios, en tres filas · sin migración · rama `claude/funny-johnson-5c7lw0` · **en local, sin subir: falta que Felipe lo vea**
+## 2026-12-29 — La parte de arriba de Horarios, en tres filas · sin migración · rama `claude/funny-johnson-5c7lw0` · **Felipe lo vio en capturas el 2026-12-29 y pidió subirlo y abrir el PR**
 
 **De dónde sale.** Felipe sintió sueltos los avisos de «Para atender» y poco clara la sede. Vio seis diseños en un lienzo, unió dos y pidió
 construir el séptimo. Decisión: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), punto 12.
