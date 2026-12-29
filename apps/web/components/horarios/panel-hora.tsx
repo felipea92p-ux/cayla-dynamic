@@ -10,7 +10,7 @@ import type { CeldaConNombres } from "@/lib/admin/semana-con-nombres";
 import { cuentaEnPalabras, genteDeLaHora, horaCorta, notaDeLaHora, puntos, type DiaVista, type Punto } from "@/lib/admin/vista-horarios";
 import { tipoDeTurno } from "@/lib/turno-color";
 import { NOMBRE_DE_QUIEN_SE_SUMA } from "@/lib/admin/quienes-se-suman";
-import { Circulo, Grande, IconoAlmuerzo, IconoDeQuienSeSuma } from "./piezas";
+import { Circulo, Grande, IconoDeQuienSeSuma, SelloDeAlmuerzo } from "./piezas";
 
 const PUNTO: Record<Punto, string> = {
   en_piso: "bg-turno-tarde",
@@ -73,7 +73,7 @@ export function PanelHora({ dia, celda, ahora, descansan, alTocarPersona }: {
           })}
         </ul>
       )}
-      {almuerzo.length > 0 && <Renglon icono={<IconoAlmuerzo aria-hidden className="h-4 w-4" />} nombre="Almorzando">{almuerzo.map((g) => g.nombre).join(", ")}</Renglon>}
+      {almuerzo.length > 0 && <Renglon icono={<SelloDeAlmuerzo tam="chico" />} nombre="Almorzando">{almuerzo.map((g) => g.nombre).join(", ")}</Renglon>}
       {almacen.length > 0 && <Renglon icono={<Package aria-hidden className="h-4 w-4" />} nombre="En almacén">{almacen.map((g) => g.nombre).join(", ")}</Renglon>}
       {descansan.length > 0 && <Renglon icono={<Moon aria-hidden className="h-4 w-4" />} nombre="Descansan">{descansan.map((p) => p.nombre).join(", ")}</Renglon>}
     </div>

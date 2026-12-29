@@ -13,15 +13,16 @@ tenedor como el del terminal en los turnos que llevan almuerzo.
 
 **Qué cambia.** Junto a los filtros, «Sumar 3 por honorarios y 1 en preselección»: apagado al entrar; encendido, salen con su turno, el recibo o el
 reloj de arena, y el mapa las cuenta. Los días por honorarios de quien pasa a planilla a mitad de semana dejan de estar vacíos. Al tocar un
-turno por honorarios, la ventana dice que solo anota cuándo viene, y no ofrece ponerle un horario base. El tenedor reemplaza a la taza en
-todo Horarios y sale aunque el almuerzo no tenga hora. Las decisiones: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), puntos 13 y 14.
+turno por honorarios, la ventana dice que solo anota cuándo viene, y no ofrece ponerle un horario base. El almuerzo lleva el
+círculo ámbar con el tenedor del terminal, asomado por la esquina derecha del turno; reemplaza a la taza en todo Horarios y sale aunque no
+tenga hora. Las decisiones: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), puntos 13 y 14.
 
 **0654 — corrige un defecto de la 0653 que está en producción.** «Guardar borrador» rechazaba la semana entera si en ella estaba alguien con el
 pase a planilla programado y todavía sin aplicar. Publicar directo sí funcionaba y no se perdió nada. Reescribe `fn_turnos_borrador_guardar`
 desde la 0593 (md5 de partida en producción, 2026-12-29: `156a4265…`, igual al del repo). No toca pago. **Se pega antes de fusionar.**
 
-**Verificado en local, con datos inventados:** la 538 con su control en rojo; vitest y typecheck enteros; en el navegador, DO y líder, escritorio
-(de 900 a 1680 px, sin íconos encima de la hora) y teléfono; y publicar la semana con el botón encendido, con los turnos por honorarios
+**Verificado en local, con datos inventados:** la 538 con su control en rojo; las pgTAP enteras sobre una base limpia (440 archivos, 6992 pruebas); vitest y typecheck enteros; en el navegador, DO y líder, escritorio
+(de 800 a 1680 px: el sello no toca la hora ni la casilla vecina) y teléfono, en claro y oscuro; y publicar la semana con el botón encendido, con los turnos por honorarios
 idénticos antes y después en la base. **No verificado:** Safari, ni la pantalla contra producción.
 
 ## 2026-12-29 — La parte de arriba de Horarios, en tres filas · sin migración · rama `claude/funny-johnson-5c7lw0` · **Felipe lo vio en capturas el 2026-12-29 y pidió subirlo y abrir el PR**

@@ -52,8 +52,10 @@ piso a quien estaba almorzando: en el horario de diciembre, 47 de las 68 casilla
     no sale y quien está en preselección no cuenta. «Sumar…» las muestra con su turno y su ícono, y el mapa las cuenta: responde «¿alcanza con
     ellas?». No se guarda entre visitas, porque encendido el mapa dice que alcanza con gente que no cuenta. La propuesta y el borrador no lo
     miran nunca (`fueraDelPlan`, `turnoDelPlanMin`): si los días por honorarios entraran ahí, publicar les borraría el turno.
-14. **El almuerzo es el tenedor del terminal, y sale aunque no tenga hora** (2026-12-29, pedido de Felipe). Era una taza que solo aparecía con la
-    hora puesta, y casi nadie la pone: no se veía ninguna.
+14. **El almuerzo es el sello del terminal, y sale aunque no tenga hora** (2026-12-29, pedido de Felipe). Era una taza que solo aparecía con la
+    hora puesta, y casi nadie la pone: no se veía ninguna. Va el círculo ámbar completo (`SelloDeAlmuerzo`, copia de `InsigniaDeEstado`), asomado
+    por la esquina derecha del turno, y con hora su tramo se pinta del mismo ámbar. El tenedor suelto, del color de la letra, se probó y se
+    descartó: no resaltaba. También se descartaron seis dibujos distintos: Felipe pidió «solo un ícono sobresaliente como en el terminal».
 
 ## Lo que se descartó
 

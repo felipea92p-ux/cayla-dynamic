@@ -121,7 +121,7 @@ export const NOVEDADES: readonly Novedad[] = [
     queMejoro:
       "En «Horarios», junto a los filtros, toca «Sumar…»: aparecen con su turno y el mapa las cuenta. El recibo marca a quien cobra por honorarios, y " +
       "el reloj de arena, a quien está en preselección. Tócalo otra vez y vuelve a contar solo al equipo.\n\n" +
-      "Además, los turnos que llevan almuerzo muestran un tenedor a la derecha, el mismo del terminal. Si ya le pusiste hora, la ves debajo.",
+      "Además, los turnos que llevan almuerzo muestran en su esquina el círculo con el tenedor, el mismo del terminal. Si ya le pusiste hora, la ves debajo.",
     audiencia: "panel",
   },
   {

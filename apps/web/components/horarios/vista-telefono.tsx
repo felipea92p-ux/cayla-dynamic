@@ -19,7 +19,7 @@ import { cuentaEnPalabras, ejeDe, enElEje, horaCorta, puntos, vozDeLaCelda, yaPa
 import { CLASE_DEL_TURNO, tipoDeTurno, type TipoDeTurno } from "@/lib/turno-color";
 import type { BarraDelDia } from "./barras-del-dia";
 import { NOMBRE_DE_QUIEN_SE_SUMA, type SeSuma } from "@/lib/admin/quienes-se-suman";
-import { Grande, IconoAlmuerzo, IconoDeQuienSeSuma } from "./piezas";
+import { Grande, IconoDeQuienSeSuma, SelloDeAlmuerzo } from "./piezas";
 import { BarraAcostada } from "./semana-persona";
 
 const BLOQUE: Record<Punto, string> = {
@@ -190,7 +190,7 @@ export function VistaTelefono({ modo, dias, horas, ahora, elegida, alElegir, fal
                   <span className="min-w-0 truncate">{b.nombre}{(b.lider || b.aparte || b.seSuma) && <span className="ml-1.5 text-xs font-medium">{b.lider ? "Líder" : b.seSuma ? NOMBRE_DE_QUIEN_SE_SUMA[b.seSuma] : b.aparte}</span>}</span>
                   <span className="flex shrink-0 items-center gap-1.5 text-sm tabular-nums">
                     {b.seSuma && <IconoDeQuienSeSuma quien={b.seSuma} escrito className="h-3.5 w-3.5 text-pizarra" />}
-                    {b.almuerza && !b.almuerzo && <IconoAlmuerzo aria-label="Con almuerzo" className="h-3.5 w-3.5" />}
+                    {b.almuerza && !b.almuerzo && <><span className="sr-only">Con almuerzo</span><SelloDeAlmuerzo tam="chico" /></>}
                     {horaCorta(b.entrada)} – {horaCorta(b.salida)}
                   </span>
                 </span>
@@ -223,7 +223,7 @@ export function BloquesDeLaSemana({ turnos, fuera, almuerza, porDia, clase, tipo
   turnos: readonly ({ entrada: number; salida: number } | null)[];
   /** Días en que no está en la sede: van punteados, no como descanso. */
   fuera?: readonly boolean[];
-  /** Días cuyo turno lleva almuerzo: el tenedor va dentro del bloque. */
+  /** Días cuyo turno lleva almuerzo: el sello se asoma por la esquina del día. */
   almuerza?: readonly boolean[];
   porDia?: readonly (SeSuma | null)[];
   clase?: string;
@@ -236,14 +236,14 @@ export function BloquesDeLaSemana({ turnos, fuera, almuerza, porDia, clase, tipo
         const pos = t && enElEje(DIA, t.entrada, t.salida > t.entrada ? t.salida : DIA.hasta);
         const suyo = t && tipoDeTurno(t.entrada, t.salida);
         return (
-          <span key={i} className={cx("relative h-8 overflow-hidden rounded-md", fuera?.[i] ? "border border-dashed border-sand" : "bg-sand/70")}>
+          <span key={i} className="relative h-8">
+            <span className={cx("absolute inset-0 overflow-hidden rounded-md", fuera?.[i] ? "border border-dashed border-sand" : "bg-sand/70")}>
             {suyo && pos && <span className={cx("absolute inset-x-0 rounded-md", clase ?? (tipo === null || tipo === suyo ? CLASE_DEL_TURNO[suyo] : "bg-taupe/30"))} style={{ top: pos.left, height: pos.width }}>
               {/* Un turno muy corto no tiene alto para el ícono. */}
-              {t.salida - t.entrada >= 5 && <span className="flex h-full items-center justify-center">
-                {porDia?.[i] && <IconoDeQuienSeSuma quien={porDia[i]} escrito className="h-2.5 w-2.5" />}
-                {almuerza?.[i] && <IconoAlmuerzo className="h-2.5 w-2.5 shrink-0" />}
-              </span>}
+              {porDia?.[i] && t.salida - t.entrada >= 5 && <span className="flex h-full items-center justify-center"><IconoDeQuienSeSuma quien={porDia[i]} escrito className="h-2.5 w-2.5" /></span>}
             </span>}
+            </span>
+            {suyo && almuerza?.[i] && <SelloDeAlmuerzo tam="chico" esquina apagado={tipo !== null && tipo !== suyo} />}
           </span>
         );
       })}

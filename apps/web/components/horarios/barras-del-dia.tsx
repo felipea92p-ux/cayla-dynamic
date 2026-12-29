@@ -12,7 +12,7 @@ import type { CeldaConNombres } from "@/lib/admin/semana-con-nombres";
 import { enElEje, horaCorta, vozDeLaCelda, yaPaso, type Ahora, type DiaVista, type Eje } from "@/lib/admin/vista-horarios";
 import { CLASE_DEL_TURNO, tipoDeTurno } from "@/lib/turno-color";
 import { NOMBRE_DE_QUIEN_SE_SUMA, type SeSuma } from "@/lib/admin/quienes-se-suman";
-import { Circulo, EsquinaSinLider, IconoAlmuerzo, IconoDeQuienSeSuma, claseDeHora } from "./piezas";
+import { Circulo, EsquinaSinLider, IconoAlmuerzo, IconoDeQuienSeSuma, SelloDeAlmuerzo, TRAMO_DE_ALMUERZO, claseDeHora } from "./piezas";
 
 export interface Tramo { desde: number; hasta: number }
 
@@ -94,7 +94,7 @@ export function BarrasDelDia({ dia, eje, ahora, elegida, alElegirHora, barras, d
                 style={enElEje(eje, b.entrada, b.salida)}>
                 <span className="whitespace-nowrap">{largo >= 2.5 ? `${horaCorta(b.entrada)} – ${horaCorta(b.salida)}` : horaCorta(b.entrada)}</span>
                 {/* Con hora, el almuerzo se dibuja en su sitio dentro de la barra. */}
-                {b.almuerza && !b.almuerzo && largo >= 4 && <IconoAlmuerzo aria-hidden className="h-4 w-4 shrink-0" />}
+                {b.almuerza && !b.almuerzo && largo >= 4 && <SelloDeAlmuerzo />}
               </button>
               {b.almacen.map((a) => (
                 <span key={a.desde} aria-hidden title={`Almacén ${horaCorta(a.desde)} – ${horaCorta(a.hasta)}`} className="pointer-events-none absolute inset-y-1 grid place-items-center rounded-md bg-azul text-crema" style={enElEje(eje, a.desde, a.hasta)}>
@@ -102,7 +102,7 @@ export function BarrasDelDia({ dia, eje, ahora, elegida, alElegirHora, barras, d
                 </span>
               ))}
               {b.almuerzo && (
-                <span aria-hidden title={`Almuerzo ${horaCorta(b.almuerzo.desde)} – ${horaCorta(b.almuerzo.hasta)}`} className="pointer-events-none absolute inset-y-1 grid place-items-center rounded-md bg-papel text-taupe" style={enElEje(eje, b.almuerzo.desde, b.almuerzo.hasta)}>
+                <span aria-hidden title={`Almuerzo ${horaCorta(b.almuerzo.desde)} – ${horaCorta(b.almuerzo.hasta)}`} className={cx("pointer-events-none absolute inset-y-1 grid place-items-center rounded-md", TRAMO_DE_ALMUERZO)} style={enElEje(eje, b.almuerzo.desde, b.almuerzo.hasta)}>
                   <IconoAlmuerzo className="h-4 w-4" />
                 </span>
               )}

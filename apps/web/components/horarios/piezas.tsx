@@ -33,8 +33,41 @@ export function Circulo({ nombre, turno, lider, aparte, grande = false }: {
   );
 }
 
-/** El tenedor del terminal de marcaje: ese turno lleva almuerzo. Uno solo en todo Horarios; antes aquí era una taza y allá un tenedor. */
+/** El tenedor del terminal de marcaje. Suelto solo va dentro de un tramo ya pintado de ámbar (`TRAMO_DE_ALMUERZO`); si no, va en su sello. */
 export const IconoAlmuerzo = Utensils;
+
+/** El rato del almuerzo dentro de una barra: el ámbar de «En refrigerio» en el terminal. */
+export const TRAMO_DE_ALMUERZO = "bg-ambar text-crema";
+
+const SELLO = {
+  /** Los bloques del teléfono y las líneas de texto. */
+  chico: "h-4 w-4 [&>svg]:h-2.5 [&>svg]:w-2.5",
+  medio: "h-5 w-5 [&>svg]:h-3 [&>svg]:w-3",
+  /** El tamaño del terminal: donde el turno es grande. */
+  grande: "h-7 w-7 [&>svg]:h-[15px] [&>svg]:w-[15px]",
+  /** La casilla de la tabla: en una mediana el de 20 px taparía la última cifra de «10:00–20:45». */
+  casilla: "h-4 w-4 [&>svg]:h-2.5 [&>svg]:w-2.5 @[68rem]:h-5 @[68rem]:w-5 @[68rem]:[&>svg]:h-3 @[68rem]:[&>svg]:w-3",
+} as const;
+
+/**
+ * Ese turno lleva almuerzo: el círculo ámbar del terminal (`InsigniaDeEstado`), con el mismo ícono y el mismo trazo. `esquina` lo asoma por
+ * arriba a la derecha de su casilla, como allá por la foto; quien lo contiene lleva `relative` y no recorta. No dice nada a quien no ve: lo
+ * dice quien lo pone.
+ */
+export function SelloDeAlmuerzo({ tam = "medio", esquina = false, apagado = false }: {
+  tam?: keyof typeof SELLO;
+  esquina?: boolean;
+  /** Su turno no es del tipo elegido en el filtro. */
+  apagado?: boolean;
+}) {
+  return (
+    <span aria-hidden title="Con almuerzo" className={cx("grid shrink-0 place-items-center rounded-pildora", TRAMO_DE_ALMUERZO, SELLO[tam],
+      esquina && cx("pointer-events-none absolute z-10 -right-1", tam === "casilla" ? "-top-1.5 ring-2 ring-crema" : "-top-1"),
+      apagado && "opacity-30")}>
+      <Utensils strokeWidth={2.5} />
+    </span>
+  );
+}
 
 const ICONO_DE_QUIEN_SE_SUMA: Record<SeSuma, LucideIcon> = { honorarios: ReceiptText, preseleccion: Hourglass };
 
