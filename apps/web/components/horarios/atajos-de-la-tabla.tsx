@@ -12,6 +12,7 @@
 // En una pantalla táctil no sale: ahí se toca y no hay teclas.
 
 import { Keyboard } from "lucide-react";
+import { cx } from "@/components/ui/cx";
 import { Pista } from "@/components/ui/pista";
 import { useFiltroGuardado } from "@/lib/admin/use-filtro-guardado";
 import { useEsMac } from "@/lib/use-es-mac";
@@ -36,10 +37,10 @@ export function AtajosDeLaTabla() {
   return (
     <span className="pointer-coarse:hidden">
       <Pista
-        sobre="Atajos de la tabla" ancho={400} className="relative !w-auto gap-1.5 px-2.5" alAbrir={() => setVistos(true)}
+        sobre="Atajos de la tabla" ancho={400} className={cx("relative !w-auto gap-1.5 px-2.5", !vistos && "!text-tinta")} alAbrir={() => setVistos(true)}
         boton={(
           <>
-            {!vistos && <span data-senal aria-hidden className="se-hace-ver absolute inset-0 rounded-pildora bg-rojo/50" />}
+            {!vistos && <span data-senal aria-hidden className="se-hace-ver absolute inset-0 rounded-pildora" />}
             <Keyboard aria-hidden className="relative size-[18px]" strokeWidth={1.7} />
             <span className="relative text-xs font-medium">Atajos</span>
             {!vistos && <span aria-hidden className="absolute right-0.5 top-0.5 size-2 rounded-full bg-rojo" />}
