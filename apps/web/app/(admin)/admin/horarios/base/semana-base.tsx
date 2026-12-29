@@ -10,7 +10,7 @@
 // ============================================================================
 
 import { hoyLima, leCorrespondeHorario, maximoSemanalPracticante, esRolEncargada, puedeVerTodasLasSedes, sumarDias } from "@cayla-dynamic/shared";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { createAdminSupabaseClient, type Json } from "@cayla-dynamic/database";
 import { CabeceraHorarios } from "@/components/horarios/cabecera-horarios";
 import { FiltroDeTurnos } from "@/components/horarios/filtro-de-turnos";
@@ -40,9 +40,11 @@ import { Boton } from "@/components/ui/boton";
 import { Campo, CampoSelect } from "@/components/ui/campo";
 import { Conmutador } from "@/components/ui/conmutador";
 import { cx } from "@/components/ui/cx";
+import { Drawer } from "@/components/ui/drawer";
 import { horaCorta } from "@/lib/admin/vista-horarios";
 import { CambiosSinGuardar } from "../cambios-sin-guardar";
 import { EditorSemana } from "../editor-semana";
+import { HojaDePersona } from "./hoja-de-persona";
 import { enOrden, type CasillaSemana, type DiaDeLaTabla, type FilaSemana } from "../tabla-semana";
 
 export interface SedeDeLaBase { id: string; codigo: string; nombre: string; tipo: string | null; ciudad: string | null }
@@ -60,6 +62,9 @@ type FilaDeLaBase = FilaSemana & {
   /** «lun libre, sáb 10:00–20:00»: en el teléfono no cabe lo de antes tachado en cada día. */
   cambia: string;
 };
+
+/** Los mismos largos que pide la base (0656) y la ventana de cada persona. */
+const MOTIVO_MIN = 3, MOTIVO_MAX = 250;
 
 /** Los contratos que terminan dentro de este plazo se dicen en la fila: es la ventana de Contratos. */
 const AVISAR_ANTES = 60;
@@ -94,6 +99,9 @@ export function SemanaBase({ rol, sedes, personas, tramos, ventanas, jornadas, b
   /** Desde qué fecha se mira: hoy, o el día en que cambia el horario de alguien. */
   const [mirada, setMirada] = useState(hoy);
   const [tipo, setTipo] = useState<TipoDeTurno | null>(null);
+  /** En el teléfono, de quién es la hoja abierta. */
+  const [enHoja, setEnHoja] = useState<string | null>(null);
+  const quienAbrio = useRef<HTMLElement | null>(null);
 
   const suyas = personas.filter((p) => p.sede_base_id === sede);
   const suBase = (p: PersonaDeLaBase, fecha: string) => baseEl(tramos.get(p.id) ?? [], fecha);
@@ -111,6 +119,8 @@ export function SemanaBase({ rol, sedes, personas, tramos, ventanas, jornadas, b
   const { cambios, cambiar, almorzar, deshacer, seDeshace, descartar, olvidar } = useCambiosDeSemana();
   const [guardando, setGuardando] = useState(false);
   const [urgente, setUrgente] = useState<string | null>(null);
+  /** Opcional (decisión de Felipe, 2026-12-29): si va, queda delante de lo que cambió, en Historial (0656). */
+  const [motivo, setMotivo] = useState("");
   const laDe = (id: string) => conHorario.find((p) => p.id === id);
   const nombre = (id: string) => { const p = laDe(id); return p ? corto(p) : ""; };
   const tiene = (id: string, dia: string): Turno | null => { const p = laDe(id); return turnoDe((p && suBase(p, mira))?.[diaTipo(dia)]); };
@@ -183,14 +193,16 @@ export function SemanaBase({ rol, sedes, personas, tramos, ventanas, jornadas, b
 
   async function guardar() {
     const quienes = new Set(sinGuardar.map((c) => c.personaId)).size, { desde } = alcance;
+    if (motivo.trim() && motivo.trim().length < MOTIVO_MIN) { setUrgente("El motivo es muy corto: escríbelo completo o déjalo vacío."); return; }
     setGuardando(true);
     setUrgente(null);
-    // Con `p_desde`, la sede y el lunes no se usan: son de «Solo esta semana».
-    const { error } = await supabase.rpc("fn_cambios_de_semana_guardar", { p_sede_id: sede, p_lunes: SEMANA_TIPO[0], p_cambios: filasDeCambios(sinGuardar) as unknown as Json, ...alcance.paraGuardar });
+    const { error } = await supabase.rpc("fn_horario_base_guardar", { p_cambios: filasDeCambios(sinGuardar) as unknown as Json, p_desde: desde, p_motivo: motivo.trim() || null, p_descansos: alcance.descansos });
     if (error) { setGuardando(false); setUrgente(`No se guardó nada. ${mensajeDeError(error, "guardar el horario base")}`); return; }
     // Primero se lee lo guardado y después se suelta lo pendiente: al revés, la tabla mostraría un instante lo de antes.
     await alGuardar();
     olvidar();
+    setMotivo("");
+    setEnHoja(null);
     setMirada(desde);
     setGuardando(false);
     avisar("ok", `Listo: ${quienes === 1 ? "una persona queda" : `${quienes} personas quedan`} con su horario nuevo desde el ${diaMes(desde)}.`);
@@ -226,9 +238,14 @@ export function SemanaBase({ rol, sedes, personas, tramos, ventanas, jornadas, b
         alCorregirAlmuerzo={({ almuerza, casillas }) => almorzar(casillas.map((c) => ({ ...c, minutos: almuerza ? minutosSiAlmuerza(c.fecha, horarioVigente(tramos.get(c.personaId) ?? [], mira)) : 0 })))}
         alcance={alcance} manana={manana} textoGuardar={`Dejar fijo desde el ${diaMes(alcance.desde)}`}
         controles={
-          <label className="flex items-center gap-2 text-[13px] text-taupe">Fijo desde
-            <span className="w-38"><Campo tamano="sm" type="date" min={manana} value={alcance.desde} disabled={guardando} onChange={(e) => { if (e.target.value) alcance.elegir({ desde: e.target.value }); }} /></span>
-          </label>
+          <div className="flex flex-1 flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-taupe">
+            <label className="flex items-center gap-2">Fijo desde
+              <span className="w-38"><Campo tamano="sm" type="date" min={manana} value={alcance.desde} disabled={guardando} onChange={(e) => { if (e.target.value) alcance.elegir({ desde: e.target.value }); }} /></span>
+            </label>
+            <label className="flex min-w-60 flex-1 items-center gap-2">Motivo
+              <span className="min-w-0 flex-1"><Campo tamano="sm" value={motivo} maxLength={MOTIVO_MAX} disabled={guardando} placeholder="Opcional: quién lo pidió y para qué" onChange={(e) => { setMotivo(e.target.value); setUrgente(null); }} /></span>
+            </label>
+          </div>
         }
         guardando={guardando} alGuardar={() => void guardar()} alDeshacer={deshacer} alDescartar={() => { setUrgente(null); descartar(); }}
       />
@@ -237,6 +254,8 @@ export function SemanaBase({ rol, sedes, personas, tramos, ventanas, jornadas, b
 
   // Su ventana guarda por su lado: abierta con algo pendiente, una de las dos cosas pisaría a la otra.
   const abrir = (id: string) => siNadaPendiente(() => alAbrir(id));
+  const usados = turnosMasUsados(conHorario.flatMap((p) => Object.values(queda(p)).map(turnoDe)));
+  const suFila = filas.find((f) => f.id === enHoja);
 
   return (
     <>
@@ -261,15 +280,26 @@ export function SemanaBase({ rol, sedes, personas, tramos, ventanas, jornadas, b
       )}
       {conHorario.length === 0 ? <p className="text-sm text-taupe">Aquí nadie lleva horario base.</p>
         : aLaVista.length === 0 ? <p className="text-sm text-taupe">Nadie hace ese turno en esta sede.</p>
-        : celular ? <ListaTelefono filas={aLaVista} tipo={tipo} alAbrir={abrir} /> : (
+        : celular ? <ListaTelefono filas={aLaVista} tipo={tipo} alAbrir={(id, boton) => { quienAbrio.current = boton; setEnHoja(id); }} /> : (
           <EditorSemana
             key={`${sede}|${mira}`} dias={DIAS_SIN_FECHA} filas={aLaVista} tipo={tipo} alTocarPersona={abrir} alAbrir={abrir} seEdita={seEdita}
-            usados={turnosMasUsados(conHorario.flatMap((p) => Object.values(queda(p)).map(turnoDe)))}
+            usados={usados}
             queda={(id, dia) => { const c = pendientes.get(claveDe(id, dia)); return c ? c.turno : tiene(id, dia); }}
             alCambiar={cambiarVarios} alDeshacer={() => { if (!guardando) deshacer(); }} pie={porGuardarse()}
             textos={{ tabla: "Horario base, por persona", abrir: "Abrir su horario" }}
           />
         )}
+      {celular && (
+        <Drawer abierto={suFila !== undefined} volverElFocoA={quienAbrio} bloqueado={guardando} titulo={suFila && `${suFila.corto}, ${horasTexto(suFila.horas.horas)}`} onCerrar={() => siNadaPendiente(() => setEnHoja(null))}>
+          {suFila && (
+            <HojaDePersona
+              key={`${suFila.id}|${mira}`} semana={suFila.semana} usados={usados} seEdita={seEdita(suFila.id)}
+              alPoner={(dias, turno) => cambiarVarios(dias.map((fecha) => ({ personaId: suFila.id, fecha, turno })))}
+              alAbrir={() => siNadaPendiente(() => { setEnHoja(null); alAbrir(suFila.id); })} pie={porGuardarse()}
+            />
+          )}
+        </Drawer>
+      )}
       {sinHorarioFijo.length > 0 && (
         <p className="mt-4 text-[13px] text-taupe">
           Sin horario fijo: {lista(sinHorarioFijo.map((p) => `${corto(p)} (${p.personal_direccion ? "dirección" : "por honorarios"})`))}.
@@ -317,7 +347,7 @@ function loDeAntes(antes: Dia | undefined, ahora: Dia | undefined): string | und
 }
 
 /** El teléfono: siete horas escritas no caben en 390 px, así que cada día es un bloque de pie, arriba mañana y abajo tarde. */
-function ListaTelefono({ filas, tipo, alAbrir }: { filas: readonly FilaDeLaBase[]; tipo: TipoDeTurno | null; alAbrir: (id: string) => void }) {
+function ListaTelefono({ filas, tipo, alAbrir }: { filas: readonly FilaDeLaBase[]; tipo: TipoDeTurno | null; alAbrir: (id: string, boton: HTMLElement) => void }) {
   return (
     <>
       {/* Pegadas arriba al bajar: sin su letra, un bloque no dice qué día es. */}
@@ -325,7 +355,7 @@ function ListaTelefono({ filas, tipo, alAbrir }: { filas: readonly FilaDeLaBase[
       <ul>
         {enOrden(filas).map((f) => (
           <li key={f.id} className="border-t border-sand">
-            <button type="button" onClick={() => alAbrir(f.id)} title={`Cambiar el horario de ${f.nombre}`} className="block w-full space-y-2 py-3 text-left">
+            <button type="button" onClick={(e) => alAbrir(f.id, e.currentTarget)} title={`Cambiar el horario de ${f.nombre}`} className="block w-full space-y-2 py-3 text-left">
               <span className="flex items-baseline justify-between gap-3">
                 <span className="min-w-0"><span className="block truncate text-[15px] font-medium">{f.corto}</span>{(f.aparte || f.fechas) && <span className="block text-xs text-taupe">{[f.aparte, f.fechas].filter(Boolean).join(", ")}</span>}</span>
                 <span className={cx("shrink-0 text-sm font-semibold tabular-nums", f.horas.pasa48 && "text-rojo-profundo")}>{horasTexto(f.horas.horas)}</span>
