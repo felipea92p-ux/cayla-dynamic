@@ -39,7 +39,7 @@ piso a quien estaba almorzando: en el horario de diciembre, 47 de las 68 casilla
     está mirando: la semana, un día abierto o el horario base. No tocan la cobertura, que siempre cuenta a todo el equipo, y no se guardan
     entre visitas: quien abre la semana y no ve a la mitad del equipo cree que falta gente.
 
-10. **El contrato delimita el horario** (2026-12-28, 0653, pedido de Felipe). Desde y hasta cuándo trabaja cada quien sale de Contratos —el
+11. **El contrato delimita el horario** (2026-12-28, 0653, pedido de Felipe). Desde y hasta cuándo trabaja cada quien sale de Contratos —el
     pase a planilla, la fecha de fin, la decisión de renovar y el contrato que sigue— por una sola función, `fn_horarios_ventanas`. Quien
     todavía no entra o ya terminó no sale en esa semana, no cuenta en el mapa y no recibe turno al copiar ni al sugerir. DO decide «hasta
     cuándo se queda» desde aquí, pero es la misma decisión de Contratos, no una fecha aparte. La líder ve las fechas y no el motivo.
