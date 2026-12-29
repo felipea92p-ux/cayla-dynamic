@@ -47,6 +47,8 @@ const SELLO = {
   grande: "h-7 w-7 [&>svg]:h-[15px] [&>svg]:w-[15px]",
   /** La casilla de la tabla: en una mediana el de 20 px taparía la última cifra de «10:00–20:45». */
   casilla: "h-4 w-4 [&>svg]:h-2.5 [&>svg]:w-2.5 @[68rem]:h-5 @[68rem]:w-5 @[68rem]:[&>svg]:h-3 @[68rem]:[&>svg]:w-3",
+  /** Un día dentro de un bloque de varios: lo escrito va al centro y pasa por debajo. */
+  enBloque: "h-4 w-4 [&>svg]:h-2.5 [&>svg]:w-2.5",
 } as const;
 
 /**
@@ -62,7 +64,7 @@ export function SelloDeAlmuerzo({ tam = "medio", esquina = false, apagado = fals
 }) {
   return (
     <span aria-hidden title="Con almuerzo" className={cx("grid shrink-0 place-items-center rounded-pildora", TRAMO_DE_ALMUERZO, SELLO[tam],
-      esquina && cx("pointer-events-none absolute z-10 -right-1", tam === "casilla" ? "-top-1.5 ring-2 ring-crema" : "-top-1"),
+      esquina && cx("pointer-events-none absolute z-10 -right-1", tam === "chico" ? "-top-1" : "-top-1.5 ring-2 ring-crema"),
       apagado && "opacity-30")}>
       <Utensils strokeWidth={2.5} />
     </span>

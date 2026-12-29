@@ -15,7 +15,7 @@ tenedor como el del terminal en los turnos que llevan almuerzo.
 reloj de arena, y el mapa las cuenta. Los días por honorarios de quien pasa a planilla a mitad de semana dejan de estar vacíos. Al tocar un
 turno por honorarios, la ventana dice que solo anota cuándo viene, y no ofrece ponerle un horario base. El almuerzo lleva el
 círculo ámbar con el tenedor del terminal, asomado por la esquina derecha del turno; reemplaza a la taza en todo Horarios y sale aunque no
-tenga hora. Las decisiones: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), puntos 13 y 14.
+tenga hora. Las decisiones: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), puntos 14 y 15.
 
 **0654 — corrige un defecto de la 0653 que está en producción.** «Guardar borrador» rechazaba la semana entera si en ella estaba alguien con el
 pase a planilla programado y todavía sin aplicar. Publicar directo sí funcionaba y no se perdió nada. Reescribe `fn_turnos_borrador_guardar`
@@ -24,6 +24,39 @@ desde la 0593 (md5 de partida en producción, 2026-12-29: `156a4265…`, igual a
 **Verificado en local, con datos inventados:** la 538 con su control en rojo; las pgTAP enteras sobre una base limpia (440 archivos, 6992 pruebas); vitest y typecheck enteros; en el navegador, DO y líder, escritorio
 (de 800 a 1680 px: el sello no toca la hora ni la casilla vecina) y teléfono, en claro y oscuro; y publicar la semana con el botón encendido, con los turnos por honorarios
 idénticos antes y después en la base. **No verificado:** Safari, ni la pantalla contra producción.
+
+**Unido con la semana editable (#806), que se publicó mientras este PR se abría.** A quien cobra por honorarios también se le cambia el turno
+arrastrando (probado con DO y con líder, mirando la base). Con cambios sin guardar no se deja de sumar, porque se esconderían. El aviso «si no
+viene, cuenta como falta» no sale para honorarios. En un bloque de varios días el sello va en cada día.
+
+---
+
+## 2026-12-29 — La semana por persona se edita como en Excel (parte 1 de 4) · sin SQL · prueba `tests/edicion-semana.test.ts` · rama `claude/upbeat-mccarthy-ug21ah` · **Felipe la vio en su computadora el 2026-12-29 y pidió abrir el PR; sin fusionar**
+
+**De dónde sale.** Felipe: poder «editar tipo excel arrastrando el cursor para seleccionar días», y que el mismo horario se vea como «celdas
+combinadas». Antes de construir se comparó con UKG, Workday, Dayforce, Deputy, Microsoft Shifts y Quinyx:
+[la comparación y la maqueta](https://claude.ai/artifact/BxMH1pfav8iUqHydJsZa8o).
+
+**Qué cambia.** En Horarios · Semana · Por persona: los días iguales se unen en un bloque; se eligen casillas arrastrando, con Ctrl o Mayús, con
+las flechas o tocándolas; se escribe «14-20:45» o se toca un turno usado; se copia y se pega, también con Excel; se deshace; y se guarda todo
+junto con `fn_publicar_semana` (0586). Un clic elige y la ventana del día pasa a doble clic o «Abrir el día» (decisión de Felipe). Los atajos se
+leen en «Atajos», en la esquina de la tabla, que parpadea hasta que se abre una vez. La regla
+completa: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), punto 13. El teléfono, Horario base y la propuesta de la semana no cambian.
+
+**En la misma rama, aparte:** la siembra de datos locales (`scripts/local/sembrar.mjs`) se cortaba el 29 y el 30 de cada mes, e iba a cortarse de marzo
+a mayo de 2027. Lo vigila `tests/siembra-local.test.ts`.
+
+**Verificado en local, con datos inventados:** vitest entero; en el navegador, con DO y con líder, mirando la base después de cada guardado
+(cambian solo los días pedidos, el horario base queda igual, cada día deja su rastro, y si uno falla no se guarda ninguno); claro, oscuro,
+tableta táctil y teléfono. **No se probó en Safari**: el contenedor solo trae Chromium. Ahí, mirar pegar con ⌘V sobre la tabla.
+
+**Lo que queda corto:** cambiar un turno largo por uno corto deja el descuento de almuerzo que ese día tenía. La franja lo avisa, pero se
+arregla abriendo día por día. Conviene que la migración de la parte 2 guarde también el almuerzo.
+
+**Falta:** las partes 2 (dejarlo fijo a varias personas, con migración), 3 (Horario base con la misma tabla) y 4 (ordenar
+los turnos que no coinciden con su base).
+
+---
 
 ## 2026-12-29 — La parte de arriba de Horarios, en tres filas · sin migración · rama `claude/funny-johnson-5c7lw0` · **Felipe lo vio en capturas el 2026-12-29 y pidió subirlo y abrir el PR**
 

@@ -48,16 +48,34 @@ piso a quien estaba almorzando: en el horario de diciembre, 47 de las 68 casilla
     (`<PendientesDeLaSemana>`): eran hasta ocho pastillas con la misma forma que los filtros. El que se elige queda a la vista con una equis.
     La sede lleva un emblema que sale de su tipo y su ciudad (`lib/emblema-de-sede.ts`), con los colores que Retail ya usa. Solo en la
     computadora: el teléfono es otro diseño (punto 6). El selector es una pieza nueva: si pasa a otra pantalla, primero se propone en Retail.
-13. **Honorarios y preselección se suman con un botón, apagado al entrar** (2026-12-29, pedido de Felipe). Normalmente quien cobra por honorarios
+13. **La semana por persona se edita como una hoja de cálculo** (2026-12-29, pedido de Felipe). Se eligen casillas arrastrando, se escribe la
+    hora y se guarda todo junto, para esa semana. Sale de comparar cómo lo hacen seis sistemas de turnos: UKG escribe en la casilla, Workday
+    junta los cambios y guarda una vez. Es la parte 1 de cuatro; las que siguen son dejar algo fijo a varias personas, Horario base con la
+    misma tabla, y ordenar los turnos que ya no coinciden con su base.
+    - **Un clic elige; la ventana del día se abre con doble clic o «Abrir el día».** Hoy y los días que pasaron la abren con un clic, porque no
+      se cambian de a varios (`fn_publicar_semana` solo acepta días que no llegaron).
+    - **El bloque une lo que se ve, no lo que se guarda.** Cada día sigue siendo una fila: la tardanza y el pago se miden por día.
+    - **Lo pendiente se cuenta antes de guardar**, en la tabla, las horas y el mapa, con las mismas funciones de siempre.
+    - **Los avisos no apagan «Guardar»**, uno por tema. La excepción es la que ya existía: preselección en feriado se confirma.
+    - **Los atajos están en la esquina de la tabla y parpadean hasta que se abren una vez** (pedido de Felipe). Parpadean aunque las animaciones
+      estén apagadas: es la única señal que no es de espera (`data-senal`), y dura menos de cinco segundos cada vez que se entra.
+    - **Un arrastre no le pone turno a un feriado que no lo tenía** (0650): con turno puesto, si no viene cuenta como falta. Elegido solo, sí.
+14. **Honorarios y preselección se suman con un botón, apagado al entrar** (2026-12-29, pedido de Felipe). Normalmente quien cobra por honorarios
     no sale y quien está en preselección no cuenta. «Sumar…» las muestra con su turno y su ícono, y el mapa las cuenta: responde «¿alcanza con
     ellas?». No se guarda entre visitas, porque encendido el mapa dice que alcanza con gente que no cuenta. La propuesta y el borrador no lo
     miran nunca (`fueraDelPlan`, `turnoDelPlanMin`): si los días por honorarios entraran ahí, publicar les borraría el turno.
-14. **El almuerzo es el sello del terminal, y sale aunque no tenga hora** (2026-12-29, pedido de Felipe). Era una taza que solo aparecía con la
+    Sí se editan en la tabla como cualquiera, y lo que se guarda es su turno real. Con cambios sin guardar no se deja de sumar: se esconderían.
+15. **El almuerzo es el sello del terminal, y sale aunque no tenga hora** (2026-12-29, pedido de Felipe). Era una taza que solo aparecía con la
     hora puesta, y casi nadie la pone: no se veía ninguna. Va el círculo ámbar completo (`SelloDeAlmuerzo`, copia de `InsigniaDeEstado`), asomado
     por la esquina derecha del turno, y con hora su tramo se pinta del mismo ámbar. El tenedor suelto, del color de la letra, se probó y se
     descartó: no resaltaba. También se descartaron seis dibujos distintos: Felipe pidió «solo un ícono sobresaliente como en el terminal».
+    En un bloque de varios días va uno por día: uno solo al final, sobre el domingo, parecía decir que ese era el único con almuerzo.
 
 ## Lo que se descartó
+
+- **Celdas combinadas de verdad**, como en Excel: un turno de lunes a jueves en una sola fila. Cambiar el miércoles obligaría a separarlas, y
+  todo lo que lee turnos lo hace por día.
+- **Un aviso por persona.** Cambiar a tres daba nueve renglones.
 
 - **Una fecha «se queda hasta» propia de Horarios.** Habría dos verdades: la persona terminaría un día para el horario y otro para su contrato
   y su pago.
@@ -71,6 +89,8 @@ piso a quien estaba almorzando: en el horario de diciembre, 47 de las 68 casilla
 ## Se rompe si
 
 - DO no registra en Contratos quién sigue: a 60 días o menos sin decidir, la persona sale del horario al terminar su contrato.
+- La selección deja elegir una casilla que la base rechaza (el turno propio de una líder, alguien de administración, un día que ya llegó): el
+  guardado es todo o nada, y una sola hace fallar a las demás. Lo decide `seEdita`, en la página.
 - Alguien vuelve a contar gente en una de las piezas: dos partes de la misma pantalla se contradicen.
 - Un color de turno se usa para un estado, o al revés.
 - Se agrega un color nuevo al tema oscuro y no al de impresión: lo caza `tests/vidrio-papel.test.ts`.
