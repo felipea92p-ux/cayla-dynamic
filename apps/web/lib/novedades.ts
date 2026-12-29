@@ -115,6 +115,19 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-29-la-semana-se-edita-como-en-excel",
+    fecha: "2026-12-29",
+    titulo: "La semana se arma arrastrando, como en Excel",
+    queMejoro:
+      "En «Horarios», elige «Por persona» y arrastra sobre las casillas que quieras cambiar. Escribe la hora, por ejemplo 14-20:45, o toca uno " +
+      "de los turnos que más usa tu sede. Se cambian todas a la vez, ves de inmediato cuántas horas hace cada quien y cuánta gente falta, y nada se " +
+      "guarda hasta que tocas «Guardar».\n\n" +
+      "Los días seguidos con el mismo horario ahora se ven como un solo bloque. También puedes copiar y pegar, incluso desde Excel, y deshacer.\n\n" +
+      "Un clic ahora elige la casilla. Para abrir la ventana del día, donde están el almuerzo, el almacén y dejarlo fijo, haz doble clic o toca «Abrir " +
+      "el día». Hoy y los días que ya pasaron se siguen abriendo con un clic.",
+    audiencia: "panel",
+  },
+  {
     id: "2026-12-28-horarios-sabe-hasta-cuando-trabaja-cada-quien",
     fecha: "2026-12-28",
     titulo: "Horarios ya sabe desde y hasta cuándo trabaja cada persona",
