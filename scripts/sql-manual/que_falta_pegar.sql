@@ -509,7 +509,9 @@ with repo(numero, nombre, nunca) as (values
     (652, 'un_modulo_apagado_se_cierra_en_la_base', false),
     (653, 'el_contrato_dice_desde_y_hasta_cuando_va_en_horarios', false),
     (654, 'el_borrador_acepta_a_quien_ya_paso_a_planilla', false),
-    (656, 'la_disponibilidad_es_solo_limites_con_sustento', false)
+    (655, 'los_cambios_de_la_semana_se_dejan_fijos_a_varias_personas', false),
+    (656, 'la_disponibilidad_es_solo_limites_con_sustento', false),
+    (657, 'el_horario_base_se_guarda_con_su_porque', false)
 ),
 diff as (
   -- `falta` NO incluye las que nunca se van a aplicar: esas se explican aparte

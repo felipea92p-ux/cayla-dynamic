@@ -21,15 +21,13 @@ import { Filtro } from "@/components/ui/filtro";
 import { Rotulo } from "@/components/ui/rotulo";
 import { mensajeDeError } from "@/lib/admin/mensaje-error";
 import { DIAS_SEMANA, hastaPorDefecto, losDias, resumenDelPlan, type Alcance, type FilaDelPlan } from "@/lib/admin/horario-en-fechas";
-import { limitesPorDia, resumenDeChoques, type LimitesPorDia } from "@/lib/admin/limites-en-turnos";
+import { DIAS_DE_LIMITES, limitesPorDia, resumenDeChoques, type LimitesPorDia } from "@/lib/admin/limites-en-turnos";
 import { aMinutos } from "@/lib/admin/sugerencia-entrada";
 import { diaMes } from "@/lib/disponibilidad";
 import { sumarDias } from "@cayla-dynamic/shared";
 
 /** Lo que se espera a que dejen de escribir antes de preguntarle a la base. */
 const ESPERA_MS = 250;
-/** Hasta dónde se miran los límites de esa persona: lo más que contesta fn_disponibilidad_vigente. Uno de cada semana ya salió para entonces. */
-const DIAS_DE_LIMITES = 62;
 
 export function CambioEnFechas({ personaId, sedeId, abierto, hoy, alcance, entrada, salida, refrigerio, descansa = false, falta = false, guardando, alGuardando, alGuardar, alCancelar }: {
   personaId: string;

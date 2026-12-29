@@ -115,6 +115,29 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-29-horario-base-se-cambia-arrastrando",
+    fecha: "2026-12-29",
+    titulo: "El horario base se cambia arrastrando y se ve cómo va a quedar",
+    queMejoro:
+      "«Horario base» ahora usa la misma tabla que «Semana». Es lo que se repite todas las semanas: si alguien cambia un solo día, va en «Semana»; si " +
+      "cambia para siempre, va aquí.\n\n" +
+      "Arrastra sobre los días que cambian, escribe la hora y elige desde cuándo queda fijo, para una persona o para varias a la vez. En «Cómo queda» " +
+      "eliges una fecha y ves el horario de ese día, con lo que cambia punteado.\n\n" +
+      "En el teléfono, toca a la persona, sus días y la hora. Sus horarios anteriores y su puesto están al tocar su nombre.",
+    audiencia: "panel",
+  },
+  {
+    id: "2026-12-29-lo-que-armas-en-la-semana-se-deja-fijo",
+    fecha: "2026-12-29",
+    titulo: "Lo que armas en la semana se puede dejar fijo, a varias a la vez",
+    queMejoro:
+      "En «Horarios», por persona, cambia las casillas que quieras y, antes de guardar, elige hasta cuándo vale. «Solo esta semana» viene elegido. " +
+      "«Fijo desde» lo deja como su horario base. «Entre fechas» es por un tiempo, y después vuelve su horario de siempre.\n\n" +
+      "Antes de guardar lees qué le queda a cada una y qué más cambia en las semanas que no estás viendo. Se guarda a todas o a ninguna.\n\n" +
+      "Si a un turno le sobra o le falta el almuerzo, el aviso trae un botón para corregirlo a todas de una vez. Ya no hay que abrir día por día.",
+    audiencia: "panel",
+  },
+  {
     id: "2026-12-29-mi-disponibilidad-es-solo-para-limites",
     fecha: "2026-12-29",
     titulo: "Mi disponibilidad ahora es solo para lo que no puedes",

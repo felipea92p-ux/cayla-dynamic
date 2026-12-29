@@ -13,7 +13,8 @@
 // Chocar es cruzarse, aunque sea un cuarto de hora: es la regla con que la sugerencia arma los turnos (sugerencia-turnos.ts). Por eso el texto
 // lleva siempre las horas: quien lee «no puede desde las 14:00» sobre un turno que sale 14:15 decide si importa.
 // ============================================================================
-import { textoDeTramo } from "@/lib/disponibilidad";
+import { sumarDias } from "@cayla-dynamic/shared";
+import { diaMes, textoDeTramo } from "@/lib/disponibilidad";
 import { aHHMM, aMinutos } from "./sugerencia-entrada";
 import type { Turno } from "./sugerencia-turnos";
 
@@ -67,4 +68,19 @@ export function resumenDeChoques(limites: LimitesPorDia, personaId: string, fech
   if (cuantos.size === 0) return null;
   const partes = [...cuantos].map(([que, n]) => `${n === 1 ? "un día" : `${n} días`} en que ${que}`);
   return `Encima de un límite aprobado${cortado ? ", en los próximos dos meses" : ""}: ${partes.length === 1 ? partes[0] : `${partes.slice(0, -1).join(", ")} y ${partes[partes.length - 1]}`}.`;
+}
+
+/** Hasta dónde se miran los límites de un horario que se repite: lo más que contesta fn_disponibilidad_vigente. */
+export const DIAS_DE_LIMITES = 62;
+
+/**
+ * Para un horario que se repite todas las semanas: qué límite pisa ese día (0 = domingo) desde esa fecha. Si pisa una sola vez, dice cuál, para que
+ * «no puede todo el día» no se lea como todos los miércoles.
+ */
+export function choqueAlRepetirse(limites: LimitesPorDia, personaId: string, desde: string, dia: number, turno: Turno): string | null {
+  const pisa = Array.from({ length: DIAS_DE_LIMITES + 1 }, (_, i) => sumarDias(desde, i))
+    .filter((f) => new Date(`${f}T12:00:00Z`).getUTCDay() === dia)
+    .flatMap((f) => { const que = choqueCon(limites, personaId, f, turno); return que ? [{ f, que }] : []; });
+  if (pisa.length === 0) return null;
+  return pisa.length === 1 ? `el ${diaMes(pisa[0].f)} ${pisa[0].que}` : pisa[0].que;
 }

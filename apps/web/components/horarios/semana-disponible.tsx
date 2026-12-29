@@ -7,10 +7,11 @@
 import { cx } from "@/components/ui/cx";
 import { ORDEN_DIAS, aMinutos, textoDelLimite, trozosDelDia, type SemanaTipo, type Ventana } from "@/lib/disponibilidad";
 import { FONDO_LIBRE, FONDO_LIMITE } from "@/components/disponibilidad/barra-del-dia";
-import { DIA } from "./fila-base";
 
 /** El horario de una tienda, para el día en que la sede no lo tiene cargado. */
 const DE_SIEMPRE = { abre: 8 * 60, cierra: 21 * 60 };
+
+const DIA = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
 
 export function CasillasDisponibles({ semana, ventana, conTexto = true }: { semana: SemanaTipo | null; ventana: readonly Ventana[]; conTexto?: boolean }) {
   return ORDEN_DIAS.map((d, i) => {

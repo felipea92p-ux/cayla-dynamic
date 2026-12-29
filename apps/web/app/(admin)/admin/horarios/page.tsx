@@ -78,7 +78,9 @@ import { MetasDeCobertura } from "./metas-de-cobertura";
 import { semillaDe, sugerirSemana, type DiaSugerencia, type PersonaSugerencia, type Propuesta, type Turno as TurnoMin } from "@/lib/admin/sugerencia-turnos";
 import { aMinutos, diaDeLaSemana, diasDeAusencia, filasParaPublicar, promedioDeCompras, restriccionesDesdeDisponibilidad } from "@/lib/admin/sugerencia-entrada";
 import { choqueCon, limitesPorDia, turnosEncima, type LimitesPorDia } from "@/lib/admin/limites-en-turnos";
-import { avisosDeLosCambios, claveDe, DESCANSO_MINIMO_HORAS, filasDeCambios, mismoTurno, porGuardar, sinPisarFeriados, turnosMasUsados, type Pedido } from "@/lib/admin/edicion-semana";
+import { avisosDeLosCambios, claveDe, DESCANSO_MINIMO_HORAS, filasDeCambios, mismoTurno, porGuardar, sinPisarFeriados, turnosMasUsados, type Aviso, type Pedido } from "@/lib/admin/edicion-semana";
+import { diaMes } from "@/lib/disponibilidad";
+import { useAlcanceDeCambios } from "@/lib/admin/use-alcance-de-cambios";
 import { useCambiosDeSemana, useNoPerderCambios } from "@/lib/admin/use-cambios-de-semana";
 import { cambioDelEquipo, estaEnLaSemana, fraseDeFechas, fueraDeSusFechas, lineaDeFechas, pendienteDeSuContrato, porDecidir, semanaCortada, textoDelCambio, type Ventana, type Ventanas } from "@/lib/admin/ventanas-horario";
 import { cuantasSeSuman, esPorHonorarios, seSumaEl, seSumaTodaLaSemana, textoDeQuienesSeSuman } from "@/lib/admin/quienes-se-suman";
@@ -695,7 +697,7 @@ export default function TurnosPage() {
     [sumando, gente, equipo, ventanas, dias, fueraEl],
   );
   // Lo que se cambió en la tabla y todavía no se guarda (ADR 0010, 2026-12-29): el mapa, las horas y lo que falta se cuentan con eso puesto.
-  const { cambios, cambiar, deshacer, seDeshace, descartar, olvidar } = useCambiosDeSemana();
+  const { cambios, cambiar, almorzar, deshacer, seDeshace, descartar, olvidar } = useCambiosDeSemana();
   const [guardandoCambios, setGuardandoCambios] = useState(false);
   /** Lo que la franja de esos cambios tiene que decir ya: no se guardaron, o alguien quiso irse sin guardarlos. */
   const [urgente, setUrgente] = useState<string | null>(null);
@@ -1138,8 +1140,8 @@ export default function TurnosPage() {
       const entrada = horaADecimal(c.entrada), salida = c.salida ? horaADecimal(c.salida) : HORA_FIN;
       // El plan de almacén de un día sin turno se ignora: no hay en qué piso descontarlo.
       const almacen = almacenDe(p.id, iso, { desde: entrada, hasta: salida }, conLoReal);
-      const almuerzo = tramoDelAlmuerzo(almuerzos?.get(`${p.id}|${iso}`)?.desde, refrigerioDe(p.id, iso), { desde: entrada, hasta: salida });
-      return [{ id: p.id, nombre: corto, entrada, salida, cuenta, lider, aparte, almacen, almuerzo, almuerza: refrigerioDe(p.id, iso) > 0, seSuma: seSumaEl(p.vinculo, ventanas.get(p.id), iso) }];
+      const almuerzo = tramoDelAlmuerzo(almuerzos?.get(`${p.id}|${iso}`)?.desde, refrigerioQueQueda(p.id, iso), { desde: entrada, hasta: salida });
+      return [{ id: p.id, nombre: corto, entrada, salida, cuenta, lider, aparte, almacen, almuerzo, almuerza: refrigerioQueQueda(p.id, iso) > 0, seSuma: seSumaEl(p.vinculo, ventanas.get(p.id), iso) }];
     });
 
   // ── La propuesta de la semana (2026-11-03): se arma aquí, se dibuja en la Integrada, se publica con la 0586 ──
@@ -1163,6 +1165,9 @@ export default function TurnosPage() {
   const hoyIso = hoyLima();
   const sinGuardar = porGuardar(cambios, turnoActualMin).filter((c) => c.fecha > hoyIso && personas.some((p) => p.id === c.personaId) && fueraEl(c.personaId, c.fecha) === null);
   const pendientes = new Map(sinGuardar.map((c) => [claveDe(c.personaId, c.fecha), c]));
+  /** Cuánto almuerza ese día con lo que está por guardar puesto. */
+  const refrigerioQueQueda = (id: string, iso: string) => pendientes.get(claveDe(id, iso))?.refrigerio ?? refrigerioDe(id, iso);
+  const alcanceDeCambios = useAlcanceDeCambios(sinGuardar, (id) => { const p = nombrePersona(id); return p ? nombreCorto(p) : ""; }, alDia);
   const pideGuardar = () => setUrgente("Guarda o descarta estos cambios antes de seguir.");
   useNoPerderCambios(sinGuardar.length > 0, pideGuardar);
   /** Envuelve lo que se llevaría esos cambios por delante: otra semana, otra sede, copiar, sugerir. */
@@ -1477,7 +1482,7 @@ export default function TurnosPage() {
         if (nuevo !== undefined && !mismoTurno(nuevo, actual)) {
           const antes = textoTurno(actual);
           return nuevo
-            ? { tipo: "turno", entrada: decimalAHHMM(nuevo.entrada / 60), salida: decimalAHHMM(nuevo.salida / 60), almacen: null, almuerza: refrigerioDe(p.id, iso) > 0, antes }
+            ? { tipo: "turno", entrada: decimalAHHMM(nuevo.entrada / 60), salida: decimalAHHMM(nuevo.salida / 60), almacen: null, almuerza: refrigerioQueQueda(p.id, iso) > 0, antes }
             : { tipo: "descanso", antes };
         }
         const enBorrador = nuevo === undefined && cambiaEnBorrador(p.id, iso);
@@ -1488,13 +1493,13 @@ export default function TurnosPage() {
         const alm = tramosEnAlmacen(puestoDe(p.id, iso), turno);
         const todoElTurno = alm.length === 1 && alm[0].desde <= turno.desde + 1e-9 && alm[0].hasta >= turno.hasta - 1e-9;
         const almacen = alm.length === 0 ? null : todoElTurno ? "todo el turno" : alm.map((a) => `${decimalAHHMM(a.desde)}–${decimalAHHMM(a.hasta)}`).join(", ");
-        const alm2 = tramoDelAlmuerzo(almuerzos?.get(`${p.id}|${iso}`)?.desde, refrigerioDe(p.id, iso), turno);
-        return { tipo: "turno", entrada: hhmm(c.entrada), salida: c.salida ? hhmm(c.salida) : null, almacen, almuerza: refrigerioDe(p.id, iso) > 0, almuerzo: alm2 && decimalAHHMM(alm2.desde), enBorrador,
+        const alm2 = tramoDelAlmuerzo(almuerzos?.get(`${p.id}|${iso}`)?.desde, refrigerioQueQueda(p.id, iso), turno);
+        return { tipo: "turno", entrada: hhmm(c.entrada), salida: c.salida ? hhmm(c.salida) : null, almacen, almuerza: refrigerioQueQueda(p.id, iso) > 0, almuerzo: alm2 && decimalAHHMM(alm2.desde), enBorrador,
           // Si es así toda la semana lo dice su fila; aquí, solo los días que son distintos de los demás.
           seSuma: seSuma ? null : seSumaEl(p.vinculo, ventanas.get(p.id), iso) };
       });
       const visible = (f: string) => { const n = enCapa(p.id, f); return n === undefined ? turnoActualMin(p.id, f) : n; };
-      const netas = horasNetas(Object.fromEntries(dias.map((f) => [f, visible(f)])), dias, (f) => refrigerioDe(p.id, f));
+      const netas = horasNetas(Object.fromEntries(dias.map((f) => [f, visible(f)])), dias, (f) => refrigerioQueQueda(p.id, f));
       return {
         id: p.id, nombre: `${p.nombres} ${p.apellidos ?? ""}`.trim(), corto: nombreCorto(p), lider: esEncargada(p), aparte: aparteDe(p), seSuma, casillas,
         fechas: sumando && ventanas.get(p.id)?.entra_por === "pase" && fechas.startsWith("desde") ? fechas.replace("desde", "planilla") : fechas, pendiente: pendienteDeSuContrato(ventanas.get(p.id)),
@@ -1833,7 +1838,7 @@ export default function TurnosPage() {
     const filas = filasDeLaSemana();
     const eje = ejeDe(horas);
     const corto = (id: string) => { const p = nombrePersona(id); return p ? nombreCorto(p) : ""; };
-    const horasDelDia = (t: TurnoConNombre, iso: string) => horasTexto(Math.max(0, t.salida - t.entrada - refrigerioDe(t.id, iso) / 60));
+    const horasDelDia = (t: TurnoConNombre, iso: string) => horasTexto(Math.max(0, t.salida - t.entrada - refrigerioQueQueda(t.id, iso) / 60));
     const tocarPersona = (id: string) => { setPersonaElegida(id); window.scrollTo({ top: 0, behavior: prefiereQuieto() ? "auto" : "smooth" }); };
 
     const elegida = personaElegida ? filas.find((f) => f.id === personaElegida) : undefined;
@@ -2035,18 +2040,24 @@ export default function TurnosPage() {
     // Cuántas cambiaron lo dice la línea de «sin guardar», justo debajo: aquí va solo lo que no se ve.
     return feriado || (cuantos === 0 ? "Ya estaba así." : "");
   }
-  // Todo o nada (fn_publicar_semana, 0586): si un día no se puede, no se guarda ninguno y lo pendiente sigue en la pantalla.
+  /** A quien su horario le da almuerzo ese día, el suyo; si no, lo que almuerza otros días. La misma cuenta que al abrir un día. */
+  const corregirAlmuerzo = ({ almuerza, casillas }: NonNullable<Aviso["almuerzo"]>) =>
+    almorzar(casillas.map((c) => ({ ...c, minutos: almuerza ? minutosSiAlmuerza(c.fecha, horarioVigente(horarios.get(c.personaId) ?? [], c.fecha)) : 0 })));
+  // Todo o nada (0655): si a una persona o un día no se puede, no se guarda ninguno y lo pendiente sigue en la pantalla.
   async function guardarCambios() {
     const dias = sinGuardar.length, quienes = new Set(sinGuardar.map((c) => c.personaId)).size;
+    const { alcance: hasta, desde, hasta: ultimo } = alcanceDeCambios, gente = quienes === 1 ? "una persona" : `${quienes} personas`;
     setGuardandoCambios(true);
     setUrgente(null);
-    const { error } = await supabase.rpc("fn_publicar_semana", { p_sede_id: sedeSel, p_lunes: lunes, p_turnos: filasDeCambios(sinGuardar) as unknown as Json });
+    const { error } = await supabase.rpc("fn_cambios_de_semana_guardar", { p_sede_id: sedeSel, p_lunes: lunes, p_cambios: filasDeCambios(sinGuardar) as unknown as Json, ...alcanceDeCambios.paraGuardar });
     if (error) { setGuardandoCambios(false); setUrgente(`No se guardó nada. ${mensajeDeError(error, "guardar los cambios")}`); return; }
     // Primero se lee lo guardado y después se suelta lo pendiente: al revés, la tabla mostraría un instante los turnos de antes.
     await trasGuardar();
     olvidar();
     setGuardandoCambios(false);
-    avisar("ok", `Listo: ${dias === 1 ? "un día" : `${dias} días`} de ${quienes === 1 ? "una persona" : `${quienes} personas`}.`);
+    avisar("ok", hasta === "fijo" ? `Listo: horario fijo de ${gente} desde el ${diaMes(desde)}.`
+      : hasta === "fechas" ? `Listo: ${gente}, entre el ${diaMes(desde)} y el ${diaMes(ultimo)}.`
+      : `Listo: ${dias === 1 ? "un día" : `${dias} días`} de ${gente}.`);
   }
   /** Lo que está por guardar. Va en la franja de la tabla y, en las otras vistas, en la suya. */
   function cambiosPendientes(): ReactNode {
@@ -2058,9 +2069,10 @@ export default function TurnosPage() {
       <CambiosSinGuardar
         cuantos={sinGuardar.length} personas={new Set(sinGuardar.map((c) => c.personaId)).size}
         guardando={guardandoCambios} alGuardar={() => void guardarCambios()} alDeshacer={deshacer} alDescartar={() => { setUrgente(null); descartar(); }} urgente={urgente}
+        alcance={alcanceDeCambios} manana={sumarDias(hoyIso, 1)} alCorregirAlmuerzo={corregirAlmuerzo}
         porConfirmar={sinGuardar.filter((c) => c.turno && pruebaDeLaPersona(c.personaId, c.fecha)).map((c) => `${corto(c.personaId)}, ${dia(c.fecha)}`)}
         avisos={avisosDeLosCambios({
-          cambios: sinGuardar, fechas: dias, tiene: turnoActualMin, horas: (id) => horasDe.get(id) ?? 0, refrigerio: refrigerioDe,
+          cambios: sinGuardar, fechas: dias, tiene: turnoActualMin, horas: (id) => horasDe.get(id) ?? 0, refrigerio: refrigerioQueQueda,
           almuerza: (id, t) => almuerzaConEseTurno(aHHMM(t.entrada / 60), aHHMM(t.salida / 60), dias.flatMap((f) => {
             const c = celda(id, f);
             return "entrada" in c && c.salida ? [{ fecha: f, entrada: hhmm(c.entrada), salida: hhmm(c.salida), refrigerioMin: refrigerioDe(id, f) }] : [];
@@ -2104,7 +2116,8 @@ export default function TurnosPage() {
               intro="Un turno puntual manda sobre el horario base ese día, y de él depende si se cuenta tardanza o falta."
               secciones={[
                 { titulo: "Los números", texto: "El número grande es cuántas personas hay en piso a esa hora. Debajo, cómo va contra las que se necesitan, que se deciden en «Metas»: «faltan 2», «justo» o «1 de más». Si alguien entra, sale o almuerza dentro de esa hora, se cuenta el rato con menos gente. En rojo pálido, una hora que ya pasó. La esquina negra: en algún momento no hay líder." },
-                { titulo: "Cambiar varios días a la vez", texto: "En «Por persona», arrastra sobre las casillas, o suma sueltas con Ctrl (⌘ en Mac) y clic. Escribe la hora (14-20:45) o toca uno de los turnos de abajo, y guarda todo junto. También se copia y se pega, aquí o con Excel, y el cuadrito rojo de la esquina repite lo elegido hacia donde lo arrastres. El almuerzo, el almacén y dejarlo fijo están en «Abrir el día», o con doble clic." },
+                { titulo: "Cambiar varios días a la vez", texto: "En «Por persona», arrastra sobre las casillas, o suma sueltas con Ctrl (⌘ en Mac) y clic. Escribe la hora (14-20:45) o toca uno de los turnos de abajo, y guarda todo junto. También se copia y se pega, aquí o con Excel, y el cuadrito rojo de la esquina repite lo elegido hacia donde lo arrastres. La hora del almuerzo y el almacén están en «Abrir el día», o con doble clic." },
+                { titulo: "Dejarlo fijo", texto: "Al guardar eliges: «Solo esta semana», «Fijo desde» una fecha, que cambia el horario base, o «Entre fechas», que es por un tiempo. Antes de guardar lees qué le queda a cada una y qué cambia en las otras semanas. Se guarda a todas o a ninguna." },
                 { titulo: "Quién suma", texto: "Solo las áreas operativas de la sede. Otras áreas y quien está en preselección salen punteadas y no suman. Quien cobra por honorarios no sale: no tiene horario que cumplir." },
                 { titulo: "Sumar honorarios y preselección", texto: "El botón de al lado de los filtros las muestra con su turno y las cuenta, para ver si alcanza con ellas. El recibo es de quien cobra por honorarios; el reloj de arena, de quien está en preselección. Al quitarlo, el mapa vuelve a contar solo al equipo." },
                 { titulo: "Quién entra y quién sale", texto: "Sale de su contrato: quien pasa a planilla aparece desde ese día, y quien no continúa, hasta su último día. Bajo cada nombre dice hasta cuándo. Un día punteado es uno en que todavía no entra o ya no está." },

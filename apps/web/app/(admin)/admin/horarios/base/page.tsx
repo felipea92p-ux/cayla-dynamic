@@ -3,7 +3,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { MoreHorizontal } from "lucide-react";
 import { createAdminSupabaseClient } from "@cayla-dynamic/database";
 import { useAlDia } from "@/lib/tiempo-real";
 import { usePersonaActual } from "@/lib/admin/use-rol";
@@ -14,17 +13,9 @@ import { useToast } from "@/components/toast";
 import { mensajeDeError } from "@/lib/admin/mensaje-error";
 import { Boton } from "@/components/ui/boton";
 import { AyudaPantalla } from "@/components/ui/ayuda-pantalla";
-import { BotonIcono } from "@/components/ui/boton-icono";
-import { Menu, MenuItem } from "@/components/ui/menu";
-import { ParaAtender } from "@/components/ui/para-atender";
-import { CabeceraHorarios } from "@/components/horarios/cabecera-horarios";
-import { COLUMNAS_BASE, FilaBase, type DiaBase } from "@/components/horarios/fila-base";
 import { BarraDeHoras } from "@/components/horarios/semana-persona";
-import { SieteDias } from "@/components/horarios/vista-telefono";
 import { Pista } from "@/components/ui/pista";
-import { FiltroDeTurnos } from "@/components/horarios/filtro-de-turnos";
-import { cuantasHacen, haceTurno } from "@/lib/admin/filtro-de-turno";
-import { QUE_ES_CADA_TURNO, type TipoDeTurno } from "@/lib/turno-color";
+import { QUE_ES_CADA_TURNO } from "@/lib/turno-color";
 import { Filtro } from "@/components/ui/filtro";
 import { BannerAviso } from "@/components/ui/banner-aviso";
 import { Campo, CampoSelect, CampoCasilla } from "@/components/ui/campo";
@@ -32,7 +23,7 @@ import { BuscadorPersona } from "@/components/ui/buscador-persona";
 import { AreaTexto } from "@/components/ui/area-texto";
 import { Tabla, TablaEncabezado, Th, Fila } from "@/components/ui/tabla";
 import { Insignia } from "@/components/ui/insignia";
-import { EtiquetaPrueba, usePruebasPorPersona } from "@/components/pruebas/etiqueta-prueba";
+import { usePruebasPorPersona } from "@/components/pruebas/etiqueta-prueba";
 import { Drawer } from "@/components/ui/drawer";
 import { Rotulo } from "@/components/ui/rotulo";
 import { baseEsAlmacen, baseVigenteDesde, type PeriodoBase } from "@/lib/puestos-resueltos";
@@ -42,18 +33,20 @@ import { baseEsAlmacen, baseVigenteDesde, type PeriodoBase } from "@/lib/puestos
 // cinco columnas por jornada, y esa no se lee en una columna estrecha con
 // scroll horizontal — va en Modal ancho="lg".
 import { Modal } from "@/components/ui/modal";
-import { diaCorto, fraseDeFechas, fueraDeSusFechas, lineaDeFechas, type Ventana, type Ventanas } from "@/lib/admin/ventanas-horario";
-import { avisosDeLaSemana, HORARIO_DE_PARTIDA, horarioParaEmpezar, queCambia, turnosQueQuedaronAtras, type Dia, type PorDia, type TurnoPuesto } from "@/lib/admin/horario-base";
+import { fraseDeFechas, fueraDeSusFechas, type Ventana, type Ventanas } from "@/lib/admin/ventanas-horario";
+import { avisosDeLaSemana, HORARIO_DE_PARTIDA, horarioParaEmpezar, semanaDe, turnosQueQuedaronAtras, type Dia, type PorDia, type TurnoPuesto } from "@/lib/admin/horario-base";
 import { RUTA_HORARIOS } from "@/lib/admin/secciones-horarios";
 import { traerTodo } from "@/lib/admin/traer-todo";
-import { ROLES_DO, esRolEncargada, etiquetaDeSede, hoyLima, puedeOperarEquipo, maximoSemanalPracticante, leCorrespondeHorario, sumarDias, type EtiquetaDeSede } from "@cayla-dynamic/shared";
+import { useFiltroGuardado } from "@/lib/admin/use-filtro-guardado";
+import { SemanaBase, type SedeDeLaBase } from "./semana-base";
+import { ROLES_DO, esRolEncargada, hoyLima, puedeOperarEquipo, maximoSemanalPracticante } from "@cayla-dynamic/shared";
 // horasDia() reimplementaba (salida − entrada) − refrigerio a mano, sin el
 // ajuste "si la salida no es posterior a la entrada, el turno cruza
 // medianoche" que horasEntre() ya resuelve (turnos/page.tsx también la
 // reusa). Sin eso, un horario nocturno (p. ej. 21:00–05:00) daba 0 horas en
 // vez de las ocho reales, escondiendo el aviso de exceso legal semanal de
 // una practicante.
-import { horasEntre as horasDia, type HorarioTramo } from "@/lib/admin/jornada-esperada";
+import { horarioVigente, horasEntre as horasDia, type HorarioTramo } from "@/lib/admin/jornada-esperada";
 import { diaMes, lista } from "@/lib/disponibilidad";
 import { opcionesRefrigerio, etiquetaRefrigerio, yaLlegaAlmorzada, diasQueYaLlegaAlmorzada } from "@/lib/admin/refrigerio";
 
@@ -119,7 +112,7 @@ function diasEntreLima(desde: string, hasta: string): number {
 }
 
 interface Persona {
-  id: string; nombres: string; apellidos: string; rol: string; sede_base_id: string;
+  id: string; nombres: string; apellidos: string; rol: string; sede_base_id: string; es_encargada_piso: boolean;
   // Para avisar del máximo legal de una practicante (0324) — llegan por
   // fn_personas_funciones, no por el select directo de `personas`, porque el
   // schema cache de PostgREST no expone estas columnas.
@@ -150,12 +143,6 @@ interface FilaPreview {
 const DIAS = [{ v: 1, l: "L" }, { v: 2, l: "M" }, { v: 3, l: "X" }, { v: 4, l: "J" }, { v: 5, l: "V" }, { v: 6, l: "S" }, { v: 0, l: "D" }];
 const NOMBRE_DIA: Record<number, string> = { 0: "domingo", 1: "lunes", 2: "martes", 3: "miércoles", 4: "jueves", 5: "viernes", 6: "sábado" };
 
-// Buscar «Ramirez» tiene que encontrar a «Ramírez». Mismo normalizador que
-// /admin/contratos, /admin/horas y el buscador global.
-function sinTildes(t: string): string {
-  return t.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
-}
-
 function textoDescanso(dias: number[]): string {
   const libres = [1, 2, 3, 4, 5, 6, 0].filter((d) => !dias.includes(d));
   if (libres.length === 0) return "sin descanso";
@@ -164,21 +151,7 @@ function textoDescanso(dias: number[]): string {
 
 // Extrae el horario por día (jsonb nuevo con refrigerio, o legacy de una sola hora).
 function analizar(h?: Horario): { porDia: PorDia; dias: number[]; uniforme: boolean; e: string; s: string; r: number } {
-  const pd: PorDia = {};
-  if (h?.horario_por_dia && typeof h.horario_por_dia === "object") {
-    for (const [k, v] of Object.entries(h.horario_por_dia)) {
-      const d = Number(k);
-      if (!Number.isNaN(d) && v && typeof v === "object") {
-        pd[d] = { e: (v.e ?? "08:00").slice(0, 5), s: (v.s ?? v.e ?? "18:00").slice(0, 5), r: Number(v.r ?? 60) };
-      }
-    }
-  } else if (h) {
-    const r = h.almuerzo_min_minutos ?? 60;
-    for (const d of h.dias_laborables ?? [1, 2, 3, 4, 5, 6]) pd[d] = { e: h.hora_entrada.slice(0, 5), s: h.hora_salida.slice(0, 5), r };
-  } else {
-    Object.assign(pd, HORARIO_DE_PARTIDA);
-  }
-  return resumir(pd);
+  return resumir(h ? semanaDe(h) : HORARIO_DE_PARTIDA);
 }
 
 /** Lo que el formulario necesita saber de una semana: qué días, si todos son iguales y con qué horas. */
@@ -379,12 +352,6 @@ function AvisosDeLaSemana({ f, sinMaximo = false }: { f: FormularioHorario; sinM
   return avisos.length > 0 && <BannerAviso enLinea variante="advertencia" className="mt-3 text-sm">{avisos.join(" ")}</BannerAviso>;
 }
 
-const ABR = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
-const DIAS_DE_LUNES_A_DOMINGO = [1, 2, 3, 4, 5, 6, 0];
-const enHoras = (hm: string) => { const [h, m] = hm.split(":").map(Number); return h + m / 60; };
-const semanaDelHorario = ({ porDia }: { porDia: PorDia }): DiaBase[] =>
-  DIAS_DE_LUNES_A_DOMINGO.map((d) => (porDia[d] ? { entrada: enHoras(porDia[d].e), salida: enHoras(porDia[d].s) } : null));
-
 export default function HorariosPage() {
   const router = useRouter();
   const pruebas = usePruebasPorPersona();
@@ -395,20 +362,13 @@ export default function HorariosPage() {
   // Desde y hasta cuándo trabaja cada quien (0653): quien pasa de honorarios a planilla ya puede recibir su horario.
   const [ventanas, setVentanas] = useState<Ventanas>(new Map());
   const [horarios, setHorarios] = useState<Map<string, Horario>>(new Map());
-  // Cuando el tramo abierto de `horarios` empieza a futuro, este mapa trae el
-  // tramo que SÍ rige hoy — para no mostrar como vigente algo que todavía no
-  // entró en efecto. Solo se completa para esas personas, no para las ~30 en
-  // cada carga.
-  const [vigentesHoy, setVigentesHoy] = useState<Map<string, Horario>>(new Map());
-  const [sedes, setSedes] = useState<Record<string, string>>({});
-  // Código → cómo se dice en pantalla. El código sigue siendo la llave de
-  // agrupar y filtrar; lo que cambia es lo que se lee: «Tienda Lima» y no
-  // «003», «Oficina TRU» y no «OTRU» (etiquetaDeSede, mismo rótulo que
-  // Incidencias y Dashboard).
-  const [etiquetas, setEtiquetas] = useState<Map<string, EtiquetaDeSede>>(new Map());
+  /** Todos los que rigen hoy o empiezan después: de aquí sale qué se ve en cada fecha. `horarios` es, de cada persona, el último. */
+  const [tramos, setTramos] = useState<Map<string, HorarioTramo[]>>(new Map());
+  const [sedes, setSedes] = useState<SedeDeLaBase[]>([]);
+  // La misma sede que Semana: quien pasa de una sección a la otra sigue mirando la suya.
+  const [sedeSel, setSedeSel] = useFiltroGuardado("turnos.sede", "");
   const [cargando, setCargando] = useState(true);
-  /** El tipo de cada sede (tienda, taller, central): el puesto base solo existe en tiendas (0583, 0588). */
-  const [tiposSede, setTiposSede] = useState<Record<string, string | null>>({});
+  const [version, setVersion] = useState(0);
   /** Periodos en que su puesto base es el almacén (0588); null si no se pudieron leer. */
   const [bases, setBases] = useState<Map<string, PeriodoBase[]> | null>(new Map());
   /** La jornada que fijó DO (0584), contra la que se mide el total de la semana; sin ella, la meta general. */
@@ -417,18 +377,6 @@ export default function HorariosPage() {
   const [puestoBaseDesde, setPuestoBaseDesde] = useState(hoyLima());
   const [guardandoBase, setGuardandoBase] = useState(false);
 
-  // ── Buscador y filtros ──
-  const [busca, setBusca] = useState("");
-  const [filtroSede, setFiltroSede] = useState("");
-  const [filtroEstado, setFiltroEstado] = useState<"" | "con_horario" | "sin_horario">("");
-  const [filtroTipoHorario, setFiltroTipoHorario] = useState<"" | "fijo" | "varia">("");
-  const [soloProgramados, setSoloProgramados] = useState(false);
-  const [filtroTurno, setFiltroTurno] = useState<TipoDeTurno | null>(null);
-
-  // ── Selección múltiple (asignación masiva) ──
-  const [seleccionados, setSeleccionados] = useState<Set<string>>(new Set());
-
-  // ── Fila con "Ver semana →" expandida (una sola a la vez) ──
   const celular = useEsCelular();
   const personaPedida = useRef(false);
 
@@ -444,12 +392,6 @@ export default function HorariosPage() {
   const [historial, setHistorial] = useState<Tramo[]>([]);
   const focoAlAbrir = useRef<HTMLElement | null>(null);
 
-  // ── Drawer de asignación masiva ──
-  const [masivoAbierto, setMasivoAbierto] = useState(false);
-  const formMasivo = useFormularioHorario();
-  const [masivoDesde, setMasivoDesde] = useState(hoyLima());
-  const [masivoMotivo, setMasivoMotivo] = useState("");
-  const [guardandoMasivo, setGuardandoMasivo] = useState(false);
   /** El formulario se abrió con el horario que más se repite en su sede, y no con el de la persona: se dice. */
   const [parteDeLaSede, setParteDeLaSede] = useState(false);
   /** Tras guardar: a quién le quedaron turnos puestos con la hora de antes. Se queda a la vista hasta que se cierra; en un aviso de 4 s se perdía. */
@@ -457,7 +399,6 @@ export default function HorariosPage() {
   const avisoAtrasados = useRef<HTMLDivElement | null>(null);
   // El aviso va arriba de la lista y se guarda desde cualquier fila: si no se ve, se lleva la pantalla hasta él.
   useEffect(() => { if (atrasados) avisoAtrasados.current?.scrollIntoView({ block: "nearest", behavior: prefiereQuieto() ? "auto" : "smooth" }); }, [atrasados]);
-  const focoAlAbrirMasivo = useRef<HTMLElement | null>(null);
 
   // ── Corrección retroactiva (0447): aparte del cambio normal a propósito —
   // ver CLAUDE.md y la 0444, "un horario normal no puede pisar el pasado". El
@@ -494,9 +435,10 @@ export default function HorariosPage() {
       { data: jo, error: errJo },
       { data: vnt, error: errVnt },
     ] = await Promise.all([
-      supabase.from("personas").select("id, nombres, apellidos, rol, sede_base_id, personal_direccion").eq("estado", "activo").eq("cuenta_de_servicio", false).order("nombres"),
-      supabase.from("horarios_asignados").select("persona_id, hora_entrada, hora_salida, vigente_desde, almuerzo_min_minutos, almuerzo_max_minutos, dias_laborables, horario_por_dia").is("vigente_hasta", null),
-      supabase.from("sedes").select("id, codigo, nombre, tipo, ciudad"),
+      supabase.from("personas").select("id, nombres, apellidos, rol, sede_base_id, es_encargada_piso, personal_direccion").eq("estado", "activo").eq("cuenta_de_servicio", false).order("nombres"),
+      supabase.from("horarios_asignados").select("persona_id, hora_entrada, hora_salida, vigente_desde, vigente_hasta, almuerzo_min_minutos, almuerzo_max_minutos, dias_laborables, horario_por_dia")
+        .or(`vigente_hasta.is.null,vigente_hasta.gte.${hoyLima()}`).order("vigente_desde"),
+      supabase.from("sedes").select("id, codigo, nombre, tipo, ciudad").order("codigo"),
       // tipo_vinculo y practicante_modalidad no viajan en el select de arriba
       // (schema cache de PostgREST): para saber contra qué máximo avisar
       // hace falta esta RPC. Tolerante: si falla, nadie ve el aviso — no se
@@ -527,48 +469,24 @@ export default function HorariosPage() {
         return { ...x, tipo_vinculo: tipo === "rxh" && mapV.has(x.id) ? "planilla" : tipo, practicante_modalidad: v?.practicante_modalidad ?? null };
       }),
     );
-    // Se llega con ?persona= desde su semana: la lista abre filtrada en ella, una sola vez.
-    if (!personaPedida.current) {
-      personaPedida.current = true;
-      const id = new URLSearchParams(window.location.search).get("persona");
-      const x = id ? (p ?? []).find((y) => y.id === id) : undefined;
-      if (x) setBusca(`${x.nombres} ${x.apellidos}`);
-    }
-    const abiertos = (h as Horario[]) ?? [];
-    setHorarios(new Map(abiertos.map((x) => [x.persona_id, x])));
-    const filasSede = (s as { id: string; codigo: string; nombre: string; tipo: string | null; ciudad: string | null }[] | null) ?? [];
-    setSedes(Object.fromEntries(filasSede.map((x) => [x.id, x.codigo])));
-    setTiposSede(Object.fromEntries(filasSede.map((x) => [x.id, x.tipo])));
+    const todos = (h as Tramo[]) ?? [];
+    const porPersona = new Map<string, HorarioTramo[]>();
+    for (const x of todos) porPersona.set(x.persona_id, [...(porPersona.get(x.persona_id) ?? []), x]);
+    setTramos(porPersona);
+    setHorarios(new Map(todos.filter((x) => x.vigente_hasta === null).map((x) => [x.persona_id, x])));
+    setSedes((s as SedeDeLaBase[] | null) ?? []);
     if (errPb) {
       setBases(null);
     } else {
-      const porPersona = new Map<string, PeriodoBase[]>();
+      const periodos = new Map<string, PeriodoBase[]>();
       for (const x of (pb ?? []) as unknown as (PeriodoBase & { persona_id: string })[]) {
-        porPersona.set(x.persona_id, [...(porPersona.get(x.persona_id) ?? []), { vigente_desde: x.vigente_desde, vigente_hasta: x.vigente_hasta }]);
+        periodos.set(x.persona_id, [...(periodos.get(x.persona_id) ?? []), { vigente_desde: x.vigente_desde, vigente_hasta: x.vigente_hasta }]);
       }
-      setBases(porPersona);
+      setBases(periodos);
     }
     setJornadas(new Map(errJo ? [] : ((jo ?? []) as { id: string; jornada_semanal_horas: number | null }[])
       .filter((x) => x.jornada_semanal_horas !== null).map((x) => [x.id, Number(x.jornada_semanal_horas)] as const)));
-    setEtiquetas(new Map(filasSede.map((x) => [x.codigo, etiquetaDeSede(x)])));
-
-    // El tramo abierto puede empezar a futuro (alguien programó un cambio de
-    // horario). Para esas personas nada más, trae el tramo que cubre HOY —
-    // si no se hace esto, la pantalla muestra un horario que todavía no rige
-    // como si ya rigiera (auditoría 2026-09-14).
-    const hoy = hoyLima();
-    const idsFuturos = abiertos.filter((x) => x.vigente_desde > hoy).map((x) => x.persona_id);
-    if (idsFuturos.length > 0) {
-      const { data: vh } = await supabase
-        .from("horarios_asignados")
-        .select("persona_id, hora_entrada, hora_salida, vigente_desde, almuerzo_min_minutos, almuerzo_max_minutos, dias_laborables, horario_por_dia")
-        .in("persona_id", idsFuturos)
-        .lte("vigente_desde", hoy)
-        .or(`vigente_hasta.is.null,vigente_hasta.gte.${hoy}`);
-      setVigentesHoy(new Map(((vh as Horario[]) ?? []).map((x) => [x.persona_id, x])));
-    } else {
-      setVigentesHoy(new Map());
-    }
+    setVersion((v) => v + 1);
     setCargando(false);
   }, [router, avisar]);
 
@@ -586,67 +504,11 @@ export default function HorariosPage() {
   }, [personas, esSupervisor, yo]);
 
   const hoy = hoyLima();
-  // Lo que rige HOY para una persona: el tramo abierto, salvo que ese tramo
-  // empiece a futuro — ahí rige lo que trajo `vigentesHoy` (o nada, si su
-  // primer horario todavía no llegó).
-  function horarioDeHoy(p: Persona): Horario | undefined {
-    const abierto = horarios.get(p.id);
-    if (!abierto) return undefined;
-    return abierto.vigente_desde > hoy ? vigentesHoy.get(p.id) : abierto;
-  }
-  // analizar(undefined) NO significa "sin horario": rellena una semana
-  // completa (HORARIO_DE_PARTIDA) para que el formulario de "Asignar"
-  // arranque con algo editable. Este guard es el que hace que "con/sin
-  // horario" (filtro, resumen, alerta) signifiquen lo mismo en toda la
-  // pantalla — antes de esto el filtro "sin horario" no encontraba a nadie.
-  function estadoDeHoy(p: Persona): { con: boolean; tipo: "fijo" | "varia" | null } {
-    const h = horarioDeHoy(p);
-    const a = h ? analizar(h) : null;
-    if (!a || a.dias.length === 0) return { con: false, tipo: null };
-    return { con: true, tipo: a.uniforme ? "fijo" : "varia" };
-  }
-
-  /**
-   * Le corresponde horario y todavía no lo tiene cargado. Quien entra después (pasa a planilla, o ingresa) no tiene por qué tener uno
-   * HOY: le basta con el que ya le cargaron para cuando entre. Y a quien ya terminó no se le pide.
-   */
-  function leFaltaHorario(p: Persona): boolean {
-    if (!leCorrespondeHorario(p.tipo_vinculo, p.personal_direccion)) return false;
-    const fuera = fueraDeSusFechas(ventanas.get(p.id), hoy);
-    return fuera === null || (fuera === "antes" && !horarios.has(p.id));
-  }
-
-  // Hook: tiene que llamarse siempre, incluso en el render donde más abajo
-  // se corta con "no tienes permiso" — por eso vive antes de ese return.
-  const sinFiltroDeTurno = useMemo(() => {
-    const q = sinTildes(busca.trim());
-    return editables.filter((p) => {
-      if (filtroSede && (sedes[p.sede_base_id] ?? "?") !== filtroSede) return false;
-      if (q && !sinTildes(`${p.nombres} ${p.apellidos}`).includes(q)) return false;
-      if (filtroEstado || filtroTipoHorario) {
-        const estado = estadoDeHoy(p);
-        if (filtroEstado === "con_horario" && !estado.con) return false;
-        if (filtroEstado === "sin_horario" && (estado.con || !leFaltaHorario(p))) return false;
-        if (filtroTipoHorario && estado.tipo !== filtroTipoHorario) return false;
-      }
-      if (soloProgramados) {
-        const abierto = horarios.get(p.id);
-        if (!abierto || abierto.vigente_desde <= hoy) return false;
-      }
-      return true;
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- estadoDeHoy/horarioDeHoy leen horarios/vigentesHoy/hoy, ya listados
-  }, [editables, busca, filtroSede, filtroEstado, filtroTipoHorario, soloProgramados, sedes, horarios, vigentesHoy, hoy, ventanas]);
-  // Mañana, día largo o tarde va aparte y al final: el número de cada botón cuenta lo que dejaron los demás filtros, no lo que él mismo quita.
-  const semanaDe = (p: Persona): DiaBase[] => { const h = horarioDeHoy(p); return h ? semanaDelHorario(analizar(h)) : []; };
-  const cuantasPorTurno = cuantasHacen(sinFiltroDeTurno.map(semanaDe));
-  const filtrados = sinFiltroDeTurno.filter((p) => haceTurno(semanaDe(p), filtroTurno));
-
   /** Con qué horario se abre el formulario de estas personas (horario-base.ts). */
   function partida(elegidas: Persona[]) {
     const ids = new Set(elegidas.map((p) => p.id));
     const deSede = new Set(elegidas.map((p) => p.sede_base_id));
-    const semanas = (ps: Persona[]) => ps.flatMap((p) => { const h = horarios.get(p.id); return h ? [analizar(h).porDia] : []; });
+    const semanas = (ps: Persona[]) => ps.flatMap((p) => { const h = horarios.get(p.id); return h ? [semanaDe(h)] : []; });
     return horarioParaEmpezar(semanas(elegidas), semanas(personas.filter((p) => !ids.has(p.id) && deSede.has(p.sede_base_id))));
   }
 
@@ -687,24 +549,6 @@ export default function HorariosPage() {
     const h = horarios.get(personaId);
     if (!h) return;
     form.aplicarAnalisis(analizar(h));
-  }
-
-  function toggleSeleccion(id: string) {
-    setSeleccionados((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
-  }
-
-  function abrirMasivo(ids: ReadonlySet<string>, boton?: HTMLElement | null) {
-    const inicio = partida(editables.filter((p) => ids.has(p.id)));
-    formMasivo.aplicarAnalisis(resumir(inicio.horario));
-    setParteDeLaSede(inicio.deLaSede);
-    setMasivoDesde(hoyLima());
-    setMasivoMotivo("");
-    focoAlAbrirMasivo.current = boton ?? null;
-    setMasivoAbierto(true);
   }
 
   // Cambiar el horario base no toca la tabla `turnos` (fn_set_horario_semanal es limpio en eso), pero puede dejar turnos puestos
@@ -770,48 +614,6 @@ export default function HorariosPage() {
     await cargar();
     avisar("ok", "Horario guardado.");
     await revisarTurnosPuestos([personaId]);
-  }
-
-  // Asignación masiva: el mismo RPC de siempre, una vez por persona
-  // seleccionada, desde el cliente — mismo patrón que ya usan "Hacer
-  // permanente en lote" de Turnos y "Aprobar lote" de Incidencias. Cero
-  // cambios de lógica o de esquema.
-  async function guardarMasivo() {
-    const ids = [...seleccionados];
-    if (ids.length === 0) return;
-    const horario = formMasivo.construirHorario();
-    const keys = Object.keys(horario);
-    if (keys.length === 0) { avisar("error", "Marca al menos un día de trabajo."); return; }
-    const faltaEntrada = formMasivo.modoPorDia ? Object.values(formMasivo.porDia).some((v) => !v.e) : !formMasivo.entrada;
-    const faltaSalida = formMasivo.modoPorDia ? Object.values(formMasivo.porDia).some((v) => !v.s) : !formMasivo.salida;
-    if (faltaEntrada) { avisar("error", "Falta la hora de entrada de algún día."); return; }
-    if (faltaSalida) { avisar("error", "Falta la hora de salida de algún día."); return; }
-    if (masivoMotivo.trim().length < MOTIVO_MIN) { avisar("error", `Escribe el motivo del cambio (mínimo ${MOTIVO_MIN} caracteres).`); return; }
-    setGuardandoMasivo(true);
-    const supabase = createAdminSupabaseClient();
-    const fallidos: string[] = [];
-    const guardados: string[] = [];
-    for (const id of ids) {
-      const { error } = await supabase.rpc("fn_set_horario_semanal", {
-        p_persona_id: id, p_vigente_desde: masivoDesde, p_horario: horario, p_motivo: masivoMotivo.trim(),
-      });
-      if (error) {
-        const persona = editables.find((x) => x.id === id);
-        fallidos.push(persona ? `${persona.nombres} ${persona.apellidos}` : id);
-      } else {
-        guardados.push(id);
-      }
-    }
-    setGuardandoMasivo(false);
-    setMasivoAbierto(false);
-    setSeleccionados(new Set());
-    await cargar();
-    if (fallidos.length === 0) {
-      avisar("ok", `Horario asignado a ${ids.length} persona${ids.length === 1 ? "" : "s"}.`);
-    } else {
-      avisar("error", `No se pudo asignar a: ${fallidos.join(", ")}. El resto sí se guardó.`);
-    }
-    await revisarTurnosPuestos(guardados);
   }
 
   // ── Corrección retroactiva (0447) ────────────────────────────────────────
@@ -880,6 +682,17 @@ export default function HorariosPage() {
     avisar("ok", "Días ya trabajados corregidos. Las jornadas del rango se volvieron a calcular y el cambio quedó auditado.");
   }
 
+  // Se llega con ?persona= desde su semana («Su horario base»): se abre en su sede y con su ventana, una sola vez.
+  useEffect(() => {
+    if (cargando || personaPedida.current) return;
+    personaPedida.current = true;
+    const id = new URLSearchParams(window.location.search).get("persona");
+    const p = id ? editables.find((x) => x.id === id) : undefined;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- la dirección solo se lee en el navegador, con la lista ya cargada
+    if (p) { setSedeSel(p.sede_base_id); abrirEdicion(p); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- una sola vez, cuando la lista llega
+  }, [cargando, editables]);
+
   if (rol !== null && !puedeEditar) {
     return (
       <div className="flex flex-1 flex-col">
@@ -888,35 +701,6 @@ export default function HorariosPage() {
         </main>
       </div>
     );
-  }
-
-  const rotuloDeSede = (codigo: string) => etiquetas.get(codigo)?.titulo ?? codigo;
-  // Por el rótulo, no por el código: así las dos sedes de Lima quedan juntas
-  // y «003» deja de ir primero solo por empezar con un número.
-  const porRotulo = (a: string, b: string) => rotuloDeSede(a).localeCompare(rotuloDeSede(b), "es");
-  const todasLasSedes = [...new Set(editables.map((p) => sedes[p.sede_base_id] ?? "?"))].sort(porRotulo);
-  // RxH y dirección (Gerencia General) no llevan horario: no tenerlo es lo
-  // correcto, así que ni cuentan como "sin horario" ni entran al aviso.
-  const leCorresponde = (p: Persona) => leCorrespondeHorario(p.tipo_vinculo, p.personal_direccion);
-  const sinHorarioLista = filtrados.filter((p) => !estadoDeHoy(p).con && leFaltaHorario(p));
-  const porSede = [...new Set(filtrados.map((p) => sedes[p.sede_base_id] ?? "?"))].sort(porRotulo);
-
-  // Resumen superior: sobre `editables` (todo lo que puedes ver), no sobre
-  // `filtrados` — si no, los números cambiarían con el filtro que ellos
-  // mismos activan, y dejarían de servir como ancla.
-  const sinHorarioHoy = editables.filter((p) => !estadoDeHoy(p).con && leFaltaHorario(p)).length;
-  const programadosCount = editables.filter((p) => {
-    const abierto = horarios.get(p.id);
-    return !!abierto && abierto.vigente_desde > hoy;
-  }).length;
-  const sinFiltrosDeEstado = !filtroEstado && !filtroTipoHorario && !soloProgramados;
-  const hayFiltrosActivos = !!busca || !!filtroSede || !!filtroTurno || !sinFiltrosDeEstado;
-
-  function limpiarFiltros() {
-    setBusca(""); setFiltroSede(""); setFiltroEstado(""); setFiltroTipoHorario(""); setSoloProgramados(false); setFiltroTurno(null);
-  }
-  function toggleEstado(v: "con_horario" | "sin_horario") {
-    setFiltroEstado((prev) => (prev === v ? "" : v));
   }
 
   // Un solo día con expediente firmado basta para bloquear todo el rango: la
@@ -930,194 +714,52 @@ export default function HorariosPage() {
       || f.horas_extra_actual !== f.horas_extra_nuevo,
   );
 
+  // Solo las sedes donde hay alguien a quien cambiarle el horario. La guardada puede ser de otra cuenta, o de una sede que ya no tiene a nadie.
+  const conGente = sedes.filter((s) => editables.some((p) => p.sede_base_id === s.id));
+  const sede = (conGente.find((s) => s.id === sedeSel) ?? conGente.find((s) => s.id === yo?.sedeBaseId) ?? conGente[0])?.id ?? "";
+  const abrir = (id: string) => { const p = editables.find((x) => x.id === id); if (p) abrirEdicion(p); };
+
   return (
     <div className="flex flex-1 flex-col">
       <main className="flex-1 p-4 sm:p-6">
-        <CabeceraHorarios
-          seccion="base"
-          descripcion="Jornada semanal y descansos de cada integrante. Un cambio conserva el historial."
-          ayuda={
-            <AyudaPantalla
-              titulo="Cómo funcionan los horarios base"
-              intro="El horario base es lo que le toca a cada persona una semana normal. Un turno puesto en Semana manda sobre él, solo ese día."
-              secciones={[
-                { titulo: "Cambiar", texto: "Toca a la persona o cualquiera de sus días. Rige desde la fecha que elijas y lo anterior se conserva." },
-                { titulo: "Mañana, día largo o tarde", texto: `${QUE_ES_CADA_TURNO} Toca uno para ver solo a quienes lo hacen al menos un día de su semana; tócalo otra vez para verlas a todas.` },
-                { titulo: "Tardanza", texto: "Se mide contra la hora de entrada. Sin horario, ese día no cuenta tardanza ni falta." },
-                { titulo: "Sin horario fijo", texto: "Quien cobra por recibo no tiene jornada, y a dirección no le corresponde horario." },
-                { titulo: "Días ya trabajados", texto: "Un cambio que ocurrió hace días se corrige desde el menú de la persona. Antes de guardar muestra qué jornadas cambian." },
-              ]}
-            />
-          }
-          controles={
-            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-              <div className="w-full sm:w-44">
-                <Campo tamano="sm" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar persona" aria-label="Buscar persona" />
-              </div>
-              <div className="min-w-0 flex-1 sm:w-40 sm:flex-none">
-                <CampoSelect tamano="sm" value={filtroSede} onChange={(e) => setFiltroSede(e.target.value)} aria-label="Filtrar por sede">
-                  <option value="">Todas las sedes</option>
-                  {todasLasSedes.map((sd) => <option key={sd} value={sd}>{etiquetas.get(sd)?.texto ?? sd}</option>)}
-                </CampoSelect>
-              </div>
-              <div className="min-w-0 flex-1 sm:w-36 sm:flex-none">
-                <CampoSelect tamano="sm" value={filtroTipoHorario} onChange={(e) => setFiltroTipoHorario(e.target.value as typeof filtroTipoHorario)} aria-label="Filtrar por tipo de horario">
-                  <option value="">Cualquier tipo</option>
-                  <option value="fijo">Rango fijo</option>
-                  <option value="varia">Varía por día</option>
-                </CampoSelect>
-              </div>
-              {hayFiltrosActivos && <Boton variante="enlace" className="text-xs text-taupe" onClick={limpiarFiltros}>Limpiar</Boton>}
-            </div>
-          }
-        />
-
-        {!cargando && personas.length > 0 && (
-          <>
-            {/* ── Para atender: lo pendiente en una línea; cada pastilla filtra la lista. Con «sin horario» activo
-                aparece «Asignar horario a las N», que arma la selección y abre el cajón masivo de siempre. ── */}
-            <ParaAtender
-              items={[
-                { clave: "sin", texto: `${sinHorarioHoy} con horario por definir`, n: sinHorarioHoy, tono: "rojo" },
-                { clave: "prog", texto: `${programadosCount} programado${programadosCount === 1 ? "" : "s"}`, n: programadosCount, tono: "pizarra" },
-              ]}
-              activa={filtroEstado === "sin_horario" ? "sin" : soloProgramados ? "prog" : null}
-              alTocar={(clave) => {
-                if (clave === "sin") { setSoloProgramados(false); toggleEstado("sin_horario"); }
-                else { setFiltroEstado(""); setSoloProgramados((v) => !v); }
-              }}
-              extra={filtroEstado === "sin_horario" && sinHorarioLista.length > 0 ? (
-                <Boton variante="primario" tamano="sm"
-                  onClick={(e) => { const ids = new Set(sinHorarioLista.map((p) => p.id)); setSeleccionados(ids); abrirMasivo(ids, e.currentTarget); }}>
-                  Asignar horario a {sinHorarioLista.length === 1 ? "esta persona" : `las ${sinHorarioLista.length}`} →
-                </Boton>
-              ) : undefined}
-            />
-          </>
-        )}
-
-        {!cargando && personas.length > 0 && <FiltroDeTurnos elegido={filtroTurno} cuantas={cuantasPorTurno} alElegir={setFiltroTurno} className="mb-4" />}
-
-        {atrasados !== null && (
-          <div ref={avisoAtrasados} className="mb-4 scroll-mt-28"><BannerAviso enLinea role="status">
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <p className="min-w-0 flex-1 basis-72">
-                {atrasados === "no_se_sabe" ? "El horario se guardó, pero no se pudo ver si quedaron turnos puestos con la hora de antes. Míralo en Semana." : (<>
-                  <b className="font-medium">Quedaron turnos puestos con la hora de antes, y esos días mandan ellos:</b>{" "}
-                  {lista(atrasados.map((x) => `${x.nombre} (${x.cuantos})`))}. En Semana están en «distintos a su horario base».
-                </>)}
-              </p>
-              <span className="flex items-center gap-4">
-                <Link href={RUTA_HORARIOS.semana} className="font-medium underline underline-offset-4">Ir a Semana</Link>
-                <Boton variante="enlace" className="text-taupe" onClick={() => setAtrasados(null)}>Cerrar</Boton>
-              </span>
-            </div>
-          </BannerAviso></div>
-        )}
-
-        {/* ── Selección múltiple: solo aparece cuando hay algo elegido ── */}
-        {seleccionados.size > 0 && (
-          <div className="mb-4 flex flex-wrap items-center gap-3 rounded-control border border-taupe/30 bg-hueso px-4 py-2.5 text-sm">
-            <span className="font-medium text-tinta">{seleccionados.size} seleccionada{seleccionados.size === 1 ? "" : "s"}</span>
-            <Boton variante="primario" tamano="sm" onClick={(e) => abrirMasivo(seleccionados, e.currentTarget)}>Asignar horario →</Boton>
-            <Boton variante="secundario" tamano="sm" onClick={() => setSeleccionados(new Set())}>Cancelar selección</Boton>
-          </div>
-        )}
-
-        {cargando ? <Cargando /> : porSede.length === 0 ? (
-          <p className="text-sm text-taupe">Ninguna persona coincide con la búsqueda o los filtros.</p>
-        ) : porSede.map((sede) => {
-          const deSede = filtrados.filter((p) => (sedes[p.sede_base_id] ?? "?") === sede);
-          return (
-            <section key={sede} className="@container mb-8">
-              <h2 className="mb-2 flex items-baseline gap-2">
-                <span className="font-serif text-lg">{rotuloDeSede(sede)}</span>
-                {rotuloDeSede(sede) !== sede && <span className="text-sm text-taupe">{sede}</span>}
-              </h2>
-
-              {celular ? (
-                // Pegadas arriba al bajar: sin su letra, un bloque no dice qué día es.
-                <div className="sticky top-16 z-[2] -mx-1 rounded-control bg-crema px-1 py-1.5"><SieteDias dias={DIAS_DE_LUNES_A_DOMINGO.map((d) => ({ abr: ABR[d] }))} /></div>
-              ) : (
-                <div aria-hidden className={`${COLUMNAS_BASE} pb-1 text-center text-xs text-taupe`}>
-                  <span /><span />{["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((d) => <span key={d}>{d}</span>)}<span /><span />
+        {cargando ? <Cargando /> : (
+          <SemanaBase
+            rol={rol} sedes={conGente} personas={editables} tramos={tramos} ventanas={ventanas} jornadas={jornadas} bases={bases} celular={celular}
+            enPreseleccion={(id) => pruebas.has(id)} sede={sede} version={version} alElegirSede={setSedeSel} alAbrir={abrir} alGuardar={() => cargar(true)}
+            ayuda={
+              <AyudaPantalla
+                titulo="Cómo funciona el horario base"
+                intro="Es lo que le toca a cada persona todas las semanas. Un turno puesto en Semana manda sobre él, solo ese día."
+                secciones={[
+                  { titulo: "Horario base o Semana", texto: "Si alguien cambia un día, o por unos días, va en Semana. Si cambia para siempre, va aquí." },
+                  { titulo: "Cambiar", texto: "Arrastra sobre los días que cambian, de una persona o de varias. Escribe la hora (14-20:45) o toca uno de los turnos de abajo, y elige desde cuándo queda fijo. Antes de guardar lees qué le queda a cada una. Se guarda a todas o a ninguna." },
+                  { titulo: "Cómo queda", texto: "Hoy, o la fecha en que cambia el horario de alguien. Lo punteado es lo que cambia ese día, con lo de antes tachado." },
+                  { titulo: "La ventana de cada persona", texto: "Toca su nombre: ahí están su horario completo, los anteriores, su puesto y corregir días que ya trabajó." },
+                  { titulo: "Mañana, día largo o tarde", texto: `${QUE_ES_CADA_TURNO} Toca uno para ver solo a quienes lo hacen al menos un día de su semana; tócalo otra vez para verlas a todas.` },
+                  { titulo: "Tardanza", texto: "Se mide contra la hora de entrada. Sin horario, ese día no cuenta tardanza ni falta." },
+                  { titulo: "Sin horario fijo", texto: "Quien cobra por recibo no tiene jornada, y a dirección no le corresponde horario." },
+                ]}
+              />
+            }
+          >
+            {atrasados !== null && (
+              <div ref={avisoAtrasados} className="mb-4 scroll-mt-28"><BannerAviso enLinea role="status">
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                  <p className="min-w-0 flex-1 basis-72">
+                    {atrasados === "no_se_sabe" ? "El horario se guardó, pero no se pudo ver si quedaron turnos puestos con la hora de antes. Míralo en Semana." : (<>
+                      <b className="font-medium">Quedaron turnos puestos con la hora de antes, y esos días mandan ellos:</b>{" "}
+                      {lista(atrasados.map((x) => `${x.nombre} (${x.cuantos})`))}. En Semana están en «distintos a su horario base».
+                    </>)}
+                  </p>
+                  <span className="flex items-center gap-4">
+                    <Link href={RUTA_HORARIOS.semana} className="font-medium underline underline-offset-4">Ir a Semana</Link>
+                    <Boton variante="enlace" className="text-taupe" onClick={() => setAtrasados(null)}>Cerrar</Boton>
+                  </span>
                 </div>
-              )}
-              <ul>
-                {deSede.map((p) => {
-                  const abierto = horarios.get(p.id);
-                  const programado = !!abierto && abierto.vigente_desde > hoy;
-                  const h = horarioDeHoy(p);
-                  const a = h ? analizar(h) : null;
-                  const conSemana = a !== null && a.dias.length > 0;
-                  const semana = a ? a.dias.reduce((acc, d) => acc + horasDia(a.porDia[d].e, a.porDia[d].s, a.porDia[d].r), 0) : 0;
-                  // Máximo legal de una practicante (0324, art. 44 Ley 28518). `null` para cualquiera que no sea practicante, o que
-                  // lo sea pero sin modalidad fijada todavía: en los dos casos no hay contra qué avisar.
-                  const maxLegal = maximoSemanalPracticante(p.tipo_vinculo, p.practicante_modalidad);
-                  const seExcede = maxLegal !== null && conSemana && semana > maxLegal + 0.01;
-                  const faltaModalidad = maxLegal === null && p.tipo_vinculo === "practicante" && !p.practicante_modalidad;
-                  const aFuturo = programado ? analizar(abierto) : null;
-                  const almacen = bases !== null && baseEsAlmacen(bases.get(p.id) ?? [], hoy);
-                  const prueba = pruebas.get(p.id);
-                  // Solo lo que está por cambiar: quien entra, o quien termina en los próximos 60 días (la ventana de Contratos).
-                  const v = ventanas.get(p.id);
-                  // Programado para cuando su contrato ya terminó: no va a servir si no se decide que sigue.
-                  const tarde = programado && fueraDeSusFechas(v, abierto.vigente_desde) === "despues";
-                  const fechas = v && ((v.desde && v.desde > hoy) || (v.hasta && (tarde || v.hasta <= sumarDias(hoy, 60)))) ? lineaDeFechas(v, hoy) : "";
-                  return (
-                    <FilaBase
-                      key={p.id}
-                      celular={celular}
-                      nombre={`${p.nombres} ${p.apellidos}`}
-                      corto={`${p.nombres.split(" ")[0]}${p.apellidos ? ` ${p.apellidos[0]}.` : ""}`}
-                      elegida={seleccionados.has(p.id)}
-                      alElegir={() => toggleSeleccion(p.id)}
-                      semana={conSemana ? semanaDelHorario(a) : null}
-                      tipo={filtroTurno}
-                      horas={conSemana ? fmtH(semana) : null}
-                      detalle={conSemana && h ? `desde ${fechaCorta(h.vigente_desde)}` : null}
-                      alCambiar={(boton) => abrirEdicion(p, boton)}
-                      sinSemana={leCorresponde(p) ? (
-                        <Boton variante="primario" tamano="sm" onClick={(e) => abrirEdicion(p, e.currentTarget)}>{programado ? "Hoy no tiene horario: cambiar" : "Asignar horario"}</Boton>
-                      ) : (
-                        <span className="text-sm text-taupe" title={p.tipo_vinculo === "rxh"
-                          ? "Por honorarios: no tiene jornada ni horario (Reglamento, art. 2.5). En Semana solo se anota cuándo se la necesita."
-                          : "Personal de dirección o sin vínculo de trabajo: no le corresponde horario"}>
-                          {p.tipo_vinculo === "rxh" ? "Sin horario fijo" : "No requiere horario"}
-                        </span>
-                      )}
-                      marcas={fechas || prueba || almacen || programado || seExcede || faltaModalidad ? (
-                        <>
-                          {fechas && <span>{v?.entra_por === "pase" && fueraDeSusFechas(v, hoy) === "antes" ? "Pasa a planilla" : "Trabaja"} {fechas}</span>}
-                          <EtiquetaPrueba fila={prueba} />
-                          {almacen && <Insignia variante="neutral" tamano="sm">Almacén de base</Insignia>}
-                          {programado && aFuturo && (
-                            <>
-                              <Insignia variante="informativo" tamano="sm">Programado</Insignia>
-                              <span>desde {fechaCorta(abierto.vigente_desde)}: {queCambia(conSemana ? a.porDia : null, aFuturo.porDia)}</span>
-                              {tarde && <Insignia variante="advertencia" tamano="sm">Después de su último día</Insignia>}
-                            </>
-                          )}
-                          {seExcede && <span title={`Supera el máximo legal de ${maxLegal} h/semana de una practicante ${p.practicante_modalidad} (art. 44, Ley 28518)`}><Insignia variante="alerta" tamano="sm">supera {maxLegal} h legales</Insignia></span>}
-                          {faltaModalidad && <span title="Sin modalidad fijada en Equipo, no se puede avisar de su máximo legal"><Insignia variante="advertencia" tamano="sm">falta su modalidad</Insignia></span>}
-                        </>
-                      ) : undefined}
-                      menu={
-                        <Menu trigger={({ alternar }) => (
-                          <BotonIcono etiqueta={`Más acciones para ${p.nombres} ${p.apellidos}`} icono={<MoreHorizontal aria-hidden />} onClick={alternar} />
-                        )}>
-                          <MenuItem onClick={() => abrirEdicion(p)}>{abierto ? "Cambiar el horario" : "Asignar horario"}</MenuItem>
-                          {/* Vuelve a medir días que quizá ya se pagaron: por eso va aparte y con su nombre. */}
-                          {h && <MenuItem onClick={() => abrirRetro(p)}>Corregir días ya trabajados…</MenuItem>}
-                        </Menu>
-                      }
-                    />
-                  );
-                })}
-              </ul>
-            </section>
-          );
-        })}
+              </BannerAviso></div>
+            )}
+          </SemanaBase>
+        )}
 
         {/* ── Drawer: editar / asignar una persona ── */}
         <Drawer
@@ -1130,7 +772,7 @@ export default function HorariosPage() {
           <div className="flex items-end gap-1">
             <Campo etiqueta="Rige desde" type="date" min={hoy} value={desde} onChange={(e) => setDesde(e.target.value)} />
             <span className="pb-2.5"><Pista sobre="la fecha">
-              De hoy en adelante; lo anterior se conserva. Si el cambio ya ocurrió hace días, cierra esto y usa «Corregir días ya trabajados», en el menú de la persona.
+              De hoy en adelante; lo anterior se conserva. Si el cambio ya ocurrió hace días, usa «Corregir días ya trabajados», al final de esta ventana.
             </Pista></span>
           </div>
           {/* Guardar reemplaza todo lo que empieza desde esa fecha (fn_set_horario_semanal): si ya había uno programado, se dice antes. */}
@@ -1157,7 +799,7 @@ export default function HorariosPage() {
                 etiqueta="Copiar de"
                 opciones={editables
                   .filter((x) => x.id !== editando?.id && horarios.has(x.id))
-                  .map((x) => ({ id: x.id, nombre: `${x.nombres} ${x.apellidos}`, sede: sedes[x.sede_base_id] ?? null }))}
+                  .map((x) => ({ id: x.id, nombre: `${x.nombres} ${x.apellidos}`, sede: sedes.find((s) => s.id === x.sede_base_id)?.codigo ?? null }))}
                 value={copiarDeId}
                 onChange={copiarDe}
               />
@@ -1236,7 +878,7 @@ export default function HorariosPage() {
           {/* El máximo de una practicante ya se dijo arriba, y a dirección la ley la excluye de la jornada máxima. */}
           <AvisosDeLaSemana f={form} sinMaximo={!editando || editando.personal_direccion || maximoSemanalPracticante(editando.tipo_vinculo, editando.practicante_modalidad) !== null} />
 
-          {editando && bases !== null && tiposSede[editando.sede_base_id] === "tienda" && (() => {
+          {editando && bases !== null && sedes.find((s) => s.id === editando.sede_base_id)?.tipo === "tienda" && (() => {
             const desdeBase = baseVigenteDesde(bases.get(editando.id) ?? [], hoy);
             const programada = (bases.get(editando.id) ?? []).find((x) => x.vigente_desde > hoy) ?? null;
             const actual = desdeBase ? "almacen" : "piso";
@@ -1278,74 +920,12 @@ export default function HorariosPage() {
             <Boton variante="secundario" onClick={() => setEditando(null)} disabled={guardando}>Cancelar</Boton>
             <Boton variante="primario" onClick={guardar} cargando={guardando} disabled={motivo.trim().length < MOTIVO_MIN}>Guardar horario</Boton>
           </div>
-        </Drawer>
-
-        {/* ── Drawer: asignación masiva ── */}
-        <Drawer
-          abierto={masivoAbierto}
-          onCerrar={() => setMasivoAbierto(false)}
-          bloqueado={guardandoMasivo}
-          titulo={`Asignar horario a ${seleccionados.size} persona${seleccionados.size === 1 ? "" : "s"}`}
-          volverElFocoA={focoAlAbrirMasivo}
-        >
-          <Campo etiqueta="Rige desde" type="date" min={hoy} value={masivoDesde} onChange={(e) => setMasivoDesde(e.target.value)} />
-          {(() => {
-            const con = editables.filter((p) => { const d = horarios.get(p.id)?.vigente_desde ?? ""; return seleccionados.has(p.id) && d > hoy && d >= masivoDesde; });
-            return con.length > 0 && (
-              <BannerAviso enLinea variante="advertencia" className="mt-3 text-sm">
-                {con.length === 1 ? "Ya tiene" : "Ya tienen"} otro horario programado para más adelante, y guardar este lo reemplaza: {lista(con.map((p) => `${p.nombres} ${p.apellidos}`))}.
-              </BannerAviso>
-            );
-          })()}
-          {(() => {
-            const terminan = editables.filter((p) => seleccionados.has(p.id) && fueraDeSusFechas(ventanas.get(p.id), masivoDesde) === "despues");
-            return terminan.length > 0 && (
-              <BannerAviso enLinea variante="advertencia" className="mt-3 text-sm">
-                Este horario empieza después de su último día, y solo servirá si {terminan.length === 1 ? "sigue" : "siguen"}: {lista(terminan.map((p) => `${p.nombres} ${p.apellidos} (${diaCorto(ventanas.get(p.id)!.hasta!, hoy)})`))}.
-              </BannerAviso>
-            );
-          })()}
-          {parteDeLaSede && <p className="mt-3 text-sm text-taupe">Empieza con el horario que más se repite en su sede.</p>}
-
-          <GrillaHorario f={formMasivo} />
-
-          {(() => {
-            const practicantes = [...seleccionados]
-              .map((id) => editables.find((p) => p.id === id))
-              .filter((p): p is Persona => !!p && p.tipo_vinculo === "practicante");
-            if (practicantes.length === 0) return null;
-            const excedidas = practicantes.filter((p) => {
-              const max = maximoSemanalPracticante(p.tipo_vinculo, p.practicante_modalidad);
-              return max !== null && formMasivo.totalSemana > max + 0.01;
-            });
-            return (
-              <div className={`mt-4 rounded-control px-3 py-2 text-sm ${excedidas.length ? "bg-rojo/10 text-rojo" : "bg-ambar/10 text-ambar"}`}>
-                {excedidas.length > 0
-                  ? `Supera el máximo legal de ${excedidas.length} practicante${excedidas.length === 1 ? "" : "s"} seleccionada${excedidas.length === 1 ? "" : "s"}: ${excedidas.map((p) => `${p.nombres} ${p.apellidos}`).join(", ")}.`
-                  : `${practicantes.length} de las seleccionadas ${practicantes.length === 1 ? "es practicante" : "son practicantes"} : revisa su máximo legal.`}
-              </div>
-            );
-          })()}
-
-          <p className="mt-5 text-sm text-taupe"><strong className="text-lg text-tinta">{fmtH(formMasivo.totalSemana)}</strong> por semana</p>
-          <AvisosDeLaSemana f={formMasivo} />
-
-          <div className="mt-4">
-            <AreaTexto
-              etiqueta="Motivo (obligatorio)"
-              value={masivoMotivo}
-              onChange={(e) => setMasivoMotivo(e.target.value)}
-              placeholder="Quién lo pidió y para qué"
-              rows={2}
-              maxLength={MOTIVO_MAX}
-            />
-            <ContadorMotivo texto={masivoMotivo} />
-          </div>
-
-          <div className="mt-5 flex justify-end gap-3">
-            <Boton variante="secundario" onClick={() => setMasivoAbierto(false)} disabled={guardandoMasivo}>Cancelar</Boton>
-            <Boton variante="primario" onClick={guardarMasivo} cargando={guardandoMasivo} disabled={masivoMotivo.trim().length < MOTIVO_MIN}>Guardar para {seleccionados.size}</Boton>
-          </div>
+          {/* Vuelve a medir días que quizá ya se pagaron: por eso va aparte, al final y con su nombre. */}
+          {editando && horarioVigente(tramos.get(editando.id) ?? [], hoy) && (
+            <p className="mt-5 border-t border-sand pt-4 text-sm">
+              <Boton variante="enlace" disabled={guardando} onClick={() => { const p = editando; setEditando(null); abrirRetro(p); }}>Corregir días ya trabajados…</Boton>
+            </p>
+          )}
         </Drawer>
 
         {/* ── Corregir un horario pasado (0447): aparte del cambio normal ──

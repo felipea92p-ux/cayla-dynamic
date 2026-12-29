@@ -58,6 +58,7 @@ Relevancia = (18 + 9 + 5 + 9) / 5 = **8.2**.
 
 ## 7 · Las 12 tareas, por importancia
 Las cuatro primeras se corrigieron el mismo 2026-12-29 (`lib/admin/horario-base.ts`); los números de línea son los de antes.
+De la 5 a la 10 se construyeron en la rama `claude/horario-base-tabla` (ADR 0010, punto 18): la 10 quedó en motivo opcional, y la 11 no se hizo, porque Semana ya muestra si alcanza al ir a una semana sin turnos.
 
 1. **Corregir · En bloque, avisar de los turnos que quedan distintos.** `page.tsx:755` no llama a `turnosDesactualizadosPor` (681), y el cambio de una persona sí. Verificas: asignas a dos con turnos puestos y el aviso los cuenta. S.
 2. **Corregir · En bloque, no arrancar en 08:00–18:00 de lunes a sábado.** `page.tsx:176` y `667`. Arrancar vacío o con el horario que más se repite en la sede, y avisar sobre 48 h y si no queda día libre. S.

@@ -6,6 +6,48 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
+## 2026-12-29 — Horario base con la misma tabla que Semana (parte 3 de 4) · migración **0657 PEGADA (2026-12-29)** · prueba 541, `tests/horario-base.test.ts` y `tests/pendientes-de-la-base.test.ts` · rama `claude/horario-base-tabla` · **Felipe la vio en capturas el 2026-12-29 y pidió abrir el PR; sin fusionar**
+
+**De dónde sale.** Felipe aprobó [la maqueta](https://claude.ai/artifact/A9D97U3KKP26agzfnmsyMA) y, con una versión más simple al lado, eligió la completa.
+La regla: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), punto 18.
+
+**Qué cambia.** Una sede a la vez, con días sin fecha. «Cómo queda» muestra hoy o una fecha en que cambia el horario de alguien. Se cambia
+arrastrando, a varias personas, fijo desde una fecha y todo o nada, con motivo opcional. El teléfono tiene lo mismo tocando. «Para atender»
+dice solo lo que pide algo, también de otras sedes. La ventana de cada persona sigue, y suma «Corregir días ya trabajados».
+
+**0657 — una función nueva, `fn_horario_base_guardar`.** Guarda con la 0655 y agrega el motivo. No reescribe ninguna función ni toca tablas. **Pegada
+por Felipe el 2026-12-29:** la comprobación devolvió todo en true y el registro 657 con su nombre. Sin ella la tabla nueva no guarda.
+
+**De paso.** A un día que no dice su refrigerio esta pantalla le ponía 60 minutos; la base le pone los de su tramo. Se veía una hora menos y, al
+guardar, se quitaba de verdad. No se midió en producción si hay algún horario así.
+
+**Trae todo el #809**, que se cerró por estar repetido aquí. El #810, del que también salía, ya está publicado. Al juntarse con el #813, la tabla también avisa si un
+turno que se deja fijo cae encima de un límite aprobado (mira 62 días desde la fecha en que empieza).
+
+---
+
+## 2026-12-29 — Lo que se arma en la semana se deja fijo a varias personas (parte 2 de 4) · migración **0655 pegada** · pruebas 539 y `tests/alcance-de-cambios.test.ts` · rama `claude/upbeat-mccarthy-ug21ah` · **Felipe la vio en su computadora el 2026-12-29 y pidió abrir el PR; sin fusionar**
+
+**Qué cambia.** Al guardar lo que se armó arrastrando se elige «Solo esta semana» (viene puesto), «Fijo desde» o «Entre fechas». Antes de guardar
+se lee qué le queda a cada una y qué cambia en las semanas que no se ven. El aviso del almuerzo que no cuadra trae su botón (decisión de Felipe:
+con botón, no solo). La regla: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), punto 17.
+
+**0655 — Felipe la pegó en producción el 2026-12-29, antes de fusionar:** la comprobación devolvió todo en true y el registro 655 con su nombre. Tres funciones nuevas (`fn_cambios_de_semana_plan`, `_guardar` y una interna) y dos filas en
+`modulos_panel_recursos`. No reescribe ninguna función y no toca tablas. La pantalla nueva guarda siempre por ella: sin la 0655, la semana por
+persona no guarda.
+
+**Auditado en local, con datos inventados:** la fila entera de `fn_planilla_calcular` sale idéntica guardando por el camino nuevo y persona por persona
+con la 0650, fijo y entre fechas; y a quien no tiene jornada pactada no le cambia ningún campo. Con jornada pactada el almuerzo sí mueve plata: con
+las mismas marcas y una hora tarde, S/ 1,291.89 con el almuerzo quitado y S/ 1,300.00 sin quitarlo. La 539 (50 pruebas) se puso en rojo con siete
+sabotajes. 72 guardados cruzados, tres a la vez, sin bloqueos.
+
+**En el navegador:** DO y líder, mirando la base; todo o nada con una persona que falla; que otra persona cambie algo mientras se lee; honorarios;
+1280 × 720, tableta táctil, teléfono y modo oscuro. **No se probó en Safari**, ni contra producción.
+
+**Falta:** las partes 3 (Horario base con la misma tabla) y 4 (ordenar los turnos que no coinciden con su base).
+
+---
+
 ## 2026-12-29 — La disponibilidad es solo límites con sustento · migración **0656 SIN PEGAR** · prueba 540 · rama `claude/epic-allen-ijhj6h` · **PR abierto el 2026-12-29 por pedido en el chat, tras ver las capturas; sin fusionar**
 
 **De dónde sale.** Pedido en el chat: saber si Disponibilidad es necesaria, porque algunas personas marcan lo que les conviene. Se midió en
@@ -31,7 +73,7 @@ y «de aquí en adelante», en claro y oscuro. El aviso en la tabla que se edita
 
 ---
 
-## 2026-12-29 — Horario base avisa lo que callaba · sin SQL · prueba `tests/horario-base.test.ts` · rama `claude/dazzling-lovelace-tsz6oo` · **Felipe lo vio en capturas el 2026-12-29 y pidió abrir el PR; sin fusionar**
+## 2026-12-29 — Horario base avisa lo que callaba · sin SQL · prueba `tests/horario-base.test.ts` · rama `claude/dazzling-lovelace-tsz6oo` · **publicado con el #810 el 2026-12-29**
 
 **De dónde sale.** Felipe preguntó si la pestaña Horario base se quita, se cambia o se reemplaza. Se queda: es lo que manda cuando no hay turno
 puesto. El análisis, con las 12 tareas: [`pantallas/admin-horarios-base.md`](pantallas/admin-horarios-base.md). Eligió empezar por cuatro defectos.

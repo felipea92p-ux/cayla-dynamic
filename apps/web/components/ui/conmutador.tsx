@@ -12,7 +12,7 @@ export function Conmutador<T extends string>({ etiqueta, valor, opciones, alCamb
   /** Qué se elige: «Cómo ver la semana». */
   etiqueta: string;
   valor: T;
-  opciones: readonly { valor: T; texto: string; icono?: ReactNode }[];
+  opciones: readonly { valor: T; texto: ReactNode; icono?: ReactNode }[];
   alCambiar: (v: T) => void;
   className?: string;
 }) {

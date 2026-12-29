@@ -13,7 +13,7 @@
 // ============================================================================
 
 import { X } from "lucide-react";
-import { useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from "react";
 import { AtajosDeLaTabla } from "@/components/horarios/atajos-de-la-tabla";
 import { Boton } from "@/components/ui/boton";
 import { BotonIcono } from "@/components/ui/boton-icono";
@@ -28,9 +28,12 @@ import { enOrden, TablaSemana, type DiaDeLaTabla, type FilaSemana } from "./tabl
 /** La franja de abajo: la misma caja que «Cambios sin guardar» en Roles. */
 export const FRANJA = "sticky bottom-4 z-20 mt-4 flex w-full flex-col gap-3 rounded-superficie border border-taupe/35 bg-papel px-4 py-3";
 
+/** Lo que cambia de nombre cuando la tabla no es de una semana en particular (Horario base). */
+const DE_LA_SEMANA = { tabla: "Turnos de la semana, por persona", abrir: "Abrir el día" };
+
 const cuenta = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
-export function EditorSemana({ dias, filas, tipo, alTocarPersona, alAbrir, seEdita, usados, queda, alCambiar, alDeshacer, pie }: {
+export function EditorSemana({ dias, filas, tipo, alTocarPersona, alAbrir, seEdita, usados, queda, alCambiar, alDeshacer, pie, textos = DE_LA_SEMANA }: {
   dias: DiaDeLaTabla[];
   filas: FilaSemana[];
   tipo: TipoDeTurno | null;
@@ -47,6 +50,7 @@ export function EditorSemana({ dias, filas, tipo, alTocarPersona, alAbrir, seEdi
   alDeshacer: () => void;
   /** Lo que está por guardar, si hay. */
   pie: ReactNode;
+  textos?: typeof DE_LA_SEMANA;
 }) {
   const [elegidas, setElegidas] = useState<ReadonlySet<string>>(new Set());
   const [texto, setTexto] = useState("");
@@ -112,9 +116,33 @@ export function EditorSemana({ dias, filas, tipo, alTocarPersona, alAbrir, seEdi
     }
   }
 
+  // Con cambios por guardar la franja crece, y puede tapar justo a quien se está cambiando: la página se corre lo que haga falta. Mientras se
+  // arrastra, no: la casilla de abajo del dedo sería otra. Y al desplazarse a mano tampoco se pelea: solo mira cuando la franja cambia de alto.
+  const franja = useRef<HTMLDivElement>(null);
+  const apretado = useRef(false);
+  const hayPie = Boolean(pie);
+  useEffect(() => {
+    const suya = franja.current;
+    if (!suya || !hayPie) return;
+    const mira = new ResizeObserver(() => {
+      const ultima = [...(tabla.current?.querySelectorAll<HTMLElement>('[role="gridcell"][aria-selected="true"]') ?? [])].at(-1);
+      if (!ultima || apretado.current) return;
+      ultima.style.scrollMarginBottom = `${suya.offsetHeight + 32}px`;
+      ultima.scrollIntoView({ block: "nearest" });
+    });
+    mira.observe(suya);
+    return () => mira.disconnect();
+  }, [hayPie]);
+  useEffect(() => {
+    const suelta = () => { apretado.current = false; };
+    window.addEventListener("pointerup", suelta);
+    window.addEventListener("pointercancel", suelta);
+    return () => { window.removeEventListener("pointerup", suelta); window.removeEventListener("pointercancel", suelta); };
+  }, []);
+
   const una = vigentes.size === 1 ? partesDe([...vigentes][0]) : null;
   return (
-    <section ref={tabla} aria-label="Turnos de la semana, por persona" onKeyDown={alTeclear} onPaste={alPegar}>
+    <section ref={tabla} aria-label={textos.tabla} onKeyDown={alTeclear} onPaste={alPegar} onPointerDownCapture={(e) => { apretado.current = !franja.current?.contains(e.target as Node); }}>
       <TablaSemana
         dias={dias} filas={filas} tipo={tipo} alTocarPersona={alTocarPersona} alTocarCasilla={alAbrir} esquina={<AtajosDeLaTabla />}
         edicion={{
@@ -124,9 +152,9 @@ export function EditorSemana({ dias, filas, tipo, alTocarPersona, alAbrir, seEdi
         }}
       />
       {(vigentes.size > 0 || pie) && (
-        <div className={FRANJA}>
+        <div ref={franja} className={FRANJA}>
           {vigentes.size > 0 && (
-            <div role="group" aria-label="Cambiar lo elegido" className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <div role="group" aria-label="Cambiar lo elegido" className="relative flex flex-wrap items-center gap-x-3 gap-y-2 pr-10">
               <p className="min-w-36 text-sm"><strong className="font-medium">{cuenta(vigentes.size, "casilla", "casillas")}</strong>, {cuenta(personas, "persona", "personas")}</p>
               <form className="flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); ponerLoEscrito(); }}>
                 <div className="w-36">
@@ -147,8 +175,8 @@ export function EditorSemana({ dias, filas, tipo, alTocarPersona, alAbrir, seEdi
                 })}
                 <Boton tamano="sm" onClick={() => poner(null)}>Descanso</Boton>
               </div>
-              {una && <Boton variante="enlace" className="text-xs" onClick={() => alAbrir(una.personaId, una.fecha)}>Abrir el día</Boton>}
-              <BotonIcono etiqueta="Soltar lo elegido" icono={<X aria-hidden />} className="ml-auto" onClick={() => elegir(new Set())} />
+              {una && <Boton variante="enlace" className="text-xs" onClick={() => alAbrir(una.personaId, una.fecha)}>{textos.abrir}</Boton>}
+              <span className="absolute -top-1 right-0"><BotonIcono etiqueta="Soltar lo elegido" icono={<X aria-hidden />} onClick={() => elegir(new Set())} /></span>
             </div>
           )}
           <p id="horarios-dicho" role="status" className={cx("text-[13px]", mal ? "text-rojo-profundo" : "text-taupe", !mal && !dicho && "sr-only")}>

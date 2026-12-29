@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { choqueCon, limitesPorDia, resumenDeChoques, turnosEncima } from "@/lib/admin/limites-en-turnos";
+import { choqueAlRepetirse, choqueCon, limitesPorDia, resumenDeChoques, turnosEncima } from "@/lib/admin/limites-en-turnos";
 
 // Un turno puesto encima de lo que alguien no puede (0656). Lo que importa: que no se calle uno de verdad, y que no invente ninguno.
 const h = (hm: string) => { const [a, b] = hm.split(":").map(Number); return a * 60 + b; };
@@ -47,5 +47,18 @@ describe("resumenDeChoques: un horario para varias fechas", () => {
     expect(resumenDeChoques(L, "ana", fechas, T("14:00", "20:15"))).toBe("Encima de un límite aprobado: 2 días en que no puede desde las 14:30 y un día en que no puede todo el día.");
     expect(resumenDeChoques(L, "ana", ["2027-01-05"], T("14:00", "20:15"), true)).toBe("Encima de un límite aprobado, en los próximos dos meses: un día en que no puede desde las 14:30.");
     expect(resumenDeChoques(L, "ana", ["2027-01-06"], T("14:00", "20:15"))).toBeNull();
+  });
+});
+
+describe("choqueAlRepetirse: un horario que se repite cada semana", () => {
+  it("lo de todas las semanas va sin fecha; lo de una sola vez, con ella", () => {
+    expect(choqueAlRepetirse(L, "ana", "2027-01-01", 2, T("14:00", "20:15"))).toBe("no puede desde las 14:30");
+    expect(choqueAlRepetirse(L, "ana", "2027-01-06", 2, T("14:00", "20:15"))).toBe("el 12 ene no puede desde las 14:30");
+  });
+  it("calla otro día, otra persona, un turno que no lo pisa o un límite que ya terminó", () => {
+    expect(choqueAlRepetirse(L, "ana", "2027-01-01", 3, T("14:00", "20:15"))).toBeNull();
+    expect(choqueAlRepetirse(L, "luz", "2027-01-01", 2, T("14:00", "20:15"))).toBeNull();
+    expect(choqueAlRepetirse(L, "ana", "2027-01-01", 2, T("08:00", "14:15"))).toBeNull();
+    expect(choqueAlRepetirse(L, "ana", "2027-01-13", 2, T("14:00", "20:15"))).toBeNull();
   });
 });
