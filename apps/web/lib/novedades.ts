@@ -115,6 +115,16 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-29-horarios-con-honorarios-y-preseleccion",
+    fecha: "2026-12-29",
+    titulo: "Horarios: mira si alcanza sumando a honorarios y preselección",
+    queMejoro:
+      "En «Horarios», junto a los filtros, toca «Sumar…»: aparecen con su turno y el mapa las cuenta. El recibo marca a quien cobra por honorarios, y " +
+      "el reloj de arena, a quien está en preselección. Tócalo otra vez y vuelve a contar solo al equipo.\n\n" +
+      "Además, los turnos que llevan almuerzo muestran en su esquina el círculo con el tenedor, el mismo del terminal. Si ya le pusiste hora, la ves debajo.",
+    audiencia: "panel",
+  },
+  {
     id: "2026-12-29-la-semana-se-edita-como-en-excel",
     fecha: "2026-12-29",
     titulo: "La semana se arma arrastrando, como en Excel",

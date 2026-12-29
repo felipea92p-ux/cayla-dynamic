@@ -116,7 +116,7 @@ describe("avisosDeLosCambios: lo que conviene mirar antes de guardar", () => {
   const F = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"], LARGO = T("07:45", "20:45");
   const cambio = (fecha: string, turno: Turno | null, antes: Turno | null = null, personaId = "ana"): Cambio => ({ personaId, fecha, turno, antes });
   const mira = (cambios: Cambio[], mas: Partial<Parameters<typeof avisosDeLosCambios>[0]> = {}) => avisosDeLosCambios({
-    cambios, fechas: F, tiene: () => null, horas: () => 40, refrigerio: () => 0, almuerza: () => null, esFeriado: () => false, enBorrador: () => false,
+    cambios, fechas: F, tiene: () => null, horas: () => 40, refrigerio: () => 0, almuerza: () => null, faltaSiNoViene: () => false, enBorrador: () => false,
     nombre: (id) => ({ ana: "Ana T.", luz: "Luz Q." })[id] ?? id, dia: (f) => f, ...mas,
   });
 
@@ -148,10 +148,12 @@ describe("avisosDeLosCambios: lo que conviene mirar antes de guardar", () => {
   });
   it("un descanso no necesita almuerzo", () => expect(mira([cambio("lun", null, MANANA)], { tiene: (_, f) => (f === "lun" ? MANANA : null), refrigerio: () => 60, almuerza: () => false })).toEqual([]));
   it("un feriado con turno dice qué pasa si no viene, y junta a quienes son", () => {
-    const esFeriado = (f: string) => f === "vie";
-    expect(mira([cambio("vie", MANANA)], { esFeriado })).toEqual(["Con turno en feriado: Ana T. (vie). Si no viene, cuenta como falta."]);
-    expect(mira([cambio("vie", MANANA, null, "luz"), cambio("vie", MANANA)], { esFeriado })).toEqual(["Con turno en feriado: Ana T. (vie) y Luz Q. (vie). Si no vienen, cuenta como falta."]);
-    expect(mira([cambio("vie", null)], { esFeriado })).toEqual([]);
+    const faltaSiNoViene = (_: string, f: string) => f === "vie";
+    expect(mira([cambio("vie", MANANA)], { faltaSiNoViene })).toEqual(["Con turno en feriado: Ana T. (vie). Si no viene, cuenta como falta."]);
+    expect(mira([cambio("vie", MANANA, null, "luz"), cambio("vie", MANANA)], { faltaSiNoViene })).toEqual(["Con turno en feriado: Ana T. (vie) y Luz Q. (vie). Si no vienen, cuenta como falta."]);
+    expect(mira([cambio("vie", null)], { faltaSiNoViene })).toEqual([]);
+    // Quien cobra por honorarios no tiene faltas: de ella no se dice.
+    expect(mira([cambio("vie", MANANA, null, "luz"), cambio("vie", MANANA)], { faltaSiNoViene: (id, f) => f === "vie" && id !== "luz" })).toEqual(["Con turno en feriado: Ana T. (vie). Si no viene, cuenta como falta."]);
   });
   it("si hay un borrador que la cambia, dice cuál manda", () => expect(mira([cambio("lun", MANANA)], { enBorrador: () => true })).toEqual(["El borrador guardado también cambia a Ana T.: si después se publica, manda el borrador."]));
 });

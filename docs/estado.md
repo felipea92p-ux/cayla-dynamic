@@ -6,6 +6,31 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
+## 2026-12-29 — Horarios suma a honorarios y preselección, y el almuerzo se ve · migración **0654 pegada** · prueba 538 · rama `claude/gifted-carson-n2yssq` · **en PR, sin publicar**
+
+**De dónde sale.** Felipe: poder ver y simular el horario de quien está en preselección o por honorarios, con un ícono que las distinga, y un
+tenedor como el del terminal en los turnos que llevan almuerzo.
+
+**Qué cambia.** Junto a los filtros, «Sumar 3 por honorarios y 1 en preselección»: apagado al entrar; encendido, salen con su turno, el recibo o el
+reloj de arena, y el mapa las cuenta. Los días por honorarios de quien pasa a planilla a mitad de semana dejan de estar vacíos. Al tocar un
+turno por honorarios, la ventana dice que solo anota cuándo viene, y no ofrece ponerle un horario base. El almuerzo lleva el
+círculo ámbar con el tenedor del terminal, asomado por la esquina derecha del turno; reemplaza a la taza en todo Horarios y sale aunque no
+tenga hora. Las decisiones: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), puntos 14 y 15.
+
+**0654 — corrige un defecto de la 0653 que está en producción.** «Guardar borrador» rechazaba la semana entera si en ella estaba alguien con el
+pase a planilla programado y todavía sin aplicar. Publicar directo sí funcionaba y no se perdió nada. Reescribe `fn_turnos_borrador_guardar`
+desde la 0593 (md5 de partida en producción, 2026-12-29: `156a4265…`, igual al del repo). No toca pago. **Pegada en producción el 2026-12-29 a las 15:54 (Lima), a pedido de Felipe:** md5 de llegada `59fb6d22…`, igual al del repo.
+
+**Verificado en local, con datos inventados:** la 538 con su control en rojo; las pgTAP enteras sobre una base limpia (440 archivos, 6992 pruebas); vitest y typecheck enteros; en el navegador, DO y líder, escritorio
+(de 800 a 1680 px: el sello no toca la hora ni la casilla vecina) y teléfono, en claro y oscuro; y publicar la semana con el botón encendido, con los turnos por honorarios
+idénticos antes y después en la base. **No verificado:** Safari, ni la pantalla contra producción.
+
+**Unido con la semana editable (#806), que se publicó mientras este PR se abría.** A quien cobra por honorarios también se le cambia el turno
+arrastrando (probado con DO y con líder, mirando la base). Con cambios sin guardar no se deja de sumar, porque se esconderían. El aviso «si no
+viene, cuenta como falta» no sale para honorarios. En un bloque de varios días el sello va en cada día.
+
+---
+
 ## 2026-12-29 — La semana por persona se edita como en Excel (parte 1 de 4) · sin SQL · prueba `tests/edicion-semana.test.ts` · rama `claude/upbeat-mccarthy-ug21ah` · **Felipe la vio en su computadora el 2026-12-29 y pidió abrir el PR; sin fusionar**
 
 **De dónde sale.** Felipe: poder «editar tipo excel arrastrando el cursor para seleccionar días», y que el mismo horario se vea como «celdas
