@@ -126,7 +126,7 @@ export function EditorSemana({ dias, filas, tipo, alTocarPersona, alAbrir, seEdi
       {(vigentes.size > 0 || pie) && (
         <div className={FRANJA}>
           {vigentes.size > 0 && (
-            <div role="group" aria-label="Cambiar lo elegido" className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <div role="group" aria-label="Cambiar lo elegido" className="relative flex flex-wrap items-center gap-x-3 gap-y-2 pr-10">
               <p className="min-w-36 text-sm"><strong className="font-medium">{cuenta(vigentes.size, "casilla", "casillas")}</strong>, {cuenta(personas, "persona", "personas")}</p>
               <form className="flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); ponerLoEscrito(); }}>
                 <div className="w-36">
@@ -148,7 +148,7 @@ export function EditorSemana({ dias, filas, tipo, alTocarPersona, alAbrir, seEdi
                 <Boton tamano="sm" onClick={() => poner(null)}>Descanso</Boton>
               </div>
               {una && <Boton variante="enlace" className="text-xs" onClick={() => alAbrir(una.personaId, una.fecha)}>Abrir el día</Boton>}
-              <BotonIcono etiqueta="Soltar lo elegido" icono={<X aria-hidden />} className="ml-auto" onClick={() => elegir(new Set())} />
+              <span className="absolute -top-1 right-0"><BotonIcono etiqueta="Soltar lo elegido" icono={<X aria-hidden />} onClick={() => elegir(new Set())} /></span>
             </div>
           )}
           <p id="horarios-dicho" role="status" className={cx("text-[13px]", mal ? "text-rojo-profundo" : "text-taupe", !mal && !dicho && "sr-only")}>
