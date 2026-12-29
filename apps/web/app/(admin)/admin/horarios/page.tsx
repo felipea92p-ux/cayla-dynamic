@@ -40,6 +40,8 @@ import { PISO, aHHMM, almacenConLoReal, argumentosDeGuardado, esPiso, problemaDe
 import { baseEsAlmacen, baseVigenteDesde, leerPuestosResueltos, type PeriodoBase } from "@/lib/puestos-resueltos";
 import { avisoDeCopiar, conviveDarDescanso, cuerpoDelAviso, lineaDeSemana, TEXTO_CONFIRMAR_TRABAJO_EN_FERIADO, tituloDelAviso, type PersonaEnFeriado } from "@/lib/admin/prueba-en-feriado";
 import { minutosSiAlmuerza, planParaGuardar, problemaDelAlmuerzo, SIN_PLAN, tramoDelAlmuerzo, type PlanDeAlmuerzo } from "@/lib/admin/almuerzo-planificado";
+import { problemaDeHoras, type CampoDeHora } from "@/lib/admin/hora-de-marca";
+import { almuerzaConEseTurno, turnoHabitual, type DiaConTurno } from "@/lib/admin/turno-habitual";
 import type { Alcance } from "@/lib/admin/horario-en-fechas";
 import type { FilaPrueba } from "@/lib/admin/pruebas";
 import type { CambioUbicacion, Ubicacion } from "@/lib/terminal/ubicacion";
@@ -52,9 +54,12 @@ import { TablaSemana, type CasillaSemana, type FilaSemana } from "./tabla-semana
 import { BarrasDelDia, type BarraDelDia } from "@/components/horarios/barras-del-dia";
 import { MapaSemana } from "@/components/horarios/mapa-semana";
 import { PanelHora } from "@/components/horarios/panel-hora";
-import { LeyendaDeHoras, LeyendaDeTurnos } from "@/components/horarios/piezas";
+import { FiltroDeTurnos } from "@/components/horarios/filtro-de-turnos";
+import { LeyendaDeHoras } from "@/components/horarios/piezas";
 import { SemanaPersona, horasTexto } from "@/components/horarios/semana-persona";
 import { VistaTelefono } from "@/components/horarios/vista-telefono";
+import { cuantasHacen, haceTurno, type TurnosDe } from "@/lib/admin/filtro-de-turno";
+import { NOMBRE_DEL_TURNO, QUE_ES_CADA_TURNO, type TipoDeTurno } from "@/lib/turno-color";
 import { ejeDe, lugarInicial, porAtender, type Ahora, type DiaVista, type Lugar } from "@/lib/admin/vista-horarios";
 import { comoPropuesta, compararSemanas, cumpleJornada, esTablaInexistente, filasDelBorradorParaGuardar, horasNetas, semanaDesdeBorrador, type FilaDiaBorrador, type SemanaTurnos } from "@/lib/admin/borrador-semana";
 import { FIN_DE_LA_LINEA, personasDelDiaCerrado, planDelDia, ventaPedia, type VentanaDia } from "@/lib/admin/repeticion";
@@ -560,6 +565,10 @@ export default function TurnosPage() {
   // La semana se mira por hora (el mapa) o por persona (sus turnos). Una a la vez: juntas cargaban la pantalla (Felipe, 2026-12-26).
   const [modoVista, setModoVista] = useFiltroGuardado<"hora" | "persona">("horarios.vista", "hora");
   const [personaElegida, setPersonaElegida] = useState<string | null>(null);
+  // Mañana, día largo o tarde. No se guarda entre visitas: quien abre la semana y no ve a la mitad del equipo cree que falta gente.
+  const [tipoElegido, setTipoElegido] = useState<TipoDeTurno | null>(null);
+  // Cambiar de vista quita el filtro: si no, al saltar a un día a revisar un turno, la persona de ese turno podría estar escondida.
+  const verLaSemana = (v: "hora" | "persona") => { setModoVista(v); setTipoElegido(null); };
   const celular = useEsCelular();
   // La hora de ahora, para saber qué faltas todavía se arreglan. Se redibuja sola cada minuto; no vuelve a pedir nada.
   const [ahora, setAhora] = useState<Ahora>(() => ({ iso: hoyLima(), hora: horaADecimal(horaLima()) }));
@@ -571,7 +580,7 @@ export default function TurnosPage() {
   function irARevisar(iso: string) {
     setLunes(lunesDeLaSemana(iso));
     setPersonaElegida(null);
-    setModoVista("hora");
+    verLaSemana("hora");
     setDiaElegido(iso);
   }
 
@@ -625,8 +634,11 @@ export default function TurnosPage() {
   const [edit, setEdit] = useState<{ personaId: string; fecha: string } | null>(null);
   const [entrada, setEntrada] = useState("");
   const [salida, setSalida] = useState("");
-  const [almuerza, setAlmuerza] = useState(true);
+  /** Lo que dice el interruptor. null = un día libre en que nadie lo tocó: lo decide cuánto dura el turno (`almuerzaConEseTurno`). */
+  const [almuerzaElegido, setAlmuerza] = useState<boolean | null>(null);
   const [almuerzo, setAlmuerzo] = useState("");
+  const [horaMal, setHoraMal] = useState<{ campo: CampoDeHora; texto: string } | null>(null);
+  const camposDeHora = useRef<Partial<Record<CampoDeHora, HTMLInputElement | null>>>({});
   /** Para qué días es el cambio: solo el abierto, su horario de aquí en adelante, o de una fecha a otra (0650). */
   const [alcance, setAlcance] = useState<Alcance>("dia");
   const [guardando, setGuardando] = useState(false);
@@ -1424,20 +1436,40 @@ export default function TurnosPage() {
     await trasGuardar();
   }
 
+  // Los días de esa semana en que trabaja, con sus horas. El que se está editando entra con lo que diga su horario base: si alguien
+  // le puso descanso, esas son las horas que haría.
+  const suSemana = (personaId: string, fecha: string): DiaConTurno[] => {
+    const l = lunesDeLaSemana(fecha);
+    return Array.from({ length: 7 }, (_, i) => sumarDias(l, i)).flatMap((f) => {
+      const c = f === fecha ? esperadoDelDia(f, null, horarioVigente(horarios.get(personaId) ?? [], f)) : celda(personaId, f);
+      return "entrada" in c && c.entrada && c.salida
+        ? [{ fecha: f, entrada: hhmm(c.entrada), salida: hhmm(c.salida), refrigerioMin: refrigerioDe(personaId, f) }]
+        : [];
+    });
+  };
+
   function abrir(personaId: string, fecha: string) {
     const c = celda(personaId, fecha);
+    const trabaja = c.tipo === "turno" || c.tipo === "default";
+    const propuesto = trabaja ? null : turnoHabitual(suSemana(personaId, fecha), fecha);
     setEdit({ personaId, fecha });
     setAlcance("dia");
     setConfirmaFeriado(false);
-    setEntrada(c.tipo === "turno" || c.tipo === "default" ? c.entrada : "");
-    setSalida((c.tipo === "turno" || c.tipo === "default") && c.salida ? c.salida : "");
-    setAlmuerza(refrigerioDe(personaId, fecha) > 0);
+    setHoraMal(null);
+    setEntrada(trabaja ? c.entrada : propuesto?.entrada ?? "");
+    setSalida(trabaja ? c.salida ?? "" : propuesto?.salida ?? "");
+    setAlmuerza(trabaja || typeof almuerzos?.get(`${personaId}|${fecha}`)?.minutos === "number" ? refrigerioDe(personaId, fecha) > 0 : null);
     setAlmuerzo(almuerzos?.get(`${personaId}|${fecha}`)?.desde ?? "");
   }
 
   // ── El almuerzo (0647, 0649) ─────────────────────────────────────────────────
   // Si almuerza y a qué hora se eligen en el mismo editor del turno, de hoy en adelante. Cuánto dura no se elige: lo dice su
   // horario, y si ese día no lo lleva, lo que almuerza otros días (`minutosSiAlmuerza`).
+  const celdaDelEdit = edit ? celda(edit.personaId, edit.fecha) : null;
+  const semanaDelEdit = edit && (celdaDelEdit?.tipo === "libre" || celdaDelEdit?.tipo === "descanso") ? suSemana(edit.personaId, edit.fecha) : [];
+  const almuerza = almuerzaElegido
+    ?? (entrada && salida ? almuerzaConEseTurno(entrada, salida, semanaDelEdit) : null)
+    ?? (edit !== null && refrigerioDe(edit.personaId, edit.fecha) > 0);
   const eligeAlmuerzo = edit !== null && almuerzos !== null && edit.fecha >= hoyLima();
   const planPrevio: PlanDeAlmuerzo = (edit && almuerzos?.get(`${edit.personaId}|${edit.fecha}`)) || SIN_PLAN;
   const horarioDelEdit = edit ? horarioVigente(horarios.get(edit.personaId) ?? [], edit.fecha) : null;
@@ -1486,8 +1518,24 @@ export default function TurnosPage() {
     await trasGuardar();
   }
 
+  /** Lo que comparten los tres campos de hora. `onBlur`: a veces el navegador no avisa al completarse la hora (hora-de-marca.ts). */
+  const campoDeHora = (campo: CampoDeHora, value: string, poner: (hora: string) => void) => ({
+    type: "time", value,
+    error: horaMal?.campo === campo ? horaMal.texto : undefined,
+    ref: (el: HTMLInputElement | null) => { camposDeHora.current[campo] = el; },
+    onChange: (e: { target: HTMLInputElement }) => { poner(e.target.value); setHoraMal(null); },
+    onBlur: (e: { target: HTMLInputElement }) => poner(e.target.value),
+  });
+  /** ¿Se puede guardar con estas horas? Si no, lo dice en el campo que falta y lleva ahí. */
+  const horasListas = () => {
+    const leer = (campo: CampoDeHora, valor: string) => ({ valor, aMedias: camposDeHora.current[campo]?.validity.badInput ?? false });
+    const mal = problemaDeHoras({ entrada: leer("entrada", entrada), salida: leer("salida", salida), almuerzo: leer("almuerzo", almuerzo) });
+    setHoraMal(mal);
+    if (mal) camposDeHora.current[mal.campo]?.focus();
+    return mal === null;
+  };
   const guardarTurno = () => {
-    if (!edit || !entrada) { avisar("error", "Pon al menos la hora de entrada."); return; }
+    if (!edit || !horasListas()) return;
     if (pruebaDeLaPersona(edit.personaId, edit.fecha) && !confirmaFeriado) { avisar("error", "Confirma que está de acuerdo en que trabaje el feriado, o dale descanso."); return; }
     if (problemaAlmuerzo) { avisar("error", problemaAlmuerzo); return; }
     const { personaId, fecha } = edit;
@@ -1619,7 +1667,7 @@ export default function TurnosPage() {
   const armarLaSemana = () => {
     setPersonaElegida(null);
     setDiaElegido(null);
-    if (semanaFutura) { setModoVista("persona"); void sugerirLaSemana(); } // los cambios se ven persona por persona
+    if (semanaFutura) { verLaSemana("persona"); void sugerirLaSemana(); } // los cambios se ven persona por persona
     else setLunes(sumarDias(lunesDeLaSemana(hoyLima()), 7));
   };
   const irASemana = (l: string) => { setHoraElegida(null); setDiaElegido(null); setAtender(null); setConfirmarCopiar(false); setLunes(l); };
@@ -1681,7 +1729,12 @@ export default function TurnosPage() {
       ? { dia: iAbierto, hora: Math.max(0, vista[iAbierto].celdas.findIndex((c) => !c.fuera)) }
       : lugarInicial(vista, ahora);
     const elegir = (l: Lugar) => { setHoraElegida({ iso: dias[l.dia], desde: horas[l.hora] }); if (diaAbierto) setDiaElegido(dias[l.dia]); };
-    const barrasDe = (d: DiaVista): BarraDelDia[] => [...d.turnos]
+    // El filtro por turno: en un día abierto mira ese día; por persona, toda la semana. Solo esconde gente de las listas: los números de
+    // cobertura salen de `celdas`, que siguen contando a todo el equipo.
+    const semanaDe = (id: string) => vista.map((d) => d.turnos.find((t) => t.id === id) ?? null);
+    const filtroDeTurnos = (equipo: readonly TurnosDe[]) => <FiltroDeTurnos elegido={tipoElegido} cuantas={cuantasHacen(equipo)} alElegir={setTipoElegido} />;
+    const filasVisibles = filas.filter((f) => haceTurno(semanaDe(f.id), tipoElegido));
+    const barrasDe = (d: DiaVista): BarraDelDia[] => d.turnos.filter((t) => haceTurno([t], tipoElegido))
       .sort((a, b) => a.entrada - b.entrada || a.salida - b.salida || a.nombre.localeCompare(b.nombre, "es"))
       .map((t) => ({
         id: t.id, nombre: t.nombre, lider: t.lider, aparte: t.aparte, entrada: t.entrada, salida: t.salida, almuerzo: t.almuerzo ?? null, almacen: t.almacen ?? [],
@@ -1689,6 +1742,9 @@ export default function TurnosPage() {
         horas: horasDelDia(t, d.iso),
       }));
     const descansanEl = (d: DiaVista) => personas.filter((p) => !d.turnos.some((t) => t.id === p.id)).map((p) => ({ id: p.id, nombre: corto(p.id) }));
+    // Quien no viene no hace ningún turno: con un filtro puesto, tampoco sale debajo de las barras.
+    const libresEl = (d: DiaVista) => (tipoElegido === null ? descansanEl(d) : []);
+    const nadieHace = (cuando: string) => tipoElegido && <p className="py-4 text-sm text-taupe">Nadie hace «{NOMBRE_DEL_TURNO[tipoElegido]}» {cuando}.</p>;
 
     const nPedidos = avisosPorSede[sedeSel] ?? 0;
     // Quien necesita horario y no tiene uno en toda la semana: no hay contra qué medirle el día, y en el mapa no está.
@@ -1714,7 +1770,7 @@ export default function TurnosPage() {
           const nueva = atender === clave ? null : (clave as NonNullable<typeof atender>);
           setAtender(nueva);
           const primera = nueva === "falta" ? pide.falta[0] : nueva === "lider" ? pide.sinLider[0] : undefined;
-          if (primera) { setModoVista("hora"); setDiaElegido(null); setHoraElegida({ iso: dias[primera.dia], desde: horas[primera.hora] }); }
+          if (primera) { verLaSemana("hora"); setDiaElegido(null); setHoraElegida({ iso: dias[primera.dia], desde: horas[primera.hora] }); }
         }}
       />
     );
@@ -1736,11 +1792,9 @@ export default function TurnosPage() {
           {planDeLaSemana()}
           <VistaTelefono
             modo={modoVista} dias={vista} horas={horas} ahora={ahora} elegida={lugar} alElegir={elegir} faltas={pide.falta} navegacion={flechasDeSemana}
-            barras={barrasDe(vista[lugar.dia])} descansan={descansanEl(vista[lugar.dia])} alTocarPersona={tocarPersona}
-            equipo={filas.map((f) => ({
-              id: f.id, nombre: corto(f.id), horas: horasTexto(f.horas.horas), pasa48: f.horas.pasa48,
-              turnos: vista.map((d) => { const t = d.turnos.find((x) => x.id === f.id); return t ? { entrada: t.entrada, salida: t.salida } : null; }),
-            }))}
+            filtro={filtroDeTurnos(modoVista === "persona" ? filas.map((f) => semanaDe(f.id)) : vista[lugar.dia].turnos.map((t) => [t]))} tipo={tipoElegido} vacio={nadieHace(modoVista === "persona" ? "esta semana" : "este día")}
+            barras={barrasDe(vista[lugar.dia])} descansan={libresEl(vista[lugar.dia])} alTocarPersona={tocarPersona}
+            equipo={filasVisibles.map((f) => ({ id: f.id, nombre: corto(f.id), horas: horasTexto(f.horas.horas), pasa48: f.horas.pasa48, turnos: semanaDe(f.id) }))}
           />
           {modoVista === "hora" && detalleDelDia(vista[lugar.dia].iso)}
           {Boolean(nBase || nTope) && pendientes}
@@ -1754,9 +1808,9 @@ export default function TurnosPage() {
         {planDeLaSemana()}
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 [&>*]:!mb-0">
           {pendientes}
-          {modoVista === "hora" ? <LeyendaDeHoras /> : <LeyendaDeTurnos />}
+          {modoVista === "hora" ? <LeyendaDeHoras /> : filtroDeTurnos(filas.map((f) => semanaDe(f.id)))}
         </div>
-        {modoVista === "persona" ? tablaDeTurnos(vista, filas, tocarPersona) : (<>
+        {modoVista === "persona" ? (filasVisibles.length > 0 ? tablaDeTurnos(vista, filasVisibles, tocarPersona) : nadieHace("esta semana")) : (<>
           <div className="flex flex-wrap items-start gap-6">
             <div className="min-w-0 flex-[999_1_34rem]">
               <MapaSemana
@@ -1767,14 +1821,16 @@ export default function TurnosPage() {
                 alVolver={() => setDiaElegido(null)}
               >
                 {iAbierto >= 0 && vista[iAbierto].turnos.length === 0 && <p className="py-4 text-sm text-taupe">{sedeSinTurnosEn(dias[iAbierto])?.texto ?? "Nadie tiene turno este día"}</p>}
+                {iAbierto >= 0 && vista[iAbierto].turnos.length > 0 && <div className="mt-2">{filtroDeTurnos(vista[iAbierto].turnos.map((t) => [t]))}</div>}
                 {iAbierto >= 0 && (
                   <BarrasDelDia
                     dia={vista[iAbierto]} eje={eje} ahora={ahora} elegida={lugar.dia === iAbierto ? lugar.hora : null}
                     alElegirHora={(hora) => elegir({ dia: iAbierto, hora })} barras={barrasDe(vista[iAbierto])}
                     alTocarPersona={tocarPersona} alTocarBarra={puedeVer ? (id) => abrir(id, dias[iAbierto]) : undefined}
-                    descansan={descansanEl(vista[iAbierto])}
+                    descansan={libresEl(vista[iAbierto])}
                   />
                 )}
+                {iAbierto >= 0 && vista[iAbierto].turnos.length > 0 && barrasDe(vista[iAbierto]).length === 0 && nadieHace("este día")}
               </MapaSemana>
             </div>
             <TarjetaInfo como="aside" aria-live="polite" aria-label="Quiénes están a esa hora" className="sticky top-20 min-w-0 max-w-sm flex-[1_1_18rem]">
@@ -1793,7 +1849,7 @@ export default function TurnosPage() {
   function tablaDeTurnos(vista: DiaVista[], filas: FilaSemana[], tocarPersona: (id: string) => void): ReactNode {
     return (
       <section aria-label="Turnos de la semana, por persona">
-        <TablaSemana dias={vista} filas={filas} alTocarPersona={tocarPersona} alTocarCasilla={puedeVer ? abrir : undefined} />
+        <TablaSemana dias={vista} filas={filas} tipo={tipoElegido} alTocarPersona={tocarPersona} alTocarCasilla={puedeVer ? abrir : undefined} />
       </section>
     );
   }
@@ -1812,6 +1868,7 @@ export default function TurnosPage() {
               secciones={[
                 { titulo: "Los números", texto: "Cuántas hay en piso en el peor momento de esa hora, contra la meta. La esquina negra: en algún momento no hay líder." },
                 { titulo: "Quién suma", texto: "Solo las áreas operativas de la sede. Otras áreas y quien está en preselección salen punteadas y no suman." },
+                { titulo: "Mañana, día largo o tarde", texto: `${QUE_ES_CADA_TURNO} Toca uno en «Por persona», o con un día abierto, para ver solo a quienes lo hacen; tócalo otra vez para verlas a todas. Cuánta gente hay en piso se sigue contando con todo el equipo.` },
                 { titulo: "Almuerzo", texto: "Se pone al editar un turno. En ese rato la persona deja de contar en piso; sin hora, cuenta todo su turno. Si sale antes de almorzar, apaga «Almuerza en su turno» y sus horas son las del turno completo." },
                 { titulo: "Almacén", texto: "Se pone al editar un turno. Quien está en almacén no cuenta en piso. La línea azul al pie de una barra es lo que marcó en el terminal." },
                 { titulo: "Sugerir la semana", texto: "Arma una propuesta con la venta de las últimas 4 semanas, la disponibilidad aprobada, las ausencias y la jornada de cada una. No publica nada hasta que lo decidas." },
@@ -1839,14 +1896,14 @@ export default function TurnosPage() {
           controles={
             <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 sm:w-auto">
               {!personaElegida && (
-                <Conmutador etiqueta="Cómo ver la semana" valor={modoVista} alCambiar={(v) => { setModoVista(v); setDiaElegido(null); setAtender(null); }} className="w-full sm:w-auto"
+                <Conmutador etiqueta="Cómo ver la semana" valor={modoVista} alCambiar={(v) => { verLaSemana(v); setDiaElegido(null); setAtender(null); }} className="w-full sm:w-auto"
                   opciones={[{ valor: "hora", texto: "Por hora", icono: <Clock aria-hidden /> }, { valor: "persona", texto: "Por persona", icono: <UserRound aria-hidden /> }]} />
               )}
               {!celular && flechasDeSemana}
               {esAdmin && (
                 <div className="w-full sm:w-44">
                   {/* El nombre, no el código: quien arma turnos piensa en «Tienda LIM», no en «003». */}
-                  <CampoSelect tamano="sm" aria-label="Sede" value={sedeSel} onChange={(e) => { setSedeSel(e.target.value); setPersonaElegida(null); setHoraElegida(null); }}>
+                  <CampoSelect tamano="sm" aria-label="Sede" value={sedeSel} onChange={(e) => { setSedeSel(e.target.value); setPersonaElegida(null); setHoraElegida(null); setTipoElegido(null); }}>
                     {sedes.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
                   </CampoSelect>
                 </div>
@@ -2051,7 +2108,9 @@ export default function TurnosPage() {
           return (
             <Modal abierto onCerrar={() => setEdit(null)} bloqueado={guardando} ancho="lg">
               <h3 className="mb-1 font-serif text-lg">{p?.nombres} {p?.apellidos}</h3>
-              <p className="mb-4 text-sm text-taupe">{abr} {num}</p>
+              <p className="mb-4 text-sm text-taupe">
+                {abr} {num}{!propio && semanaDelEdit.length > 0 && <>, su día libre<span className="block">Estas son las horas que suele hacer.</span></>}
+              </p>
               {propio ? (
                 <p className="mb-2 rounded-lg bg-rojo/10 px-3 py-2 text-sm text-rojo">
                   No puedes fijar tu propio turno (la hora de entrada define tu tardanza). Pídeselo a un administrador.
@@ -2059,8 +2118,8 @@ export default function TurnosPage() {
               ) : (
                 <>
                   <div className="grid grid-cols-2 gap-3">
-                    <Campo etiqueta="Entrada" type="time" value={entrada} onChange={(e) => setEntrada(e.target.value)} />
-                    <Campo etiqueta="Salida" type="time" value={salida} onChange={(e) => setSalida(e.target.value)} />
+                    <Campo etiqueta="Entrada" {...campoDeHora("entrada", entrada, setEntrada)} />
+                    <Campo etiqueta="Salida" {...campoDeHora("salida", salida, setSalida)} />
                   </div>
                   {eligeAlmuerzo && (
                     <div className="mt-3">
@@ -2069,7 +2128,7 @@ export default function TurnosPage() {
                       {almuerza ? alcance === "dia" && (
                         <>
                           <div className="mt-1 grid grid-cols-2 gap-3">
-                            <Campo etiqueta="Almuerza a las" type="time" step={900} value={almuerzo} onChange={(e) => setAlmuerzo(e.target.value)} />
+                            <Campo etiqueta="Almuerza a las" step={900} {...campoDeHora("almuerzo", almuerzo, setAlmuerzo)} />
                           </div>
                           <p role={problemaAlmuerzo ? "alert" : undefined} className={`mt-1 flex items-center text-xs ${problemaAlmuerzo ? "text-rojo-profundo" : "text-taupe"}`}>
                             {problemaAlmuerzo ?? <>{minutosDeAlmuerzo} min<Pista sobre="la hora de almuerzo">La hora vale solo para este día. En ese rato no cuenta en piso; moverla no cambia sus horas ni su pago.</Pista></>}

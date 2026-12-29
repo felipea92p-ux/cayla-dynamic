@@ -6,20 +6,49 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-12-28 — Roles: cada rol enciende y apaga sus módulos, como en Retail · migraciones **0651 y 0652 SIN PEGAR** · pruebas 535 y 536 · rama `claude/bold-cerf-u9ayrv` · **PR abierto el 2026-12-28 por pedido de Felipe, tras ver las capturas**
+## 2026-12-28 — Roles: cada rol enciende y apaga sus módulos, como en Retail · migraciones **0651 y 0652 PEGADAS Y VERIFICADAS (2026-12-28)** · pruebas 535 y 536 · rama `claude/bold-cerf-u9ayrv` · **PR abierto el 2026-12-28 por pedido de Felipe, tras ver las capturas**
 
 **Qué cambia.** Pantalla nueva en Configuración, «Roles»: un interruptor por módulo, el menú como quedaría, la pantalla al entrar, y crear,
 duplicar, renombrar, archivar y dar un rol. La ven Admin y Líder DO; cada quien toca solo lo que está por debajo de su nivel. Con todo
 encendido, que es como nace, nadie nota nada. Qué se decidió y qué no cierra: [ADR 0012](adr/0012-roles-con-interruptores.md).
 
-**Lo que hay que hacer, en este orden.** 1) Pegar la 0651 y después la 0652, **antes de fusionar**. La 0652 comprueba el md5 de
-`fn_rol_actual` (`a14223b8…`, igual en producción el 2026-12-28) y PARA si cambió. 2) Fusionar.
+**Pegadas el 2026-12-28 por pedido de Felipe** («Pégalas tú, Claude»), la 0651 a las 18:57 y la 0652 a las 19:03 (hora de Lima), cada una en una
+transacción que se deshacía si algo no quedaba idéntico al repositorio. En producción: 35 módulos, 4 roles, nada apagado, 470 recursos, y
+`fn_rol_actual` contestando lo mismo que `personas.rol` en las 175 combinaciones probadas (35 cuentas activas por 5 direcciones). **Falta fusionar:** la
+pantalla «Roles» sale con el PR. Mientras tanto nadie puede apagar nada.
 
 **Si algo sale mal con un permiso:** `delete from roles_acceso_recursos_apagados;` reabre la base en el acto, sin perder lo configurado.
 
 **Verificado en local, con datos inventados:** la suite pgTAP entera desde una base vacía, con la 0650 de Horarios puesta (438 archivos), la de vitest, typecheck y linter; la 536 con su control (sin la puerta
 nueva fallan 14); los cuatro niveles contra los 470 recursos, sin una diferencia con todo encendido; la API de verdad negando un módulo apagado; el
-costo en once consultas pesadas (de nada a 4 ms). **No verificado:** nada corrió contra producción ni en un teléfono de verdad.
+costo en once consultas pesadas (de nada a 4 ms). **No verificado:** la pantalla contra producción, ni un teléfono de verdad.
+
+## 2026-12-28 — Horarios se filtra por mañana, día largo o tarde · sin SQL · rama `claude/relaxed-hamilton-ea5he9` · **PR abierto el 2026-12-28 tras verlo en capturas, sin fusionar**
+
+**De dónde sale.** Pedido en el chat: «realizar un filtraje de las chicas q trabajen en la mañana y en la tarde en los horarios».
+
+**Qué cambia.** La leyenda de colores de los turnos se toca: deja solo a quienes hacen ese turno y dice cuántas son. Está en Semana · Por
+persona (mira la semana), en un día abierto (mira ese día), en el teléfono y en Horario base. Los días en que esa persona hace otro turno se
+quedan con su hora y sin color, porque en las tiendas se rota dentro de la semana. Los cortes son los de `lib/turno-color.ts`, que no
+cambiaron: mañana sale a las 15:00 o antes, tarde entra desde las 12:00, y quien cruza las dos es «Día largo», no mañana ni tarde. La
+cobertura no se mueve al filtrar.
+
+**Verificado en local, con datos inventados:** en el navegador, escritorio, tableta y teléfono (360 y 390 px), claro y oscuro, con el teclado,
+con una sede donde nadie hace la tarde; vitest entero y typecheck. **No verificado:** Safari, ni la pantalla contra producción.
+
+## 2026-12-28 — Poner turno en un día libre · sin migración · rama `claude/charming-lovelace-wd9lhs` · **PR #802 abierto el 2026-12-28 por pedido de Felipe, sin fusionar**
+
+**Qué pasaba.** El editor de Horarios abría los días libres con las dos horas vacías, y Safari pinta una hora vacía como «12:30 p. m.». Felipe
+escribió 03, vio «03:30 p. m.» y no lo dejaba guardar. Peor con la **salida** a medias: no avisaba y guardaba el turno sin hora de salida.
+
+**Qué cambia.** Un día libre se abre con las horas que esa persona más repite esa semana (`turno-habitual.ts`). Una hora a medias se dice en
+su campo (`problemaDeHoras`, con `validity.badInput`). En un día libre, «Almuerza en su turno» sale de cuánto dura el turno comparado con sus
+días con almuerzo; si alguien toca el interruptor, manda eso. Los días que ya tienen turno abren como antes.
+
+**Verificado en local, con datos inventados:** el flujo entero en WebKitGTK 2.52 (el motor de Safari) mirando la base después de cada guardado,
+con el control en el código anterior reproduciendo los dos defectos, y repetido sobre la ventana de la 0650 (#800); vitest entero y typecheck;
+escritorio, teléfono, claro y oscuro (estos dos últimos y el teléfono, antes de traer el #800).
+**No verificado:** el Safari de una Mac ni un iPhone, y si en producción quedó algún turno sin salida por esto.
 
 ## 2026-12-28 — Un horario nuevo cambia todos los días que siguen, y puede ir de una fecha a otra · migración **0650 PEGADA Y VERIFICADA (2026-12-28)** · prueba 534 · rama `claude/stoic-carson-95hsvm` · **PR abierto el 2026-12-28 por pedido de Felipe, sin fusionar**
 
