@@ -21,26 +21,7 @@ después de la 0655 y se pega antes de fusionar:** sin ella, la tabla nueva no g
 **De paso.** A un día que no dice su refrigerio esta pantalla le ponía 60 minutos; la base le pone los de su tramo. Se veía una hora menos y, al
 guardar, se quitaba de verdad. No se midió en producción si hay algún horario así.
 
-**Depende de los PR #809 y #810:** esta rama sale de los dos.
-
----
-
-## 2026-12-29 — Horario base avisa lo que callaba · sin SQL · prueba `tests/horario-base.test.ts` · rama `claude/dazzling-lovelace-tsz6oo` · **Felipe lo vio en capturas el 2026-12-29 y pidió abrir el PR; sin fusionar**
-
-**De dónde sale.** Felipe preguntó si la pestaña Horario base se quita, se cambia o se reemplaza. Se queda: es lo que manda cuando no hay turno
-puesto. El análisis, con las 12 tareas: [`pantallas/admin-horarios-base.md`](pantallas/admin-horarios-base.md). Eligió empezar por cuatro defectos.
-
-**Qué cambia.** (1) Al asignar a varias personas también se dice a quién le quedaron turnos puestos con la hora de antes, que mandan esos días;
-antes solo se decía al cambiar a una, en un aviso que se iba a los 4 segundos y que contaba también los turnos que ya coincidían con el horario
-nuevo. Si no se pudo comprobar, se dice. (2) El formulario vacío se abría en 54 h por semana; ahora parte del horario que ya tienen, del que más se repite en
-su sede o de 45 h, y avisa si pasa de 48 h o no deja día libre. (3) Avisa si el horario empieza después del último día de la persona. (4)
-«Programado» dice qué días cambian. Ningún aviso impide guardar.
-
-**Verificado en local, con datos inventados:** la prueba nueva, vitest entero y typecheck; en el navegador, admin y líder, escritorio y
-teléfono, claro y oscuro, repitiendo los pasos con los que se encontraron los defectos. **No verificado:** Safari, ni la pantalla contra producción.
-
-**Falta, y no es código:** en la captura de Felipe hay al menos una persona cuyo contrato termina el 31 de diciembre con un horario programado desde
-el 5 de enero. Mientras no se registre que sigue, Semana no la muestra en enero.
+**Depende del PR #809:** esta rama sale de él. El #810, del que también salía, ya está publicado.
 
 ---
 
@@ -63,6 +44,25 @@ sabotajes. 72 guardados cruzados, tres a la vez, sin bloqueos.
 1280 × 720, tableta táctil, teléfono y modo oscuro. **No se probó en Safari**, ni contra producción.
 
 **Falta:** las partes 3 (Horario base con la misma tabla) y 4 (ordenar los turnos que no coinciden con su base).
+
+---
+
+## 2026-12-29 — Horario base avisa lo que callaba · sin SQL · prueba `tests/horario-base.test.ts` · rama `claude/dazzling-lovelace-tsz6oo` · **publicado con el #810 el 2026-12-29**
+
+**De dónde sale.** Felipe preguntó si la pestaña Horario base se quita, se cambia o se reemplaza. Se queda: es lo que manda cuando no hay turno
+puesto. El análisis, con las 12 tareas: [`pantallas/admin-horarios-base.md`](pantallas/admin-horarios-base.md). Eligió empezar por cuatro defectos.
+
+**Qué cambia.** (1) Al asignar a varias personas también se dice a quién le quedaron turnos puestos con la hora de antes, que mandan esos días;
+antes solo se decía al cambiar a una, en un aviso que se iba a los 4 segundos y que contaba también los turnos que ya coincidían con el horario
+nuevo. Si no se pudo comprobar, se dice. (2) El formulario vacío se abría en 54 h por semana; ahora parte del horario que ya tienen, del que más se repite en
+su sede o de 45 h, y avisa si pasa de 48 h o no deja día libre. (3) Avisa si el horario empieza después del último día de la persona. (4)
+«Programado» dice qué días cambian. Ningún aviso impide guardar.
+
+**Verificado en local, con datos inventados:** la prueba nueva, vitest entero y typecheck; en el navegador, admin y líder, escritorio y
+teléfono, claro y oscuro, repitiendo los pasos con los que se encontraron los defectos. **No verificado:** Safari, ni la pantalla contra producción.
+
+**Falta, y no es código:** en la captura de Felipe hay al menos una persona cuyo contrato termina el 31 de diciembre con un horario programado desde
+el 5 de enero. Mientras no se registre que sigue, Semana no la muestra en enero.
 
 ---
 

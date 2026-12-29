@@ -127,17 +127,6 @@ export const NOVEDADES: readonly Novedad[] = [
     audiencia: "panel",
   },
   {
-    id: "2026-12-29-horario-base-dice-que-cambia",
-    fecha: "2026-12-29",
-    titulo: "Horario base te dice qué cambia y qué revisar",
-    queMejoro:
-      "En «Horarios», «Horario base», un horario programado ahora dice qué cambia: por ejemplo, «lun libre, sáb 10:00–20:00». Antes solo mostraba las " +
-      "horas, y si cambiaba el día libre parecía igual.\n\n" +
-      "Al guardar, te avisa si quedaron turnos ya puestos con la hora de antes, también cuando asignas a varias personas a la vez. Y antes de guardar te " +
-      "dice si la semana pasa de 48 horas, si no queda un día libre o si el horario empieza después del último día de la persona.",
-    audiencia: "panel",
-  },
-  {
     id: "2026-12-29-lo-que-armas-en-la-semana-se-deja-fijo",
     fecha: "2026-12-29",
     titulo: "Lo que armas en la semana se puede dejar fijo, a varias a la vez",
@@ -146,6 +135,17 @@ export const NOVEDADES: readonly Novedad[] = [
       "«Fijo desde» lo deja como su horario base. «Entre fechas» es por un tiempo, y después vuelve su horario de siempre.\n\n" +
       "Antes de guardar lees qué le queda a cada una y qué más cambia en las semanas que no estás viendo. Se guarda a todas o a ninguna.\n\n" +
       "Si a un turno le sobra o le falta el almuerzo, el aviso trae un botón para corregirlo a todas de una vez. Ya no hay que abrir día por día.",
+    audiencia: "panel",
+  },
+  {
+    id: "2026-12-29-horario-base-dice-que-cambia",
+    fecha: "2026-12-29",
+    titulo: "Horario base te dice qué cambia y qué revisar",
+    queMejoro:
+      "En «Horarios», «Horario base», un horario programado ahora dice qué cambia: por ejemplo, «lun libre, sáb 10:00–20:00». Antes solo mostraba las " +
+      "horas, y si cambiaba el día libre parecía igual.\n\n" +
+      "Al guardar, te avisa si quedaron turnos ya puestos con la hora de antes, también cuando asignas a varias personas a la vez. Y antes de guardar te " +
+      "dice si la semana pasa de 48 horas, si no queda un día libre o si el horario empieza después del último día de la persona.",
     audiencia: "panel",
   },
   {
