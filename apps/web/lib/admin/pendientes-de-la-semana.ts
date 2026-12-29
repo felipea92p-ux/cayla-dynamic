@@ -4,7 +4,7 @@ import type { CambioDelEquipo } from "@/lib/admin/ventanas-horario";
 
 export interface Pendiente<C extends string = string> {
   clave: C;
-  /** La frase completa: «Falta gente en 24 horas». Es la de la pastilla y la de «Lo primero». */
+  /** La frase completa: «Falta gente en 24 horas de la semana». Es la de la pastilla y la de «Lo primero». */
   texto: string;
   /** Partida en dos para la lista: «24» y «horas con falta de gente». */
   cifra: string;

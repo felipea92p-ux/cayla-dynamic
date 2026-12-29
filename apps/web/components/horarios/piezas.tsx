@@ -124,12 +124,19 @@ function Muestra({ clase, children, adentro }: { clase: string; children: ReactN
 
 const FILA_LEYENDA = "flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-taupe";
 
-export function LeyendaDeHoras({ className }: { className?: string }) {
+/**
+ * De qué es el número del mapa. En la semana cada casilla ya dice «faltan 2» o «1 de más», así que los colores no se repiten aquí. Con un día
+ * abierto las casillas son angostas, llevan solo el número y los colores hacen falta.
+ */
+export function LeyendaDeHoras({ conColores, className }: { conColores: boolean; className?: string }) {
   return (
-    <div role="group" aria-label="Colores del mapa" className={cx(FILA_LEYENDA, className)}>
-      <Muestra clase="bg-rojo">Falta</Muestra>
-      <Muestra clase="border border-sand bg-papel">Justo</Muestra>
-      <Muestra clase="bg-de-mas">De más</Muestra>
+    <div role="group" aria-label="Cómo se lee el mapa" className={cx(FILA_LEYENDA, className)}>
+      <span className="text-sm text-tinta">Personas en piso</span>
+      {conColores && <>
+        <Muestra clase="bg-rojo">Falta gente</Muestra>
+        <Muestra clase="border border-sand bg-papel">Justo</Muestra>
+        <Muestra clase="bg-de-mas">De más</Muestra>
+      </>}
       <Muestra clase="bg-sand" adentro={<EsquinaSinLider />}>Sin líder</Muestra>
     </div>
   );

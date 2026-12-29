@@ -6,14 +6,17 @@
 // El color dice el estado contra la meta y no cuánta gente hay: en el primer diseño «más gente» era «más oscuro» y la
 // hora con menos gente de la semana era la casilla más pálida. Ahora lo único que grita es la falta que aún se arregla.
 //
+// Cada casilla se explica sola: el número es cuántas hay y, debajo, si falta o hay de más, con palabras. Iba con signo
+// («5 −1») y se leía como una resta (2026-12-29).
+//
 // Con un día abierto, sus barras (`children`) ocupan el lugar de las casillas y la fila de días se queda: se entra y se
 // sale de un día sin perder dónde se estaba.
 
 import { Fragment, type ReactNode } from "react";
-import { ArrowLeft, UserRound } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { BotonIcono } from "@/components/ui/boton-icono";
 import { cx } from "@/components/ui/cx";
-import { horaCorta, vozDeLaCelda, yaPaso, type Ahora, type DiaVista, type Lugar } from "@/lib/admin/vista-horarios";
+import { cuantasVienen, estadoEnPalabras, horaCorta, vozDeLaCelda, yaPaso, type Ahora, type DiaVista, type Lugar } from "@/lib/admin/vista-horarios";
 import { tonoDeHora } from "@/lib/admin/semana-por-persona";
 import { EsquinaSinLider, Grande, claseDeHora } from "./piezas";
 
@@ -43,13 +46,12 @@ export function MapaSemana({
           {diaAbierto !== null && <BotonIcono etiqueta="Volver a la semana" icono={<ArrowLeft aria-hidden />} onClick={alVolver} />}
         </div>
         {dias.map((d, i) => {
-          const vienen = new Set(d.turnos.map((t) => t.id)).size;
           return (
             <button
               key={d.iso}
               type="button"
               aria-expanded={diaAbierto === i}
-              aria-label={`${d.largo} ${d.num}${d.hoy ? ", hoy" : ""}: vienen ${vienen}. ${diaAbierto === i ? "Volver a la semana" : "Ver el día"}`}
+              aria-label={`${d.largo} ${d.num}${d.hoy ? ", hoy" : ""}: ${cuantasVienen(d)}. ${diaAbierto === i ? "Volver a la semana" : "Ver el día"}`}
               onClick={() => alTocarDia(i)}
               className={cx(
                 "flex flex-col items-center gap-0.5 rounded-xl py-2 leading-tight transition-colors",
@@ -59,7 +61,7 @@ export function MapaSemana({
             >
               <span className="text-xs">{d.abr}</span>
               <Grande>{d.num}</Grande>
-              <span className="inline-flex items-center gap-1 text-xs font-medium tabular-nums"><UserRound aria-hidden className="h-3 w-3" strokeWidth={2.4} />{vienen}</span>
+              <span className="text-xs tabular-nums">{cuantasVienen(d)}</span>
             </button>
           );
         })}
@@ -74,7 +76,7 @@ export function MapaSemana({
                 {dias.map((d, dia) => {
                   const c = d.celdas[hora];
                   if (c.fuera) return <span key={d.iso} aria-hidden />;
-                  const dif = c.meta > 0 ? c.enPiso - c.meta : 0;
+                  const estado = estadoEnPalabras(c), voz = vozDeLaCelda(d, c);
                   const sel = elegida?.dia === dia && elegida.hora === hora;
                   const pasada = yaPaso(d.iso, c.hasta, ahora);
                   return (
@@ -82,17 +84,18 @@ export function MapaSemana({
                       key={d.iso}
                       type="button"
                       aria-current={sel ? "true" : undefined}
-                      aria-label={vozDeLaCelda(d, c)}
+                      aria-label={voz}
+                      title={voz}
                       onClick={() => alElegir({ dia, hora })}
                       className={cx(
-                        "relative flex h-10 items-center justify-center gap-1 overflow-hidden rounded-[9px] text-[17px] font-bold tabular-nums transition-opacity hover:brightness-95",
+                        "relative flex h-10 flex-col items-center justify-center gap-1 overflow-hidden rounded-[9px] leading-none tabular-nums transition-opacity hover:brightness-95",
                         claseDeHora(c, pasada),
                         sel && "z-[1] outline outline-[3px] outline-offset-1 outline-tinta",
                         !encendida(dia, hora) && "opacity-30",
                       )}
                     >
-                      {c.enPiso}
-                      {dif !== 0 && <span className="text-xs font-semibold">{tonoDeHora(c) === "falta" ? `−${-dif}` : `+${dif}`}</span>}
+                      <span className="text-base font-bold leading-none">{c.enPiso}</span>
+                      {estado && <span className={cx("whitespace-nowrap text-[11px]", tonoDeHora(c) === "falta" && "font-semibold")}>{estado}</span>}
                       {c.sinLider && <EsquinaSinLider />}
                     </button>
                   );

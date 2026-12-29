@@ -1882,7 +1882,7 @@ export default function TurnosPage() {
     // Por importancia: de aquí sale también «Lo primero». En el teléfono las dos de cobertura ya las dice VistaTelefono.
     const avisos: Pendiente<NonNullable<typeof atender> | "pedidos" | "sin">[] = [
       ...(celular ? [] : [
-        { clave: "falta" as const, n: pide.falta.length, tono: "rojo" as const, texto: `Falta gente en ${pide.falta.length} ${plural(pide.falta.length, "hora", "horas")}`,
+        { clave: "falta" as const, n: pide.falta.length, tono: "rojo" as const, texto: `Falta gente en ${pide.falta.length} ${plural(pide.falta.length, "hora", "horas")} de la semana`,
           cifra: String(pide.falta.length), nombre: `${plural(pide.falta.length, "hora", "horas")} con falta de gente` },
         { clave: "lider" as const, n: pide.sinLider.length, tono: "ambar" as const, texto: `${pide.sinLider.length} ${plural(pide.sinLider.length, "hora", "horas")} sin líder`,
           cifra: String(pide.sinLider.length), nombre: `${plural(pide.sinLider.length, "hora", "horas")} sin líder` },
@@ -1959,7 +1959,7 @@ export default function TurnosPage() {
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           {pendientes}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            {modoVista === "hora" ? <LeyendaDeHoras /> : filtroDeTurnos(filas.map((f) => semanaDe(f.id)))}
+            {modoVista === "hora" ? <LeyendaDeHoras conColores={iAbierto >= 0} /> : filtroDeTurnos(filas.map((f) => semanaDe(f.id)))}
             {botonDeSumar}
             {conmutador}
           </div>
@@ -2085,8 +2085,8 @@ export default function TurnosPage() {
               titulo="Cómo se arma la semana"
               intro="Un turno puntual manda sobre el horario base ese día, y de él depende si se cuenta tardanza o falta."
               secciones={[
+                { titulo: "Los números", texto: "El número grande es cuántas personas hay en piso a esa hora. Debajo, cómo va contra las que se necesitan, que se deciden en «Metas»: «faltan 2», «justo» o «1 de más». Si alguien entra, sale o almuerza dentro de esa hora, se cuenta el rato con menos gente. En rojo pálido, una hora que ya pasó. La esquina negra: en algún momento no hay líder." },
                 { titulo: "Cambiar varios días a la vez", texto: "En «Por persona», arrastra sobre las casillas, o suma sueltas con Ctrl (⌘ en Mac) y clic. Escribe la hora (14-20:45) o toca uno de los turnos de abajo, y guarda todo junto. También se copia y se pega, aquí o con Excel, y el cuadrito rojo de la esquina repite lo elegido hacia donde lo arrastres. El almuerzo, el almacén y dejarlo fijo están en «Abrir el día», o con doble clic." },
-                { titulo: "Los números", texto: "Cuántas hay en piso en el peor momento de esa hora, contra la meta. La esquina negra: en algún momento no hay líder." },
                 { titulo: "Quién suma", texto: "Solo las áreas operativas de la sede. Otras áreas y quien está en preselección salen punteadas y no suman. Quien cobra por honorarios no sale: no tiene horario que cumplir." },
                 { titulo: "Sumar honorarios y preselección", texto: "El botón de al lado de los filtros las muestra con su turno y las cuenta, para ver si alcanza con ellas. El recibo es de quien cobra por honorarios; el reloj de arena, de quien está en preselección. Al quitarlo, el mapa vuelve a contar solo al equipo." },
                 { titulo: "Quién entra y quién sale", texto: "Sale de su contrato: quien pasa a planilla aparece desde ese día, y quien no continúa, hasta su último día. Bajo cada nombre dice hasta cuándo. Un día punteado es uno en que todavía no entra o ya no está." },
