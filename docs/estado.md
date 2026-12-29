@@ -12,7 +12,7 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 se lee qué le queda a cada una y qué cambia en las semanas que no se ven. El aviso del almuerzo que no cuadra trae su botón (decisión de Felipe:
 con botón, no solo). La regla: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), punto 17.
 
-**0655 — Felipe la pegó en producción el 2026-12-29, antes del PR.** Falta ver la fila que devolvió. Tres funciones nuevas (`fn_cambios_de_semana_plan`, `_guardar` y una interna) y dos filas en
+**0655 — Felipe la pegó en producción el 2026-12-29, antes de fusionar:** la comprobación devolvió todo en true y el registro 655 con su nombre. Tres funciones nuevas (`fn_cambios_de_semana_plan`, `_guardar` y una interna) y dos filas en
 `modulos_panel_recursos`. No reescribe ninguna función y no toca tablas. La pantalla nueva guarda siempre por ella: sin la 0655, la semana por
 persona no guarda.
 
