@@ -13,6 +13,7 @@ import { resumenDeVarias, type AlcanceDeCambios, type FilaDeVarias } from "./alc
 import { filasDeCambios, type Cambio } from "./edicion-semana";
 import { hastaPorDefecto } from "./horario-en-fechas";
 import { mensajeDeError } from "./mensaje-error";
+import { conNombresDeHoy } from "./secciones-horarios";
 
 /** Lo que se espera a que dejen de tocar antes de preguntarle a la base. */
 const ESPERA_MS = 250;
@@ -41,7 +42,7 @@ export function useAlcanceDeCambios(cambios: readonly Cambio[], nombre: (persona
     let vivo = true;
     const t = window.setTimeout(async () => {
       const { data, error } = await supabase.rpc("fn_cambios_de_semana_plan", JSON.parse(clave.slice(clave.indexOf("|") + 1)));
-      if (vivo) setPlan({ clave, filas: (data as FilaDeVarias[] | null) ?? [], error: error ? mensajeDeError(error) : null });
+      if (vivo) setPlan({ clave, filas: (data as FilaDeVarias[] | null) ?? [], error: error ? conNombresDeHoy(mensajeDeError(error)) : null });
     }, ESPERA_MS);
     return () => { vivo = false; window.clearTimeout(t); };
   }, [clave, supabase]);
