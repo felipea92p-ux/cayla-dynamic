@@ -9,7 +9,8 @@
 -- La 0648. El caso que la motivó: con la del mes que viene ya aprobada, un
 -- cambio solo para lo que queda de este mes no puede borrarla. Y lo de siempre
 -- sigue: la que se cruza sí se reemplaza, la que rige se corta el día antes, y
--- una vencida no se aprueba (ni corta nada al intentarlo).
+-- una vencida no se aprueba (ni corta nada al intentarlo). Desde la 0656 todo
+-- límite lleva fecha de fin y quien aprueba dice si vio la constancia.
 -- ============================================================================
 begin;
 select plan(14);
@@ -45,16 +46,16 @@ create function pg_temp.estado(p_clave text) returns text language sql as $$
 $$;
 
 -- ── 1-6 · Tres seguidas: la que rige, la del mes que viene y un cambio en medio ─
-select pg_temp.mandar('rige', '00000000-0000-0000-0000-0000000532a3', 0, null, 1);
-select fn_disponibilidad_resolver((select id from _ids where clave = 'rige'), 'aprobar');
-select pg_temp.mandar('proxima', '00000000-0000-0000-0000-0000000532a3', 30, null, 2);
-select fn_disponibilidad_resolver((select id from _ids where clave = 'proxima'), 'aprobar');
+select pg_temp.mandar('rige', '00000000-0000-0000-0000-0000000532a3', 0, 150, 1);
+select fn_disponibilidad_resolver((select id from _ids where clave = 'rige'), 'aprobar', null, false, 'visto');
+select pg_temp.mandar('proxima', '00000000-0000-0000-0000-0000000532a3', 30, 180, 2);
+select fn_disponibilidad_resolver((select id from _ids where clave = 'proxima'), 'aprobar', null, false, 'visto');
 select is(pg_temp.estado('rige'), 'aprobada 0..29', 'la que rige se corta el día antes de la que viene, como siempre');
 
 select pg_temp.mandar('temporal', '00000000-0000-0000-0000-0000000532a3', 5, 29, 3);
-select lives_ok(format('select fn_disponibilidad_resolver(%L, ''aprobar'')', (select id from _ids where clave = 'temporal')),
+select lives_ok(format('select fn_disponibilidad_resolver(%L, ''aprobar'', null, false, ''visto'')', (select id from _ids where clave = 'temporal')),
   'un cambio solo para lo que queda del mes se aprueba');
-select is(pg_temp.estado('proxima'), 'aprobada 30..sin fin', 'y la del mes que viene sigue aprobada, sin tocarle nada');
+select is(pg_temp.estado('proxima'), 'aprobada 30..180', 'y la del mes que viene sigue aprobada, sin tocarle nada');
 select is(pg_temp.estado('rige'), 'aprobada 0..4', 'la que regía se corta el día antes del cambio');
 select is((select count(*)::int from fn_disponibilidad_vigente(fn_hoy_lima() + 30, fn_hoy_lima() + 36, '00000000-0000-0000-0000-000000053200')
             where extract(dow from fecha) = 2 and estado = 'no_puede'),
@@ -65,30 +66,30 @@ select is((select count(*)::int from fn_disponibilidad_vigente(fn_hoy_lima() + 7
 
 -- ── 7-9 · Lo que sí se cruza se reemplaza ────────────────────────────────────
 select pg_temp.mandar('toca', '00000000-0000-0000-0000-0000000532a3', 10, 30, 4);
-select fn_disponibilidad_resolver((select id from _ids where clave = 'toca'), 'aprobar');
-select is(pg_temp.estado('proxima'), 'reemplazada 30..sin fin', 'si termina el mismo día en que empieza la otra, se cruzan: la reemplaza');
+select fn_disponibilidad_resolver((select id from _ids where clave = 'toca'), 'aprobar', null, false, 'visto');
+select is(pg_temp.estado('proxima'), 'reemplazada 30..180', 'si termina el mismo día en que empieza la otra, se cruzan: la reemplaza');
 select is(pg_temp.estado('temporal'), 'aprobada 5..9', 'y corta la que venía de antes');
-select pg_temp.mandar('abierta', '00000000-0000-0000-0000-0000000532a3', 0, null, 5);
-select fn_disponibilidad_resolver((select id from _ids where clave = 'abierta'), 'aprobar');
+select pg_temp.mandar('larga', '00000000-0000-0000-0000-0000000532a3', 0, 170, 5);
+select fn_disponibilidad_resolver((select id from _ids where clave = 'larga'), 'aprobar', null, false, 'visto');
 select is((select string_agg(clave, ',' order by clave) from _ids i join disponibilidades d on d.id = i.id where d.estado = 'aprobada'),
-  'abierta', 'sin fecha de fin desde hoy las reemplaza a todas');
+  'larga', 'una que empieza hoy y las cubre las reemplaza a todas');
 
 -- ── 10-14 · Una vencida ──────────────────────────────────────────────────────
-select pg_temp.mandar('y_rige', '00000000-0000-0000-0000-0000000532a4', 0, null, 1);
-select fn_disponibilidad_resolver((select id from _ids where clave = 'y_rige'), 'aprobar');
+select pg_temp.mandar('y_rige', '00000000-0000-0000-0000-0000000532a4', 0, 150, 1);
+select fn_disponibilidad_resolver((select id from _ids where clave = 'y_rige'), 'aprobar', null, false, 'visto');
 select pg_temp.mandar('y_vencida', '00000000-0000-0000-0000-0000000532a4', 0, 3, 2);
 -- Pasó el tiempo sin que nadie respondiera.
 update disponibilidades set vigente_desde = fn_hoy_lima() - 40 where id = (select id from _ids where clave = 'y_rige');
 update disponibilidades set vigente_desde = fn_hoy_lima() - 20, vigente_hasta = fn_hoy_lima() - 1 where id = (select id from _ids where clave = 'y_vencida');
-select throws_like(format('select fn_disponibilidad_resolver(%L, ''aprobar'')', (select id from _ids where clave = 'y_vencida')),
+select throws_like(format('select fn_disponibilidad_resolver(%L, ''aprobar'', null, false, ''visto'')', (select id from _ids where clave = 'y_vencida')),
   '%ya venció%', 'una que ya venció no se aprueba, y dice qué hacer');
-select is(pg_temp.estado('y_rige'), 'aprobada -40..sin fin', 'y la que rige no se corta');
+select is(pg_temp.estado('y_rige'), 'aprobada -40..150', 'y la que rige no se corta');
 select lives_ok(format('select fn_disponibilidad_resolver(%L, ''conversar'', ''Mándame la de ahora, por favor'')', (select id from _ids where clave = 'y_vencida')),
   'pero sí se le puede contestar que mande otra');
 
 select pg_temp.mandar('y_hoy', '00000000-0000-0000-0000-0000000532a4', 0, 3, 2);
 update disponibilidades set vigente_desde = fn_hoy_lima() - 5, vigente_hasta = fn_hoy_lima() where id = (select id from _ids where clave = 'y_hoy');
-select lives_ok(format('select fn_disponibilidad_resolver(%L, ''aprobar'')', (select id from _ids where clave = 'y_hoy')),
+select lives_ok(format('select fn_disponibilidad_resolver(%L, ''aprobar'', null, false, ''visto'')', (select id from _ids where clave = 'y_hoy')),
   'la que termina hoy todavía se aprueba: hoy cuenta');
 select is(pg_temp.estado('y_rige'), 'aprobada -40..-6', 'y ahí sí se corta la que regía');
 
