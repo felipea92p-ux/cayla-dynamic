@@ -6,7 +6,7 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-12-29 — Horario base con la misma tabla que Semana (parte 3 de 4) · migración **0657 SIN PEGAR** · prueba 541, `tests/horario-base.test.ts` y `tests/pendientes-de-la-base.test.ts` · rama `claude/horario-base-tabla` · **Felipe la vio en capturas el 2026-12-29 y pidió abrir el PR; sin fusionar**
+## 2026-12-29 — Horario base con la misma tabla que Semana (parte 3 de 4) · migración **0657 PEGADA (2026-12-29)** · prueba 541, `tests/horario-base.test.ts` y `tests/pendientes-de-la-base.test.ts` · rama `claude/horario-base-tabla` · **Felipe la vio en capturas el 2026-12-29 y pidió abrir el PR; sin fusionar**
 
 **De dónde sale.** Felipe aprobó [la maqueta](https://claude.ai/artifact/A9D97U3KKP26agzfnmsyMA) y, con una versión más simple al lado, eligió la completa.
 La regla: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), punto 18.
@@ -15,8 +15,8 @@ La regla: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), punto 18.
 arrastrando, a varias personas, fijo desde una fecha y todo o nada, con motivo opcional. El teléfono tiene lo mismo tocando. «Para atender»
 dice solo lo que pide algo, también de otras sedes. La ventana de cada persona sigue, y suma «Corregir días ya trabajados».
 
-**0657 — una función nueva, `fn_horario_base_guardar`.** Guarda con la 0655 y agrega el motivo. No reescribe ninguna función ni toca tablas. **Va
-después de la 0655 y se pega antes de fusionar:** sin ella, la tabla nueva no guarda.
+**0657 — una función nueva, `fn_horario_base_guardar`.** Guarda con la 0655 y agrega el motivo. No reescribe ninguna función ni toca tablas. **Pegada
+por Felipe el 2026-12-29:** la comprobación devolvió todo en true y el registro 657 con su nombre. Sin ella la tabla nueva no guarda.
 
 **De paso.** A un día que no dice su refrigerio esta pantalla le ponía 60 minutos; la base le pone los de su tramo. Se veía una hora menos y, al
 guardar, se quitaba de verdad. No se midió en producción si hay algún horario así.
