@@ -117,7 +117,7 @@ export const NOVEDADES: readonly Novedad[] = [
   {
     id: "2026-12-29-el-historial-de-horarios-muestra-todo",
     fecha: "2026-12-29",
-    titulo: "El Historial de Horarios ya no se guarda nada",
+    titulo: "El Historial de Horarios muestra todos los cambios",
     queMejoro:
       "En «Horarios», el Historial dice cuántos cambios hay en el período y, si son muchos, trae los anteriores con «Ver más». Antes mostraba los " +
       "300 más recientes y no avisaba que había otros.\n\n" +
