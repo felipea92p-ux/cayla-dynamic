@@ -1,8 +1,6 @@
 import { hoyLima, puedeVerNovedad, type AudienciaNovedad } from "@cayla-dynamic/shared";
 
-// =====================================================================    audiencia: "panel",
-  },
-  {
+// ============================================================================
 // Novedades del sistema — lo que mejoró en Dynamic, dicho para quien lo usa.
 // ============================================================================
 //
@@ -125,7 +123,9 @@ export const NOVEDADES: readonly Novedad[] = [
       "horas, y si cambiaba el día libre parecía igual.\n\n" +
       "Al guardar, te avisa si quedaron turnos ya puestos con la hora de antes, también cuando asignas a varias personas a la vez. Y antes de guardar te " +
       "dice si la semana pasa de 48 horas, si no queda un día libre o si el horario empieza después del último día de la persona.",
-=======
+    audiencia: "panel",
+  },
+  {
     id: "2026-12-29-horarios-dice-con-palabras-si-falta-gente",
     fecha: "2026-12-29",
     titulo: "Horarios dice con palabras si falta gente",
