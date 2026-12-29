@@ -67,6 +67,7 @@ export function HojaDePersona({ semana, usados, seEdita, alPoner, alAbrir, pie }
     <div className="space-y-4">
       <div role="group" aria-label="Elige los días" className="grid grid-cols-7 gap-1.5">
         {semana.map((t, i) => (
+          // receta-propia: no filtra nada; es un día con el color y las horas de su turno, y <Filtro> lo pintaría de tinta al elegirlo
           <button key={SEMANA_TIPO[i]} type="button" disabled={!seEdita} aria-pressed={elegidos.has(i)} onClick={() => tocar(i)}
             aria-label={`${DIAS_SEMANA[i].corto}: ${t ? `${horaCorta(t.entrada)} a ${horaCorta(t.salida)}` : "descansa"}`}
             className="group block rounded-xl">
