@@ -66,7 +66,7 @@ type FilaDeLaBase = FilaSemana & {
   cambia: string;
 };
 
-/** Los mismos largos que pide la base (0656) y la ventana de cada persona. */
+/** Los mismos largos que pide la base (0657) y la ventana de cada persona. */
 const MOTIVO_MIN = 3, MOTIVO_MAX = 250;
 
 /** Los contratos que terminan dentro de este plazo se dicen en la fila: es la ventana de Contratos. */
@@ -124,7 +124,7 @@ export function SemanaBase({ rol, sedes, personas, tramos, ventanas, jornadas, b
   const { cambios, cambiar, almorzar, deshacer, seDeshace, descartar, olvidar } = useCambiosDeSemana();
   const [guardando, setGuardando] = useState(false);
   const [urgente, setUrgente] = useState<string | null>(null);
-  /** Opcional (decisión de Felipe, 2026-12-29): si va, queda delante de lo que cambió, en Historial (0656). */
+  /** Opcional (decisión de Felipe, 2026-12-29): si va, queda delante de lo que cambió, en Historial (0657). */
   const [motivo, setMotivo] = useState("");
   const laDe = (id: string) => conHorario.find((p) => p.id === id);
   const nombre = (id: string) => { const p = laDe(id); return p ? corto(p) : ""; };

@@ -1,5 +1,5 @@
 -- ============================================================================
--- 0656 — El horario base se guarda a varias personas, con su porqué
+-- 0657 — El horario base se guarda a varias personas, con su porqué
 -- ============================================================================
 --
 -- QUÉ PROMETE
@@ -42,12 +42,12 @@
 --
 -- SE ROMPE SI
 --   · fn_set_horario_semanal deja de escribir su rastro con el campo
---     «horarios_asignados»: el motivo no se agregaría a nada. Lo vigila la prueba 540.
+--     «horarios_asignados»: el motivo no se agregaría a nada. Lo vigila la prueba 541.
 --
 -- CÓMO SE REVIERTE
 --   drop function if exists fn_horario_base_guardar(jsonb, date, text, boolean);
 --   delete from modulos_panel_recursos where recurso = 'rpc/fn_horario_base_guardar';
---   delete from migraciones_aplicadas where numero = 656;
+--   delete from migraciones_aplicadas where numero = 657;
 --   (Antes hay que volver la pantalla a su versión anterior: la nueva la llama.)
 --
 -- CÓMO SE COMPRUEBA
@@ -61,10 +61,10 @@
 do $guardia$
 begin
   if to_regprocedure('public.fn_cambios_de_semana_guardar(uuid,date,jsonb,date,date,boolean)') is null then
-    raise exception '0656 · PARA. Falta la 0655 (los cambios de la semana se dejan fijos a varias personas). No se aplicó nada.';
+    raise exception '0657 · PARA. Falta la 0655 (los cambios de la semana se dejan fijos a varias personas). No se aplicó nada.';
   end if;
   if to_regclass('public.modulos_panel_recursos') is null then
-    raise exception '0656 · PARA. Falta la 0652 (un módulo apagado se cierra en la base). No se aplicó nada.';
+    raise exception '0657 · PARA. Falta la 0652 (un módulo apagado se cierra en la base). No se aplicó nada.';
   end if;
 end
 $guardia$;
@@ -113,7 +113,7 @@ $$;
 
 comment on function fn_horario_base_guardar(jsonb, date, text, boolean) is
   'Deja fijo, todo o nada, el horario de unos días de la semana a varias personas desde una fecha, con el motivo de quien lo cambia. Guarda con '
-  'fn_cambios_de_semana_guardar (0655). Los días van sin fecha: con la de una semana que ya pasó. 0656.';
+  'fn_cambios_de_semana_guardar (0655). Los días van sin fecha: con la de una semana que ya pasó. 0657.';
 
 revoke all on function fn_horario_base_guardar(jsonb, date, text, boolean) from public, anon;
 grant execute on function fn_horario_base_guardar(jsonb, date, text, boolean) to authenticated;
@@ -122,7 +122,7 @@ grant execute on function fn_horario_base_guardar(jsonb, date, text, boolean) to
 insert into modulos_panel_recursos (modulo, recurso) values ('horarios', 'rpc/fn_horario_base_guardar') on conflict do nothing;
 
 -- ── 3 · Registro ─────────────────────────────────────────────────────────────
-insert into migraciones_aplicadas (numero, nombre) values (656, 'el_horario_base_se_guarda_con_su_porque')
+insert into migraciones_aplicadas (numero, nombre) values (657, 'el_horario_base_se_guarda_con_su_porque')
 on conflict (numero) do update set nombre = excluded.nombre, aplicada_at = now();
 
 notify pgrst, 'reload schema';
@@ -132,4 +132,4 @@ select
   not has_function_privilege('anon', 'fn_horario_base_guardar(jsonb,date,text,boolean)', 'EXECUTE')          as anon_no,
   (select count(*) from pg_proc where proname = 'fn_horario_base_guardar') = 1                               as una_sola_version,
   exists (select 1 from modulos_panel_recursos where modulo = 'horarios' and recurso = 'rpc/fn_horario_base_guardar') as anotada_en_su_modulo,
-  (select numero || ' · ' || nombre from migraciones_aplicadas where numero = 656)                           as registro;
+  (select numero || ' · ' || nombre from migraciones_aplicadas where numero = 657)                           as registro;

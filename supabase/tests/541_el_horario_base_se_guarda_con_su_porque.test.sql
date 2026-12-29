@@ -4,9 +4,9 @@
 -- Se corre así:   npx supabase test db
 -- Lo que sí se pega vive en supabase/migrations/ y scripts/sql-manual/.
 -- ============================================================================
--- 540_el_horario_base_se_guarda_con_su_porque.test.sql
+-- 541_el_horario_base_se_guarda_con_su_porque.test.sql
 -- ============================================================================
--- La 0656. Lo que no puede pasar: que cambiar «los viernes» le ponga turno a un
+-- La 0657. Lo que no puede pasar: que cambiar «los viernes» le ponga turno a un
 -- viernes feriado que nadie eligió, que a unas les quede el horario nuevo y a otras
 -- no, y que el motivo de un cambio se pegue al rastro de otro.
 -- ============================================================================

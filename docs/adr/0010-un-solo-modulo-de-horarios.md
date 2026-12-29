@@ -92,7 +92,7 @@ piso a quien estaba almorzando: en el horario de diciembre, 47 de las 68 casilla
     maqueta, preguntó «¿de qué se diferencia de Semana?» y, con la versión más simple al lado, eligió la completa.
     - **Semana son fechas; Horario base se repite.** Aquí las columnas dicen «Lun» y no «Lun 28», no hay «Solo esta semana», y el botón dice
       desde cuándo: «Dejar fijo desde el 4 ene».
-    - **Los días van sin fecha también al guardar** (0656). Con la fecha de un lunes que todavía no llega, la 0655 trataría ese lunes como elegido a
+    - **Los días van sin fecha también al guardar** (0657). Con la fecha de un lunes que todavía no llega, la 0655 trataría ese lunes como elegido a
       mano: le pondría turno a un feriado y quitaría un descanso que alguien ya dio. La función lo comprueba.
     - **«Cómo queda»** muestra hoy y cada fecha en que cambia el horario de alguien. Reemplaza a «12 programados», que decía cuántos y no qué.
     - **El motivo es opcional** al cambiar arrastrando, y va delante de lo que cambió. En la ventana de cada persona sigue siendo obligatorio.
@@ -125,7 +125,7 @@ piso a quien estaba almorzando: en el horario de diciembre, 47 de las 68 casilla
 - Cambia lo que contesta `fn_horario_en_fechas_plan` y no `fn_cambios_de_semana_plan`: lo vigila la prueba 539.
 - La selección deja elegir una casilla que la base rechaza (el turno propio de una líder, alguien de administración, un día que ya llegó): el
   guardado es todo o nada, y una sola hace fallar a las demás. Lo decide `seEdita`, en la página.
-- Horario base manda a guardar la fecha de un día que todavía no llega: lo rechaza la 0656, y lo vigila la prueba 540.
+- Horario base manda a guardar la fecha de un día que todavía no llega: lo rechaza la 0657, y lo vigila la prueba 541.
 - Alguien vuelve a contar gente en una de las piezas: dos partes de la misma pantalla se contradicen.
 - Un color de turno se usa para un estado, o al revés.
 - Se agrega un color nuevo al tema oscuro y no al de impresión: lo caza `tests/vidrio-papel.test.ts`.
