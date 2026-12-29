@@ -88,6 +88,18 @@ piso a quien estaba almorzando: en el horario de diciembre, 47 de las 68 casilla
     - **A quien cobra por honorarios no se le deja un horario fijo**, salvo con su pase a planilla programado: no tiene jornada que cumplir.
     - **La franja no puede sacar «Guardar» de la pantalla**: los avisos y lo que cambia se desplazan dentro de un tope. En 1280 × 720 lo sacaban.
       Y si al crecer tapa a quien se está cambiando, la página se corre lo justo; nunca mientras se arrastra ni al desplazarse a mano.
+18. **Horario base usa la misma tabla que Semana, y se tiene que notar que no es lo mismo** (2026-12-29, parte 3 de cuatro). Felipe vio la
+    maqueta, preguntó «¿de qué se diferencia de Semana?» y, con la versión más simple al lado, eligió la completa.
+    - **Semana son fechas; Horario base se repite.** Aquí las columnas dicen «Lun» y no «Lun 28», no hay «Solo esta semana», y el botón dice
+      desde cuándo: «Dejar fijo desde el 4 ene».
+    - **Los días van sin fecha también al guardar** (0656). Con la fecha de un lunes que todavía no llega, la 0655 trataría ese lunes como elegido a
+      mano: le pondría turno a un feriado y quitaría un descanso que alguien ya dio. La función lo comprueba.
+    - **«Cómo queda»** muestra hoy y cada fecha en que cambia el horario de alguien. Reemplaza a «12 programados», que decía cuántos y no qué.
+    - **El motivo es opcional** al cambiar arrastrando, y va delante de lo que cambió. En la ventana de cada persona sigue siendo obligatorio.
+    - **Una sede a la vez, la misma que en Semana.** Lo que hay que atender en otra sede sale igual, con su nombre.
+    - **Lo que no es de la tabla se quedó en la ventana de la persona:** empezar hoy mismo, copiar el de otra, los anteriores, el puesto base y
+      corregir días ya trabajados. Asignar a varias desde una ventana se quitó: guardaba persona por persona, y si una fallaba las demás ya
+      habían cambiado.
 
 ## Lo que se descartó
 
@@ -113,6 +125,7 @@ piso a quien estaba almorzando: en el horario de diciembre, 47 de las 68 casilla
 - Cambia lo que contesta `fn_horario_en_fechas_plan` y no `fn_cambios_de_semana_plan`: lo vigila la prueba 539.
 - La selección deja elegir una casilla que la base rechaza (el turno propio de una líder, alguien de administración, un día que ya llegó): el
   guardado es todo o nada, y una sola hace fallar a las demás. Lo decide `seEdita`, en la página.
+- Horario base manda a guardar la fecha de un día que todavía no llega: lo rechaza la 0656, y lo vigila la prueba 540.
 - Alguien vuelve a contar gente en una de las piezas: dos partes de la misma pantalla se contradicen.
 - Un color de turno se usa para un estado, o al revés.
 - Se agrega un color nuevo al tema oscuro y no al de impresión: lo caza `tests/vidrio-papel.test.ts`.

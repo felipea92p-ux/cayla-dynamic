@@ -732,6 +732,8 @@ export default function HorariosPage() {
                 intro="Es lo que le toca a cada persona todas las semanas. Un turno puesto en Semana manda sobre él, solo ese día."
                 secciones={[
                   { titulo: "Horario base o Semana", texto: "Si alguien cambia un día, o por unos días, va en Semana. Si cambia para siempre, va aquí." },
+                  { titulo: "Cambiar", texto: "Arrastra sobre los días que cambian, de una persona o de varias. Escribe la hora (14-20:45) o toca uno de los turnos de abajo, y elige desde cuándo queda fijo. Antes de guardar lees qué le queda a cada una. Se guarda a todas o a ninguna." },
+                  { titulo: "Cómo queda", texto: "Hoy, o la fecha en que cambia el horario de alguien. Lo punteado es lo que cambia ese día, con lo de antes tachado." },
                   { titulo: "La ventana de cada persona", texto: "Toca su nombre: ahí están su horario completo, los anteriores, su puesto y corregir días que ya trabajó." },
                   { titulo: "Mañana, día largo o tarde", texto: `${QUE_ES_CADA_TURNO} Toca uno para ver solo a quienes lo hacen al menos un día de su semana; tócalo otra vez para verlas a todas.` },
                   { titulo: "Tardanza", texto: "Se mide contra la hora de entrada. Sin horario, ese día no cuenta tardanza ni falta." },

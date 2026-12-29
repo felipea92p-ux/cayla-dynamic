@@ -115,6 +115,18 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-29-horario-base-se-cambia-arrastrando",
+    fecha: "2026-12-29",
+    titulo: "El horario base se cambia arrastrando y se ve cómo va a quedar",
+    queMejoro:
+      "«Horario base» ahora usa la misma tabla que «Semana». Es lo que se repite todas las semanas: si alguien cambia un solo día, va en «Semana»; si " +
+      "cambia para siempre, va aquí.\n\n" +
+      "Arrastra sobre los días que cambian, escribe la hora y elige desde cuándo queda fijo, para una persona o para varias a la vez. En «Cómo queda» " +
+      "eliges una fecha y ves el horario de ese día, con lo que cambia punteado.\n\n" +
+      "En el teléfono, toca a la persona, sus días y la hora. Sus horarios anteriores y su puesto están al tocar su nombre.",
+    audiencia: "panel",
+  },
+  {
     id: "2026-12-29-horario-base-dice-que-cambia",
     fecha: "2026-12-29",
     titulo: "Horario base te dice qué cambia y qué revisar",

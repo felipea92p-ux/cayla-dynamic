@@ -6,6 +6,25 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
+## 2026-12-29 — Horario base con la misma tabla que Semana (parte 3 de 4) · migración **0656 SIN PEGAR** · prueba 540, `tests/horario-base.test.ts` y `tests/pendientes-de-la-base.test.ts` · rama `claude/horario-base-tabla` · **sin PR: falta que Felipe la vea**
+
+**De dónde sale.** Felipe aprobó [la maqueta](https://claude.ai/artifact/A9D97U3KKP26agzfnmsyMA) y, con una versión más simple al lado, eligió la completa.
+La regla: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), punto 18.
+
+**Qué cambia.** Una sede a la vez, con días sin fecha. «Cómo queda» muestra hoy o una fecha en que cambia el horario de alguien. Se cambia
+arrastrando, a varias personas, fijo desde una fecha y todo o nada, con motivo opcional. El teléfono tiene lo mismo tocando. «Para atender»
+dice solo lo que pide algo, también de otras sedes. La ventana de cada persona sigue, y suma «Corregir días ya trabajados».
+
+**0656 — una función nueva, `fn_horario_base_guardar`.** Guarda con la 0655 y agrega el motivo. No reescribe ninguna función ni toca tablas. **Va
+después de la 0655 y se pega antes de fusionar:** sin ella, la tabla nueva no guarda.
+
+**De paso.** A un día que no dice su refrigerio esta pantalla le ponía 60 minutos; la base le pone los de su tramo. Se veía una hora menos y, al
+guardar, se quitaba de verdad. No se midió en producción si hay algún horario así.
+
+**Depende de los PR #809 y #810:** esta rama sale de los dos.
+
+---
+
 ## 2026-12-29 — Horario base avisa lo que callaba · sin SQL · prueba `tests/horario-base.test.ts` · rama `claude/dazzling-lovelace-tsz6oo` · **Felipe lo vio en capturas el 2026-12-29 y pidió abrir el PR; sin fusionar**
 
 **De dónde sale.** Felipe preguntó si la pestaña Horario base se quita, se cambia o se reemplaza. Se queda: es lo que manda cuando no hay turno

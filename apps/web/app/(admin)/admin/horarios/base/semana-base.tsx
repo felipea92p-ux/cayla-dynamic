@@ -9,11 +9,14 @@
 //          «Lun» y no «Lun 28»: es la diferencia entre las dos secciones, y tiene que verse.
 // ============================================================================
 
-import { hoyLima, leCorrespondeHorario, maximoSemanalPracticante, esRolEncargada, puedeVerTodasLasSedes, sumarDias } from "@cayla-dynamic/shared";
+import { etiquetaDeSede, hoyLima, leCorrespondeHorario, MAXIMO_LEGAL_SEMANAL, maximoSemanalPracticante, esRolEncargada, puedeVerTodasLasSedes, sumarDias } from "@cayla-dynamic/shared";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { createAdminSupabaseClient, type Json } from "@cayla-dynamic/database";
 import { CabeceraHorarios } from "@/components/horarios/cabecera-horarios";
 import { FiltroDeTurnos } from "@/components/horarios/filtro-de-turnos";
+import { PendientesDeLaSemana } from "@/components/horarios/pendientes-de-la-semana";
+import { ParaAtender } from "@/components/ui/para-atender";
+import { pendientesDeLaBase, type TemaDeLaBase } from "@/lib/admin/pendientes-de-la-base";
 import { SelectorDeSede } from "@/components/horarios/selector-de-sede";
 import { cumpleJornada } from "@/lib/admin/borrador-semana";
 import { aDecimal } from "@/lib/admin/almacen";
@@ -102,6 +105,8 @@ export function SemanaBase({ rol, sedes, personas, tramos, ventanas, jornadas, b
   /** En el teléfono, de quién es la hoja abierta. */
   const [enHoja, setEnHoja] = useState<string | null>(null);
   const quienAbrio = useRef<HTMLElement | null>(null);
+  /** El aviso elegido: la tabla deja solo a quienes les pasa. */
+  const [atender, setAtender] = useState<string | null>(null);
 
   const suyas = personas.filter((p) => p.sede_base_id === sede);
   const suBase = (p: PersonaDeLaBase, fecha: string) => baseEl(tramos.get(p.id) ?? [], fecha);
@@ -173,8 +178,37 @@ export function SemanaBase({ rol, sedes, personas, tramos, ventanas, jornadas, b
     };
   };
   const filas = conHorario.map(fila);
+  // ── Lo que hay que atender, de todas las sedes que puede ver ──
+  const avisos = pendientesDeLaBase(personas.map((p) => ({ id: p.id, corto: corto(p), sede: p.sede_base_id, temas: loQueLePasa(p) })), sede,
+    (id) => { const s = sedes.find((x) => x.id === id); return s ? etiquetaDeSede(s).titulo : ""; });
+  function loQueLePasa(p: PersonaDeLaBase): TemaDeLaBase[] {
+    const suyos = tramos.get(p.id) ?? [], hoyRige = suBase(p, hoy), v = ventanas.get(p.id), fuera = fueraDeSusFechas(v, hoy);
+    if (fuera === "despues") return [];
+    // A quien todavía no entra le basta con el horario que ya le cargaron para cuando entre.
+    const sin = !hoyRige && leCorrespondeHorario(p.tipo_vinculo, p.personal_direccion) && (fuera === null || suyos.length === 0);
+    const max = maximoSemanalPracticante(p.tipo_vinculo, p.practicante_modalidad) ?? MAXIMO_LEGAL_SEMANAL;
+    return [
+      ...(sin ? ["sin" as const] : []),
+      ...(v?.hasta && suyos.some((t) => t.vigente_desde > v.hasta!) ? ["despues" as const] : []),
+      ...(hoyRige && !p.personal_direccion && horasDe(p, hoyRige, jornadas).horas > max + 1e-9 ? ["maximo" as const] : []),
+      ...(hoyRige && Object.keys(hoyRige).length === 7 ? ["libre" as const] : []),
+    ];
+  }
+  // Si ya se resolvió, el filtro se quita solo: si no, quedaría una tabla vacía sin decir por qué.
+  const atendiendo = avisos.find((x) => x.clave === atender && x.sede === sede);
+  const tocarAviso = (clave: string) => siNadaPendiente(() => {
+    const x = avisos.find((y) => y.clave === clave);
+    if (!x || clave === atendiendo?.clave) return setAtender(null);
+    setAtender(clave);
+    setTipo(null);
+    if (x.sede !== sede) alElegirSede(x.sede);
+    // El que empieza después de su contrato se ve en la fecha en que empieza; lo demás es de hoy.
+    const suyos = x.tema === "despues" ? (tramos.get(x.ids[0]) ?? []).filter((t) => t.vigente_desde > (ventanas.get(x.ids[0])?.hasta ?? "")) : [];
+    setMirada(suyos[0]?.vigente_desde ?? hoy);
+  });
+
   // A quien se está cambiando no se la esconde, aunque su turno nuevo ya no sea del tipo elegido.
-  const aLaVista = filas.filter((f) => haceTurno(f.semana, tipo) || sinGuardar.some((c) => c.personaId === f.id));
+  const aLaVista = filas.filter((f) => ((!atendiendo || atendiendo.ids.includes(f.id)) && haceTurno(f.semana, tipo)) || sinGuardar.some((c) => c.personaId === f.id));
 
   // Quien cobra por honorarios no tiene jornada que cumplir: la base tampoco le deja un horario fijo (0655).
   const seEdita = (id: string) => { const v = laDe(id)?.tipo_vinculo; return v !== undefined && v !== "rxh" && v !== "no_trabajador"; };
@@ -215,7 +249,7 @@ export function SemanaBase({ rol, sedes, personas, tramos, ventanas, jornadas, b
     const quedara = (p: PersonaDeLaBase) => queda(p, alcance.desde);
     const quienes = (cual: (p: PersonaDeLaBase) => string | false) => gente.flatMap((p) => { const x = cual(p); return x === false ? [] : [x ? `${corto(p)} (${x})` : corto(p)]; });
     const despues = quienes((p) => { const v = ventanas.get(p.id); return fueraDeSusFechas(v, alcance.desde) === "despues" && diaCorto(v!.hasta!, hoy); });
-    const maximo = quienes((p) => { const max = maximoSemanalPracticante(p.tipo_vinculo, p.practicante_modalidad), h = horasDe(p, quedara(p), jornadas).horas; return max !== null && max < 48 && h > max + 1e-9 && `${horasTexto(h)} de ${max}`; });
+    const maximo = quienes((p) => { const max = maximoSemanalPracticante(p.tipo_vinculo, p.practicante_modalidad), h = horasDe(p, quedara(p), jornadas).horas; return max !== null && max < MAXIMO_LEGAL_SEMANAL && h > max + 1e-9 && `${horasTexto(h)} de ${max}`; });
     const sinLibre = quienes((p) => Object.keys(quedara(p)).length === 7 && "");
     return [
       ...(despues.length ? [{ texto: `Empieza después de su último día, y solo servirá si ${despues.length === 1 ? "sigue" : "siguen"}: ${lista(despues)}.` }] : []),
@@ -270,6 +304,11 @@ export function SemanaBase({ rol, sedes, personas, tramos, ventanas, jornadas, b
           </div>
         }
       />
+      {avisos.length > 0 && (
+        <div className="mb-3">
+          {celular ? <ParaAtender items={avisos} activa={atendiendo?.clave ?? null} alTocar={tocarAviso} /> : <PendientesDeLaSemana items={avisos} activa={atendiendo?.clave ?? null} alTocar={tocarAviso} />}
+        </div>
+      )}
       <FiltroDeTurnos elegido={tipo} cuantas={cuantasHacen(filas.map((f) => f.semana))} alElegir={setTipo} className="mb-4" />
       {children}
       {enFuturo && (
