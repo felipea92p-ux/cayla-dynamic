@@ -6,7 +6,7 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-12-29 — Horarios marca «Hoy» y resalta las horas de una persona · sin SQL · rama `claude/quirky-cori-ss4k3p` · **construido en local, sin subir: falta que Felipe lo vea**
+## 2026-12-29 — Horarios marca «Hoy» y resalta las horas de una persona · sin SQL · rama `claude/quirky-cori-ss4k3p` · **Felipe lo vio en la demo el 2026-12-29 y pidió abrir el PR; sin fusionar**
 
 **De dónde sale.** Felipe: que se distinga el horario de hoy, y que al pasar por el nombre de una colaboradora se noten más sus horas, solo desde los
 nombres de la izquierda. Eligió sobre una demo con tres maneras de marcar hoy y dos de resaltar a la persona.
