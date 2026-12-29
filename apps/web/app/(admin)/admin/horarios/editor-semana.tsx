@@ -13,23 +13,23 @@
 // ============================================================================
 
 import { X } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from "react";
 import { Boton } from "@/components/ui/boton";
 import { BotonIcono } from "@/components/ui/boton-icono";
 import { Campo } from "@/components/ui/campo";
 import { cx } from "@/components/ui/cx";
-import { claveDe, leerHoras, partesDe, type Pedido } from "@/lib/admin/edicion-semana";
+import { aTexto, claveDe, deTexto, hojaDe, leerHoras, partesDe, pedidosDeEstirar, pedidosDePegar, type LoQueTiene, type Pedido } from "@/lib/admin/edicion-semana";
 import type { Turno } from "@/lib/admin/sugerencia-turnos";
 import { horaCorta } from "@/lib/admin/vista-horarios";
 import { CLASE_DEL_TURNO, tipoDeTurno, type TipoDeTurno } from "@/lib/turno-color";
-import { TablaSemana, type DiaDeLaTabla, type FilaSemana } from "./tabla-semana";
+import { enOrden, TablaSemana, type DiaDeLaTabla, type FilaSemana } from "./tabla-semana";
 
 /** La franja de abajo: la misma caja que «Cambios sin guardar» en Roles. */
 export const FRANJA = "sticky bottom-4 z-20 mt-4 flex w-full flex-col gap-3 rounded-superficie border border-taupe/35 bg-papel px-4 py-3";
 
 const cuenta = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
-export function EditorSemana({ dias, filas, tipo, alTocarPersona, alAbrir, seEdita, usados, alCambiar, pie }: {
+export function EditorSemana({ dias, filas, tipo, alTocarPersona, alAbrir, seEdita, usados, queda, alCambiar, alDeshacer, pie }: {
   dias: DiaDeLaTabla[];
   filas: FilaSemana[];
   tipo: TipoDeTurno | null;
@@ -39,8 +39,11 @@ export function EditorSemana({ dias, filas, tipo, alTocarPersona, alAbrir, seEdi
   seEdita: (personaId: string, iso: string) => boolean;
   /** Los turnos que más se repiten esta semana. */
   usados: Turno[];
+  /** Lo que dice cada casilla, con lo que está sin guardar puesto. */
+  queda: LoQueTiene;
   /** Cambia esos días, sin guardar. Devuelve lo que conviene decir y no se ve en la tabla, o "". */
   alCambiar: (pedidos: Pedido[]) => string;
+  alDeshacer: () => void;
   /** Lo que está por guardar, si hay. */
   pie: ReactNode;
 }) {
@@ -67,13 +70,55 @@ export function EditorSemana({ dias, filas, tipo, alTocarPersona, alAbrir, seEdi
     volverALaTabla();
   }
 
+  // ── Copiar y pegar ──
+  const enTabla = { personas: enOrden(filas).map((f) => f.id), fechas: dias.map((d) => d.iso) };
+  /** Lo último que se copió aquí: es lo que se pega si el navegador no entrega el portapapeles. */
+  const copiado = useRef<string | null>(null);
+  const espera = useRef(0);
+  /** Cambia y deja elegido lo que cambió. Una casilla que no se cambia de a varias no entra, aunque caiga debajo de lo pegado. */
+  function cambiarY(pedidos: Pedido[]) {
+    const van = pedidos.filter((p) => alaVista.has(claveDe(p.personaId, p.fecha)));
+    setElegidas(new Set(van.map((p) => claveDe(p.personaId, p.fecha))));
+    setMal(false);
+    setDicho(van.length === 0 ? "Ahí no se puede pegar." : alCambiar(van));
+  }
+  function pegar(t: string | null) {
+    const hoja = t === null ? null : deTexto(t);
+    if (hoja && vigentes.size > 0) return cambiarY(pedidosDePegar(enTabla, vigentes, hoja));
+    setDicho(t === null ? "No se pudo leer lo copiado. Pégalo en el campo de la hora." : "Lo que copiaste no son solo horas. Cada casilla va así: 14:00-20:45, o «descanso».");
+  }
+  function alPegar(e: ClipboardEvent) {
+    const t = e.clipboardData.getData("text/plain");
+    // Una hora suelta pegada en el campo es texto como cualquiera; varias casillas van a la tabla.
+    if (e.target === campo.current && !/[\t\n]/.test(t.trim())) return;
+    e.preventDefault();
+    window.clearTimeout(espera.current);
+    pegar(t);
+  }
+  function alTeclear(e: KeyboardEvent) {
+    if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.target === campo.current) return;
+    const tecla = e.key.toLowerCase();
+    if (tecla === "z") { e.preventDefault(); setDicho(""); alDeshacer(); }
+    else if (tecla === "c" && vigentes.size > 0) {
+      e.preventDefault();
+      copiado.current = aTexto(hojaDe(enTabla, vigentes, queda));
+      navigator.clipboard?.writeText(copiado.current).catch(() => {}); // sin permiso, se sigue pudiendo pegar aquí
+      setDicho(`${vigentes.size === 1 ? "Copiada" : "Copiadas"}. Se pega aquí o en Excel.`);
+    } else if (tecla === "v" && vigentes.size > 0) {
+      // Safari no siempre avisa que se pegó cuando el foco no está en un campo. Si el aviso no llega, se usa lo último copiado aquí.
+      window.clearTimeout(espera.current);
+      espera.current = window.setTimeout(() => pegar(copiado.current), 150);
+    }
+  }
+
   const una = vigentes.size === 1 ? partesDe([...vigentes][0]) : null;
   return (
-    <section ref={tabla} aria-label="Turnos de la semana, por persona">
+    <section ref={tabla} aria-label="Turnos de la semana, por persona" onKeyDown={alTeclear} onPaste={alPegar}>
       <TablaSemana
         dias={dias} filas={filas} tipo={tipo} alTocarPersona={alTocarPersona} alTocarCasilla={alAbrir}
         edicion={{
           elegidas: vigentes, alElegir: elegir, seEdita, alBorrar: () => { if (vigentes.size) poner(null); },
+          alEstirar: (destino) => cambiarY(pedidosDeEstirar(enTabla, vigentes, destino, queda)),
           alEscribir: (tecla) => { if (!vigentes.size) return; setTexto(tecla); setMal(false); campo.current?.focus(); },
         }}
       />

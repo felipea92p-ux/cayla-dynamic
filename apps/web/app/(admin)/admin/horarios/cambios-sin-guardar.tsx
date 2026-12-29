@@ -19,7 +19,7 @@ import { TEXTO_CONFIRMAR_TRABAJO_EN_FERIADO } from "@/lib/admin/prueba-en-feriad
 /** Más avisos que estos se cuentan: con diez escritos no se lee ninguno. */
 const A_LA_VISTA = 3;
 
-export function CambiosSinGuardar({ cuantos, personas, avisos, porConfirmar, guardando, alGuardar, alDescartar }: {
+export function CambiosSinGuardar({ cuantos, personas, avisos, porConfirmar, guardando, alGuardar, alDeshacer, alDescartar }: {
   cuantos: number;
   personas: number;
   /** Del que más pesa al que menos. */
@@ -28,6 +28,7 @@ export function CambiosSinGuardar({ cuantos, personas, avisos, porConfirmar, gua
   porConfirmar: string[];
   guardando: boolean;
   alGuardar: () => void;
+  alDeshacer: () => void;
   alDescartar: () => void;
 }) {
   const [todos, setTodos] = useState(false);
@@ -56,6 +57,7 @@ export function CambiosSinGuardar({ cuantos, personas, avisos, porConfirmar, gua
         <p role="status" className="min-w-0 flex-1 basis-48 text-sm">
           <strong className="font-medium">{cuantos === 1 ? "1 cambio" : `${cuantos} cambios`}</strong> de {personas === 1 ? "una persona" : `${personas} personas`}, sin guardar
         </p>
+        <Boton disabled={guardando} onClick={alDeshacer}>Deshacer</Boton>
         <Boton disabled={guardando} onClick={alDescartar}>Descartar</Boton>
         <Boton variante="primario" cargando={guardando} disabled={!listo} onClick={alGuardar}>Guardar</Boton>
       </div>

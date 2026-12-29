@@ -217,3 +217,76 @@ export function avisosDeLosCambios(a: {
     ...(conBorrador.length ? [`El borrador guardado también cambia a ${lista(conBorrador)}: si después se publica, manda el borrador.`] : []),
   ];
 }
+
+// ── Copiar, pegar y arrastrar una copia ──────────────────────────────────────
+
+/** Los turnos de unas casillas en rectángulo: una fila por persona, una columna por día. */
+export type Hoja = (Turno | null)[][];
+
+const horaDeHoja = (min: number) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`;
+
+/** Con tabuladores entre columnas, que es como lo entienden Excel y Google Sheets. */
+export const aTexto = (hoja: Hoja): string =>
+  hoja.map((fila) => fila.map((t) => (t ? `${horaDeHoja(t.entrada)}-${horaDeHoja(t.salida)}` : "descanso")).join("\t")).join("\n");
+
+/** Lo pegado, leído casilla por casilla. null = hay algo que no es una hora, y no se pega nada a medias. */
+export function deTexto(texto: string): Hoja | null {
+  const filas = texto.replace(/\r\n?/g, "\n").replace(/\n+$/, "").split("\n");
+  // Una casilla vacía de Excel es un descanso: así se ven los días libres en un horario armado allá.
+  const hoja = filas.map((f) => f.split("\t").map((x) => (x.trim() === "" ? null : leerHoras(x))));
+  if (texto.trim() === "" || hoja.some((f) => f.length !== hoja[0].length) || hoja.flat().some((t) => t === undefined)) return null;
+  return hoja as Hoja;
+}
+
+interface Tabla {
+  personas: readonly string[];
+  fechas: readonly string[];
+}
+const resto = (n: number, m: number) => ((n % m) + m) % m;
+const lugaresDe = ({ personas, fechas }: Tabla, claves: Iterable<string>) => {
+  const ps = [...claves].map(partesDe).map((x) => [personas.indexOf(x.personaId), fechas.indexOf(x.fecha)] as const);
+  const f = ps.map((x) => x[0]), d = ps.map((x) => x[1]);
+  return { f0: Math.min(...f), f1: Math.max(...f), d0: Math.min(...d), d1: Math.max(...d) };
+};
+
+/** Las casillas elegidas como hoja: el rectángulo que las contiene, con lo que dice cada una. */
+export function hojaDe(t: Tabla, elegidas: ReadonlySet<string>, queda: LoQueTiene): Hoja {
+  const { f0, f1, d0, d1 } = lugaresDe(t, elegidas);
+  return t.personas.slice(f0, f1 + 1).map((p) => t.fechas.slice(d0, d1 + 1).map((f) => queda(p, f)));
+}
+
+/**
+ * Dónde cae lo pegado. Como en Excel: si lo elegido es más grande que lo copiado, se repite hasta llenarlo; si no, se pega entero desde
+ * la primera casilla, aunque se haya elegido una sola. Lo que se sale de la tabla no se pega.
+ */
+export function pedidosDePegar(t: Tabla, elegidas: ReadonlySet<string>, hoja: Hoja): Pedido[] {
+  const { f0, d0 } = lugaresDe(t, elegidas), alto = hoja.length, ancho = hoja[0].length;
+  if (elegidas.size > alto * ancho) {
+    return [...elegidas].map((k) => {
+      const { personaId, fecha } = partesDe(k);
+      return { personaId, fecha, turno: hoja[(t.personas.indexOf(personaId) - f0) % alto][(t.fechas.indexOf(fecha) - d0) % ancho] };
+    });
+  }
+  return hoja.flatMap((fila, i) => fila.flatMap((turno, j) => {
+    const personaId = t.personas[f0 + i], fecha = t.fechas[d0 + j];
+    return personaId && fecha ? [{ personaId, fecha, turno }] : [];
+  }));
+}
+
+/** Hasta dónde llega el cuadrito: las filas o las columnas de lo elegido, estiradas en una sola dirección. */
+export function estirar(t: Tabla, elegidas: ReadonlySet<string>, hasta: string): string[] {
+  const { f0, f1, d0, d1 } = lugaresDe(t, elegidas), { personaId, fecha } = partesDe(hasta);
+  const f = t.personas.indexOf(personaId), d = t.fechas.indexOf(fecha);
+  const lejosF = Math.max(f0 - f, f - f1, 0), lejosD = Math.max(d0 - d, d - d1, 0);
+  const [a, b] = lejosD >= lejosF ? [[f0, Math.min(d0, d)], [f1, Math.max(d1, d)]] : [[Math.min(f0, f), d0], [Math.max(f1, f), d1]];
+  return rectangulo(t.personas, t.fechas, claveDe(t.personas[a[0]], t.fechas[a[1]]), claveDe(t.personas[b[0]], t.fechas[b[1]]));
+}
+
+/** Lo que deja el cuadrito: lo elegido, repetido hacia donde se arrastró. */
+export function pedidosDeEstirar(t: Tabla, elegidas: ReadonlySet<string>, destino: readonly string[], queda: LoQueTiene): Pedido[] {
+  const { f0, f1, d0, d1 } = lugaresDe(t, elegidas), hoja = hojaDe(t, elegidas, queda);
+  return destino.map((k) => {
+    const { personaId, fecha } = partesDe(k);
+    return { personaId, fecha, turno: hoja[resto(t.personas.indexOf(personaId) - f0, f1 - f0 + 1)][resto(t.fechas.indexOf(fecha) - d0, d1 - d0 + 1)] };
+  });
+}

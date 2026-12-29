@@ -671,7 +671,7 @@ export default function TurnosPage() {
   // Quien todavía no entra, o ya terminó, no sale en esa semana: ni en el mapa, ni en la tabla, ni en la propuesta.
   const personas = useMemo(() => equipo.filter((p) => estaEnLaSemana(ventanas.get(p.id), dias)), [equipo, ventanas, dias]);
   // Lo que se cambió en la tabla y todavía no se guarda (ADR 0010, 2026-12-29): el mapa, las horas y lo que falta se cuentan con eso puesto.
-  const { cambios, cambiar, olvidar } = useCambiosDeSemana();
+  const { cambios, cambiar, deshacer, seDeshace, descartar, olvidar } = useCambiosDeSemana();
   const [guardandoCambios, setGuardandoCambios] = useState(false);
   const fueraEl = useCallback((personaId: string, iso: string) => fueraDeSusFechas(ventanas.get(personaId), iso), [ventanas]);
   const diaAbierto = diaElegido !== null && dias.includes(diaElegido) ? diaElegido : null;
@@ -1972,14 +1972,14 @@ export default function TurnosPage() {
   }
   /** Lo que está por guardar. Va en la franja de la tabla y, en las otras vistas, en la suya. */
   function cambiosPendientes(): ReactNode {
-    if (sinGuardar.length === 0) return null;
+    if (sinGuardar.length === 0) return seDeshace ? <p role="status" className="text-sm text-taupe">Nada por guardar. <Boton variante="enlace" onClick={deshacer}>Deshacer</Boton></p> : null;
     const corto = (id: string) => { const p = nombrePersona(id); return p ? nombreCorto(p) : ""; };
     const dia = (f: string) => { const { abr, num } = etiquetaDia(f); return `${abr.toLowerCase()} ${num.split(" ")[0]}`; };
     const horasDe = new Map(filasDeLaSemana().map((f) => [f.id, f.horas.horas]));
     return (
       <CambiosSinGuardar
         cuantos={sinGuardar.length} personas={new Set(sinGuardar.map((c) => c.personaId)).size}
-        guardando={guardandoCambios} alGuardar={() => void guardarCambios()} alDescartar={olvidar}
+        guardando={guardandoCambios} alGuardar={() => void guardarCambios()} alDeshacer={deshacer} alDescartar={descartar}
         porConfirmar={sinGuardar.filter((c) => c.turno && pruebaDeLaPersona(c.personaId, c.fecha)).map((c) => `${corto(c.personaId)}, ${dia(c.fecha)}`)}
         avisos={avisosDeLosCambios({
           cambios: sinGuardar, fechas: dias, tiene: turnoActualMin, horas: (id) => horasDe.get(id) ?? 0, refrigerio: refrigerioDe,
@@ -1999,7 +1999,8 @@ export default function TurnosPage() {
       return (
         <EditorSemana
           key={`${sedeSel}|${lunes}`} dias={vista} filas={filas} tipo={tipoElegido} alTocarPersona={tocarPersona} alAbrir={abrir} seEdita={seEdita}
-          usados={turnosMasUsados(personas.flatMap((p) => dias.map((d) => turnoActualMin(p.id, d))))} alCambiar={cambiarVarios} pie={cambiosPendientes()}
+          usados={turnosMasUsados(personas.flatMap((p) => dias.map((d) => turnoActualMin(p.id, d))))} queda={(id, f) => { const c = cambios.get(claveDe(id, f)); return c ? c.turno : turnoActualMin(id, f); }}
+          alCambiar={cambiarVarios} alDeshacer={deshacer} pie={cambiosPendientes()}
         />
       );
     }
@@ -2022,6 +2023,7 @@ export default function TurnosPage() {
               titulo="Cómo se arma la semana"
               intro="Un turno puntual manda sobre el horario base ese día, y de él depende si se cuenta tardanza o falta."
               secciones={[
+                { titulo: "Cambiar varios días a la vez", texto: "En «Por persona», arrastra sobre las casillas, o suma sueltas con Ctrl y clic. Escribe la hora (14-20:45) o toca uno de los turnos de abajo, y guarda todo junto. También se copia y se pega, aquí o con Excel, y el cuadrito rojo de la esquina repite lo elegido hacia donde lo arrastres. El almuerzo, el almacén y dejarlo fijo están en «Abrir el día», o con doble clic." },
                 { titulo: "Los números", texto: "Cuántas hay en piso en el peor momento de esa hora, contra la meta. La esquina negra: en algún momento no hay líder." },
                 { titulo: "Quién suma", texto: "Solo las áreas operativas de la sede. Otras áreas y quien está en preselección salen punteadas y no suman." },
                 { titulo: "Quién entra y quién sale", texto: "Sale de su contrato: quien pasa a planilla aparece desde ese día, y quien no continúa, hasta su último día. Bajo cada nombre dice hasta cuándo. Un día punteado es uno en que todavía no entra o ya no está." },
@@ -2109,7 +2111,7 @@ export default function TurnosPage() {
         )}
 
         {cargando ? <Cargando /> : laSemana()}
-        {!cargando && (celular || modoVista === "hora" || personaElegida !== null) && sinGuardar.length > 0 && <div className={FRANJA}>{cambiosPendientes()}</div>}
+        {!cargando && (celular || modoVista === "hora" || personaElegida !== null) && (sinGuardar.length > 0 || seDeshace) && <div className={FRANJA}>{cambiosPendientes()}</div>}
 
         {sedeSel && <AlertaSobretiempo sedeSel={sedeSel} abierto={atender === "tope"} onConteo={conteoTope} />}
         {sedeSel && <RevisionTurnos sedeSel={sedeSel} ventanas={ventanas} onIrADia={(iso) => siNadaPendiente(() => irARevisar(iso))} abierto={atender === "base"} onConteo={conteoBase} alDia={alDia} onCambio={alCambiarDesdeRevision} />}

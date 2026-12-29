@@ -13,7 +13,7 @@ const NADA: Cambios = new Map();
 
 export function useCambiosDeSemana() {
   // Lo de ahora y lo de antes de cada cambio, en un solo estado: «Deshacer» no puede quedar entre los dos.
-  const [{ cambios }, setEstado] = useState<{ cambios: Cambios; atras: Cambios[] }>({ cambios: NADA, atras: [] });
+  const [{ cambios, atras }, setEstado] = useState<{ cambios: Cambios; atras: Cambios[] }>({ cambios: NADA, atras: [] });
 
   /** Suma unos pedidos. Devuelve cuántas casillas cambiaron. */
   const cambiar = useCallback((pedidos: readonly Pedido[], tiene: LoQueTiene): number => {
@@ -21,9 +21,13 @@ export function useCambiosDeSemana() {
     if (cuantos) setEstado((e) => ({ cambios: nuevos, atras: [...e.atras, e.cambios] }));
     return cuantos;
   }, [cambios]);
+  const deshacer = useCallback(() => setEstado((e) => (e.atras.length ? { cambios: e.atras.at(-1)!, atras: e.atras.slice(0, -1) } : e)), []);
+  /** Suelta todo lo pendiente, y también se puede deshacer: el botón está al lado de «Guardar». */
+  const descartar = useCallback(() => setEstado((e) => ({ cambios: NADA, atras: [...e.atras, e.cambios] })), []);
+  /** Empieza de cero: ya se guardó, o se va a otra semana. */
   const olvidar = useCallback(() => setEstado({ cambios: NADA, atras: [] }), []);
 
-  return { cambios, cambiar, olvidar };
+  return { cambios, cambiar, deshacer, seDeshace: atras.length > 0, descartar, olvidar };
 }
 
 /** `hay` sale de `porGuardar`: un cambio que otra persona ya hizo no tiene por qué retener a nadie en la pantalla. */

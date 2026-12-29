@@ -26,7 +26,7 @@ import { CASILLA, Circulo, HorasDelTurno } from "@/components/horarios/piezas";
 import { cx } from "@/components/ui/cx";
 import { textoCumple, type Cumple } from "@/lib/admin/borrador-semana";
 import { aDecimal } from "@/lib/admin/almacen";
-import { claveDe, diasIguales, nombreDelTramo, partesDe, rectangulo } from "@/lib/admin/edicion-semana";
+import { claveDe, diasIguales, estirar, nombreDelTramo, partesDe, rectangulo } from "@/lib/admin/edicion-semana";
 import { horaCorta } from "@/lib/admin/vista-horarios";
 import { claseDelTurno, tipoDeTurno, type TipoDeTurno } from "@/lib/turno-color";
 
@@ -76,11 +76,15 @@ export interface EdicionDeTabla {
   /** Empezó a escribir sobre la tabla: la primera tecla, o "" si fue Enter. */
   alEscribir: (tecla: string) => void;
   alBorrar: () => void;
+  /** Se arrastró el cuadrito de la esquina: lo elegido se repite en esas casillas. */
+  alEstirar: (claves: string[]) => void;
 }
 
 /** Un turno sin hora de salida se pinta como si llegara al cierre: es lo mismo que cuenta el mapa. */
 const HASTA_EL_CIERRE = 21;
 const orden = (f: FilaSemana) => (f.lider ? 0 : f.aparte ? 2 : 1);
+/** Como se ven las filas. `sort` es estable: dentro de cada grupo queda el orden por nombre con que llegan. */
+export const enOrden = (filas: readonly FilaSemana[]) => [...filas].sort((a, b) => orden(a) - orden(b));
 const COLUMNAS = "grid grid-cols-[minmax(8.5rem,1.3fr)_repeat(7,minmax(0,1fr))_5.5rem] items-center gap-1.5";
 
 export function TablaSemana({ dias, filas, tipo = null, alTocarPersona, alTocarCasilla, edicion }: {
@@ -93,10 +97,11 @@ export function TablaSemana({ dias, filas, tipo = null, alTocarPersona, alTocarC
   alTocarCasilla?: (personaId: string, iso: string) => void;
   edicion?: EdicionDeTabla;
 }) {
-  // `sort` es estable: dentro de cada grupo queda el orden por nombre con que llegan.
-  const ordenadas = [...filas].sort((a, b) => orden(a) - orden(b));
-  const { tabla, propsDe } = useCasillas(ordenadas.map((f) => f.id), dias.map((d) => d.iso), edicion, alTocarCasilla);
+  const ordenadas = enOrden(filas);
+  const { tabla, propsDe, estirando, propsDelCuadrito } = useCasillas(ordenadas.map((f) => f.id), dias.map((d) => d.iso), edicion, alTocarCasilla);
   const elegida = (fila: number, dia: number) => Boolean(edicion && ordenadas[fila] && dias[dia] && edicion.elegidas.has(claveDe(ordenadas[fila].id, dias[dia].iso)));
+  const estira = (fila: number, dia: number) => Boolean(estirando && ordenadas[fila] && dias[dia] && estirando.has(claveDe(ordenadas[fila].id, dias[dia].iso)));
+  const cuadrito = edicion ? esquinaDelRectangulo(ordenadas.map((f) => f.id), dias.map((d) => d.iso), edicion.elegidas) : null;
   const celda = edicion ? "gridcell" : "cell";
   const elDia = (iso: string) => (edicion ? ordenadas.filter((f, i) => f.casillas[dias.findIndex((d) => d.iso === iso)].tipo !== "fuera" && edicion.seEdita(ordenadas[i].id, iso)).map((f) => claveDe(f.id, iso)) : []);
   return (
@@ -142,7 +147,7 @@ export function TablaSemana({ dias, filas, tipo = null, alTocarPersona, alTocarC
             const aviso = c.antes !== undefined ? `, antes ${c.antes}` : c.enBorrador ? ", el borrador cambia este día" : "";
             return (
               // La casilla que se toca llena todo el alto de la fila y el espacio entre columnas: así lo elegido es un solo marco.
-              <div key={d.iso} role={celda} aria-selected={edicion ? elegida(fila, i) : undefined} style={lugar} className="z-[1] -mx-[3px] -my-1 min-w-0 self-stretch">
+              <div key={d.iso} role={celda} aria-selected={edicion ? elegida(fila, i) : undefined} style={lugar} className="relative z-[1] -mx-[3px] -my-1 min-w-0 self-stretch">
                 <button
                   type="button"
                   disabled={!alTocarCasilla}
@@ -150,10 +155,17 @@ export function TablaSemana({ dias, filas, tipo = null, alTocarPersona, alTocarC
                   aria-label={`${f.nombre}, ${d.abr} ${d.num}: ${texto}${aviso}`}
                   title={c.enBorrador ? "El borrador de la semana cambia este día: si lo cambias aquí y después se publica el borrador, se queda lo del borrador." : texto}
                   className={cx("group flex h-full w-full items-center px-[3px] focus-visible:outline-offset-[-2px] disabled:cursor-default", elegida(fila, i) && "bg-rojo/15")}
-                  style={elegida(fila, i) ? { boxShadow: marco(elegida(fila - 1, i), elegida(fila, i + 1), elegida(fila + 1, i), elegida(fila, i - 1)) } : undefined}
+                  style={{
+                    boxShadow: estira(fila, i) ? marco("pizarra", estira(fila - 1, i), estira(fila, i + 1), estira(fila + 1, i), estira(fila, i - 1))
+                      : elegida(fila, i) ? marco("rojo", elegida(fila - 1, i), elegida(fila, i + 1), elegida(fila + 1, i), elegida(fila, i - 1)) : undefined,
+                  }}
                 >
                   <span className="block h-10 w-full rounded-[9px] group-enabled:group-hover:bg-tinta/10" />
                 </button>
+                {/* Solo con ratón: es un atajo de «copiar y pegar», que sirve también sin arrastrar. */}
+                {cuadrito === claveDe(f.id, d.iso) && (
+                  <span aria-hidden title="Arrastra para repetirlo" {...propsDelCuadrito} className="absolute bottom-0 right-0 h-3 w-3 cursor-crosshair rounded-[3px] border-2 border-papel bg-rojo pointer-coarse:hidden" />
+                )}
               </div>
             );
           })}
@@ -227,9 +239,18 @@ function detalleDe(c: CasillaSemana): { clave: string; dibujo: ReactNode } {
 }
 
 /** El marco de lo elegido va solo por fuera: se dibuja el lado que no tiene otra casilla elegida al lado. */
-const marco = (arriba: boolean, derecha: boolean, abajo: boolean, izquierda: boolean) =>
+const marco = (color: "rojo" | "pizarra", arriba: boolean, derecha: boolean, abajo: boolean, izquierda: boolean) =>
   [!arriba && "inset 0 2px", !derecha && "inset -2px 0", !abajo && "inset 0 -2px", !izquierda && "inset 2px 0"]
-    .filter(Boolean).map((lado) => `${lado} 0 var(--color-rojo)`).join(", ") || "none";
+    .filter(Boolean).map((lado) => `${lado} 0 var(--color-${color})`).join(", ") || "none";
+
+/** La casilla de abajo a la derecha, si lo elegido es un rectángulo entero: ahí va el cuadrito. Suelto o con huecos no hay qué repetir. */
+function esquinaDelRectangulo(personas: string[], fechas: string[], elegidas: ReadonlySet<string>): string | null {
+  const orden = (k: string) => { const { personaId, fecha } = partesDe(k); return personas.indexOf(personaId) * fechas.length + fechas.indexOf(fecha); };
+  const enFila = [...elegidas].sort((a, b) => orden(a) - orden(b));
+  if (enFila.length === 0) return null;
+  const ultima = enFila[enFila.length - 1], todas = rectangulo(personas, fechas, enFila[0], ultima);
+  return todas.length === elegidas.size && todas.every((k) => elegidas.has(k)) ? ultima : null;
+}
 
 const FLECHAS: Record<string, readonly [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 
@@ -241,6 +262,8 @@ function useCasillas(personas: string[], fechas: string[], edicion: EdicionDeTab
   /** Con qué se tocó por última vez: el clic que sigue a un dedo no trae ese dato en todos los navegadores. */
   const conDedo = useRef(false);
   const [foco, setFoco] = useState<string | null>(null);
+  /** Hasta dónde va el cuadrito mientras se arrastra. */
+  const [estirando, setEstirando] = useState<ReadonlySet<string> | null>(null);
 
   const seEdita = (k: string) => { const { personaId, fecha } = partesDe(k); return Boolean(edicion?.seEdita(personaId, fecha)); };
   const hasta = (a: string, b: string) => rectangulo(personas, fechas, a, b).filter(seEdita);
@@ -256,17 +279,21 @@ function useCasillas(personas: string[], fechas: string[], edicion: EdicionDeTab
     if (previas.delete(k)) { edicion.alElegir(previas); return; }
     ancla.current = k;
     edicion.alElegir(new Set([...previas, k]));
-    let ultima = k;
-    const mover = (ev: PointerEvent) => {
-      const aqui = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>("[data-casilla]")?.dataset.casilla;
-      if (!aqui || aqui === ultima) return;
-      ultima = aqui;
-      edicion.alElegir(new Set([...previas, ...hasta(k, aqui)]));
-    };
-    const soltar = () => { window.removeEventListener("pointermove", mover); window.removeEventListener("pointerup", soltar); window.removeEventListener("pointercancel", soltar); };
-    window.addEventListener("pointermove", mover);
-    window.addEventListener("pointerup", soltar);
-    window.addEventListener("pointercancel", soltar);
+    arrastrar(k, (aqui) => edicion.alElegir(new Set([...previas, ...hasta(k, aqui)])));
+  }
+
+  function apretarCuadrito(e: ToqueDePuntero<HTMLElement>) {
+    if (!edicion || e.button !== 0) return;
+    e.preventDefault();
+    const { elegidas } = edicion;
+    let destino: string[] = [];
+    arrastrar(null, (aqui) => {
+      destino = estirar({ personas, fechas }, elegidas, aqui).filter(seEdita);
+      setEstirando(new Set(destino));
+    }, (llego) => {
+      setEstirando(null);
+      if (llego && destino.length > elegidas.size) edicion.alEstirar(destino);
+    });
   }
 
   function tocar(personaId: string, iso: string) {
@@ -319,5 +346,26 @@ function useCasillas(personas: string[], fechas: string[], edicion: EdicionDeTab
       onKeyDown: (e: KeyboardEvent<HTMLButtonElement>) => teclear(e, k),
     };
   };
-  return { tabla, propsDe };
+  return { tabla, propsDe, estirando, propsDelCuadrito: { onPointerDown: apretarCuadrito } };
+}
+
+/** Sigue el ratón de casilla en casilla hasta que se suelta. `llego` es falso si el navegador cortó el gesto. */
+function arrastrar(desde: string | null, alPasar: (clave: string) => void, alSoltar?: (llego: boolean) => void) {
+  let ultima = desde;
+  const mover = (e: PointerEvent) => {
+    const casilla = document.elementFromPoint(e.clientX, e.clientY)?.closest("[role=gridcell]")?.querySelector<HTMLElement>("[data-casilla]");
+    const aqui = casilla?.dataset.casilla;
+    if (!aqui || aqui === ultima) return;
+    ultima = aqui;
+    alPasar(aqui);
+  };
+  const soltar = (e: PointerEvent) => {
+    window.removeEventListener("pointermove", mover);
+    window.removeEventListener("pointerup", soltar);
+    window.removeEventListener("pointercancel", soltar);
+    alSoltar?.(e.type === "pointerup");
+  };
+  window.addEventListener("pointermove", mover);
+  window.addEventListener("pointerup", soltar);
+  window.addEventListener("pointercancel", soltar);
 }

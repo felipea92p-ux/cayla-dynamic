@@ -1,6 +1,6 @@
 // La semana por persona, editada como una hoja de cálculo (ADR 0010).
 import { describe, expect, it } from "vitest";
-import { avisosDeLosCambios, claveDe, conPedidos, diasIguales, filasDeCambios, leerHoras, nombreDelTramo, porGuardar, rectangulo, sinPisarFeriados, turnosMasUsados, type Cambio, type Cambios, type Pedido } from "@/lib/admin/edicion-semana";
+import { aTexto, avisosDeLosCambios, claveDe, conPedidos, deTexto, diasIguales, estirar, filasDeCambios, hojaDe, leerHoras, nombreDelTramo, pedidosDeEstirar, pedidosDePegar, porGuardar, rectangulo, sinPisarFeriados, turnosMasUsados, type Cambio, type Cambios, type Pedido } from "@/lib/admin/edicion-semana";
 import type { Turno } from "@/lib/admin/sugerencia-turnos";
 
 const ABR = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
@@ -150,4 +150,43 @@ describe("avisosDeLosCambios: lo que conviene mirar antes de guardar", () => {
     expect(mira([cambio("vie", null)], { esFeriado })).toEqual([]);
   });
   it("si hay un borrador que la cambia, dice cuál manda", () => expect(mira([cambio("lun", MANANA)], { enBorrador: () => true })).toEqual(["El borrador guardado también cambia a Ana T.: si después se publica, manda el borrador."]));
+});
+
+describe("copiar y pegar, también con Excel", () => {
+  const tabla = { personas: ["ana", "luz", "eva"], fechas: ["d1", "d2", "d3", "d4"] };
+  const base: Record<string, Turno | null> = { "ana|d1": MANANA, "ana|d2": TARDE };
+  const queda = (p: string, f: string) => base[claveDe(p, f)] ?? null;
+  const corto = (ps: Pedido[]) => ps.map((p) => `${p.personaId}|${p.fecha} ${p.turno === null ? "-" : p.turno === MANANA ? "M" : p.turno === TARDE ? "T" : "?"}`);
+
+  it("ida y vuelta: lo copiado se vuelve a leer igual", () => {
+    const hoja = [[MANANA, null], [TARDE, T("08:00", "16:30")]];
+    expect(aTexto(hoja)).toBe("7:45-14:15\tdescanso\n14:00-20:45\t8:00-16:30");
+    expect(deTexto(aTexto(hoja))).toEqual(hoja);
+  });
+  it("lo que viene de Excel en Windows, con su renglón final y sus casillas vacías", () => expect(deTexto("14:00-20:45\t\r\n\t7:45-14:15\r\n")).toEqual([[TARDE, null], [null, MANANA]]));
+  it("si algo no es una hora, no se pega nada a medias", () => {
+    for (const t of ["", "  ", "Ana\t14:00-20:45", "14:00-20:45\n14:00-20:45\t14:00-20:45", "14:00"]) expect(deTexto(t)).toBeNull();
+  });
+  it("copia el rectángulo que contiene lo elegido", () => expect(hojaDe(tabla, new Set(["ana|d1", "luz|d2"]), queda)).toEqual([[MANANA, TARDE], [null, null]]));
+  it("con una sola casilla elegida se pega entero desde ahí", () => expect(corto(pedidosDePegar(tabla, new Set(["luz|d2"]), [[MANANA, TARDE]]))).toEqual(["luz|d2 M", "luz|d3 T"]));
+  it("si lo elegido es más grande, se repite hasta llenarlo", () => {
+    expect(corto(pedidosDePegar(tabla, new Set(rectangulo(tabla.personas, tabla.fechas, "ana|d1", "luz|d3")), [[MANANA, TARDE]]))).toEqual(["ana|d1 M", "ana|d2 T", "ana|d3 M", "luz|d1 M", "luz|d2 T", "luz|d3 M"]);
+  });
+  it("lo que se sale de la tabla no se pega", () => expect(corto(pedidosDePegar(tabla, new Set(["eva|d4"]), [[MANANA, TARDE], [MANANA, TARDE]]))).toEqual(["eva|d4 M"]));
+});
+
+describe("el cuadrito: arrastrar una copia", () => {
+  const tabla = { personas: ["ana", "luz", "eva"], fechas: ["d1", "d2", "d3", "d4", "d5"] };
+  const base: Record<string, Turno | null> = { "ana|d2": MANANA, "ana|d3": TARDE };
+  const queda = (p: string, f: string) => base[claveDe(p, f)] ?? null, dos = new Set(["ana|d2", "ana|d3"]);
+  it("va en una sola dirección, la que más se alejó", () => {
+    expect(estirar(tabla, dos, "luz|d5")).toEqual(["ana|d2", "ana|d3", "ana|d4", "ana|d5"]);
+    expect(estirar(tabla, dos, "eva|d3")).toEqual(["ana|d2", "ana|d3", "luz|d2", "luz|d3", "eva|d2", "eva|d3"]);
+    expect(estirar(tabla, dos, "ana|d1")).toEqual(["ana|d1", "ana|d2", "ana|d3"]);
+  });
+  it("repite el patrón hacia los dos lados", () => {
+    const turnos = (hasta: string) => pedidosDeEstirar(tabla, dos, estirar(tabla, dos, hasta), queda).map((p) => (p.turno === MANANA ? "M" : p.turno === TARDE ? "T" : "-")).join("");
+    expect(turnos("ana|d5")).toBe("MTMT"); // d2 a d5
+    expect(turnos("ana|d1")).toBe("TMT"); // d1 a d3: hacia atrás sigue la vuelta
+  });
 });
