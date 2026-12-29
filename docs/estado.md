@@ -6,7 +6,7 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-12-29 — Horario base pasa a ser «Siempre», dentro de Semana · sin SQL · pruebas `tests/lo-de-siempre.test.ts` y `tests/secciones-horarios.test.ts` · rama `claude/upbeat-mccarthy-ug21ah` · **en local: falta que Felipe la vea**
+## 2026-12-29 — Horario base pasa a ser «Siempre», dentro de Semana · sin SQL · pruebas `tests/lo-de-siempre.test.ts` y `tests/secciones-horarios.test.ts` · rama `claude/upbeat-mccarthy-ug21ah` · **Felipe la vio en su computadora el 2026-12-29 y pidió abrir el PR; sin fusionar**
 
 **De dónde sale.** Con la misma tabla en las dos, Felipe vio una copia y preguntó por qué los horarios no coincidían. Probó cuatro ideas en
 [una demo](https://claude.ai/artifact/QUE2jQjXixMAfe9EuujYEb). La primera que eligió, comparar lo fijo con lo que se trabaja, se midió antes de
@@ -16,7 +16,8 @@ construirla: cero costumbres en producción. Eligió esta. La regla: [ADR 0010](
 marca los días que no siguen lo de siempre. Ninguna cuenta ni forma de guardar cambia, y los enlaces de antes siguen abriendo.
 
 **Verificado en local, con datos inventados:** vitest entero y typecheck; en el navegador, DO y líder, escritorio, teléfono y oscuro: no se pasa de
-lado con cambios sin guardar, se vuelve a la misma semana, y una semana con 25 días distintos se sigue leyendo. **No se probó en Safari.**
+lado con cambios sin guardar, se vuelve a la misma semana, y una semana con 25 días distintos se sigue leyendo. Guardado en «Siempre» mirando la base: cambia ese día de mañana en adelante y a nadie más.
+**No se probó en Safari** desde aquí.
 
 ---
 
