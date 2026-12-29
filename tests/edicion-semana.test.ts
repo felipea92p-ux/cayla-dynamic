@@ -116,7 +116,7 @@ describe("avisosDeLosCambios: lo que conviene mirar antes de guardar", () => {
   const F = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"], LARGO = T("07:45", "20:45");
   const cambio = (fecha: string, turno: Turno | null, antes: Turno | null = null, personaId = "ana"): Cambio => ({ personaId, fecha, turno, antes });
   const mira = (cambios: Cambio[], mas: Partial<Parameters<typeof avisosDeLosCambios>[0]> = {}) => avisosDeLosCambios({
-    cambios, fechas: F, tiene: () => null, horas: () => 40, refrigerio: () => 0, almuerza: () => null, faltaSiNoViene: () => false, enBorrador: () => false,
+    cambios, fechas: F, tiene: () => null, horas: () => 40, refrigerio: () => 0, almuerza: () => null, faltaSiNoViene: () => false, enBorrador: () => false, limite: () => null,
     nombre: (id) => ({ ana: "Ana T.", luz: "Luz Q." })[id] ?? id, dia: (f) => f, ...mas,
   });
 
@@ -131,6 +131,12 @@ describe("avisosDeLosCambios: lo que conviene mirar antes de guardar", () => {
   });
   it("mira también el día de al lado, que no se cambió", () => expect(mira([cambio("mar", MANANA)], { tiene: (_, f) => (f === "lun" ? TARDE : null) })).toEqual(["Menos de 12 h entre un turno y el otro: Ana T. (lun a mar)."]));
   it("un descanso corto que ya estaba no es noticia de este guardado", () => expect(mira([cambio("sáb", MANANA)], { tiene: (_, f) => (f === "lun" || f === "mar" ? LARGO : null) })).toEqual([]));
+  it("un turno encima de un límite aprobado lo dice con sus horas; quitarle el turno, no (0656)", () => {
+    const limite = (_: string, f: string, t: Turno) => (f === "mar" && t.salida > 14 * 60 + 30 ? "no puede desde las 14:30" : null);
+    expect(mira([cambio("mar", TARDE)], { limite })).toEqual(["Encima de un límite aprobado: Ana T. (mar, no puede desde las 14:30)."]);
+    expect(mira([cambio("mar", MANANA), cambio("mié", TARDE)], { limite })).toEqual([]);
+    expect(mira([cambio("mar", null)], { limite })).toEqual([]);
+  });
   it("si alguien más cambió ese día mientras tanto, va primero", () => {
     const r = mira([cambio("lun", TARDE, MANANA)], { tiene: (_, f) => (f === "lun" ? LARGO : null), horas: () => 50 });
     expect(r[0]).toBe("Otra persona cambió mientras editabas a Ana T. (lun): si guardas, queda lo tuyo.");

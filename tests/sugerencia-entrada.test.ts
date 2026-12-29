@@ -27,23 +27,19 @@ describe("promedioDeCompras — 4 semanas, día con día", () => {
 });
 
 describe("restriccionesDesdeDisponibilidad y ausencias", () => {
-  it("horario fijo, no puedo todo el día y prefiero no de unas horas", () => {
+  it("horario fijo, no puede todo el día y no puede unas horas", () => {
     const r = restriccionesDesdeDisponibilidad([
       { persona_id: "a", fecha: "2026-11-09", desde: null, hasta: null, estado: "horario_fijo" },
       { persona_id: "a", fecha: "2026-11-10", desde: null, hasta: null, estado: "no_puede" },
-      { persona_id: "a", fecha: "2026-11-11", desde: "16:00:00", hasta: "21:00:00", estado: "prefiere_no" },
+      { persona_id: "a", fecha: "2026-11-11", desde: "16:00:00", hasta: "21:00:00", estado: "no_puede" },
     ]).get("a")!;
     expect([...r.fijos]).toEqual(["2026-11-09"]);
-    expect(r.bloques["2026-11-10"]).toEqual([{ desde: 0, hasta: 1440, estado: "no_puede" }]);
-    expect(r.bloques["2026-11-11"]).toEqual([{ desde: 960, hasta: 1260, estado: "prefiere_no" }]);
+    expect(r.bloques["2026-11-10"]).toEqual([{ desde: 0, hasta: 1440 }]);
+    expect(r.bloques["2026-11-11"]).toEqual([{ desde: 960, hasta: 1260 }]);
   });
-  it("«prefiero trabajar» también llega a la sugerencia, con sus horas", () => {
-    const r = restriccionesDesdeDisponibilidad([
-      { persona_id: "a", fecha: "2026-11-12", desde: "14:00:00", hasta: "18:30:00", estado: "prefiere_trabajar" },
-      { persona_id: "a", fecha: "2026-11-13", desde: null, hasta: null, estado: "prefiere_trabajar" },
-    ]).get("a")!;
-    expect(r.bloques["2026-11-12"]).toEqual([{ desde: 840, hasta: 1110, estado: "prefiere_trabajar" }]);
-    expect(r.bloques["2026-11-13"]).toEqual([{ desde: 0, hasta: 1440, estado: "prefiere_trabajar" }]);
+  it("una preferencia guardada antes de la 0656 no llega a la sugerencia, ni como límite", () => {
+    const m = restriccionesDesdeDisponibilidad([{ persona_id: "a", fecha: "2026-11-12", desde: null, hasta: null, estado: "prefiere_no" }]);
+    expect(m.get("a")!.bloques).toEqual({});
   });
   it("las ausencias anuladas no cuentan; las demás, solo dentro de la semana", () => {
     const m = diasDeAusencia([
