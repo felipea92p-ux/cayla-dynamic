@@ -14,19 +14,24 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createAdminSupabaseClient } from "@cayla-dynamic/database";
+import { BannerAviso } from "@/components/ui/banner-aviso";
 import { Boton } from "@/components/ui/boton";
 import { Campo, CampoCasilla } from "@/components/ui/campo";
 import { Filtro } from "@/components/ui/filtro";
 import { Rotulo } from "@/components/ui/rotulo";
 import { mensajeDeError } from "@/lib/admin/mensaje-error";
 import { DIAS_SEMANA, hastaPorDefecto, losDias, resumenDelPlan, type Alcance, type FilaDelPlan } from "@/lib/admin/horario-en-fechas";
+import { DIAS_DE_LIMITES, limitesPorDia, resumenDeChoques, type LimitesPorDia } from "@/lib/admin/limites-en-turnos";
+import { aMinutos } from "@/lib/admin/sugerencia-entrada";
 import { diaMes } from "@/lib/disponibilidad";
+import { sumarDias } from "@cayla-dynamic/shared";
 
 /** Lo que se espera a que dejen de escribir antes de preguntarle a la base. */
 const ESPERA_MS = 250;
 
-export function CambioEnFechas({ personaId, abierto, hoy, alcance, entrada, salida, refrigerio, descansa = false, falta = false, guardando, alGuardando, alGuardar, alCancelar }: {
+export function CambioEnFechas({ personaId, sedeId, abierto, hoy, alcance, entrada, salida, refrigerio, descansa = false, falta = false, guardando, alGuardando, alGuardar, alCancelar }: {
   personaId: string;
+  sedeId: string;
   /** El día que se abrió: con él nacen el día de la semana y la fecha. */
   abierto: string;
   hoy: string;
@@ -74,9 +79,23 @@ export function CambioEnFechas({ personaId, abierto, hoy, alcance, entrada, sali
     return () => { vivo = false; window.clearTimeout(t); };
   }, [clave, supabase]);
 
+  // Lo que esa persona no puede, ya aprobado (0656). null = no se pudo leer, y se dice.
+  const [limites, setLimites] = useState<{ desde: string; por: LimitesPorDia | null } | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    void supabase.rpc("fn_disponibilidad_vigente", { p_desde: desde, p_hasta: sumarDias(desde, DIAS_DE_LIMITES), p_sede_id: sedeId })
+      .then(({ data, error }) => { if (vivo) setLimites({ desde, por: error ? null : limitesPorDia((data ?? []).filter((x) => x.persona_id === personaId)) }); });
+    return () => { vivo = false; };
+  }, [supabase, sedeId, personaId, desde]);
+
   const alDia = !problema && plan?.clave === clave ? plan : null;
   const resumen = alDia && !alDia.error ? resumenDelPlan(alDia.filas, { alcance, dias, desde, hasta, abierto, descansa }) : null;
   const malo = problema ?? alDia?.error ?? null;
+  const encima = descansa || problema || limites?.desde !== desde ? null
+    : limites.por === null ? "No se pudo leer si tiene límites de horario: míralo en Disponibilidad."
+    : resumenDeChoques(limites.por, personaId, Array.from({ length: DIAS_DE_LIMITES + 1 }, (_, i) => sumarDias(desde, i))
+      .filter((f) => dias.includes(new Date(`${f}T12:00:00Z`).getUTCDay()) && (alcance === "adelante" || f <= hasta)), { entrada: aMinutos(entrada), salida: aMinutos(salida) },
+      alcance === "adelante" || hasta > sumarDias(desde, DIAS_DE_LIMITES));
 
   async function guardar() {
     if (!resumen) return;
@@ -116,6 +135,7 @@ export function CambioEnFechas({ personaId, abierto, hoy, alcance, entrada, sali
           : resumen ? (<>
             <p className="text-tinta">{resumen.hace}</p>
             {resumen.ademas.map((t) => <p key={t} className="text-taupe">{t}</p>)}
+            {encima && <BannerAviso variante="advertencia" enLinea className="text-xs">{encima}</BannerAviso>}
             {(descansos || resumen.descansos > 0) && (
               <CampoCasilla etiqueta="Que también trabaje sus días de descanso" checked={descansos} disabled={guardando} onChange={(e) => setDescansos(e.target.checked)} />
             )}

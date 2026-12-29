@@ -27,8 +27,9 @@ export interface TurnoParaSiempre {
   refrigerio: number | null;
 }
 
-export function HacerPermanente({ turno, hoy, alCerrar, alGuardar }: {
+export function HacerPermanente({ turno, sedeId, hoy, alCerrar, alGuardar }: {
   turno: TurnoParaSiempre;
+  sedeId: string;
   hoy: string;
   alCerrar: () => void;
   alGuardar: (texto: string) => void;
@@ -47,7 +48,7 @@ export function HacerPermanente({ turno, hoy, alCerrar, alGuardar }: {
       )}
       {!descansa && turno.refrigerio === 0 && <p className="mt-2 text-xs text-taupe">Turno corrido, sin almuerzo: también queda así.</p>}
       <CambioEnFechas
-        personaId={turno.personaId} abierto={turno.fecha} hoy={hoy} alcance="adelante" entrada={entrada} salida={salida}
+        personaId={turno.personaId} sedeId={sedeId} abierto={turno.fecha} hoy={hoy} alcance="adelante" entrada={entrada} salida={salida}
         refrigerio={descansa ? null : turno.refrigerio} descansa={descansa}
         guardando={guardando} alGuardando={setGuardando} alGuardar={alGuardar} alCancelar={alCerrar}
       />

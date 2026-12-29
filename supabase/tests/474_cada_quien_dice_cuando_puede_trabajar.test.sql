@@ -11,7 +11,7 @@
 -- líder de equipo, DO o admin, nunca la propia, y una líder de otra sede no);
 -- que una aprobada nueva recorte a la anterior; que los bloques no se crucen
 -- ni salgan de la media hora; que el contrato de lectura diga exactamente
--- no_puede / prefiere_no / horario_fijo por fecha; que la RLS no le muestre
+-- no_puede / horario_fijo por fecha; que la RLS no le muestre
 -- a una compañera lo de otra; y que nadie escriba nada sin las funciones.
 -- ============================================================================
 begin;
@@ -69,10 +69,10 @@ grant select on _f to authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000474a3', true);
 
 insert into _ids
-select 'x1', fn_disponibilidad_enviar('parcial', 'estudios', (select lunes from _f), null,
+select 'x1', fn_disponibilidad_enviar('parcial', 'estudios', (select lunes from _f), (select lunes + 90 from _f),
   jsonb_build_array(
     jsonb_build_object('dia_semana', 2, 'desde', '08:30', 'hasta', '14:00', 'estado', 'no_puede'),
-    jsonb_build_object('dia_semana', 0, 'estado', 'prefiere_no'),
+    jsonb_build_object('dia_semana', 0, 'estado', 'no_puede'),
     jsonb_build_object('fecha', (select lunes + 3 from _f), 'desde', '16:00', 'hasta', '20:00', 'estado', 'no_puede')
   ));
 
@@ -88,13 +88,13 @@ select is((select count(*)::int from fn_disponibilidad_vigente((select lunes fro
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000474a3', true);
 select throws_ok(
-  format('select fn_disponibilidad_resolver(%L, ''aprobar'')', (select id from _ids where clave = 'x1')),
+  format('select fn_disponibilidad_resolver(%L, ''aprobar'', null, false, ''visto'')', (select id from _ids where clave = 'x1')),
   'P0001', null, 'nadie aprueba su propia disponibilidad');
 
 -- ── 5-8 · Quién resuelve ─────────────────────────────────────────────────────
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000474a2', true);
 select throws_ok(
-  format('select fn_disponibilidad_resolver(%L, ''aprobar'')', (select id from _ids where clave = 'x1')),
+  format('select fn_disponibilidad_resolver(%L, ''aprobar'', null, false, ''visto'')', (select id from _ids where clave = 'x1')),
   'P0001', null, 'la líder de OTRA sede no la resuelve');
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000474a1', true);
@@ -103,7 +103,7 @@ select throws_ok(
   'P0001', null, '«conversar» exige escribir qué se quiere conversar');
 
 select lives_ok(
-  format('select fn_disponibilidad_resolver(%L, ''aprobar'', ''Ok, lo vemos en la sugerencia'', true)',
+  format('select fn_disponibilidad_resolver(%L, ''aprobar'', ''Ok, lo vemos en la sugerencia'', true, ''visto'')',
          (select id from _ids where clave = 'x1')),
   'su líder de equipo la aprueba y marca horario fijo');
 select ok((select estado = 'aprobada' and horario_fijo and resuelta_por = '00000000-0000-0000-0000-000000047411'
@@ -122,8 +122,8 @@ select is((select to_char(desde, 'HH24:MI') || '-' || to_char(hasta, 'HH24:MI') 
             where estado = 'no_puede' and fecha = (select lunes + 1 from _f)),
   '08:30-14:00', 'el martes de la semana tipo sale con sus horas exactas');
 select ok((select desde is null and hasta is null from _v
-            where estado = 'prefiere_no' and fecha = (select lunes + 6 from _f)),
-  'el domingo entero sale como prefiere_no sin horas (= todo el día)');
+            where estado = 'no_puede' and fecha = (select lunes + 6 from _f)),
+  'el domingo entero sale sin horas (= todo el día)');
 select is((select to_char(desde, 'HH24:MI') from _v
             where estado = 'no_puede' and fecha = (select lunes + 3 from _f)),
   '16:00', 'la fecha puntual sale solo ese día');
@@ -147,7 +147,7 @@ select throws_ok(
 
 -- ── 17-21 · Validaciones al enviar ───────────────────────────────────────────
 select throws_ok(
-  format('select fn_disponibilidad_enviar(''parcial'', ''hijos'', %L, null, %L)', fn_hoy_lima() - 1,
+  format('select fn_disponibilidad_enviar(''parcial'', ''hijos'', %L, %L, %L)', fn_hoy_lima() - 1, fn_hoy_lima() + 90,
          '[{"dia_semana":1,"estado":"no_puede"}]'),
   'P0001', null, 'no se cambia un día que ya pasó');
 select throws_ok(
@@ -155,22 +155,22 @@ select throws_ok(
          '[{"dia_semana":1,"estado":"no_puede"}]'),
   'P0001', null, '«Cualquier día y hora» no lleva bloques');
 select throws_ok(
-  format('select fn_disponibilidad_enviar(''parcial'', null, %L, null, %L)', fn_hoy_lima(),
+  format('select fn_disponibilidad_enviar(''parcial'', null, %L, %L, %L)', fn_hoy_lima(), fn_hoy_lima() + 90,
          '[{"dia_semana":1,"estado":"no_puede"}]'),
   'P0001', null, 'si hay días que no puede, va el motivo');
 select throws_ok(
-  format('select fn_disponibilidad_enviar(''parcial'', ''hijos'', %L, null, %L)', fn_hoy_lima(),
-         '[{"dia_semana":1,"desde":"08:30","hasta":"12:00","estado":"no_puede"},{"dia_semana":1,"desde":"11:00","hasta":"13:00","estado":"prefiere_no"}]'),
+  format('select fn_disponibilidad_enviar(''parcial'', ''hijos'', %L, %L, %L)', fn_hoy_lima(), fn_hoy_lima() + 90,
+         '[{"dia_semana":1,"desde":"08:30","hasta":"12:00","estado":"no_puede"},{"dia_semana":1,"desde":"11:00","hasta":"13:00","estado":"no_puede"}]'),
   'P0001', 'Dos tramos del mismo día se cruzan. Júntalos en uno.', 'dos tramos del mismo día no se cruzan');
 select throws_ok(
-  format('select fn_disponibilidad_enviar(''parcial'', ''hijos'', %L, null, %L)', fn_hoy_lima(),
+  format('select fn_disponibilidad_enviar(''parcial'', ''hijos'', %L, %L, %L)', fn_hoy_lima(), fn_hoy_lima() + 90,
          '[{"dia_semana":1,"desde":"08:15","hasta":"12:00","estado":"no_puede"}]'),
   'P0001', null, 'las horas van de media en media hora');
 
 -- ── 22-25 · Una nueva reemplaza; una aprobada recorta a la anterior ──────────
-insert into _ids select 'y1', fn_disponibilidad_enviar('parcial', 'salud', fn_hoy_lima(), null,
+insert into _ids select 'y1', fn_disponibilidad_enviar('parcial', 'salud', fn_hoy_lima(), fn_hoy_lima() + 90,
   '[{"dia_semana":3,"estado":"no_puede"}]');
-insert into _ids select 'y2', fn_disponibilidad_enviar('parcial', 'salud', fn_hoy_lima(), null,
+insert into _ids select 'y2', fn_disponibilidad_enviar('parcial', 'salud', fn_hoy_lima(), fn_hoy_lima() + 90,
   '[{"dia_semana":4,"estado":"no_puede"}]');
 select is((select string_agg(estado, ',' order by creada_at, id) from disponibilidades
             where persona_id = '00000000-0000-0000-0000-000000047414'),
@@ -185,7 +185,7 @@ select lives_ok(
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000474a3', true);
 insert into _ids select 'x2', fn_disponibilidad_enviar('total', null, (select lunes + 3 from _f), null, '[]');
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000474a0', true);
-select fn_disponibilidad_resolver((select id from _ids where clave = 'x2'), 'aprobar');
+select fn_disponibilidad_resolver((select id from _ids where clave = 'x2'), 'aprobar', null, false, 'visto');
 select is((select vigente_hasta from disponibilidades where id = (select id from _ids where clave = 'x1')),
   (select lunes + 2 from _f), 'la aprobada anterior se recorta al día antes de la nueva');
 select is((select count(*)::int from fn_disponibilidad_vigente((select lunes + 3 from _f), (select lunes + 6 from _f),
@@ -194,25 +194,25 @@ select is((select count(*)::int from fn_disponibilidad_vigente((select lunes + 3
 
 -- ── 26-29 · La disponibilidad de una líder de equipo, y registrar por otra ──
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000474a1', true);
-insert into _ids select 'l1', fn_disponibilidad_enviar('parcial', 'hijos', fn_hoy_lima(), null,
+insert into _ids select 'l1', fn_disponibilidad_enviar('parcial', 'hijos', fn_hoy_lima(), fn_hoy_lima() + 90,
   '[{"dia_semana":5,"estado":"no_puede"}]');
 select throws_ok(
-  format('select fn_disponibilidad_resolver(%L, ''aprobar'')', (select id from _ids where clave = 'l1')),
+  format('select fn_disponibilidad_resolver(%L, ''aprobar'', null, false, ''visto'')', (select id from _ids where clave = 'l1')),
   'P0001', null, 'la líder no aprueba la suya');
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000474a2', true);
 select throws_ok(
-  format('select fn_disponibilidad_resolver(%L, ''aprobar'')', (select id from _ids where clave = 'l1')),
+  format('select fn_disponibilidad_resolver(%L, ''aprobar'', null, false, ''visto'')', (select id from _ids where clave = 'l1')),
   'P0001', null, 'ni otra líder de equipo: la de una líder la resuelve DO');
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000474a7', true);
 select throws_ok(
-  format('select fn_disponibilidad_resolver(%L, ''aprobar'')', (select id from _ids where clave = 'l1')),
+  format('select fn_disponibilidad_resolver(%L, ''aprobar'', null, false, ''visto'')', (select id from _ids where clave = 'l1')),
   'P0001', null, 'ni otra líder de la MISMA sede: entre líderes no se aprueban');
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000474a0', true);
-insert into _ids select 'a1', fn_disponibilidad_enviar('parcial', 'otro', fn_hoy_lima(), null,
-  '[{"dia_semana":2,"estado":"prefiere_no"}]');
+insert into _ids select 'a1', fn_disponibilidad_enviar('parcial', 'salud', fn_hoy_lima(), fn_hoy_lima() + 90,
+  '[{"dia_semana":2,"estado":"no_puede"}]');
 select throws_ok(
-  format('select fn_disponibilidad_resolver(%L, ''aprobar'')', (select id from _ids where clave = 'a1')),
+  format('select fn_disponibilidad_resolver(%L, ''aprobar'', null, false, ''visto'')', (select id from _ids where clave = 'a1')),
   'P0001', null, 'ni un admin se aprueba a sí mismo');
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000474a2', true);
 select throws_ok(
@@ -222,8 +222,8 @@ select throws_ok(
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000474a0', true);
 insert into _ids select 'y3', fn_disponibilidad_registrar('00000000-0000-0000-0000-000000047414', 'parcial', 'otro_trabajo',
-  fn_hoy_lima(), null, '[{"dia_semana":6,"desde":"14:00","hasta":"20:30","estado":"no_puede"}]', false, 'Registrada por DO',
-  'en_persona');  -- el motivo del registro, desde la 0589
+  fn_hoy_lima(), fn_hoy_lima() + 90, '[{"dia_semana":6,"desde":"14:00","hasta":"20:30","estado":"no_puede"}]', false, 'Registrada por DO',
+  'en_persona', null, 'no_hace_falta');  -- el motivo del registro (0589) y la constancia (0656)
 select ok((select estado = 'aprobada' and registrada_por = '00000000-0000-0000-0000-000000047410'
              from disponibilidades where id = (select id from _ids where clave = 'y3')),
   'lo que registra DO entra aprobado y dice quién lo registró');

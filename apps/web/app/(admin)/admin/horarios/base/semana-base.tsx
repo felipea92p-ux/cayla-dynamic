@@ -10,7 +10,7 @@
 // ============================================================================
 
 import { etiquetaDeSede, hoyLima, leCorrespondeHorario, MAXIMO_LEGAL_SEMANAL, maximoSemanalPracticante, esRolEncargada, puedeVerTodasLasSedes, sumarDias } from "@cayla-dynamic/shared";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createAdminSupabaseClient, type Json } from "@cayla-dynamic/database";
 import { CabeceraHorarios } from "@/components/horarios/cabecera-horarios";
 import { FiltroDeTurnos } from "@/components/horarios/filtro-de-turnos";
@@ -30,6 +30,7 @@ import { baseEsAlmacen, type PeriodoBase } from "@/lib/puestos-resueltos";
 import type { TipoDeTurno } from "@/lib/turno-color";
 import { diaMes, lista } from "@/lib/disponibilidad";
 import { minutosSiAlmuerza } from "@/lib/admin/almuerzo-planificado";
+import { choqueAlRepetirse, DIAS_DE_LIMITES, limitesPorDia, type LimitesPorDia } from "@/lib/admin/limites-en-turnos";
 import { mensajeDeError } from "@/lib/admin/mensaje-error";
 import { aHHMM } from "@/lib/admin/sugerencia-entrada";
 import type { Turno } from "@/lib/admin/sugerencia-turnos";
@@ -137,6 +138,18 @@ export function SemanaBase({ rol, sedes, personas, tramos, ventanas, jornadas, b
   const elPlan = useAlcanceDeCambios(sinGuardar, nombre, version, { desde: nace });
   // La base manda a «Horario base» a quien se queda sin ningún día: aquí ya se está en él.
   const alcance = { ...elPlan, malo: elPlan.malo?.replace("Cambia su horario completo en «Horario base».", "Déjale al menos uno.") ?? null };
+  // Lo que alguien no puede, ya aprobado (0656), desde el día en que empezaría. null = no se pudo leer, y se dice.
+  const [limites, setLimites] = useState<{ de: string; por: LimitesPorDia | null } | null>(null);
+  const limitesDe = sinGuardar.length > 0 ? `${sede}|${alcance.desde}` : null;
+  useEffect(() => {
+    if (!limitesDe) return;
+    const [enSede, desde] = limitesDe.split("|");
+    let vivo = true;
+    void supabase.rpc("fn_disponibilidad_vigente", { p_desde: desde, p_hasta: sumarDias(desde, DIAS_DE_LIMITES), p_sede_id: enSede })
+      .then(({ data, error }) => { if (vivo) setLimites({ de: limitesDe, por: error ? null : limitesPorDia(data ?? []) }); });
+    return () => { vivo = false; };
+  }, [supabase, limitesDe]);
+  const susLimites = limites?.de === limitesDe ? limites?.por : undefined;
   const pideGuardar = () => setUrgente("Guarda o descarta estos cambios antes de seguir.");
   useNoPerderCambios(sinGuardar.length > 0, pideGuardar);
   const siNadaPendiente = (hacer: () => void) => { if (sinGuardar.length > 0) return pideGuardar(); olvidar(); setUrgente(null); hacer(); };
@@ -260,8 +273,10 @@ export function SemanaBase({ rol, sedes, personas, tramos, ventanas, jornadas, b
         horas: (id) => { const p = laDe(id); return p && !p.personal_direccion ? horasDe(p, quedara(p), jornadas).horas : 0; },
         refrigerio: (id, dia) => { const p = laDe(id); return (p && quedara(p)[diaTipo(dia)]?.r) ?? 0; },
         almuerza: almuerzaCon, faltaSiNoViene: () => false, enBorrador: () => false, nombre,
+        limite: (id, dia, turno) => (susLimites ? choqueAlRepetirse(susLimites, id, alcance.desde, Number(diaTipo(dia)), turno) : null),
         dia: (f) => DIAS_SIN_FECHA[SEMANA_TIPO.indexOf(f)].abr.toLowerCase(),
       }),
+      ...(susLimites === null ? [{ texto: "No se pudo leer si alguien tiene límites de horario: míralo en Disponibilidad." }] : []),
     ];
   }
   function porGuardarse(): ReactNode {

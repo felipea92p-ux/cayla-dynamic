@@ -6438,6 +6438,7 @@ export type Database = {
         Row: {
           id: string
           persona_id: string
+          sustento: string | null
           tipo: string
           motivo: string | null
           nota: string | null
@@ -6456,6 +6457,7 @@ export type Database = {
         Insert: {
           id?: string
           persona_id: string
+          sustento?: string | null
           tipo: string
           motivo?: string | null
           nota?: string | null
@@ -6474,6 +6476,7 @@ export type Database = {
         Update: {
           id?: string
           persona_id?: string
+          sustento?: string | null
           tipo?: string
           motivo?: string | null
           nota?: string | null
@@ -10614,6 +10617,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      fn_limite_meses_maximo: { Args: never; Returns: number }
       fn_liquidacion: {
         Args: { p_fecha_cese?: string | null; p_persona_id: string | null }
         Returns: Json
@@ -12741,6 +12745,7 @@ export type Database = {
           p_persona_id: string
           p_registro_detalle?: string | null
           p_registro_motivo?: string | null
+          p_sustento?: string | null
           p_tipo: string
         }
         Returns: string
@@ -12751,6 +12756,7 @@ export type Database = {
           p_horario_fijo?: boolean
           p_id: string
           p_respuesta?: string | null
+          p_sustento?: string | null
         }
         Returns: undefined
       }
