@@ -6,6 +6,34 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
+## 2026-12-28 — El contrato dice desde y hasta cuándo va cada quien en Horarios · migración **0653 PEGADA Y VERIFICADA (2026-12-28)** · prueba 537 · rama `claude/gifted-carson-n2yssq` · **PR #804 abierto el 2026-12-28 por pedido de Felipe, sin fusionar**
+
+**De dónde sale.** Felipe: quienes cobran por honorarios y entran a planilla en enero no aparecían en Horarios, y quienes no renuevan seguían
+contando. Medido en producción (solo lectura): en Tienda TRU, tres con su pase programado para el 1 de enero no salían, y dos que terminan
+el 31 seguían con horario después. Con la regla nueva la tienda pasa de 10 a 11.
+
+**Qué cambia.** Horarios · Semana muestra a cada quien solo entre sus fechas: el pase a planilla cuenta desde SU fecha, aunque todavía espere el
+pago del mes para aplicarse. Bajo el nombre dice «hasta el 30 jun» y, a DO, «Falta su firma», «Falta decidir» o «Falta su contrato». En
+«Para atender», «Entran 3, salen 2: de 10 a 11» y «N contratos por decidir». DO decide «Hasta cuándo se queda» sin salir de la pantalla:
+es la misma decisión de Contratos (0633, 0638). El mapa, el teléfono, la propuesta, el borrador y «Copiar la anterior» respetan esas
+fechas. **Horario base** deja asignarle horario a quien está por entrar, desde su primer día. La regla completa: encabezado de la 0653 y
+[ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), punto 11.
+
+**0653.** `fn_horarios_ventanas` (nueva, solo lectura; la líder recibe solo su sede y solo fechas) y `fn_copiar_semana_anterior` reescrita desde
+la 0439 (md5 de partida en producción: `ecc751ab…`, igual al del repo). No toca marcajes, jornadas ni pago. Sin
+ella la pantalla sigue como antes y avisa que no pudo leer las fechas. **Pegada en producción el 2026-12-28** por una sesión, a pedido de
+Felipe («Pega la 0651 y abre PR»), con el conector de Supabase: todo en `true` y las dos funciones con el md5 del repo (`d270a36c…`,
+`42771d17…`). Se llamaba 0651; se renumeró antes de pegarla porque ese número lo tomó el PR de roles (#801) y ya estaba en producción.
+La 0652 (roles) se pegó después; las filas que dicen de qué módulo son estas funciones ya están en producción (comprobado ese día).
+
+**Verificado en local, con datos inventados:** pgTAP y vitest enteros; la 537 en rojo con la versión anterior de «Copiar»; en el navegador, DO y
+líder, escritorio y teléfono, claro y oscuro, mirando la base después de cada guardado. La regla, corrida como consulta sobre los datos
+reales, da las fechas esperadas en las cinco sedes. **No verificado:** la pantalla contra producción, ni Safari.
+
+**Queda para después.** Dashboard, Incidencias y el Reporte de sede siguen mirando el vínculo de hoy: quien pasa a planilla el 1 de enero no sale
+ahí hasta que su pase se aplique, y eso espera a que diciembre esté pagado del todo. «Mis turnos» de Lo mío no mira estas fechas. Un hueco
+entre dos contratos se muestra como trabajable.
+
 ## 2026-12-28 — Roles: cada rol enciende y apaga sus módulos, como en Retail · migraciones **0651 y 0652 PEGADAS Y VERIFICADAS (2026-12-28)** · pruebas 535 y 536 · rama `claude/bold-cerf-u9ayrv` · **PR abierto el 2026-12-28 por pedido de Felipe, tras ver las capturas**
 
 **Qué cambia.** Pantalla nueva en Configuración, «Roles»: un interruptor por módulo, el menú como quedaría, la pantalla al entrar, y crear,

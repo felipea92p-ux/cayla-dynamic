@@ -39,8 +39,16 @@ piso a quien estaba almorzando: en el horario de diciembre, 47 de las 68 casilla
     está mirando: la semana, un día abierto o el horario base. No tocan la cobertura, que siempre cuenta a todo el equipo, y no se guardan
     entre visitas: quien abre la semana y no ve a la mitad del equipo cree que falta gente.
 
+11. **El contrato delimita el horario** (2026-12-28, 0653, pedido de Felipe). Desde y hasta cuándo trabaja cada quien sale de Contratos —el
+    pase a planilla, la fecha de fin, la decisión de renovar y el contrato que sigue— por una sola función, `fn_horarios_ventanas`. Quien
+    todavía no entra o ya terminó no sale en esa semana, no cuenta en el mapa y no recibe turno al copiar ni al sugerir. DO decide «hasta
+    cuándo se queda» desde aquí, pero es la misma decisión de Contratos, no una fecha aparte. La líder ve las fechas y no el motivo.
+
 ## Lo que se descartó
 
+- **Una fecha «se queda hasta» propia de Horarios.** Habría dos verdades: la persona terminaría un día para el horario y otro para su contrato
+  y su pago.
+- **Borrar los turnos puestos después del último día.** Se quedan sin mostrarse: si se renueva, vuelven a verse.
 - **Pestañas dentro de Turnos.** Es lo que ya había, y Felipe pidió que no.
 - **Las tarjetas Mañana, Tarde y Líderes del día.** Contaban por su lado: decían «completo» en un día en que el mapa marcaba «Falta 1» y
   «Sin líder». Se quitaron con su cálculo (`cobertura-tramos.ts`).
@@ -49,6 +57,7 @@ piso a quien estaba almorzando: en el horario de diciembre, 47 de las 68 casilla
 
 ## Se rompe si
 
+- DO no registra en Contratos quién sigue: a 60 días o menos sin decidir, la persona sale del horario al terminar su contrato.
 - Alguien vuelve a contar gente en una de las piezas: dos partes de la misma pantalla se contradicen.
 - Un color de turno se usa para un estado, o al revés.
 - Se agrega un color nuevo al tema oscuro y no al de impresión: lo caza `tests/vidrio-papel.test.ts`.

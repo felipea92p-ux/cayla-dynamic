@@ -5,6 +5,7 @@
 
 import { ArrowLeft, Coffee, Moon, Package } from "lucide-react";
 import Link from "next/link";
+import { Boton } from "@/components/ui/boton";
 import { BotonIcono } from "@/components/ui/boton-icono";
 import { Insignia } from "@/components/ui/insignia";
 import { cx } from "@/components/ui/cx";
@@ -20,6 +21,8 @@ export interface DiaDePersona {
   abr: string;
   num: string;
   hoy: boolean;
+  /** Ese día todavía no entra, o ya terminó su contrato (0653). */
+  fuera?: "antes" | "despues" | null;
   /** null = no trabaja ese día. */
   turno: { entrada: number; salida: number; almuerzo: Tramo | null; almacen: Tramo[]; horas: string } | null;
 }
@@ -37,13 +40,19 @@ export function BarraDeHoras({ horas, tope = TOPE_SEMANAL, className }: { horas:
 
 export const horasTexto = (h: number) => `${(Math.round(h * 10) / 10).toLocaleString("es-PE")} h`;
 
-export function SemanaPersona({ id, nombre, lider, horas, dias, eje, alVolver, alTocarDia }: {
+const TEXTO_FUERA = { antes: "Todavía no entra", despues: "Ya no está" } as const;
+
+export function SemanaPersona({ id, nombre, lider, horas, dias, eje, contrato, alDecidir, alVolver, alTocarDia }: {
   id: string;
   nombre: string;
   lider: boolean;
   horas: Cumple;
   dias: DiaDePersona[];
   eje: Eje;
+  /** Desde y hasta cuándo trabaja, en palabras. Vacío si no hay nada que decir. */
+  contrato?: string;
+  /** Decidir hasta cuándo se queda: solo DO, y solo si hay algo que decidir. */
+  alDecidir?: () => void;
   alVolver: () => void;
   /** Sin esto (quien solo mira) los días no se tocan. */
   alTocarDia?: (iso: string) => void;
@@ -66,14 +75,21 @@ export function SemanaPersona({ id, nombre, lider, horas, dias, eje, alVolver, a
         </div>
       </div>
 
+      {contrato && (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
+          {contrato}
+          {alDecidir && <Boton variante="secundario" tamano="sm" onClick={alDecidir}>Hasta cuándo se queda</Boton>}
+        </p>
+      )}
+
       <ol className="hidden grid-cols-7 gap-1.5 sm:grid">
         {dias.map((d) => (
           <li key={d.iso} className="flex flex-col gap-2">
             <p className={cx("rounded-xl py-1 text-center text-xs leading-tight", d.hoy && "bg-papel ring-1 ring-inset ring-borde-control")}>
               {d.abr}<Grande>{d.num}</Grande>
             </p>
-            <div className="relative h-96 rounded-xl bg-papel">
-              {d.turno ? (
+            <div className={cx("relative h-96 rounded-xl", d.fuera ? "border border-dashed border-sand" : "bg-papel")}>
+              {d.fuera ? <span className="absolute inset-0 grid place-items-center px-1 text-center text-xs text-taupe">{TEXTO_FUERA[d.fuera]}</span> : d.turno ? (
                 <button type="button" disabled={!alTocarDia} onClick={() => alTocarDia?.(d.iso)} title={alTocarDia ? "Cambiar su turno" : undefined}
                   className={cx("absolute inset-x-0 flex flex-col items-center justify-between rounded-xl py-2 text-sm font-bold tabular-nums enabled:hover:brightness-95 disabled:cursor-default", CLASE_DEL_TURNO[tipoDeTurno(d.turno.entrada, d.turno.salida)])}
                   style={alto(d.turno.entrada, d.turno.salida)}>
@@ -92,14 +108,14 @@ export function SemanaPersona({ id, nombre, lider, horas, dias, eje, alVolver, a
       <ol className="sm:hidden">
         {dias.map((d) => (
           <li key={d.iso} className="border-t border-sand">
-            <button type="button" disabled={!alTocarDia} onClick={() => alTocarDia?.(d.iso)} className="grid min-h-16 w-full grid-cols-[2.75rem_minmax(0,1fr)] items-center gap-3 text-left disabled:cursor-default">
+            <button type="button" disabled={!alTocarDia || Boolean(d.fuera)} onClick={() => alTocarDia?.(d.iso)} className="grid min-h-16 w-full grid-cols-[2.75rem_minmax(0,1fr)] items-center gap-3 text-left disabled:cursor-default">
               <span className={cx("text-xs leading-tight", d.hoy ? "font-semibold text-tinta" : "text-taupe")}>{d.abr}<Grande className="text-tinta">{d.num}</Grande></span>
               {d.turno ? (
                 <span>
                   <span className="mb-1.5 flex justify-between text-[15px] font-semibold tabular-nums">{horaCorta(d.turno.entrada)} – {horaCorta(d.turno.salida)}<span className="text-sm font-normal text-taupe">{d.turno.horas}</span></span>
                   <BarraAcostada eje={eje} {...d.turno} />
                 </span>
-              ) : <span className="flex items-center gap-2 text-[15px] text-taupe"><Moon aria-hidden className="h-4 w-4" />Descanso</span>}
+              ) : d.fuera ? <span className="text-[15px] text-taupe">{TEXTO_FUERA[d.fuera]}</span> : <span className="flex items-center gap-2 text-[15px] text-taupe"><Moon aria-hidden className="h-4 w-4" />Descanso</span>}
             </button>
           </li>
         ))}
