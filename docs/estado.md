@@ -6,7 +6,29 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-12-29 — Horarios suma a honorarios y preselección, y el almuerzo se ve · migración **0654 pegada** · prueba 538 · rama `claude/gifted-carson-n2yssq` · **en PR, sin publicar**
+## 2026-12-29 — Lo que se arma en la semana se deja fijo a varias personas (parte 2 de 4) · migración **0655 por pegar** · pruebas 539 y `tests/alcance-de-cambios.test.ts` · rama `claude/upbeat-mccarthy-ug21ah` · **en local: falta que Felipe la vea**
+
+**Qué cambia.** Al guardar lo que se armó arrastrando se elige «Solo esta semana» (viene puesto), «Fijo desde» o «Entre fechas». Antes de guardar
+se lee qué le queda a cada una y qué cambia en las semanas que no se ven. El aviso del almuerzo que no cuadra trae su botón (decisión de Felipe:
+con botón, no solo). La regla: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), punto 16.
+
+**0655 — se pega ANTES de fusionar.** Tres funciones nuevas (`fn_cambios_de_semana_plan`, `_guardar` y una interna) y dos filas en
+`modulos_panel_recursos`. No reescribe ninguna función y no toca tablas. La pantalla nueva guarda siempre por ella: sin la 0655, la semana por
+persona no guarda.
+
+**Auditado en local, con datos inventados:** la fila entera de `fn_planilla_calcular` sale idéntica guardando por el camino nuevo y persona por persona
+con la 0650, fijo y entre fechas; y a quien no tiene jornada pactada no le cambia ningún campo. Con jornada pactada el almuerzo sí mueve plata: con
+las mismas marcas y una hora tarde, S/ 1,291.89 con el almuerzo quitado y S/ 1,300.00 sin quitarlo. La 539 (50 pruebas) se puso en rojo con siete
+sabotajes. 72 guardados cruzados, tres a la vez, sin bloqueos.
+
+**En el navegador:** DO y líder, mirando la base; todo o nada con una persona que falla; que otra persona cambie algo mientras se lee; honorarios;
+1280 × 720, tableta táctil, teléfono y modo oscuro. **No se probó en Safari**, ni contra producción.
+
+**Falta:** las partes 3 (Horario base con la misma tabla) y 4 (ordenar los turnos que no coinciden con su base).
+
+---
+
+## 2026-12-29 — Horarios suma a honorarios y preselección, y el almuerzo se ve · migración **0654 pegada** · prueba 538 · rama `claude/gifted-carson-n2yssq` · **publicado con el #807 el 2026-12-29**
 
 **De dónde sale.** Felipe: poder ver y simular el horario de quien está en preselección o por honorarios, con un ícono que las distinga, y un
 tenedor como el del terminal en los turnos que llevan almuerzo.
@@ -31,7 +53,7 @@ viene, cuenta como falta» no sale para honorarios. En un bloque de varios días
 
 ---
 
-## 2026-12-29 — La semana por persona se edita como en Excel (parte 1 de 4) · sin SQL · prueba `tests/edicion-semana.test.ts` · rama `claude/upbeat-mccarthy-ug21ah` · **Felipe la vio en su computadora el 2026-12-29 y pidió abrir el PR; sin fusionar**
+## 2026-12-29 — La semana por persona se edita como en Excel (parte 1 de 4) · sin SQL · prueba `tests/edicion-semana.test.ts` · rama `claude/upbeat-mccarthy-ug21ah` · **publicada con el #806 el 2026-12-29**
 
 **De dónde sale.** Felipe: poder «editar tipo excel arrastrando el cursor para seleccionar días», y que el mismo horario se vea como «celdas
 combinadas». Antes de construir se comparó con UKG, Workday, Dayforce, Deputy, Microsoft Shifts y Quinyx:
@@ -50,11 +72,7 @@ a mayo de 2027. Lo vigila `tests/siembra-local.test.ts`.
 (cambian solo los días pedidos, el horario base queda igual, cada día deja su rastro, y si uno falla no se guarda ninguno); claro, oscuro,
 tableta táctil y teléfono. **No se probó en Safari**: el contenedor solo trae Chromium. Ahí, mirar pegar con ⌘V sobre la tabla.
 
-**Lo que queda corto:** cambiar un turno largo por uno corto deja el descuento de almuerzo que ese día tenía. La franja lo avisa, pero se
-arregla abriendo día por día. Conviene que la migración de la parte 2 guarde también el almuerzo.
-
-**Falta:** las partes 2 (dejarlo fijo a varias personas, con migración), 3 (Horario base con la misma tabla) y 4 (ordenar
-los turnos que no coinciden con su base).
+**Lo que quedaba corto** (el descuento de almuerzo al pasar de un turno largo a uno corto) lo resuelve la parte 2, arriba.
 
 ---
 
