@@ -115,6 +115,17 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-29-horario-base-dice-que-cambia",
+    fecha: "2026-12-29",
+    titulo: "Horario base te dice qué cambia y qué revisar",
+    queMejoro:
+      "En «Horarios», «Horario base», un horario programado ahora dice qué cambia: por ejemplo, «lun libre, sáb 10:00–20:00». Antes solo mostraba las " +
+      "horas, y si cambiaba el día libre parecía igual.\n\n" +
+      "Al guardar, te avisa si quedaron turnos ya puestos con la hora de antes, también cuando asignas a varias personas a la vez. Y antes de guardar te " +
+      "dice si la semana pasa de 48 horas, si no queda un día libre o si el horario empieza después del último día de la persona.",
+    audiencia: "panel",
+  },
+  {
     id: "2026-12-29-horarios-con-honorarios-y-preseleccion",
     fecha: "2026-12-29",
     titulo: "Horarios: mira si alcanza sumando a honorarios y preselección",

@@ -57,6 +57,8 @@ Relevancia = (18 + 9 + 5 + 9) / 5 = **8.2**.
 - **Si Supabase no responde:** avisa y conserva lo último que mostró.
 
 ## 7 · Las 12 tareas, por importancia
+Las cuatro primeras se corrigieron el mismo 2026-12-29 (`lib/admin/horario-base.ts`); los números de línea son los de antes.
+
 1. **Corregir · En bloque, avisar de los turnos que quedan distintos.** `page.tsx:755` no llama a `turnosDesactualizadosPor` (681), y el cambio de una persona sí. Verificas: asignas a dos con turnos puestos y el aviso los cuenta. S.
 2. **Corregir · En bloque, no arrancar en 08:00–18:00 de lunes a sábado.** `page.tsx:176` y `667`. Arrancar vacío o con el horario que más se repite en la sede, y avisar sobre 48 h y si no queda día libre. S.
 3. **Corregir · Avisar si el horario empieza después de su último día.** `page.tsx:1049` y los dos cajones; el dato ya está en `ventanas`. S.
@@ -81,13 +83,7 @@ Relevancia = (18 + 9 + 5 + 9) / 5 = **8.2**.
 ## 9 · Fuera de esta pantalla
 El 2026-12-27 ninguna sede tenía turnos después del 31 de diciembre (`estado.md`). Si sigue así, desde el 1 de enero esta sección decide a qué hora le toca a todo el equipo. No se volvió a medir.
 
-## 10 · Líneas propuestas para hallazgos-abiertos.md
-- [ ] `[pantalla:admin-horarios-base]` #1 En bloque no avisa de los turnos que quedan distintos — S
-- [ ] `[pantalla:admin-horarios-base]` #2 En bloque arranca en 54 h por semana — S
-- [ ] `[pantalla:admin-horarios-base]` #3 Se programa un horario después del último día sin avisar — S
-- [ ] `[pantalla:admin-horarios-base]` #4 «Programado» no dice qué cambia — S
-
 ## Historial
 | Fecha | Modo | Cumplimiento | Relevancia | Tareas cerradas |
 |---|---|---|---|---|
-| 2026-12-29 | completo, sin SQL | 5 | 8.2 | — |
+| 2026-12-29 | completo, sin SQL | 5 | 8.2 | 1, 2, 3 y 4, después del análisis; no se volvió a puntuar |
