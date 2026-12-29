@@ -171,6 +171,8 @@ export function avisosDeLosCambios(a: {
   almuerza: (personaId: string, turno: Turno) => boolean | null;
   /** Es feriado y, con turno puesto, no venir le cuenta como falta (0650). A quien cobra por honorarios, no. */
   faltaSiNoViene: (personaId: string, fecha: string) => boolean;
+  /** Qué límite aprobado pisa ese turno: «no puede desde las 14:30». null = ninguno (0656). */
+  limite: (personaId: string, fecha: string, turno: Turno) => string | null;
   /** El borrador guardado también cambia a esta persona. */
   enBorrador: (personaId: string) => boolean;
   nombre: (personaId: string) => string;
@@ -191,6 +193,7 @@ export function avisosDeLosCambios(a: {
 
   const otraPersona = aQuienes((g) => enDias([...g.suyos.values()].filter((c) => !mismoTurno(c.antes, tiene(g.id, c.fecha)))));
   const pasa48 = aQuienes((g) => { const h = a.horas(g.id); return h > MAXIMO_LEGAL_H + 1e-9 ? [`${(Math.round(h * 10) / 10).toLocaleString("es-PE")} h`] : []; });
+  const limite = aQuienes((g) => conTurno(g.suyos).sort((x, y) => x.fecha.localeCompare(y.fecha)).flatMap((c) => { const l = a.limite(g.id, c.fecha, c.turno); return l ? [`${a.dia(c.fecha)}, ${l}`] : []; }));
   const descanso = aQuienes((g) => {
     const queda = (f: string) => (g.suyos.has(f) ? g.suyos.get(f)!.turno : tiene(g.id, f));
     return fechas.slice(1).flatMap((f, i) => {
@@ -208,6 +211,7 @@ export function avisosDeLosCambios(a: {
   return [
     ...(otraPersona.cuantas ? [`Otra persona cambió mientras editabas a ${otraPersona.texto}: si guardas, queda lo tuyo.`] : []),
     ...(pasa48.cuantas ? [`${s(pasa48.cuantas, "Pasa", "Pasan")} de ${MAXIMO_LEGAL_H} h en la semana: ${pasa48.texto}.`] : []),
+    ...(limite.cuantas ? [`Encima de un límite aprobado: ${limite.texto}.`] : []),
     ...(descanso.cuantas ? [`Menos de ${DESCANSO_MINIMO_HORAS} h entre un turno y el otro: ${descanso.texto}.`] : []),
     ...(feriado.cuantas ? [`Con turno en feriado: ${feriado.texto}. Si no ${s(feriado.cuantas, "viene", "vienen")}, cuenta como falta.`] : []),
     ...(deMas.cuantas ? [`Se descuenta un almuerzo que con ese turno no ${s(deMas.cuantas, "suele", "suelen")} tomar: ${deMas.texto}. Se cambia al abrir el día, después de guardar.`] : []),

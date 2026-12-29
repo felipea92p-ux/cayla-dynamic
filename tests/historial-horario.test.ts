@@ -87,6 +87,11 @@ describe("la disponibilidad", () => {
     expect(es[1].accion).toBe("Disponibilidad: pidió conversarla");
     expect(es[1].detalle).toBe("«¿Lo vemos el jueves?»");
   });
+  it("cerrada (0656): dice por qué y no se la atribuye a nadie", () => {
+    const es = desdeDisponibilidad(disp({ estado: "cerrada", resuelta_por: null, respuesta: "Desde ahora van solo límites." }));
+    expect(es.map((x) => x.accion)).toEqual(["Disponibilidad enviada", "Disponibilidad cerrada sin aprobar"]);
+    expect(es[1]).toMatchObject({ detalle: "Desde ahora van solo límites.", quien: null });
+  });
   it("en «Lo mío» le habla a ella", () => {
     expect(desdeDisponibilidad(disp({}), "tu")[0].detalle).toContain("No puedes:");
   });

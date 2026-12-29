@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
-  aBloques, aplicarAtajo, avisoDeHoras, avisosAlAprobar, avisosDelFijo, copiarDia, ESTADOS_DE_TRAMO, hayRestriccion, MOTIVOS, MOTIVOS_A_ELEGIR, desdeBloques, horasDisponibles, opcionesHora,
-  ajustarTramo, conFecha, dentroDeVigencia, deslizar, desdeSugerido, diaDeFecha, diaDeFilas, diaEnPalabras, estadoDeFranja, fechasQueCuentan, fotoDe, inicialDe, juntar, laQueRige, laQueSigue,
+  aBloques, aplicarAtajo, avisoDeHoras, avisosAlAprobar, avisosDelFijo, copiarDia, ESTADOS_DE_TRAMO, LIMITES, MOTIVOS, SUSTENTOS, desdeBloques, enMeses, finMaximo, horasDisponibles, opcionesHora,
+  ajustarTramo, conFecha, dentroDeVigencia, deslizar, desdeSugerido, diaDeFecha, diaDeFilas, diaEnPalabras, estadoDeFranja, fotoDe, inicialDe, juntar, laQueRige, laQueSigue,
   loDeDespues, loQueNoVuelve, loQueSeQuita, pintar, pisaElRelevo, queHay, rangoDeslizado, rangoVisible, soltarRelevo, tarjetasPorResponder, tieneHorarioFijo, tocarDia, tramosDe, vigenciaInicial,
-  resumenCorto, resumenEnPalabras, semanaSinRestricciones, semanaVacia, tocarFranja, vaDiaEntero, validar, vigenciaCorta,
+  resumenCorto, resumenEnPalabras, semanaVacia, soloLimites, tocarFranja, validar, vigenciaCorta,
   type Bloque, type DiaTipo, type EstadoBloque, type FilaDisponibilidad, type Franja, type SemanaTipo, type Tramo, type Ventana,
 } from "@/lib/disponibilidad";
 
@@ -32,7 +32,7 @@ describe("la semana tipo y los bloques", () => {
   });
 
   it("sin nada marcado no hay restricciones", () => {
-    expect(semanaSinRestricciones(semanaVacia())).toBe(true);
+    expect(aBloques(semanaVacia(), [])).toEqual([]);
     expect(aBloques(semanaVacia(), [])).toEqual([]);
   });
 });
@@ -50,7 +50,7 @@ describe("los atajos", () => {
     const s = aplicarAtajo(aplicarAtajo(semanaVacia(), "no_domingos"), "solo_mananas");
     expect(s[0]).toEqual({ modo: "no_puede", tramos: [] });
     expect(s[1].modo).toBe("horas");
-    expect(semanaSinRestricciones(aplicarAtajo(s, "puedo_todo"))).toBe(true);
+    expect(aBloques(aplicarAtajo(s, "puedo_todo"), [])).toEqual([]);
   });
   it("las horas del selector van de 06:00 a 24:00, de media en media hora", () => {
     const o = opcionesHora();
@@ -204,7 +204,8 @@ describe("el motivo del registro (0589)", () => {
   });
 });
 
-describe("«prefiero trabajar» (0591): solo por horas", () => {
+// Ya no se envía (0656), pero lo guardado mientras valió se sigue leyendo en el historial.
+describe("«prefiero trabajar» (0591), lo que quedó guardado", () => {
   it("ida y vuelta: unas horas de un día, como se guardan y como se dibujan", () => {
     const s = semanaVacia();
     s[4] = { modo: "horas", tramos: [{ desde: "14:00", hasta: "18:30", estado: "prefiere_trabajar" }] };
@@ -212,13 +213,6 @@ describe("«prefiero trabajar» (0591): solo por horas", () => {
     expect(bloques).toEqual([{ dia_semana: 4, desde: "14:00", hasta: "18:30", estado: "prefiere_trabajar" }]);
     const devuelta = desdeBloques(bloques.map((b) => ({ ...b, desde: b.desde && `${b.desde}:00`, hasta: b.hasta && `${b.hasta}:00` })));
     expect(devuelta.semana).toEqual(s);
-  });
-
-  it("no es un estado de día entero: solo «no puedo» y «prefiero no» lo son", () => {
-    expect(vaDiaEntero("no_puede")).toBe(true);
-    expect(vaDiaEntero("prefiere_no")).toBe(true);
-    expect(vaDiaEntero("prefiere_trabajar")).toBe(false);
-    expect(ESTADOS_DE_TRAMO).toEqual(["no_puede", "prefiere_no", "prefiere_trabajar"]);
   });
 
   it("si la base trae un día entero que prefiere trabajar, se dibuja como un horario que cubre el día", () => {
@@ -235,15 +229,10 @@ describe("«prefiero trabajar» (0591): solo por horas", () => {
     ]);
   });
 
-  it("no es una restricción: no resta horas disponibles ni cuenta como «hay algo que justificar»", () => {
+  it("no resta horas disponibles", () => {
     const s = semanaVacia();
     s[4] = { modo: "horas", tramos: [{ desde: "14:00", hasta: "18:30", estado: "prefiere_trabajar" }] };
-    expect(semanaSinRestricciones(s)).toBe(true);
     expect(horasDisponibles(s, TRU)).toBe(horasDisponibles(semanaVacia(), TRU));
-    expect(hayRestriccion(aBloques(s, []))).toBe(false);
-    s[1] = { modo: "no_puede", tramos: [] };
-    expect(semanaSinRestricciones(s)).toBe(false);
-    expect(hayRestriccion(aBloques(s, []))).toBe(true);
   });
 
   it("se dice en palabras, en las dos voces y también en una fecha puntual", () => {
@@ -259,12 +248,6 @@ describe("«prefiero trabajar» (0591): solo por horas", () => {
     expect(resumenEnPalabras(s, [], "ella")[1]).toBe("Prefiere trabajar: los sábados de 10:00 a 14:00.");
   });
 
-  it("«preferencia» es un motivo que se muestra pero no se elige", () => {
-    expect(MOTIVOS.some((m) => m.valor === "preferencia")).toBe(true);
-    expect(MOTIVOS_A_ELEGIR.some((m) => m.valor === "preferencia")).toBe(false);
-    expect(MOTIVOS_A_ELEGIR.map((m) => m.valor)).toEqual(["estudios", "hijos", "salud", "otro_trabajo", "otro"]);
-  });
-
   it("los estados y motivos de la web son los mismos que los CHECK de la 0591", async () => {
     const { readFileSync, readdirSync } = await import("node:fs");
     const { join } = await import("node:path");
@@ -273,6 +256,40 @@ describe("«prefiero trabajar» (0591): solo por horas", () => {
     const lista = (re: RegExp) => sql.match(re)![1].match(/'([a-z_]+)'/g)!.map((x) => x.slice(1, -1));
     expect(lista(/disponibilidad_bloque_estado_valido\s+check \(estado in \(([^)]*)\)\)/)).toEqual([...ESTADOS_DE_TRAMO]);
     expect(lista(/disponibilidad_motivo_valido\s+check \(motivo in \(([^)]*)\)\)/)).toEqual(MOTIVOS.map((m) => m.valor));
+  });
+});
+
+describe("solo límites con sustento (0656)", () => {
+  const sql0656 = async () => {
+    const { readFileSync, readdirSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const dir = join(__dirname, "..", "supabase", "migrations");
+    return readFileSync(join(dir, readdirSync(dir).find((f) => f.startsWith("0656_"))!), "utf8");
+  };
+  const lista = (sql: string, re: RegExp) => sql.match(re)![1].match(/'([a-z_]+)'/g)!.map((x) => x.slice(1, -1)).sort();
+
+  it("los motivos que se eligen son los cuatro que acepta la base, y ninguno es «Otro» ni una preferencia", async () => {
+    const web = LIMITES.map((m) => m.valor).sort();
+    expect(web).toEqual(["estudios", "hijos", "otro_trabajo", "salud"]);
+    const sql = await sql0656();
+    expect(lista(sql, /p_motivo not in \(([^)]*)\)/)).toEqual(web);
+    // Y el cierre de las que esperaban usa la misma lista: si no, cerraría una válida.
+    expect(lista(sql, /and \(tipo = 'total' or motivo not in \(([^)]*)\)/)).toEqual(web);
+  });
+  it("lo que se responde por la constancia es lo que acepta la base", async () => {
+    expect(lista(await sql0656(), /sustento is null or sustento in \(([^)]*)\)/)).toEqual(SUSTENTOS.map((s) => s.valor).sort());
+  });
+  it("de los guardados antes, solo cuenta lo que no puede", () => {
+    const bloques: Bloque[] = [
+      { dia_semana: 1, desde: null, hasta: null, estado: "no_puede" }, { dia_semana: 2, desde: "08:00", hasta: "14:00", estado: "prefiere_trabajar" },
+      { dia_semana: 0, desde: null, hasta: null, estado: "prefiere_no" },
+    ];
+    expect(soloLimites(bloques)).toEqual([bloques[0]]);
+  });
+  it("el fin máximo es la misma cuenta que hace Postgres, también a fin de mes", () => {
+    expect(finMaximo("2027-01-01", 6)).toBe("2027-07-01");
+    expect(finMaximo("2026-08-31", 6)).toBe("2027-02-28");
+    expect([enMeses(1), enMeses(6)]).toEqual(["1 mes", "6 meses"]);
   });
 });
 
@@ -427,16 +444,6 @@ describe("las fechas distintas y desde cuándo rige", () => {
     expect(juntar(puedo, sinTardes)).toEqual(sinTardes);
     expect(diaEnPalabras(puedo, "ella")).toBe("puede todo el día");
   });
-  it("un viaje marcado «todo el día» sigue siendo todo el día aunque después suelte la semana", () => {
-    const viaje = conFecha([], "2027-01-12", tocarDia(puedo, "no_puede", rangoVisible([])));
-    const conClases = aplicarAtajo(semanaVacia(), "solo_mananas");
-    for (const s of [conClases, semanaVacia()]) expect(fechasQueCuentan(viaje, s)).toEqual([{ fecha: "2027-01-12", desde: null, hasta: null, estado: "no_puede" }]);
-  });
-  it("«Prefiero trabajar» donde la semana dice que no puede no se envía: no tendría efecto y confunde a su líder", () => {
-    const xs = conFecha([], "2027-01-12", tocarFranja(puedo, "tarde", "prefiere_trabajar", rangoVisible([])));
-    expect(fechasQueCuentan(xs, aplicarAtajo(semanaVacia(), "solo_mananas"))).toEqual([]);
-    expect(fechasQueCuentan(xs, semanaVacia())).toEqual(xs);
-  });
   it("más de 60 horarios se dicen antes de enviar, no después", () => {
     const xs = Array.from({ length: 31 }, (_, i) => `2027-01-${String(i + 1).padStart(2, "0")}`)
       .flatMap((fecha) => [["08:00", "10:00"], ["16:00", "18:00"]].map(([desde, hasta]) => ({ fecha, desde, hasta, estado: "no_puede" as const })));
@@ -476,7 +483,7 @@ describe("lo guardado: qué rige, qué viene, qué espera y qué se pierde", () 
     const q = queHay([febrero, rige, enero], HOY);
     expect([q.vigente, ...q.proximas]).toEqual([rige, enero, febrero]);
     expect(queHay([febrero, rige, enero], "2027-01-15").vigente).toBe(enero);
-    expect(queHay([fila({ vigente_hasta: "2026-12-26" })], HOY)).toEqual({ vigente: null, proximas: [], pendiente: null, conversar: null });
+    expect(queHay([fila({ vigente_hasta: "2026-12-26" })], HOY)).toEqual({ vigente: null, proximas: [], pendiente: null, conversar: null, cerrada: null });
   });
   it("«quiere conversarlo» se muestra solo si es lo último que pasó", () => {
     const conversar = fila({ estado: "conversar", creada_at: "2026-12-10T10:00:00Z" });
@@ -503,10 +510,20 @@ describe("lo guardado: qué rige, qué viene, qué espera y qué se pierde", () 
     expect(tieneHorarioFijo([fila({ horario_fijo: true, vigente_hasta: "2026-12-15" })], HOY, HOY)).toBe(false);
   });
   it("al reabrir vuelve todo: la semana, las fechas, el motivo, hasta cuándo y lo que escribió", () => {
-    expect(inicialDe(fila({ id: "x", motivo: "otro", nota: "Cuido a alguien", vigente_desde: HOY, vigente_hasta: "2027-03-31" }))).toEqual({
+    expect(inicialDe(fila({ id: "x", motivo: "hijos", nota: "Cuido a alguien", vigente_desde: HOY, vigente_hasta: "2027-03-31" }))).toEqual({
       id: "x", semana: { ...semanaVacia(), 2: { modo: "horas", tramos: [{ desde: "14:30", hasta: "24:00", estado: "no_puede" }] } },
-      excepciones: [], motivo: "otro", nota: "Cuido a alguien", desde: HOY, hasta: "2027-03-31", fijo: false,
+      excepciones: [], motivo: "hijos", nota: "Cuido a alguien", desde: HOY, hasta: "2027-03-31", fijo: false,
     });
+  });
+  it("lo de antes de la 0656 vuelve sin sus preferencias y sin «Otro»: el motivo se elige de nuevo", () => {
+    const x = inicialDe(fila({ motivo: "otro", disponibilidad_bloques: [...martesTarde, { dia_semana: 4, desde: "08:00:00", hasta: "14:00:00", estado: "prefiere_trabajar" }] }));
+    expect(x.motivo).toBeNull();
+    expect(aBloques(x.semana, x.excepciones)).toEqual([{ dia_semana: 2, desde: "14:30", hasta: "24:00", estado: "no_puede" }]);
+  });
+  it("la que se cerró sin aprobar se dice solo si es lo último que pasó", () => {
+    const cerrada = fila({ estado: "cerrada", creada_at: "2026-12-06T10:00:00Z" });
+    expect(queHay([cerrada], HOY).cerrada).toBe(cerrada);
+    expect(queHay([cerrada, fila({ estado: "enviada", creada_at: "2026-12-29T10:00:00Z" })], HOY).cerrada).toBeNull();
   });
   it("lo temporal nunca se vuelve permanente al reabrirlo", () => {
     const v = (desde: string, hasta: string | null, hoy = HOY) => vigenciaInicial({ desde, hasta }, hoy);
@@ -568,7 +585,7 @@ describe("lo guardado: qué rige, qué viene, qué espera y qué se pierde", () 
     expect(loQueSeQuita(rige, n, HOY)).toBeNull();
     expect(loQueNoVuelve([rige], n, HOY)!.desde).toBe("2027-01-01");
     expect(avisosAlAprobar([rige], n, HOY, "ella")).toEqual(["Después del 31 dic no vuelve lo que tiene aprobado: «No puede: los martes desde las 14:30.»"]);
-    expect(loDeDespues([rige], n, "ella")).toBe("Después figura que puede cualquier día y hora.");
+    expect(loDeDespues([rige], n, "ella")).toBe("Después queda sin límites.");
     // Sin fin, o si la aprobada termina antes o el mismo día, no hay nada que perder después.
     expect(avisosAlAprobar([rige], nueva(todoMartes, HOY), HOY, "ella")).toEqual([]);
     expect(avisosAlAprobar([inicialDe(fila({ vigente_hasta: "2026-12-31" }))], n, HOY, "ella")).toEqual([]);
@@ -624,15 +641,15 @@ describe("lo guardado: qué rige, qué viene, qué espera y qué se pierde", () 
     const enero = inicialDe(fila({ vigente_desde: "2027-01-01" })), febrero = inicialDe(fila({ vigente_desde: "2027-02-01" }));
     const n = nueva(aplicarAtajo(semanaVacia(), "solo_mananas"), HOY, "2026-12-31");
     expect(loDeDespues([enero], n, "tu")).toBe("Después vale lo aprobado desde el 1 ene.");
-    expect(loDeDespues([febrero], n, "tu")).toBe("Después, y hasta el 31 ene, figura que puedes cualquier día y hora.");
-    expect(loDeDespues([], n, "tu")).toBe("Después figura que puedes cualquier día y hora.");
+    expect(loDeDespues([febrero], n, "tu")).toBe("Después, y hasta el 31 ene, quedas sin límites.");
+    expect(loDeDespues([], n, "tu")).toBe("Después quedas sin límites.");
     expect(loDeDespues([], { ...n, hasta: null }, "tu")).toBe("");
     // Si puede todo y nada aprobado la limitaba, no hay nada que decir. Si la limitaba algo que no vuelve, sí.
     expect(loDeDespues([], nueva(semanaVacia(), HOY, "2026-12-31"), "tu")).toBe("");
-    expect(loDeDespues([inicialDe(fila({}))], nueva(semanaVacia(), HOY, "2026-12-31"), "tu")).toBe("Después figura que puedes cualquier día y hora.");
+    expect(loDeDespues([inicialDe(fila({}))], nueva(semanaVacia(), HOY, "2026-12-31"), "tu")).toBe("Después quedas sin límites.");
     // Solo «Prefiero trabajar», con fin: su «No puedo» de siempre tampoco vuelve.
     const prefiere = { ...semanaVacia(), 2: { modo: "horas" as const, tramos: [{ desde: "08:00", hasta: "14:00", estado: "prefiere_trabajar" as const }] } };
-    expect(loDeDespues([inicialDe(fila({}))], nueva(prefiere, HOY, "2026-12-31"), "tu")).toBe("Después figura que puedes cualquier día y hora.");
+    expect(loDeDespues([inicialDe(fila({}))], nueva(prefiere, HOY, "2026-12-31"), "tu")).toBe("Después quedas sin límites.");
   });
   it("cuál sigue valiendo fuera de los días de la nueva: después del fin, solo una que empieza después", () => {
     const rige = inicialDe(fila({})), enero = inicialDe(fila({ vigente_desde: "2027-01-01" }));
