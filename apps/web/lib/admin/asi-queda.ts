@@ -31,6 +31,8 @@ export function asiQueda(activas: readonly MarcaDeSecuencia[], c: CambioPensado,
   /** `null` si queda en orden. No se dice nada mientras falte la hora. */
   problema: ProblemaDelDia | null;
   completo: boolean;
+  /** Las que contarían, ya con el cambio. */
+  quedan: MarcaDeSecuencia[];
 } {
   const quedan: MarcaDeSecuencia[] = [];
   const seAnulan: MarcaDeSecuencia[] = [];
@@ -68,7 +70,7 @@ export function asiQueda(activas: readonly MarcaDeSecuencia[], c: CambioPensado,
     const i = falta?.tipo === c.tipo ? pasos.findIndex((p) => p.clave === falta.antesDe) : c.tipo === "entrada" ? 0 : pasos.length;
     pasos.splice(i, 0, { clave: ID_NUEVA, tipo: c.tipo, marca: null, estado: "cambia" });
   }
-  return { pasos, problema: completo ? problemaDelDia(quedan) : null, completo };
+  return { pasos, problema: completo ? problemaDelDia(quedan) : null, completo, quedan };
 }
 
 /**

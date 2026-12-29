@@ -73,14 +73,15 @@ function cruzadas(primera: MarcaDeSecuencia, segunda: MarcaDeSecuencia): Problem
   };
 }
 
-function repetida(primera: MarcaDeSecuencia, segunda: MarcaDeSecuencia, corto: string, nota: string): ProblemaDelDia {
+/** `sobra`: la que hoy no cuenta. Anularla no mueve ni una hora ni una tardanza, y por eso es el botón principal. */
+function repetida(primera: MarcaDeSecuencia, segunda: MarcaDeSecuencia, sobra: MarcaDeSecuencia, corto: string, nota: string): ProblemaDelDia {
   return {
     corto,
     titulo: corto,
     explicacion: `${hora(primera)} y ${hora(segunda)}. ${nota}`,
     ids: [primera.id, segunda.id],
     falta: null,
-    arreglos: [{ clase: "anular", id: segunda.id }, { clase: "anular", id: primera.id }],
+    arreglos: [{ clase: "anular", id: sobra.id }, { clase: "anular", id: (sobra === primera ? segunda : primera).id }],
   };
 }
 
@@ -102,7 +103,7 @@ export function problemaDelDia(marcas: readonly MarcaDeSecuencia[]): ProblemaDel
     }
 
     if (final) {
-      if (m.tipo === "salida_final") return repetida(final, m, "Dos salidas finales", "Cuenta la última.");
+      if (m.tipo === "salida_final") return repetida(final, m, final, "Dos salidas finales", "Cuenta la última.");
       return {
         corto: "Marcas después de salir",
         titulo: "Marcas después de salir",
@@ -116,19 +117,25 @@ export function problemaDelDia(marcas: readonly MarcaDeSecuencia[]): ProblemaDel
     if (abierta) {
       const regreso = PARES_SALIDA_RETORNO[abierta.tipo] as TipoMarca;
       if (m.tipo === regreso) { abierta = null; continue; }
+      if (m.tipo === abierta.tipo) return repetida(abierta, m, abierta, `${TIPO_MARCA_LABELS[m.tipo]} repetida`, "Cuenta la última.");
+      // Un regreso posterior es el de ESTA salida solo si en medio no hay otra salida igual, que tendría el suyo.
       const tardio = despues(regreso);
-      if (tardio) return cruzadas(m, tardio);
-      if (m.tipo === abierta.tipo) return repetida(abierta, m, `${TIPO_MARCA_LABELS[m.tipo]} repetida`, "Falta el regreso o una sobra.");
+      const otraSalida = despues(abierta.tipo);
+      if (tardio && !(otraSalida && orden.indexOf(otraSalida) < orden.indexOf(tardio))) return cruzadas(m, tardio);
       return falta(regreso, m, `Salió a las ${hora(abierta)} y no marcó al volver.`);
     }
 
     // Está adentro.
     if (m.tipo === "salida_final") { final = m; continue; }
     if (m.tipo in PARES_SALIDA_RETORNO) { abierta = m; continue; }
-    if (m.tipo === "entrada") return repetida(entrada, m, "Entrada repetida", "Cuenta la primera.");
+    if (m.tipo === "entrada") return repetida(entrada, m, m, "Entrada repetida", "Cuenta la primera.");
+    const anterior = orden[i - 1];
+    if (anterior.tipo === m.tipo) return repetida(anterior, m, m, `${TIPO_MARCA_LABELS[m.tipo]} repetido`, "Cuenta el primero.");
     const salida = SALIDA_DE[m.tipo] as TipoMarca;
+    // Una salida posterior es la de ESTE regreso solo si no tiene ya el suyo después.
     const salidaTardia = despues(salida);
-    return salidaTardia
+    const conSuRegreso = salidaTardia && orden.slice(orden.indexOf(salidaTardia) + 1).some((x) => x.tipo === m.tipo);
+    return salidaTardia && !conSuRegreso
       ? cruzadas(m, salidaTardia)
       : falta(salida, m, `Volvió a las ${hora(m)} y no marcó al salir.`, [{ clase: "anular", id: m.id }]);
   }

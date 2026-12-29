@@ -1,13 +1,22 @@
 import { Check, TriangleAlert } from "lucide-react";
-import { TIPO_MARCA_LABELS } from "@cayla-dynamic/shared";
+import { TIPO_MARCA_LABELS, type TipoMarca } from "@cayla-dynamic/shared";
 import { cx } from "@/components/ui/cx";
 import type { asiQueda } from "@/lib/admin/asi-queda";
 import { horaDeMarca } from "@/lib/admin/hora-de-marca";
+import { laMarca } from "@/lib/admin/problema-del-dia";
 import { IconoDeMarca } from "./icono-de-marca";
 
 /** El día en chico, con el cambio ya puesto, y si así cuadra. Reemplaza al «Antes / Después»: se ve la marca entre sus vecinas. */
-export function AsiQuedaElDia({ resultado, horaAnterior }: { resultado: ReturnType<typeof asiQueda>; horaAnterior: string | null }) {
-  const { pasos, problema, completo } = resultado;
+export function AsiQuedaElDia({ resultado, horaAnterior, falta }: {
+  resultado: ReturnType<typeof asiQueda>;
+  horaAnterior: string | null;
+  /** La marca que seguiría faltando para cerrar el día: en orden no es lo mismo que completo. */
+  falta: TipoMarca | null;
+}) {
+  const { pasos, problema, completo, quedan } = resultado;
+  const pendiente = problema ? `Todavía no cuadra: ${problema.corto.toLocaleLowerCase("es")}`
+    : quedan.length === 0 ? "El día queda sin marcas"
+    : falta ? `Todavía falta ${laMarca(falta)}` : null;
   return (
     <div className="rounded-control border border-sand px-3 py-3">
       <p className="mb-3 text-xs text-taupe">Así queda el día</p>
@@ -30,9 +39,9 @@ export function AsiQuedaElDia({ resultado, horaAnterior }: { resultado: ReturnTy
         })}
       </ol>
       {completo && (
-        <p aria-live="polite" className={cx("mt-3 flex items-center justify-center gap-1.5 text-xs font-medium", problema ? "text-ambar" : "text-verde")}>
-          {problema ? <TriangleAlert size={13} strokeWidth={2} aria-hidden /> : <Check size={13} strokeWidth={2.5} aria-hidden />}
-          {problema ? `Todavía no cuadra: ${problema.corto.toLocaleLowerCase("es")}` : "Las marcas quedan en orden"}
+        <p aria-live="polite" className={cx("mt-3 flex items-center justify-center gap-1.5 text-xs font-medium", pendiente ? "text-ambar" : "text-verde")}>
+          {pendiente ? <TriangleAlert size={13} strokeWidth={2} aria-hidden /> : <Check size={13} strokeWidth={2.5} aria-hidden />}
+          {pendiente ?? "Las marcas quedan en orden"}
         </p>
       )}
     </div>

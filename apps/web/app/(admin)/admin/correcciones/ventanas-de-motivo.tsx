@@ -3,6 +3,7 @@
 // Las tres ventanas que solo piden un motivo: reponer (o descartar) una marca que el terminal apartó, reponerlas todas, y levantar
 // una tardanza. Cada una guarda su propio texto y se monta al abrirse, así que siempre arranca vacía.
 import { useState } from "react";
+import { TIPO_MARCA_LABELS, type TipoMarca } from "@cayla-dynamic/shared";
 import { AreaTexto } from "@/components/ui/area-texto";
 import { Boton } from "@/components/ui/boton";
 import { CampoSelect } from "@/components/ui/campo";
@@ -10,6 +11,7 @@ import { Modal } from "@/components/ui/modal";
 import type { MarcaApartada } from "@/lib/admin/cola-correcciones";
 import { horaDeMarca } from "@/lib/admin/hora-de-marca";
 import { CampoMotivo, SIN_MOTIVO, motivoListo, textoDelMotivo } from "./campo-motivo";
+import { diaCorto } from "./cola";
 
 const FALTA_MOTIVO = "Elige o escribe qué pasó.";
 
@@ -44,16 +46,25 @@ export function VentanaApartada({ accion, dia, procesando, alCerrar, alGuardar }
   );
 }
 
-export function VentanaTodasLasApartadas({ cuantas, procesando, alCerrar, alGuardar }: {
-  cuantas: number; procesando: boolean; alCerrar: () => void; alGuardar: (motivo: string) => void;
+export function VentanaTodasLasApartadas({ marcas, procesando, alCerrar, alGuardar }: {
+  marcas: MarcaApartada[]; procesando: boolean; alCerrar: () => void; alGuardar: (motivo: string) => void;
 }) {
   const [motivo, setMotivo] = useState(SIN_MOTIVO);
   const [error, setError] = useState<string | null>(null);
   return (
-    <Modal abierto onCerrar={alCerrar} bloqueado={procesando} titulo="Registrar las marcas del terminal" ancho="sm">
+    <Modal abierto onCerrar={alCerrar} bloqueado={procesando} titulo={`Registrar ${marcas.length} marcas`}>
       <p className="mb-4 text-sm text-taupe">
-        Son <strong className="text-tinta">{cuantas} marcas</strong> de todas las sedes que ves. Entran con su hora original; la que no se pueda queda en la lista.
+        Entran con su hora original. Si alguna ya se corrigió a mano, descártala antes: quedaría dos veces.
       </p>
+      {/* A la vista, una por una: registrar a ciegas una que ya se arregló deja el día con la marca repetida. */}
+      <ul className="mb-4 max-h-56 divide-y divide-sand overflow-y-auto rounded-control border border-sand px-3 text-sm">
+        {marcas.map((m) => (
+          <li key={m.id} className="flex items-baseline justify-between gap-3 py-2">
+            <span className="min-w-0 truncate text-tinta">{m.persona}</span>
+            <span className="shrink-0 text-xs text-taupe">{TIPO_MARCA_LABELS[m.tipo as TipoMarca] ?? m.tipo}, {diaCorto(m.fecha).toLocaleLowerCase("es")}, {horaDeMarca(m.timestamp_cliente)}</span>
+          </li>
+        ))}
+      </ul>
       <div className="mb-5"><CampoMotivo opciones={["Falló el terminal", "Se fue la señal"]} valor={motivo} alCambiar={(cambio) => { setMotivo((antes) => ({ ...antes, ...cambio })); setError(null); }} error={error} /></div>
       <div className="flex justify-end gap-2">
         <Boton className="min-w-24" onClick={alCerrar} disabled={procesando}>Cancelar</Boton>

@@ -8,6 +8,7 @@
 // NO DEPENDE DE LA SEMANA · a propósito: un pendiente de hace tres semanas sigue aquí. Si la lista se cortara por semana,
 //                 desaparecería sin que nadie lo resolviera.
 // ============================================================================
+import { TIPO_MARCA_LABELS, type TipoMarca } from "@cayla-dynamic/shared";
 import { PROBLEMA_SIN_NOMBRE, problemaDelDia, type MarcaDeSecuencia } from "./problema-del-dia";
 
 /** Un día con marcas sin revisar. `motivo` (0384) dice POR QUÉ está en la lista; null = la base aún no tiene la 0384. */
@@ -54,6 +55,15 @@ export interface Pendiente {
   texto: string;
 }
 
+/** Lo que se leyó de un día desordenado, ya por jornada (marcas-del-dia.ts). */
+export interface MarcasLeidas {
+  propias: readonly MarcaDeSecuencia[];
+  /** Hay una salida de madrugada de la jornada anterior: por eso la base ve el día roto. */
+  conMadrugada: boolean;
+  /** Quien mira no ve todas las marcas: alguna se hizo en otra sede. */
+  parcial: boolean;
+}
+
 export const claveDeDia = (personaId: string, fecha: string) => `${personaId}|${fecha}`;
 
 const ORDEN: Record<ClasePendiente, number> = { sin_registrar: 0, desordenado: 1, por_confirmar: 2, aviso: 3 };
@@ -62,11 +72,14 @@ export function armarCola({
   porRevisar,
   apartadas,
   marcas,
+  veTodasLasSedes,
 }: {
   porRevisar: readonly DiaPorRevisar[];
   apartadas: readonly MarcaApartada[];
   /** Las marcas activas de los días desordenados, por `claveDeDia`. Lo que falte se nombra en general, nunca se calla. */
-  marcas: ReadonlyMap<string, readonly MarcaDeSecuencia[]>;
+  marcas: ReadonlyMap<string, MarcasLeidas>;
+  /** Administración y DO: a ellos nunca se les dice que hay marcas que no ven. */
+  veTodasLasSedes: boolean;
 }): { pendientes: Pendiente[]; avisos: Pendiente[] } {
   const cola = new Map<string, Pendiente>();
 
@@ -77,7 +90,7 @@ export function armarCola({
     cuantas.set(clave, n);
     cola.set(clave, {
       clave, personaId: a.persona_id, nombre: a.persona, sede: a.sede, fecha: a.fecha, clase: "sin_registrar",
-      texto: n === 1 ? "Marca sin registrar" : `${n} marcas sin registrar`,
+      texto: n === 1 ? `${TIPO_MARCA_LABELS[a.tipo as TipoMarca] ?? "Marca"} sin registrar` : `${n} marcas sin registrar`,
     });
   }
 
@@ -89,7 +102,11 @@ export function armarCola({
     if (cola.has(clave)) continue;
     const base = { clave, personaId: d.persona_id, nombre: d.nombre, sede: d.sede, fecha: d.fecha };
     if (d.motivo === "secuencia_imposible" || d.motivo == null) {
-      cola.set(clave, { ...base, clase: "desordenado", texto: problemaDelDia(marcas.get(clave) ?? [])?.corto ?? PROBLEMA_SIN_NOMBRE });
+      const leidas = marcas.get(clave);
+      const problema = leidas ? problemaDelDia(leidas.propias) : null;
+      if (leidas?.parcial && !veTodasLasSedes) cola.set(clave, { ...base, clase: "aviso", texto: "Marcó en otra sede" });
+      else if (leidas?.conMadrugada && !problema) cola.set(clave, { ...base, clase: "aviso", texto: "Ya cuadra" });
+      else cola.set(clave, { ...base, clase: "desordenado", texto: problema?.corto ?? PROBLEMA_SIN_NOMBRE });
     } else if (d.motivo === "auto_cierre_sin_confirmar") {
       cola.set(clave, { ...base, clase: "por_confirmar", texto: "Salida por confirmar" });
     } else {

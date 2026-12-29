@@ -5,6 +5,8 @@ export interface Marcaje {
   tipo: TipoMarca;
   motivo_otro: string | null;
   timestamp_marca: string;
+  /** Solo la lleva la marca que cerró la jornada del día anterior (0240): quien salió pasada la medianoche. */
+  fecha_jornada: string | null;
   origen: string;
   estado_revision: string;
   // Anulada (mig. 0081): la marca sigue aquí, tachada, pero no cuenta para la jornada.
@@ -26,6 +28,8 @@ export interface Jornada {
   estado: string;
   horas_trabajadas: number | null;
   minutos_tarde: number | null;
+  entrada_ts: string | null;
+  salida_final_ts: string | null;
   // 0446 — la foto de con qué horario se calculó ESTA jornada. `null` en
   // jornadas de antes de esa migración, hasta su próximo recálculo.
   horario_aplicado: HorarioAplicado | null;

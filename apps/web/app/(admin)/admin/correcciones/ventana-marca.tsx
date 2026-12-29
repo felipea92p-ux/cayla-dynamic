@@ -12,7 +12,7 @@
 // Se monta con una `key` por acción: cada apertura arranca limpia, sin un efecto que resetee campos.
 // ============================================================================
 import { useState } from "react";
-import { TIPOS_MARCA, TIPO_MARCA_LABELS, hoyLima, horaLima, type TipoMarca } from "@cayla-dynamic/shared";
+import { TIPOS_MARCA, TIPO_MARCA_LABELS, fechaLima, hoyLima, horaLima, type TipoMarca } from "@cayla-dynamic/shared";
 import { BannerAviso } from "@/components/ui/banner-aviso";
 import { Boton } from "@/components/ui/boton";
 import { Campo, CampoCasilla, CampoSelect } from "@/components/ui/campo";
@@ -22,7 +22,7 @@ import { asiQueda, quizaDeLaTarde, type CambioPensado } from "@/lib/admin/asi-qu
 import { horaDeMarca, instanteDeMarca } from "@/lib/admin/hora-de-marca";
 import { leerHora } from "@/lib/admin/hora-escrita";
 import type { Esperado } from "@/lib/admin/jornada-esperada";
-import { entradaYaMarcada, horaDelHorario } from "@/lib/admin/marcaje-faltante";
+import { entradaYaMarcada, horaDelHorario, tipoQueFalta } from "@/lib/admin/marcaje-faltante";
 import { avisoAlAgregar } from "@/lib/admin/salida-del-sistema";
 import { AsiQuedaElDia } from "./asi-queda-el-dia";
 import { CampoMotivo, SIN_MOTIVO, motivoListo, textoDelMotivo } from "./campo-motivo";
@@ -65,6 +65,8 @@ export function VentanaMarca({
   const marca = accion.modo === "agregar" ? null : accion.marcaje;
   const horaDeAntes = marca ? horaDeMarca(marca.timestamp_marca) : null;
   const activas = marcajes.filter((m) => m.anulada_at === null);
+  // Una marca se corrige dentro de su propio día de reloj: la salida de las 00:20 es de la jornada de ayer, pero su hora es de hoy.
+  const diaDeReloj = marca ? fechaLima(marca.timestamp_marca) : fecha;
 
   const [tipo, setTipo] = useState<TipoMarca | null>(accion.modo === "agregar" ? accion.tipo : accion.marcaje.tipo);
   // `null` = nadie la tocó: manda la sugerencia. Lo que se ve y lo que se guarda son el mismo valor derivado.
@@ -73,8 +75,8 @@ export function VentanaMarca({
   const [motivo, setMotivo] = useState(SIN_MOTIVO);
   // Las marcas de después de una salida final casi siempre sobran: se proponen marcadas, pero a la vista.
   const [conservar, setConservar] = useState<Record<string, boolean>>({});
-  const [error, setError] = useState<{ campo: "tipo" | "hora" | "motivo"; texto: string } | null>(null);
-  const errorDe = (campo: "tipo" | "hora" | "motivo") => (error?.campo === campo ? error.texto : undefined);
+  const [error, setError] = useState<{ campo: "tipo" | "hora" | "otro" | "motivo"; texto: string } | null>(null);
+  const errorDe = (campo: "tipo" | "hora" | "otro" | "motivo") => (error?.campo === campo ? error.texto : undefined);
 
   const sugerida = accion.modo === "agregar" && tipo ? horaDelHorario(tipo, esperado, { fecha, hoy: hoyLima(), ahora: horaLima() }) : null;
   const textoHora = horaEscrita ?? horaDeAntes ?? sugerida ?? "";
@@ -87,7 +89,7 @@ export function VentanaMarca({
   const impedido = otraEntrada !== null || avisoSistema?.clase === "confirmada";
 
   // Recién con un cambio: al abrir la ventana todavía no se está decidiendo nada sobre las otras marcas.
-  const instante = instanteDeMarca(fecha, hora);
+  const instante = instanteDeMarca(diaDeReloj, hora);
   const posteriores = accion.modo === "editar" && cambia && tipo === "salida_final" && instante
     ? activas.filter((m) => m.id !== accion.marcaje.id && Date.parse(m.timestamp_marca) > Date.parse(instante))
     : [];
@@ -99,15 +101,21 @@ export function VentanaMarca({
     : accion.modo === "editar" ? { modo: "editar", id: accion.marcaje.id, tipo: tipo ?? accion.marcaje.tipo, hora, anularTambien: anularTambien.map((p) => p.id) }
     : accion.modo === "reactivar" ? { modo: "reactivar", marca: accion.marcaje }
     : { modo: accion.modo, id: accion.marcaje.id };
-  const resultado = asiQueda(base, pensado, fecha);
-  const tarde = cambia ? quizaDeLaTarde(base, pensado, fecha) : null;
+  const resultado = asiQueda(base, pensado, diaDeReloj);
+  // En un día que ya terminó, ordenado no basta: sin salida final no se cuentan las horas.
+  const falta = fecha < hoyLima() && resultado.completo && !resultado.problema && resultado.quedan.length > 0
+    ? tipoQueFalta(resultado.quedan.map((m) => ({ tipo: m.tipo, timestamp: m.timestamp_marca })), esperado, { fecha, hoy: hoyLima(), ahora: "00:00" }) : null;
+  const tarde = cambia ? quizaDeLaTarde(base, pensado, diaDeReloj) : null;
 
-  const opciones = marca ? TIPOS_MARCA.filter((t) => familiaDe(t) === familiaDe(marca.tipo)) : TIPOS_MARCA;
+  // A «Otra salida» no se llega corrigiendo: exige decir a qué salió, y `fn_corregir_marca` no lo recibe. Se anula y se agrega.
+  const opciones = marca ? TIPOS_MARCA.filter((t) => familiaDe(t) === familiaDe(marca.tipo) && (t !== "salida_otro" || marca.tipo === t)) : TIPOS_MARCA;
 
   function guardar() {
     if (editaCampos && !tipo) { setError({ campo: "tipo", texto: "Elige la marca" }); return; }
     if (editaCampos && !hora) { setError({ campo: "hora", texto: textoHora ? "Hora incompleta" : "Escribe la hora" }); return; }
     if (!cambia) { setError({ campo: "hora", texto: "Sin cambios" }); return; }
+    // La base no guarda «Otra salida» sin decir a qué (marcajes_check).
+    if (accion.modo === "agregar" && tipo === "salida_otro" && motivoOtro.trim().length < 3) { setError({ campo: "otro", texto: "Escribe a qué salió" }); return; }
     if (!motivoListo(motivo)) { setError({ campo: "motivo", texto: "Elige o escribe qué pasó." }); return; }
     setError(null);
     const m = textoDelMotivo(motivo);
@@ -145,7 +153,7 @@ export function VentanaMarca({
               </p>
             )}
             {accion.modo === "agregar" && tipo === "salida_otro" && (
-              <div className="mt-3"><Campo etiqueta="A qué salió" value={motivoOtro} onChange={(e) => setMotivoOtro(e.target.value)} placeholder="ej. trámite en el banco" /></div>
+              <div className="mt-3"><Campo etiqueta="A qué salió" value={motivoOtro} error={errorDe("otro")} onChange={(e) => { setMotivoOtro(e.target.value); setError(null); }} placeholder="ej. trámite en el banco" /></div>
             )}
           </div>
         )}
@@ -155,7 +163,7 @@ export function VentanaMarca({
         ) : avisoSistema?.clase === "confirmada" ? (
           <BannerAviso enLinea>La salida del sistema ({horaDeMarca(avisoSistema.sistema.timestamp_marca)}) ya se confirmó. Corrígela o anúlala primero.</BannerAviso>
         ) : (
-          <AsiQuedaElDia resultado={resultado} horaAnterior={accion.modo === "editar" && hora !== horaDeAntes ? horaDeAntes : null} />
+          <AsiQuedaElDia resultado={resultado} falta={falta} horaAnterior={accion.modo === "editar" && hora !== horaDeAntes ? horaDeAntes : null} />
         )}
         {avisoSistema?.clase === "se_retira" && (
           <p className="-mt-3 text-xs text-taupe">La salida que puso el sistema ({horaDeMarca(avisoSistema.sistema.timestamp_marca)}) se anula sola.</p>

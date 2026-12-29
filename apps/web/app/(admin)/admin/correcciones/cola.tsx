@@ -46,6 +46,8 @@ const elegido = (si: boolean) => (si ? "bg-sand/60 ring-1 ring-inset ring-taupe/
 
 export function Cola({
   cargando,
+  fallo,
+  deUnaSede,
   pestana,
   alCambiarPestana,
   pendientes,
@@ -63,6 +65,10 @@ export function Cola({
   puedeHaberMas,
 }: {
   cargando: boolean;
+  /** Qué lista no llegó: un vacío por error no es «nada». */
+  fallo: { pendientes: boolean; equipo: boolean };
+  /** Hay un filtro de sede puesto. */
+  deUnaSede: boolean;
   pestana: PestanaCola;
   alCambiarPestana: (p: PestanaCola) => void;
   pendientes: Pendiente[];
@@ -110,7 +116,9 @@ export function Cola({
       <Boton tamano="sm" className="min-h-11 md:min-h-0" onClick={() => alCambiarPestana("equipo")}>Buscar en todo el equipo</Boton>
     </div>
   ) : (
-    <p className="px-3 py-8 text-center text-sm text-verde">Nada por corregir.</p>
+    <p className={cx("px-3 py-8 text-center text-sm", fallo.pendientes ? "text-rojo-profundo" : "text-verde")}>
+      {fallo.pendientes ? "No se pudieron traer los pendientes." : deUnaSede ? "Nada por corregir en esta sede." : "Nada por corregir."}
+    </p>
   );
 
   return (
@@ -166,7 +174,7 @@ export function Cola({
             )}
           </>
         ) : equipo.length === 0 ? (
-          <p className="px-3 py-8 text-center text-sm text-taupe">Nadie coincide con esta búsqueda.</p>
+          <p className="px-3 py-8 text-center text-sm text-taupe">{fallo.equipo ? "No se pudo traer la lista del equipo." : "Nadie coincide con esta búsqueda."}</p>
         ) : (
           <>
             <Rotulo className="px-2.5 pb-1">{equipo.length} {equipo.length === 1 ? "persona" : "personas"}</Rotulo>

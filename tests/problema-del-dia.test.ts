@@ -83,6 +83,47 @@ describe("cada caso tiene su nombre y su arreglo", () => {
     expect(p.arreglos[0]).toEqual({ clase: "editar", id: "salida_final-13:00" });
   });
 
+  it("dos salidas finales: se ofrece anular la primera, que es la que no paga", () => {
+    const p = problemaDelDia([m("entrada", "09:00"), m("salida_final", "18:00"), m("salida_final", "19:30")])!;
+    expect(p.arreglos[0]).toEqual({ clase: "anular", id: "salida_final-18:00" });
+  });
+
+  it("el regreso de OTRA salida no se confunde con el que falta", () => {
+    const p = problemaDelDia([m("entrada", "09:00"), m("salida_personal", "10:00"), m("salida_almuerzo", "13:00"), m("retorno_almuerzo", "14:00"), m("salida_personal", "16:00"), m("retorno_personal", "16:30"), m("salida_final", "18:00")])!;
+    expect(p.corto).toBe("Falta el regreso de asunto personal");
+    expect(p.falta).toEqual({ tipo: "retorno_personal", antesDe: "salida_almuerzo-13:00" });
+  });
+
+  it("un regreso marcado dos veces es un regreso repetido, no una salida que falta", () => {
+    const p = problemaDelDia([m("entrada", "09:00"), m("salida_almuerzo", "13:00"), m("retorno_almuerzo", "14:00"), m("retorno_almuerzo", "14:05"), m("salida_final", "18:00")])!;
+    expect(p.corto).toBe("Regreso de almuerzo repetido");
+    expect(p.arreglos[0]).toEqual({ clase: "anular", id: "retorno_almuerzo-14:05" });
+  });
+
+  it("la salida a almuerzo marcada dos veces es una repetida, aunque después haya regreso", () => {
+    const p = problemaDelDia([m("entrada", "09:00"), m("salida_almuerzo", "13:00"), m("salida_almuerzo", "13:02"), m("retorno_almuerzo", "14:00"), m("salida_final", "18:00")])!;
+    expect(p.corto).toBe("Salida a almuerzo repetida");
+    expect(p.arreglos[0]).toEqual({ clase: "anular", id: "salida_almuerzo-13:00" });
+  });
+
+  it("cuando el botón principal anula una repetida, nunca toca la entrada ni la salida con las que se paga", () => {
+    const tipos: TipoMarca[] = ["entrada", "salida_final", "salida_almuerzo", "retorno_almuerzo"];
+    let vistas = 0;
+    const probar = (sec: TipoMarca[]) => {
+      const marcas = sec.map((t, i) => m(t, `${String(8 + i).padStart(2, "0")}:00`));
+      const p = problemaDelDia(marcas);
+      const primero = p?.arreglos[0];
+      if (primero?.clase === "anular") {
+        vistas++;
+        expect(primero.id, sec.join(" → ")).not.toBe(marcas.find((x) => x.tipo === "entrada")?.id);
+        expect(primero.id, sec.join(" → ")).not.toBe(marcas.filter((x) => x.tipo === "salida_final").at(-1)?.id);
+      }
+      if (sec.length < 5) tipos.forEach((t) => probar([...sec, t]));
+    };
+    probar([]);
+    expect(vistas).toBeGreaterThan(50);
+  });
+
   it("no depende del orden en que llegan", () => {
     expect(problemaDelDia([m("salida_final", "18:00"), m("entrada", "09:00")])).toBeNull();
   });

@@ -15,7 +15,9 @@ export function leerHora(texto: string): string | null {
   const digitos = t.replace(/\D/g, "");
   if (digitos.length < 3 || digitos.length > 4) return null;
   // Con separador manda el separador («6:32», «18.05»); sin él, los dos últimos son los minutos («632», «1832»).
-  const partes = /^(\d{1,2})\D+(\d{2})/.exec(t);
+  const partes = /^(\d{1,2})\D+(\d{2})(?!\d)/.exec(t);
+  // «14:3» está a medio escribir. Leerlo sin el separador daría 01:43: otra hora, y una que la base aceptaría (2026-12-29).
+  if (!partes && /\d\D+\d/.test(t)) return null;
   let h = Number(partes ? partes[1] : digitos.slice(0, -2));
   const m = Number(partes ? partes[2] : digitos.slice(-2));
   if (m > 59) return null;
@@ -39,7 +41,8 @@ export function mientrasEscribe(nuevo: string, anterior: string): string {
     if (anterior.endsWith(":") && nuevo === anterior.slice(0, -1)) d = d.slice(0, -1);
     return d.length > 2 ? `${d.slice(0, 2)}:${d.slice(2, 4)}` : d;
   }
-  if (/^[3-9]/.test(d)) d = `0${d}`;
+  // «1:» es la una, no el comienzo de las diez.
+  if (/^\d[:.\s]$/.test(nuevo) || /^[3-9]/.test(d)) d = `0${d}`;
   d = d.slice(0, 4);
   return d.length >= 2 ? `${d.slice(0, 2)}:${d.slice(2)}` : d;
 }

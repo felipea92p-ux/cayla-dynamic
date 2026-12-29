@@ -67,16 +67,19 @@ export function DiaAbierto({
   fecha,
   hoy,
   marcajes,
+  deMadrugada,
+  parcial,
   jornada,
   esperado,
   leTocaHorario,
   esDireccion,
   fallas,
-  incoherente,
+  incoherente: incoherenteSegunLaBase,
   motivoAviso,
   apartadas,
   turnoViejo,
   levantada,
+  soloVeSuSede,
   puedeCorregir,
   guardado,
   siguiente,
@@ -90,6 +93,10 @@ export function DiaAbierto({
   fecha: string;
   hoy: string;
   marcajes: Marcaje[];
+  /** La salida de la jornada anterior que cae en la madrugada de este día. No es de este día. */
+  deMadrugada: Marcaje | null;
+  /** Quien mira no ve todas las marcas del día: alguna se hizo en otra sede. */
+  parcial: boolean;
   jornada: Jornada | null;
   esperado: Esperado | null;
   /** ¿A esta persona le corresponde llevar horario? A un RxH o a dirección, no. */
@@ -103,6 +110,8 @@ export function DiaAbierto({
   apartadas: MarcaApartada[];
   turnoViejo: boolean;
   levantada: { motivo: string } | null;
+  /** Una líder de equipo: no puede afirmar que alguien no marcó, solo que no marcó en su sede. */
+  soloVeSuSede: boolean;
   puedeCorregir: boolean;
   /** Se acaba de guardar algo en este día. */
   guardado: boolean;
@@ -120,10 +129,14 @@ export function DiaAbierto({
   const anuladas = marcajes.filter((m) => m.anulada_at !== null);
   const porId = new Map(activas.map((m) => [m.id, m]));
   const dosSalidas = dosSalidasFinales(marcajes);
+  // La base recorre las marcas por calendario: la salida de madrugada de ayer le hace ver roto un día que está bien.
+  const soloPorLaMadrugada = incoherenteSegunLaBase && deMadrugada !== null && problemaDelDia(activas) === null;
+  const incoherente = incoherenteSegunLaBase && !soloPorLaMadrugada && !parcial;
   const problema = incoherente ? problemaDelDia(activas) : null;
   const delSistema = activas.find((m) => m.origen === "auto_cierre" && m.estado_revision === "pendiente_revision") ?? null;
   // Solo en un día que ya terminó: a quien hoy sigue trabajando, o está almorzando, no le falta ninguna marca.
-  const faltaAlFinal = fecha < hoy && !incoherente && activas.length > 0
+  // Y si la base ya pudo contar las horas, tampoco: tiene todo lo que necesita.
+  const faltaAlFinal = fecha < hoy && !incoherente && !parcial && activas.length > 0 && jornada?.horas_trabajadas == null
     ? tipoQueFalta(activas.map((m) => ({ tipo: m.tipo, timestamp: m.timestamp_marca })), esperado, { fecha, hoy, ahora: "00:00" })
     : null;
 
@@ -159,7 +172,8 @@ export function DiaAbierto({
 
   const aplicado = jornada?.horario_aplicado ?? null;
   // horario_aplicado sale de Postgres con segundos («08:30:00») y esperado.entrada ya viene a «08:30».
-  const cambioDespues = aplicado !== null && esperado !== null && (aplicado.entrada?.slice(0, 5) ?? null) !== esperado.entrada;
+  const deAntes = [aplicado?.entrada, aplicado?.salida].map((h) => h?.slice(0, 5) ?? null);
+  const cambioDespues = aplicado !== null && esperado !== null && (deAntes[0] !== esperado.entrada || (deAntes[1] !== null && deAntes[1] !== esperado.salida));
 
   const hayAlgoQueAtender = apartadas.length > 0 || dosSalidas !== null || incoherente || delSistema !== null || faltaAlFinal !== null;
 
@@ -198,6 +212,7 @@ export function DiaAbierto({
 
       {activas.length > 0 && (
         <LineaDelDia
+          fecha={fecha}
           marcas={activas}
           problema={problema}
           faltaAlFinal={faltaAlFinal}
@@ -208,6 +223,9 @@ export function DiaAbierto({
       )}
       {agregarOtra("inline-flex self-start @lg:hidden")}
 
+      {parcial && (
+        <Atender variante="informativo" titulo="Marcó en otra sede">Hay marcas de este día que no ves. Lo corrige Desarrollo Organizacional.</Atender>
+      )}
       {/* La persona sí marcó: mientras no se reponga, ese día se paga como si no hubiera venido. */}
       {apartadas.map((a) => (
         <Atender
@@ -265,12 +283,13 @@ export function DiaAbierto({
         </Atender>
       ) : null}
 
-      {/* Un día sin marcas NO es un pendiente ni una acusación: puede ser descanso, permiso o falta, y eso se ve en otro lado. */}
+      {/* Un día sin marcas NO es un pendiente ni una sospecha: puede ser descanso, vacaciones, feriado, falta, o que hoy todavía no
+          le toca entrar. Aquí no se sabe cuál, así que no se insinúa. */}
       {activas.length === 0 && apartadas.length === 0 && (
         <div className="flex flex-col items-center gap-3 py-6 text-center text-sm text-taupe">
           <p className="max-w-md">
             {fecha > hoy ? "Este día todavía no llega."
-              : esperado?.trabaja ? "Sin marcas, y su horario decía que trabajaba. Si no vino, se ve en Incidencias."
+              : soloVeSuSede ? "Sin marcas en tu sede este día."
               : "Sin marcas este día."}
           </p>
           {puedeCorregir && fecha <= hoy && (
@@ -291,24 +310,18 @@ export function DiaAbierto({
         </Atender>
       )}
 
-      {activas.length > 0 && (
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-t border-sand pt-4 text-sm @lg:grid-cols-3">
-          <div>
-            <dt className="text-xs text-taupe">Horas trabajadas</dt>
-            <dd className="mt-0.5 font-medium text-tinta">
-              {jornada?.horas_trabajadas != null ? formatoMinutos(Math.round(jornada.horas_trabajadas * 60)) : <span className="font-normal text-taupe">Aún sin calcular</span>}
-              {/* Con una marca de menos o de más, el número que hay no es el bueno: se dice. */}
-              {jornada?.horas_trabajadas != null && incoherente && <span className="block text-xs font-normal text-taupe">Puede cambiar al corregir</span>}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs text-taupe">Tardanza</dt>
-            <dd className="mt-0.5"><Tardanza jornada={jornada} esperado={esperado} fallas={fallas} levantada={levantada} puedeCorregir={puedeCorregir} alLevantar={alLevantar} alQuitar={alQuitarLevantamiento} /></dd>
-          </div>
-          <div className="col-span-2 @lg:col-span-1">
-            <dt className="text-xs text-taupe">Estado del día</dt>
-            <dd className="mt-0.5 font-medium text-tinta">{jornada ? (JORNADA_ESTADO_LABELS[jornada.estado] ?? jornada.estado) : "Sin jornada"}</dd>
-          </div>
+      {activas.length > 0 && !parcial && (
+        // Juntas y centradas bajo la línea del día, con un filo entre ellas. En el teléfono, un renglón por dato.
+        <dl className="mx-auto flex w-full flex-col divide-y divide-sand border-t border-sand pt-1 text-sm @lg:grid @lg:max-w-2xl @lg:grid-cols-3 @lg:divide-x @lg:divide-y-0 @lg:border-t-0 @lg:pt-0">
+          <Dato rotulo="Horas trabajadas">
+            {jornada?.horas_trabajadas != null ? <span className="font-medium text-tinta">{formatoMinutos(Math.round(jornada.horas_trabajadas * 60))}</span> : <span className="text-taupe">Sin calcular</span>}
+            {/* Con una marca de menos o de más, el número que hay no es el bueno: se dice. */}
+            {jornada?.horas_trabajadas != null && incoherente && <span className="text-xs text-taupe">(puede cambiar)</span>}
+          </Dato>
+          <Dato rotulo="Tardanza">
+            <Tardanza jornada={jornada} esperado={esperado} fallas={fallas} levantada={levantada} puedeCorregir={puedeCorregir} alLevantar={alLevantar} alQuitar={alQuitarLevantamiento} />
+          </Dato>
+          <Dato rotulo="Estado del día"><span className="font-medium text-tinta">{jornada ? (JORNADA_ESTADO_LABELS[jornada.estado] ?? jornada.estado) : "Sin jornada"}</span></Dato>
         </dl>
       )}
 
@@ -330,7 +343,7 @@ export function DiaAbierto({
       {cambioDespues && (
         <BannerAviso enLinea variante="neutral" titulo="Su horario cambió después.">
           <span className="text-taupe">
-            El día se calculó con {aplicado.es_descanso ? "descanso" : aplicado.entrada ? `entrada ${aplicado.entrada.slice(0, 5)}` : "ningún horario"} y ahora dice {esperado.entrada ? `entrada ${esperado.entrada}` : "sin entrada"}.
+            El día se calculó con {aplicado.es_descanso ? "descanso" : deAntes[0] ? `${deAntes[0]}${deAntes[1] ? ` a ${deAntes[1]}` : ""}` : "ningún horario"} y ahora dice {esperado.entrada ? `${esperado.entrada}${esperado.salida ? ` a ${esperado.salida}` : ""}` : "descanso"}.
           </span>
         </BannerAviso>
       )}
@@ -350,12 +363,22 @@ export function DiaAbierto({
           <span className="text-taupe">Las horas de este día no se recalculan. Se revisa en Planilla.</span>
         </BannerAviso>
       )}
-      {motivoAviso === "sello_sin_levantar" && !hayAlgoQueAtender && (
+      {(motivoAviso === "sello_sin_levantar" || soloPorLaMadrugada) && !hayAlgoQueAtender && (
         <BannerAviso enLinea variante="neutral" titulo="Este día ya cuadra.">
-          <span className="text-taupe">No hay nada que corregir.</span>
+          <span className="text-taupe">{soloPorLaMadrugada ? <>La salida de las {horaDeMarca(deMadrugada.timestamp_marca)} es del día anterior.</> : "No hay nada que corregir."}</span>
         </BannerAviso>
       )}
     </TarjetaInfo>
+  );
+}
+
+/** Un dato del resumen: rótulo y valor centrados. El alto del valor es fijo para que «Levantar» no desalinee a sus vecinos. */
+function Dato({ rotulo, children }: { rotulo: string; children: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-4 py-2 @lg:flex-col @lg:justify-start @lg:gap-0.5 @lg:px-4 @lg:py-0 @lg:text-center">
+      <dt className="shrink-0 text-xs text-taupe">{rotulo}</dt>
+      <dd className="flex min-h-8 flex-wrap items-center justify-end gap-x-2 gap-y-1 text-right @lg:justify-center @lg:text-center">{children}</dd>
+    </div>
   );
 }
 

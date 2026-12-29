@@ -13,7 +13,7 @@
 // va de arriba abajo.
 // ============================================================================
 import { Pencil } from "lucide-react";
-import { ORIGEN_MARCA_LABELS, TIPO_MARCA_LABELS, type TipoMarca } from "@cayla-dynamic/shared";
+import { ORIGEN_MARCA_LABELS, TIPO_MARCA_LABELS, fechaLima, type TipoMarca } from "@cayla-dynamic/shared";
 import { cx } from "@/components/ui/cx";
 import { horaDeMarca } from "@/lib/admin/hora-de-marca";
 import type { ProblemaDelDia } from "@/lib/admin/problema-del-dia";
@@ -24,13 +24,15 @@ type Paso =
   | { clave: string; tipo: TipoMarca; tono: SenalDeMarca; marca: Marcaje; nota: string | null }
   | { clave: string; tipo: TipoMarca; tono: "falta"; marca: null; nota: null };
 
-function notaDe(m: Marcaje): string | null {
+function notaDe(m: Marcaje, fecha: string): string | null {
+  if (fechaLima(m.timestamp_marca) > fecha) return "Ya del día siguiente";
   if (m.origen === "terminal") return null; // lo normal no se anuncia
   if (m.origen === "auto_cierre") return m.estado_revision === "revisada" ? "Del sistema, confirmada" : "La puso el sistema";
   return ORIGEN_MARCA_LABELS[m.origen] ?? m.origen;
 }
 
 export function LineaDelDia({
+  fecha,
   marcas,
   problema,
   faltaAlFinal,
@@ -38,6 +40,8 @@ export function LineaDelDia({
   alEditar,
   alAgregar,
 }: {
+  /** El día de la jornada. Una salida pasada la medianoche es de este día aunque su reloj diga el siguiente. */
+  fecha: string;
   /** Las activas, en orden de hora. */
   marcas: Marcaje[];
   problema: ProblemaDelDia | null;
@@ -50,7 +54,7 @@ export function LineaDelDia({
   const pasos: Paso[] = marcas.flatMap((m): Paso[] => {
     const sistema = m.origen === "auto_cierre" && m.estado_revision === "pendiente_revision";
     const tono: SenalDeMarca = problema?.ids.includes(m.id) ? "revisar" : sistema ? "sistema" : "normal";
-    const paso: Paso = { clave: m.id, tipo: m.tipo, tono, marca: m, nota: notaDe(m) };
+    const paso: Paso = { clave: m.id, tipo: m.tipo, tono, marca: m, nota: notaDe(m, fecha) };
     return problema?.falta?.antesDe === m.id
       ? [{ clave: "falta", tipo: problema.falta.tipo, tono: "falta", marca: null, nota: null }, paso]
       : [paso];

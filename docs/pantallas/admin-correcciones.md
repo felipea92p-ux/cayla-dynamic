@@ -78,6 +78,17 @@ El prototipo no muestra marcas sin registrar, salida del sistema, periodo pagado
 
 Ajustes pedidos el mismo día: la hora se escribe en 24 h sin depender del navegador (`components/ui/campo-hora.tsx`), los íconos son los del panel de marcaje, los botones dicen una palabra y la ventana muestra cómo queda el día en vez de «Antes / Después».
 
+**Revisión antes del PR (2026-12-29).** Se recorrió contra una base desechable con todas las migraciones, como administración y como dos líderes, y la leyó un revisor sin contexto. Se corrigió en la pantalla:
+- Una hora a medio escribir («14:3») se leía como 01:43 y se habría guardado.
+- La salida pasada la medianoche es del día anterior: por calendario le «faltaba» un día y el siguiente salía desordenado.
+- Una líder no lee las marcas hechas en otra sede: ya no se le ofrece registrar una que no ve, ni ve como pendiente su propio día.
+- Dos salidas finales, un regreso repetido y dos salidas iguales tenían un nombre o un botón principal equivocado.
+- Un día sin marcas ya no insinúa una falta: puede ser vacaciones, feriado o que todavía no le toca entrar.
+
+**Medido en esa base:** a un día con 25 min de tardanza, agregarle una entrada a las 08:00 lo deja en 0 min y pasa de 8.58 a 9.00 h.
+
+**Falta en la base (con SQL):** la 2; la 8; y que `fn_dia_incoherente` recorra las marcas por jornada y no por calendario. Hoy, quien sale a las 00:20 deja sellado el día siguiente desde el propio terminal, y con marcas sin revisar no se puede cerrar la planilla.
+
 ### #1 · [Corregir] No proponer una entrada cuando no falta ninguna
 - **Dónde:** `page.tsx:692`. Sin sugerencia, el formulario queda cerrado detrás de «Agregar otra marca» y sin tipo elegido.
 - **Cómo lo verificas tú:** abre un día completo; no aparece «Entrada, 09:00».
@@ -136,6 +147,7 @@ No se midió en producción si ya hay días con dos entradas activas. Si los hay
 ## 11 · Líneas propuestas para hallazgos-abiertos.md
 - [ ] `[pantalla:admin-correcciones]` #1 Correcciones propone una segunda entrada en un día completo — S
 - [ ] `[pantalla:admin-correcciones]` #2 `fn_agregar_marcaje` acepta una segunda entrada activa — M
+- [ ] `[pantalla:admin-correcciones]` `fn_dia_incoherente` marca roto el día siguiente a una salida de madrugada — M
 - [ ] `[pantalla:admin-correcciones]` #3 «Nada pendiente» mientras carga — S
 
 ## Historial

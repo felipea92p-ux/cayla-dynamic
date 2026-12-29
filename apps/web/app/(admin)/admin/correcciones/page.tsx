@@ -14,7 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, History, MapPin, PanelLeftOpen } from "lucide-react";
 import {
-  ROLES_DO, esRolEncargada, hoyLima, leCorrespondeHorario, puedeOperarEquipo, rangoDelDiaLima,
+  ROLES_DO, esRolEncargada, fechaLima, hoyLima, leCorrespondeHorario, puedeOperarEquipo, rangoDelDiaLima,
 } from "@cayla-dynamic/shared";
 import { createAdminSupabaseClient } from "@cayla-dynamic/database";
 import { Cargando } from "@/components/cargando";
@@ -29,12 +29,13 @@ import { EstadoVacio } from "@/components/ui/estado-vacio";
 import { LineaDeDatos } from "@/components/ui/linea-de-datos";
 import { TarjetaInfo } from "@/components/ui/tarjeta-info";
 import {
-  armarCola, claveDeDia, enTandas, siguientePendiente, type DiaPorRevisar, type MarcaApartada, type Pendiente,
+  armarCola, claveDeDia, enTandas, siguientePendiente, type DiaPorRevisar, type MarcaApartada, type MarcasLeidas, type Pendiente,
 } from "@/lib/admin/cola-correcciones";
 import { horaDeMarca, instanteDeMarca } from "@/lib/admin/hora-de-marca";
 import { addDias, lunesDeLaSemana } from "@/lib/admin/incidencias";
 import { esperadoDelDia, esTurnoEspejoViejo, type Esperado, type HorarioTramo, type TurnoDia } from "@/lib/admin/jornada-esperada";
 import { loQueNoSePudo } from "@/lib/admin/lo-que-no-se-pudo";
+import { faltanMarcasPorVer, repartir } from "@/lib/admin/marcas-del-dia";
 import { mensajeDeError } from "@/lib/admin/mensaje-error";
 import type { MarcaDeSecuencia } from "@/lib/admin/problema-del-dia";
 import { sobretituloDeHoy } from "@/lib/admin/sobretitulo";
@@ -68,12 +69,17 @@ const LIMITE_DIAS_POR_REVISAR = 50;
 /** Cuántos días desordenados se leen por consulta para ponerles nombre. */
 const DIAS_POR_TANDA = 10;
 
-interface DatosCola { porRevisar: DiaPorRevisar[]; apartadas: MarcaApartada[]; marcas: Map<string, MarcaDeSecuencia[]> }
+interface DatosCola { porRevisar: DiaPorRevisar[]; apartadas: MarcaApartada[]; marcas: Map<string, MarcasLeidas> }
 const COLA_VACIA: DatosCola = { porRevisar: [], apartadas: [], marcas: new Map() };
 
 interface DatosDia {
   clave: string;
+  /** Las de esta jornada (marcas-del-dia.ts). */
   marcajes: Marcaje[];
+  /** La salida de madrugada de la jornada anterior, que cae en este día de reloj. */
+  deMadrugada: Marcaje | null;
+  /** Hay marcas de este día hechas en otra sede, que quien mira no puede leer. */
+  parcial: boolean;
   jornada: Jornada | null;
   /** Contra qué hora se mide la tardanza y de dónde sale: para que «25 min tarde» nunca sea un número sin contexto. */
   esperado: Esperado | null;
@@ -90,26 +96,34 @@ interface DatosDia {
  * esas personas entre la primera y la última fecha pasaría de las 1000 filas que PostgREST entrega como máximo, y un día cortado
  * a la mitad saldría con el nombre equivocado. Si una tanda falla, esos días se llaman «Marcas desordenadas».
  */
-async function traerMarcasDesordenadas(dias: DiaPorRevisar[]): Promise<Map<string, MarcaDeSecuencia[]>> {
+async function traerMarcasDesordenadas(dias: DiaPorRevisar[]): Promise<Map<string, MarcasLeidas>> {
   const supabase = createAdminSupabaseClient();
-  const mapa = new Map<string, MarcaDeSecuencia[]>();
+  const mapa = new Map<string, MarcasLeidas>();
   await Promise.all(enTandas(dias, DIAS_POR_TANDA).map(async (tanda) => {
-    const { data, error } = await supabase.from("marcajes")
-      .select("id, persona_id, tipo, timestamp_marca")
-      .is("anulada_at", null)
-      .or(tanda.map((d) => {
-        const { inicio, fin } = rangoDelDiaLima(d.fecha);
-        return `and(persona_id.eq.${d.persona_id},timestamp_marca.gte."${inicio}",timestamp_marca.lte."${fin}")`;
-      }).join(","));
-    if (error) return;
-    const filas = (data ?? []) as (MarcaDeSecuencia & { persona_id: string })[];
+    const [mk, jor] = await Promise.all([
+      supabase.from("marcajes").select("id, persona_id, tipo, timestamp_marca, fecha_jornada").is("anulada_at", null)
+        .or(tanda.map((d) => `and(persona_id.eq.${d.persona_id},or(${filtroDelDia(d.fecha)}))`).join(",")),
+      supabase.from("jornadas").select("persona_id, fecha, entrada_ts, salida_final_ts")
+        .or(tanda.map((d) => `and(persona_id.eq.${d.persona_id},fecha.eq.${d.fecha})`).join(",")),
+    ]);
+    if (mk.error || jor.error) return;
+    const filas = (mk.data ?? []) as (MarcaDeSecuencia & { persona_id: string; fecha_jornada: string | null })[];
     for (const d of tanda) {
-      const { inicio, fin } = rangoDelDiaLima(d.fecha);
-      mapa.set(claveDeDia(d.persona_id, d.fecha), filas.filter((f) =>
-        f.persona_id === d.persona_id && Date.parse(f.timestamp_marca) >= Date.parse(inicio) && Date.parse(f.timestamp_marca) <= Date.parse(fin)));
+      // Las de la persona en ese día de reloj o de esa jornada; otra fecha de la misma persona puede venir en la misma tanda.
+      const { propias, deAyer } = repartir(
+        filas.filter((f) => f.persona_id === d.persona_id && (f.fecha_jornada === d.fecha || fechaLima(f.timestamp_marca) === d.fecha)), d.fecha,
+      );
+      const jornada = (jor.data ?? []).find((j) => j.persona_id === d.persona_id && j.fecha === d.fecha);
+      mapa.set(claveDeDia(d.persona_id, d.fecha), { propias, conMadrugada: deAyer.length > 0, parcial: faltanMarcasPorVer(propias, jornada) });
     }
   }));
   return mapa;
+}
+
+/** Las marcas de ese día de reloj, más la salida de madrugada que cerró esa jornada. Se reparten después con `repartir`. */
+function filtroDelDia(fecha: string): string {
+  const { inicio, fin } = rangoDelDiaLima(fecha);
+  return `fecha_jornada.eq.${fecha},and(timestamp_marca.gte."${inicio}",timestamp_marca.lte."${fin}")`;
 }
 
 export default function CorreccionesPage() {
@@ -126,6 +140,7 @@ export default function CorreccionesPage() {
   const [listo, setListo] = useState(false);
   // Lo que no se pudo traer al abrir. Un vacío por ERROR se lee igual que «no hay nada que revisar»: por eso se nombra.
   const [baseFalla, setBaseFalla] = useState<string[]>([]);
+  const [falloAlTraer, setFalloAlTraer] = useState({ pendientes: false, equipo: false });
 
   const [personaId, setPersonaId] = useState("");
   const [fecha, setFecha] = useState(hoy);
@@ -172,10 +187,9 @@ export default function CorreccionesPage() {
       : null;
     // Lo que falló se queda como estaba: una lista vacía por error se lee como «no hay nada que revisar».
     setCola((antes) => ({ porRevisar: porRevisar ?? antes.porRevisar, apartadas: apartadas ?? antes.apartadas, marcas: marcas ?? antes.marcas }));
-    return { errDias: dr.error, errApartadas: ap.error, porRevisar: porRevisar ?? [], apartadas: apartadas ?? [], marcas: marcas ?? new Map<string, MarcaDeSecuencia[]>() };
+    return { errDias: dr.error, errApartadas: ap.error };
   }, []);
 
-  const yaAbrio = useRef(false);
   const cargarBase = useCallback(async () => {
     const supabase = createAdminSupabaseClient();
     const { data } = await supabase.auth.getSession();
@@ -195,28 +209,12 @@ export default function CorreccionesPage() {
       { error: c.errDias, que: "los días por revisar" },
       { error: c.errApartadas, que: "las marcas que el terminal no pudo registrar" },
     ]));
+    setFalloAlTraer({ pendientes: Boolean(c.errDias ?? c.errApartadas), equipo: Boolean(p.error) });
     if (!p.error) setPersonas((p.data as Persona[]) ?? []);
     if (!s.error) setSedes((s.data as Sede[]) ?? []);
 
-    // Qué se ve primero, una sola vez: el día del enlace (?persona=…&fecha=…) o, en computadora, el primer pendiente. En el
-    // teléfono hay una sola columna, así que ahí se empieza por la lista.
-    if (!yaAbrio.current) {
-      yaAbrio.current = true;
-      const { pendientes, avisos } = armarCola(c);
-      const url = new URLSearchParams(window.location.search);
-      const deEnlace = url.get("persona");
-      if (deEnlace) {
-        const iso = url.get("fecha") || hoyLima();
-        abrir(deEnlace, iso);
-        if (![...pendientes, ...avisos].some((x) => x.clave === claveDeDia(deEnlace, iso))) setPestana("equipo");
-      } else if (pendientes.length === 0) {
-        setPestana("equipo");
-      } else if (window.matchMedia("(min-width: 768px)").matches) {
-        abrir(pendientes[0].personaId, pendientes[0].fecha);
-      }
-    }
     setListo(true);
-  }, [router, cargarCola, abrir]);
+  }, [router, cargarCola]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- abrir la pantalla pide sus datos; el estado se pone después del await.
@@ -224,19 +222,25 @@ export default function CorreccionesPage() {
   }, [cargarBase]);
 
   // Si se pasa rápido de un día a otro, la respuesta que vale es la del último pedido, no la última en llegar.
+  // Y una acción que termina cuando ya se pasó a otro día no vuelve a traer el anterior: dejaría la pantalla en «Cargando».
   const pedido = useRef(0);
+  const diaMirado = useRef("");
   const cargarDia = useCallback(async () => {
-    if (!personaId) return;
+    if (!personaId || diaMirado.current !== claveDeDia(personaId, fecha)) return;
     const mio = ++pedido.current;
     setDiaError(null);
     const supabase = createAdminSupabaseClient();
-    const { inicio, fin } = rangoDelDiaLima(fecha);
     const [incoh, mk, jor, turno, horario, lev] = await Promise.all([
       supabase.rpc("fn_dia_incoherente", { p_persona_id: personaId, p_fecha: fecha }),
+      // Las marcas de la JORNADA, no las del calendario: la salida de las 00:20 lleva `fecha_jornada` del día anterior y es de
+      // ese día (0240), la misma regla con la que `fn_recalcular_jornada` cuenta las horas. Por calendario, a quien cerró tienda
+      // pasada la medianoche le «faltaba la salida» un día y le sobraba una marca al siguiente.
       supabase.from("marcajes")
-        .select("id, tipo, motivo_otro, timestamp_marca, origen, estado_revision, anulada_at, anulada_por, anulada_motivo")
-        .eq("persona_id", personaId).gte("timestamp_marca", inicio).lte("timestamp_marca", fin).order("timestamp_marca"),
-      supabase.from("jornadas").select("estado, horas_trabajadas, minutos_tarde, horario_aplicado")
+        .select("id, tipo, motivo_otro, timestamp_marca, fecha_jornada, origen, estado_revision, anulada_at, anulada_por, anulada_motivo")
+        .eq("persona_id", personaId)
+        .or(filtroDelDia(fecha))
+        .order("timestamp_marca"),
+      supabase.from("jornadas").select("estado, horas_trabajadas, minutos_tarde, entrada_ts, salida_final_ts, horario_aplicado")
         .eq("persona_id", personaId).eq("fecha", fecha).maybeSingle(),
       // Contra qué se mide la tardanza: el turno puntual manda sobre el horario base (la prioridad de fn_recalcular_jornada,
       // espejada en jornada-esperada.ts). `dias_laborables` hace falta para saber si el día era laborable.
@@ -257,10 +261,14 @@ export default function CorreccionesPage() {
     // una afirmación falsa. Se marca, y el día lo dice.
     const sinHorario = Boolean(turno.error || horario.error);
     const turnoDelDia = (turno.data as TurnoDia) ?? null;
+    const jornada = (jor.data as Jornada) ?? null;
+    const { propias, deAyer } = repartir((mk.data as Marcaje[]) ?? [], fecha);
     setDia({
       clave: claveDeDia(personaId, fecha),
-      marcajes: (mk.data as Marcaje[]) ?? [],
-      jornada: (jor.data as Jornada) ?? null,
+      marcajes: propias,
+      deMadrugada: deAyer.find((m) => m.anulada_at === null) ?? null,
+      parcial: faltanMarcasPorVer(propias.filter((m) => m.anulada_at === null), jornada),
+      jornada,
       turno: turnoDelDia,
       esperado: sinHorario ? null : esperadoDelDia(fecha, turnoDelDia, (horario.data as HorarioTramo) ?? null),
       incoherente: !incoh.error && incoh.data === true,
@@ -270,9 +278,10 @@ export default function CorreccionesPage() {
   }, [personaId, fecha]);
 
   useEffect(() => {
+    diaMirado.current = claveDeDia(personaId, fecha);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- elegir persona o fecha carga el día; el estado se pone después del await.
     void cargarDia();
-  }, [cargarDia]);
+  }, [cargarDia, personaId, fecha]);
 
   useEffect(() => {
     // Sin filtrar por vigencia y solo al cambiar de persona: no depende de la fecha que se mira.
@@ -299,7 +308,8 @@ export default function CorreccionesPage() {
       ({ error } = await supabase.rpc("fn_corregir_marca", {
         p_marcaje_id: c.marcaje.id,
         p_nuevo_tipo: c.nuevoTipo !== c.marcaje.tipo ? c.nuevoTipo : undefined,
-        p_nuevo_ts: c.nuevaHora !== horaDeMarca(c.marcaje.timestamp_marca) ? (instanteDeMarca(fecha, c.nuevaHora) ?? undefined) : undefined,
+        // El día del RELOJ de esa marca, no el de la jornada: la de las 00:20 se corrige dentro de su propia madrugada.
+        p_nuevo_ts: c.nuevaHora !== horaDeMarca(c.marcaje.timestamp_marca) ? (instanteDeMarca(fechaLima(c.marcaje.timestamp_marca), c.nuevaHora) ?? undefined) : undefined,
         p_motivo: c.motivo,
       }));
     } else if (c.modo === "agregar") {
@@ -316,6 +326,7 @@ export default function CorreccionesPage() {
     }
     // Las marcas que quedaron después de una salida final. Van después de la corrección: si esta falla, no se anula nada.
     let anuladas = 0;
+    const corregida = !error;
     if (!error && c.modo === "editar") {
       for (const m of c.anularTambien) {
         const r = await supabase.rpc("fn_anular_marcaje", { p_marcaje_id: m.id, p_motivo: `${c.motivo} — queda después de la salida final` });
@@ -325,8 +336,12 @@ export default function CorreccionesPage() {
     }
     setProcesando(false);
     if (error) {
-      // La ventana se queda abierta con lo escrito.
-      avisar("error", c.modo === "editar" && anuladas > 0 ? `La corrección se guardó y se anularon ${anuladas}, pero luego falló: ${error.message}` : error.message);
+      // Si no se guardó nada, la ventana se queda abierta con lo escrito. Si la corrección sí entró y falló una anulación, se cierra:
+      // volver a guardar lo mismo daría «no hay nada que cambiar».
+      if (corregida) {
+        setAccion(null);
+        avisar("error", `La corrección se guardó${anuladas > 0 ? ` y se ${anuladas === 1 ? "anuló 1 marca" : `anularon ${anuladas} marcas`}` : ""}, pero falta anular ${(c.modo === "editar" ? c.anularTambien.length : 0) - anuladas}: ${error.message}`);
+      } else avisar("error", error.message);
       await refrescar();
       return;
     }
@@ -397,7 +412,36 @@ export default function CorreccionesPage() {
   const puedeCorregir = puedeOperarEquipo(rol);
   const esLider = esRolEncargada(rol);
 
-  const { pendientes, avisos } = useMemo(() => armarCola(cola), [cola]);
+  // La cola trae la sede en código («TRU»): se muestra con su nombre, como en «Equipo».
+  const { pendientes, avisos } = useMemo(() => {
+    const conNombre = (p: Pendiente): Pendiente => ({ ...p, sede: sedePorId.get(personaPorId.get(p.personaId)?.sede_base_id ?? "") ?? p.sede });
+    // Una líder de equipo no corrige su propia asistencia ni la de un admin (`fn_verificar_corrector` lo rechaza): esos días no
+    // son un pendiente suyo, y «Siguiente» la llevaría una y otra vez al mismo.
+    const laPuede = (p: Pendiente) => !esLider || !yo || (p.personaId !== yo.id && !ROLES_DO.includes(personaPorId.get(p.personaId)?.rol ?? ""));
+    const c = armarCola({ ...cola, veTodasLasSedes: !esLider });
+    return { pendientes: c.pendientes.filter(laPuede).map(conNombre), avisos: c.avisos.filter(laPuede).map(conNombre) };
+  }, [cola, esLider, yo, sedePorId, personaPorId]);
+
+  // Qué se ve primero, una sola vez y cuando ya se sabe quién mira: el día del enlace (?persona=…&fecha=…) o, en computadora, el
+  // primer pendiente. En el teléfono hay una sola columna, así que ahí se empieza por la lista.
+  const yaAbrio = useRef(false);
+  useEffect(() => {
+    if (!listo || !yo || yaAbrio.current) return;
+    yaAbrio.current = true;
+    const url = new URLSearchParams(window.location.search);
+    const deEnlace = url.get("persona");
+    /* eslint-disable react-hooks/set-state-in-effect -- leer la URL y elegir el primer día al abrir, una sola vez. */
+    if (deEnlace) {
+      const iso = url.get("fecha") || hoyLima();
+      abrir(deEnlace, iso);
+      if (![...pendientes, ...avisos].some((x) => x.clave === claveDeDia(deEnlace, iso))) setPestana("equipo");
+    } else if (pendientes.length === 0) {
+      setPestana(avisos.length > 0 ? "pendientes" : "equipo");
+    } else if (window.matchMedia("(min-width: 768px)").matches) {
+      abrir(pendientes[0].personaId, pendientes[0].fecha);
+    }
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [listo, yo, pendientes, avisos, abrir]);
   const texto = busqueda.trim().toLocaleLowerCase("es");
   const filtrarCola = (lista: Pendiente[]) => lista.filter((p) =>
     (!sedeFiltro || personaPorId.get(p.personaId)?.sede_base_id === sedeFiltro) && (!texto || p.nombre.toLocaleLowerCase("es").includes(texto)));
@@ -480,6 +524,8 @@ export default function CorreccionesPage() {
         <div className={`${personaId ? "hidden" : "flex"} ${listaOculta ? "md:hidden" : "md:flex"} min-h-0 flex-col md:sticky md:top-20 md:max-h-[max(24rem,calc(100dvh-14.5rem))]`}>
           <Cola
             cargando={!listo}
+            fallo={falloAlTraer}
+            deUnaSede={sedeFiltro !== ""}
             pestana={pestana}
             alCambiarPestana={setPestana}
             pendientes={pendientesVisibles}
@@ -516,7 +562,7 @@ export default function CorreccionesPage() {
             <TarjetaInfo><Cargando /></TarjetaInfo>
           ) : !persona ? (
             <EstadoVacio accion={pestana !== "equipo" && <Boton onClick={() => setPestana("equipo")}>Ver el equipo</Boton>}>
-              {personaId ? "No se encontró a esa persona." : pendientes.length > 0 ? "Elige un pendiente de la lista." : "No hay marcajes por corregir. Para revisar a alguien, búscalo en Equipo."}
+              {personaId ? "No se encontró a esa persona." : pendientesVisibles.length > 0 ? "Elige un pendiente de la lista." : "No hay marcajes por corregir. Para revisar a alguien, búscalo en Equipo."}
             </EstadoVacio>
           ) : (
             <>
@@ -558,11 +604,19 @@ export default function CorreccionesPage() {
                 />
               </TarjetaInfo>
 
+              {diaVigente && diaError && (
+                <BannerAviso role="alert" variante="alerta" enLinea titulo="No se pudo actualizar este día.">
+                  <span className="text-taupe">Lo de abajo puede ser de antes de tu último cambio. </span>
+                  <Boton variante="enlace" className="font-medium" onClick={() => void cargarDia()}>Reintentar</Boton>
+                </BannerAviso>
+              )}
               {diaVigente ? (
                 <DiaAbierto
                   fecha={fecha}
                   hoy={hoy}
                   marcajes={diaVigente.marcajes}
+                  deMadrugada={diaVigente.deMadrugada}
+                  parcial={esLider && diaVigente.parcial}
                   jornada={diaVigente.jornada}
                   esperado={diaVigente.esperado}
                   leTocaHorario={leCorrespondeHorario(persona.tipo_vinculo, persona.personal_direccion)}
@@ -573,8 +627,11 @@ export default function CorreccionesPage() {
                   apartadas={cola.apartadas.filter((a) => claveDeDia(a.persona_id, a.fecha) === clave)}
                   turnoViejo={turnoViejo}
                   levantada={diaVigente.levantada ? { motivo: motivoDeTardanza(diaVigente.levantada.motivo).toLocaleLowerCase("es") } : null}
-                  puedeCorregir={puedeCorregir}
-                  guardado={guardadoEn === clave}
+                  soloVeSuSede={esLider}
+                  // Sin ver todas las marcas, o con el día de antes del último cambio, no se corrige: se agregaría una segunda
+                  // entrada creyendo que falta.
+                  puedeCorregir={puedeCorregir && !diaError && !(esLider && diaVigente.parcial)}
+                  guardado={guardadoEn === clave && !diaError}
                   siguiente={siguientePendiente(pendientesVisibles, clave)}
                   alSiguiente={(p) => abrir(p.personaId, p.fecha)}
                   alAccion={setAccion}
@@ -617,7 +674,7 @@ export default function CorreccionesPage() {
         <VentanaApartada accion={accionApartada} dia={diaLargo(accionApartada.marca.fecha)} procesando={procesando} alCerrar={() => setAccionApartada(null)} alGuardar={(m) => void guardarApartada(m)} />
       )}
       {masivaAbierta && (
-        <VentanaTodasLasApartadas cuantas={cola.apartadas.length} procesando={procesando} alCerrar={() => setMasivaAbierta(false)} alGuardar={(m) => void guardarTodasLasApartadas(m)} />
+        <VentanaTodasLasApartadas marcas={cola.apartadas} procesando={procesando} alCerrar={() => setMasivaAbierta(false)} alGuardar={(m) => void guardarTodasLasApartadas(m)} />
       )}
       {levantando && <VentanaLevantarTardanza procesando={procesando} alCerrar={() => setLevantando(false)} alGuardar={(m, o) => void levantarTardanza(m, o)} />}
 
