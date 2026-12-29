@@ -2,7 +2,7 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import { Undo2 } from "lucide-react";
-import { hoyLima, sumarDias } from "@cayla-dynamic/shared";
+import { hoyLima } from "@cayla-dynamic/shared";
 import { Boton } from "@/components/ui/boton";
 import { BotonIcono } from "@/components/ui/boton-icono";
 import { Campo, CampoSelect } from "@/components/ui/campo";

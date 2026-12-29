@@ -6,6 +6,28 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
+## 2026-12-29 — La disponibilidad es solo límites con sustento · migración **0656 SIN PEGAR** · prueba 540 · rama `claude/epic-allen-ijhj6h` · **sin PR: falta que Felipe vea las capturas**
+
+**De dónde sale.** Pedido en el chat: saber si Disponibilidad es necesaria, porque algunas personas marcan lo que les conviene. Se midió en
+producción (solo lectura, en conteos) y se decidió dejarla solo para límites. Las cifras y las siete reglas: [ADR 0011](adr/0011-el-horario-del-mes.md), «Solo límites».
+
+**Qué cambia.** En «Lo mío», quien puede siempre no llena nada; un límite lleva motivo (estudios, salud, familia u otro trabajo) y fecha de fin. En
+Horarios · Disponibilidad, quien no tiene límites sale en blanco, y al aprobar se dice si se vio la constancia. En Horarios · Semana, un turno
+encima de un límite aprobado avisa antes de guardar, y «Para atender» lista los que ya están puestos.
+
+**0656 — no toca turnos, horas, jornadas ni pago.** Suma `disponibilidades.sustento` y el estado `cerrada`; el parámetro `limite_horario_meses` (6);
+y reescribe `fn_disponibilidad_guardar_interno`, `_enviar`, `_resolver`, `_registrar` y `_vigente` desde la 0584 y la 0589 (md5 de partida en producción,
+2026-12-29: los cinco iguales al repo, en el encabezado). **Cambia filas:** cierra las que esperan respuesta sin un motivo válido; ese día eran 7 de 11.
+Las otras 4 siguen esperando y hay que responderlas. **Se pega de una vez y se fusiona enseguida:** entre lo uno y lo otro, la pantalla de antes no
+puede aprobar ni registrar un límite, y dice que se actualice la página.
+
+**Queda como está.** Dos límites ya aprobados sin fecha de fin siguen valiendo; llevarán una cuando se cambien. Horario base no avisa al guardar: el
+choque sale en Semana.
+
+**Verificado en local, con datos inventados:** @@VERIFICADO@@ **No verificado:** Safari, un iPhone de verdad, ni la pantalla contra producción.
+
+---
+
 ## 2026-12-29 — El Historial de Horarios deja de esconder cambios · sin SQL · prueba `tests/historial-horario.test.ts` · rama `claude/cool-gauss-96l462` · **Felipe vio las capturas el 2026-12-29 y pidió el PR; sin fusionar**
 
 **De dónde sale.** Felipe abrió el Historial y lo vio vacío, el día después de cambiar horarios. Medido en producción (solo lectura): los cambios

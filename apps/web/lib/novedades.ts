@@ -115,6 +115,28 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-29-mi-disponibilidad-es-solo-para-limites",
+    fecha: "2026-12-29",
+    titulo: "Mi disponibilidad ahora es solo para lo que no puedes",
+    queMejoro:
+      "Si puedes trabajar siempre, ya no tienes que llenar nada. En «Lo mío», «Mi disponibilidad» queda para los días u horas que no puedes por " +
+      "estudios, salud, carga familiar u otro trabajo.\n\n" +
+      "Marcas lo que no puedes, eliges el motivo y hasta cuándo dura, seis meses como máximo. Si sigues igual, lo renuevas. Ten a la mano tu constancia, " +
+      "como tu horario de clases: se muestra, no se sube.\n\n" +
+      "Lo que prefieres se conversa con tu líder de equipo. Si lo que mandaste antes era una preferencia, ahí mismo verás que se cerró.",
+    audiencia: "todos",
+  },
+  {
+    id: "2026-12-29-horarios-avisa-un-turno-encima-de-un-limite",
+    fecha: "2026-12-29",
+    titulo: "Horarios avisa si un turno cae encima de un límite",
+    queMejoro:
+      "Al poner un turno en horas que alguien no puede, con su límite ya aprobado, la pantalla lo dice antes de guardar. En «Para atender» están los que ya " +
+      "quedaron así esa semana. Avisa; decides tú.\n\n" +
+      "En «Disponibilidad», quien no tiene límites sale en blanco. Al aprobar uno, dices si viste la constancia o si no hace falta.",
+    audiencia: "panel",
+  },
+  {
     id: "2026-12-29-el-historial-de-horarios-muestra-todo",
     fecha: "2026-12-29",
     titulo: "El Historial de Horarios muestra todos los cambios",
