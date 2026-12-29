@@ -16,11 +16,13 @@ import { BotonIcono } from "@/components/ui/boton-icono";
 import { Menu, MenuItem } from "@/components/ui/menu";
 import { ParaAtender } from "@/components/ui/para-atender";
 import { CabeceraHorarios } from "@/components/horarios/cabecera-horarios";
-import { COLUMNAS_BASE, FilaBase } from "@/components/horarios/fila-base";
+import { COLUMNAS_BASE, FilaBase, type DiaBase } from "@/components/horarios/fila-base";
 import { BarraDeHoras } from "@/components/horarios/semana-persona";
 import { SieteDias } from "@/components/horarios/vista-telefono";
 import { Pista } from "@/components/ui/pista";
-import { LeyendaDeTurnos } from "@/components/horarios/piezas";
+import { FiltroDeTurnos } from "@/components/horarios/filtro-de-turnos";
+import { cuantasHacen, haceTurno } from "@/lib/admin/filtro-de-turno";
+import { QUE_ES_CADA_TURNO, type TipoDeTurno } from "@/lib/turno-color";
 import { Filtro } from "@/components/ui/filtro";
 import { BannerAviso } from "@/components/ui/banner-aviso";
 import { Campo, CampoSelect, CampoCasilla } from "@/components/ui/campo";
@@ -365,6 +367,8 @@ function GrillaHorario({ f }: { f: FormularioHorario }) {
 const ABR = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 const DIAS_DE_LUNES_A_DOMINGO = [1, 2, 3, 4, 5, 6, 0];
 const enHoras = (hm: string) => { const [h, m] = hm.split(":").map(Number); return h + m / 60; };
+const semanaDelHorario = ({ porDia }: { porDia: PorDia }): DiaBase[] =>
+  DIAS_DE_LUNES_A_DOMINGO.map((d) => (porDia[d] ? { entrada: enHoras(porDia[d].e), salida: enHoras(porDia[d].s) } : null));
 
 export default function HorariosPage() {
   const router = useRouter();
@@ -404,6 +408,7 @@ export default function HorariosPage() {
   const [filtroEstado, setFiltroEstado] = useState<"" | "con_horario" | "sin_horario">("");
   const [filtroTipoHorario, setFiltroTipoHorario] = useState<"" | "fijo" | "varia">("");
   const [soloProgramados, setSoloProgramados] = useState(false);
+  const [filtroTurno, setFiltroTurno] = useState<TipoDeTurno | null>(null);
 
   // ── Selección múltiple (asignación masiva) ──
   const [seleccionados, setSeleccionados] = useState<Set<string>>(new Set());
@@ -591,7 +596,7 @@ export default function HorariosPage() {
 
   // Hook: tiene que llamarse siempre, incluso en el render donde más abajo
   // se corta con "no tienes permiso" — por eso vive antes de ese return.
-  const filtrados = useMemo(() => {
+  const sinFiltroDeTurno = useMemo(() => {
     const q = sinTildes(busca.trim());
     return editables.filter((p) => {
       if (filtroSede && (sedes[p.sede_base_id] ?? "?") !== filtroSede) return false;
@@ -610,6 +615,10 @@ export default function HorariosPage() {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- estadoDeHoy/horarioDeHoy leen horarios/vigentesHoy/hoy, ya listados
   }, [editables, busca, filtroSede, filtroEstado, filtroTipoHorario, soloProgramados, sedes, horarios, vigentesHoy, hoy, ventanas]);
+  // Mañana, día largo o tarde va aparte y al final: el número de cada botón cuenta lo que dejaron los demás filtros, no lo que él mismo quita.
+  const semanaDe = (p: Persona): DiaBase[] => { const h = horarioDeHoy(p); return h ? semanaDelHorario(analizar(h)) : []; };
+  const cuantasPorTurno = cuantasHacen(sinFiltroDeTurno.map(semanaDe));
+  const filtrados = sinFiltroDeTurno.filter((p) => haceTurno(semanaDe(p), filtroTurno));
 
   function abrirEdicion(p: Persona, boton?: HTMLElement | null) {
     form.aplicarAnalisis(analizar(horarios.get(p.id)));
@@ -873,10 +882,10 @@ export default function HorariosPage() {
     return !!abierto && abierto.vigente_desde > hoy;
   }).length;
   const sinFiltrosDeEstado = !filtroEstado && !filtroTipoHorario && !soloProgramados;
-  const hayFiltrosActivos = !!busca || !!filtroSede || !sinFiltrosDeEstado;
+  const hayFiltrosActivos = !!busca || !!filtroSede || !!filtroTurno || !sinFiltrosDeEstado;
 
   function limpiarFiltros() {
-    setBusca(""); setFiltroSede(""); setFiltroEstado(""); setFiltroTipoHorario(""); setSoloProgramados(false);
+    setBusca(""); setFiltroSede(""); setFiltroEstado(""); setFiltroTipoHorario(""); setSoloProgramados(false); setFiltroTurno(null);
   }
   function toggleEstado(v: "con_horario" | "sin_horario") {
     setFiltroEstado((prev) => (prev === v ? "" : v));
@@ -905,6 +914,7 @@ export default function HorariosPage() {
               intro="El horario base es lo que le toca a cada persona una semana normal. Un turno puesto en Semana manda sobre él, solo ese día."
               secciones={[
                 { titulo: "Cambiar", texto: "Toca a la persona o cualquiera de sus días. Rige desde la fecha que elijas y lo anterior se conserva." },
+                { titulo: "Mañana, día largo o tarde", texto: `${QUE_ES_CADA_TURNO} Toca uno para ver solo a quienes lo hacen al menos un día de su semana; tócalo otra vez para verlas a todas.` },
                 { titulo: "Tardanza", texto: "Se mide contra la hora de entrada. Sin horario, ese día no cuenta tardanza ni falta." },
                 { titulo: "Sin horario fijo", texto: "Quien cobra por recibo no tiene jornada, y a dirección no le corresponde horario." },
                 { titulo: "Días ya trabajados", texto: "Un cambio que ocurrió hace días se corrige desde el menú de la persona. Antes de guardar muestra qué jornadas cambian." },
@@ -958,7 +968,7 @@ export default function HorariosPage() {
           </>
         )}
 
-        {!cargando && porSede.length > 0 && <LeyendaDeTurnos className="mb-4" />}
+        {!cargando && personas.length > 0 && <FiltroDeTurnos elegido={filtroTurno} cuantas={cuantasPorTurno} alElegir={setFiltroTurno} className="mb-4" />}
 
         {/* ── Selección múltiple: solo aparece cuando hay algo elegido ── */}
         {seleccionados.size > 0 && (
@@ -1015,7 +1025,8 @@ export default function HorariosPage() {
                       corto={`${p.nombres.split(" ")[0]}${p.apellidos ? ` ${p.apellidos[0]}.` : ""}`}
                       elegida={seleccionados.has(p.id)}
                       alElegir={() => toggleSeleccion(p.id)}
-                      semana={conSemana ? DIAS_DE_LUNES_A_DOMINGO.map((d) => (a.porDia[d] ? { entrada: enHoras(a.porDia[d].e), salida: enHoras(a.porDia[d].s) } : null)) : null}
+                      semana={conSemana ? semanaDelHorario(a) : null}
+                      tipo={filtroTurno}
                       horas={conSemana ? fmtH(semana) : null}
                       detalle={conSemana && h ? `desde ${fechaCorta(h.vigente_desde)}` : null}
                       alCambiar={(boton) => abrirEdicion(p, boton)}

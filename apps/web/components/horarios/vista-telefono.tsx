@@ -16,7 +16,7 @@ import { Insignia } from "@/components/ui/insignia";
 import { TarjetaInfo } from "@/components/ui/tarjeta-info";
 import { tonoDeHora } from "@/lib/admin/semana-por-persona";
 import { cuentaEnPalabras, ejeDe, enElEje, horaCorta, puntos, vozDeLaCelda, yaPaso, type Ahora, type DiaVista, type Lugar, type Punto } from "@/lib/admin/vista-horarios";
-import { CLASE_DEL_TURNO, tipoDeTurno } from "@/lib/turno-color";
+import { CLASE_DEL_TURNO, tipoDeTurno, type TipoDeTurno } from "@/lib/turno-color";
 import type { BarraDelDia } from "./barras-del-dia";
 import { Grande } from "./piezas";
 import { BarraAcostada } from "./semana-persona";
@@ -44,7 +44,7 @@ export interface PersonaDeLaSemana {
   pasa48: boolean;
 }
 
-export function VistaTelefono({ modo, dias, horas, ahora, elegida, alElegir, faltas, navegacion, barras, descansan, equipo, alTocarPersona }: {
+export function VistaTelefono({ modo, dias, horas, ahora, elegida, alElegir, faltas, navegacion, filtro, tipo, vacio, barras, descansan, equipo, alTocarPersona }: {
   modo: "hora" | "persona";
   dias: DiaVista[];
   horas: number[];
@@ -54,6 +54,11 @@ export function VistaTelefono({ modo, dias, horas, ahora, elegida, alElegir, fal
   faltas: Lugar[];
   /** Las flechas de semana, que son las mismas del escritorio. */
   navegacion: ReactNode;
+  /** Mañana, día largo o tarde: el mismo filtro del escritorio. */
+  filtro: ReactNode;
+  tipo: TipoDeTurno | null;
+  /** Qué decir si el filtro no deja a nadie. */
+  vacio: ReactNode;
   barras: BarraDelDia[];
   descansan: { id: string; nombre: string }[];
   equipo: PersonaDeLaSemana[];
@@ -93,6 +98,7 @@ export function VistaTelefono({ modo, dias, horas, ahora, elegida, alElegir, fal
     return (
       <TarjetaInfo como="section" aria-label="El equipo en la semana" className="!px-3 !pb-1.5 !pt-2">
         {navegacion}
+        <div className="mt-2">{filtro}</div>
         <div className="mb-1 mt-2 grid grid-cols-[minmax(0,5.5rem)_minmax(0,1fr)_3.1rem] items-end gap-2">
           <span />
           <SieteDias dias={dias} marcado={dias.findIndex((d) => d.hoy)} />
@@ -100,10 +106,11 @@ export function VistaTelefono({ modo, dias, horas, ahora, elegida, alElegir, fal
         {equipo.map((p) => (
           <button key={p.id} type="button" onClick={() => alTocarPersona(p.id)} aria-label={`${p.nombre}, ${p.horas} esta semana`} className="grid min-h-12 w-full grid-cols-[minmax(0,5.5rem)_minmax(0,1fr)_3.1rem] items-center gap-2 text-left text-[15px]">
             <span className="min-w-0"><span className="block truncate">{p.nombre}</span>{p.fechas && <span className="block text-[11px] leading-tight text-taupe">{p.fechas}</span>}</span>
-            <BloquesDeLaSemana turnos={p.turnos} fuera={p.fuera} />
+            <BloquesDeLaSemana turnos={p.turnos} fuera={p.fuera} tipo={tipo} />
             <span className={cx("text-right text-sm font-semibold tabular-nums", p.pasa48 ? "text-rojo-profundo" : "text-taupe")}>{p.horas}</span>
           </button>
         ))}
+        {equipo.length === 0 && vacio}
       </TarjetaInfo>
     );
   }
@@ -166,6 +173,7 @@ export function VistaTelefono({ modo, dias, horas, ahora, elegida, alElegir, fal
         </div>
         <div className="relative" onTouchStart={empieza} onTouchEnd={termina}>
           <span aria-hidden className="absolute inset-y-0 bg-sand/80" style={enElEje(eje, celda.desde, celda.hasta)} />
+          <div className="relative py-2">{filtro}</div>
           {barras.map((b) => {
             const g = celda.gente.find((x) => x.id === b.id);
             const esta = Boolean(g && !g.soloAlmuerzo && !g.soloAlmacen);
@@ -179,6 +187,7 @@ export function VistaTelefono({ modo, dias, horas, ahora, elegida, alElegir, fal
               </button>
             );
           })}
+          {barras.length === 0 && <div className="relative">{vacio}</div>}
         </div>
         {descansan.length > 0 && <p className="flex items-start gap-2.5 border-t border-sand py-3 text-sm text-taupe"><Moon aria-hidden className="mt-0.5 h-4 w-4 shrink-0" /><span><span className="sr-only">Descansan: </span>{descansan.map((p) => p.nombre).join(", ")}</span></p>}
       </TarjetaInfo>
@@ -199,14 +208,22 @@ export function SieteDias({ dias, marcado = null }: { dias: readonly { abr: stri
 
 /** El día entero como un bloque de pie: lleno donde trabaja. De 7 a 21, el rango en que abren las tiendas. */
 const DIA = { desde: 7, hasta: 21 };
-export function BloquesDeLaSemana({ turnos, fuera, clase }: { turnos: readonly ({ entrada: number; salida: number } | null)[]; /** Días en que no está en la sede: van punteados, no como descanso. */ fuera?: readonly boolean[]; clase?: string }) {
+export function BloquesDeLaSemana({ turnos, fuera, clase, tipo = null }: {
+  turnos: readonly ({ entrada: number; salida: number } | null)[];
+  /** Días en que no está en la sede: van punteados, no como descanso. */
+  fuera?: readonly boolean[];
+  clase?: string;
+  /** El elegido en el filtro: los otros se quedan, sin color. */
+  tipo?: TipoDeTurno | null;
+}) {
   return (
     <span aria-hidden className="grid grid-cols-7 gap-1">
       {turnos.map((t, i) => {
         const pos = t && enElEje(DIA, t.entrada, t.salida > t.entrada ? t.salida : DIA.hasta);
+        const suyo = t && tipoDeTurno(t.entrada, t.salida);
         return (
           <span key={i} className={cx("relative h-8 overflow-hidden rounded-md", fuera?.[i] ? "border border-dashed border-sand" : "bg-sand/70")}>
-            {t && pos && <span className={cx("absolute inset-x-0 rounded-md", clase ?? CLASE_DEL_TURNO[tipoDeTurno(t.entrada, t.salida)])} style={{ top: pos.left, height: pos.width }} />}
+            {suyo && pos && <span className={cx("absolute inset-x-0 rounded-md", clase ?? (tipo === null || tipo === suyo ? CLASE_DEL_TURNO[suyo] : "bg-taupe/30"))} style={{ top: pos.left, height: pos.width }} />}
           </span>
         );
       })}

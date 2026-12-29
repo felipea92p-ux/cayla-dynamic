@@ -35,6 +35,9 @@ piso a quien estaba almorzando: en el horario de diciembre, 47 de las 68 casilla
 
 9. **Si almuerza se decide con un interruptor en el editor del turno** (2026-12-28, 0649, pedido de Felipe). Mover la HORA del almuerzo sigue
    siendo solo un plan. Decidir SI almuerza cambia las horas que le tocan ese día, y por eso pide lo mismo que cambiar un turno.
+10. **La leyenda de los turnos es también el filtro** (2026-12-28). Mañana, Día largo y Tarde esconden a quien no hace ese turno en lo que se
+    está mirando: la semana, un día abierto o el horario base. No tocan la cobertura, que siempre cuenta a todo el equipo, y no se guardan
+    entre visitas: quien abre la semana y no ve a la mitad del equipo cree que falta gente.
 
 10. **El contrato delimita el horario** (2026-12-28, 0653, pedido de Felipe). Desde y hasta cuándo trabaja cada quien sale de Contratos —el
     pase a planilla, la fecha de fin, la decisión de renovar y el contrato que sigue— por una sola función, `fn_horarios_ventanas`. Quien
