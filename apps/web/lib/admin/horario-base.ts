@@ -69,6 +69,22 @@ export function baseEl(tramos: readonly HorarioTramo[], fecha: string): PorDia |
   return t && semanaDe(t);
 }
 
+/**
+ * Las fechas en que cambia el horario base de alguien, de la más cercana a la más lejana, y a quiénes. Un tramo nuevo que dice lo mismo que
+ * el anterior no es un cambio: se guardó otra vez y a nadie le toca otra cosa.
+ */
+export function fechasQueCambian(equipo: ReadonlyMap<string, readonly HorarioTramo[]>, hoy: string): { desde: string; quienes: string[] }[] {
+  const porFecha = new Map<string, string[]>();
+  for (const [id, tramos] of equipo) {
+    for (const { vigente_desde: desde } of tramos) {
+      if (desde <= hoy) continue;
+      const antes = baseEl(tramos, sumarDias(desde, -1));
+      if (antes === null || huella(antes) !== huella(baseEl(tramos, desde)!)) porFecha.set(desde, [...(porFecha.get(desde) ?? []), id]);
+    }
+  }
+  return [...porFecha].sort(([a], [b]) => a.localeCompare(b)).map(([desde, quienes]) => ({ desde, quienes }));
+}
+
 // ── Una semana sin fechas ────────────────────────────────────────────────────
 //
 // La tabla de Semana trabaja con fechas y el horario base no tiene: se repite. Sus columnas son siete días de una semana de 2001, que

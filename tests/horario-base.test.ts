@@ -1,7 +1,7 @@
 // Lo que Horario base dice antes y después de guardar (2026-12-29).
 import { describe, expect, it } from "vitest";
 import {
-  avisosDeLaSemana, baseEl, diaTipo, SEMANA_TIPO, semanaDe, turnoDe, HORARIO_DE_PARTIDA, horarioParaEmpezar, horasDeLaSemana, queCambia, turnosQueQuedaronAtras, type PorDia, type TurnoPuesto,
+  avisosDeLaSemana, baseEl, diaTipo, fechasQueCambian, SEMANA_TIPO, semanaDe, turnoDe, HORARIO_DE_PARTIDA, horarioParaEmpezar, horasDeLaSemana, queCambia, turnosQueQuedaronAtras, type PorDia, type TurnoPuesto,
 } from "@/lib/admin/horario-base";
 import type { HorarioTramo } from "@/lib/admin/jornada-esperada";
 
@@ -26,6 +26,16 @@ describe("lo que dice un horario guardado", () => {
     expect(Object.keys(baseEl(tramos, "2027-01-03")!)).toEqual(["1", "2"]);
     expect(Object.keys(baseEl(tramos, "2027-01-04")!)).toEqual(["3"]);
     expect(baseEl(tramos, "2025-12-31")).toBeNull();
+  });
+  it("dice en qué fechas cambia el de alguien, y no cuenta el que se guardó igual", () => {
+    const t = { ...tramo, hora_salida: "18:00:00" };
+    const equipo = new Map([
+      ["ana", [{ ...t, persona_id: "ana", vigente_desde: "2026-01-01", vigente_hasta: "2027-01-03" }, { ...t, persona_id: "ana", dias_laborables: [3], vigente_desde: "2027-01-04", vigente_hasta: null }]],
+      ["eva", [{ ...t, persona_id: "eva", vigente_desde: "2026-01-01", vigente_hasta: "2027-01-03" }, { ...t, persona_id: "eva", vigente_desde: "2027-01-04", vigente_hasta: null }]],
+      ["luz", [{ ...t, persona_id: "luz", vigente_desde: "2027-01-02", vigente_hasta: null }]],
+    ]);
+    expect(fechasQueCambian(equipo, "2026-12-29")).toEqual([{ desde: "2027-01-02", quienes: ["luz"] }, { desde: "2027-01-04", quienes: ["ana"] }]);
+    expect(fechasQueCambian(equipo, "2027-01-04")).toEqual([]);
   });
   it("la semana sin fechas va de lunes a domingo", () => {
     expect(SEMANA_TIPO.map(diaTipo)).toEqual([1, 2, 3, 4, 5, 6, 0]);

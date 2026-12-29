@@ -12,7 +12,7 @@ export function Conmutador<T extends string>({ etiqueta, valor, opciones, alCamb
   /** Qué se elige: «Cómo ver la semana». */
   etiqueta: string;
   valor: T;
-  opciones: readonly { valor: T; texto: string; icono?: ReactNode }[];
+  opciones: readonly { valor: T; texto: string; icono?: ReactNode; /** Cuántos hay en esa opción; en cero no se escribe. */ cuantos?: number }[];
   alCambiar: (v: T) => void;
   className?: string;
 }) {
@@ -32,6 +32,7 @@ export function Conmutador<T extends string>({ etiqueta, valor, opciones, alCamb
           className={cx("inline-flex min-h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-pildora px-3.5 text-[13px] font-medium transition-colors duration-150 [&_svg]:h-4 [&_svg]:w-4",
             o.valor === valor ? "bg-tinta text-crema" : "text-tinta hover:bg-crema/60")}>
           {o.icono}{o.texto}
+          {Boolean(o.cuantos) && <span className="min-w-[18px] rounded-pildora bg-pizarra px-1.5 text-center text-[11px] font-semibold leading-[18px] tabular-nums text-crema">{o.cuantos}</span>}
         </button>
       ))}
     </div>

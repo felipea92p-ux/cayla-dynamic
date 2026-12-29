@@ -17,7 +17,7 @@ import { SelectorDeSede } from "@/components/horarios/selector-de-sede";
 import { cumpleJornada } from "@/lib/admin/borrador-semana";
 import { aDecimal } from "@/lib/admin/almacen";
 import { cuantasHacen, haceTurno } from "@/lib/admin/filtro-de-turno";
-import { baseEl, diaTipo, SEMANA_TIPO, type Dia, type PorDia } from "@/lib/admin/horario-base";
+import { baseEl, diaTipo, fechasQueCambian, queCambia, SEMANA_TIPO, type Dia, type PorDia } from "@/lib/admin/horario-base";
 import { DIAS_SEMANA } from "@/lib/admin/horario-en-fechas";
 import { horasEntre, horarioVigente, type HorarioTramo } from "@/lib/admin/jornada-esperada";
 import { diaCorto, fueraDeSusFechas, type Ventanas } from "@/lib/admin/ventanas-horario";
@@ -26,7 +26,10 @@ import type { TipoDeTurno } from "@/lib/turno-color";
 import { lista } from "@/lib/disponibilidad";
 import { horasTexto } from "@/components/horarios/semana-persona";
 import { BloquesDeLaSemana, SieteDias } from "@/components/horarios/vista-telefono";
+import { CampoSelect } from "@/components/ui/campo";
+import { Conmutador } from "@/components/ui/conmutador";
 import { cx } from "@/components/ui/cx";
+import { horaCorta } from "@/lib/admin/vista-horarios";
 import { enOrden, TablaSemana, type CasillaSemana, type DiaDeLaTabla, type FilaSemana } from "../tabla-semana";
 
 export interface SedeDeLaBase { id: string; codigo: string; nombre: string; tipo: string | null; ciudad: string | null }
@@ -39,7 +42,11 @@ export const DIAS_SIN_FECHA: DiaDeLaTabla[] = DIAS_SEMANA.map((d, i) => ({ iso: 
 export const corto = (p: Pick<PersonaDeLaBase, "nombres" | "apellidos">) => `${p.nombres.split(" ")[0]}${p.apellidos ? ` ${p.apellidos[0]}.` : ""}`;
 
 /** Una fila de la tabla, con sus siete días en horas decimales: lo que miran el filtro y el dibujo del teléfono. */
-type FilaDeLaBase = FilaSemana & { semana: ({ entrada: number; salida: number } | null)[] };
+type FilaDeLaBase = FilaSemana & {
+  semana: ({ entrada: number; salida: number } | null)[];
+  /** «lun libre, sáb 10:00–20:00»: en el teléfono no cabe lo de antes tachado en cada día. */
+  cambia: string;
+};
 
 /** Los contratos que terminan dentro de este plazo se dicen en la fila: es la ventana de Contratos. */
 const AVISAR_ANTES = 60;
@@ -67,6 +74,8 @@ export function SemanaBase({ rol, sedes, personas, tramos, ventanas, jornadas, b
   children?: ReactNode;
 }) {
   const hoy = hoyLima();
+  /** Desde qué fecha se mira: hoy, o el día en que cambia el horario de alguien. */
+  const [mirada, setMirada] = useState(hoy);
   const [tipo, setTipo] = useState<TipoDeTurno | null>(null);
 
   const suyas = personas.filter((p) => p.sede_base_id === sede);
@@ -74,23 +83,31 @@ export function SemanaBase({ rol, sedes, personas, tramos, ventanas, jornadas, b
   // Quien cobra por honorarios y dirección no llevan horario. Si igual tienen uno cargado, está rigiendo: se ve en la tabla.
   const conHorario = suyas.filter((p) => leCorrespondeHorario(p.tipo_vinculo, p.personal_direccion) || tramos.has(p.id));
   const sinHorarioFijo = suyas.filter((p) => !conHorario.includes(p));
+  const fechas = fechasQueCambian(new Map(conHorario.map((p) => [p.id, tramos.get(p.id) ?? []])), hoy);
+  // Si la fecha que se miraba ya no cambia nada —otra persona la quitó, o se eligió otra sede—, se vuelve a hoy.
+  const mira = fechas.some((f) => f.desde === mirada) ? mirada : hoy;
+  const enFuturo = mira > hoy;
 
   const fila = (p: PersonaDeLaBase): FilaDeLaBase => {
-    const base = suBase(p, hoy), rige = horarioVigente(tramos.get(p.id) ?? [], hoy);
+    const base = suBase(p, mira), rige = horarioVigente(tramos.get(p.id) ?? [], mira);
+    const previa = enFuturo ? suBase(p, sumarDias(mira, -1)) : base;
     const v = ventanas.get(p.id);
-    const almacen = bases !== null && baseEsAlmacen(bases.get(p.id) ?? [], hoy) ? "todo el turno" : null;
+    const almacen = bases !== null && baseEsAlmacen(bases.get(p.id) ?? [], mira) ? "todo el turno" : null;
     const casillas = SEMANA_TIPO.map((iso): CasillaSemana => {
-      const d = base?.[diaTipo(iso)];
-      return d ? { tipo: "turno", entrada: d.e, salida: d.s, almacen, almuerza: d.r > 0 } : { tipo: base ? "descanso" : "sin_turno" };
+      const d = base?.[diaTipo(iso)], antes = loDeAntes(previa?.[diaTipo(iso)], d);
+      return d ? { tipo: "turno", entrada: d.e, salida: d.s, almacen, almuerza: d.r > 0, antes } : { tipo: base ? "descanso" : "sin_turno", antes };
     });
-    const porEntrar = fueraDeSusFechas(v, hoy) === "antes";
+    const fuera = fueraDeSusFechas(v, mira), porEntrar = fuera === "antes";
     const falta = !base && !porEntrar;
+    // Empieza cuando su contrato ya terminó: no va a servir si no se decide que sigue.
+    const tarde = rige !== null && v?.hasta != null && rige.vigente_desde > v.hasta;
     return {
       id: p.id, nombre: `${p.nombres} ${p.apellidos}`.trim(), corto: corto(p), lider: esRolEncargada(p.rol) || p.es_encargada_piso,
       aparte: enPreseleccion(p.id) ? "preselección" : undefined, casillas, horas: horasDe(p, base ?? {}, jornadas),
-      fechas: porEntrar ? `entra el ${diaCorto(v!.desde!, hoy)}` : v?.hasta && v.hasta <= sumarDias(hoy, AVISAR_ANTES) ? `hasta el ${diaCorto(v.hasta, hoy)}`
+      fechas: tarde ? "" : porEntrar ? `entra el ${diaCorto(v!.desde!, hoy)}` : v?.hasta && v.hasta <= sumarDias(hoy, AVISAR_ANTES) ? `hasta el ${diaCorto(v.hasta, hoy)}`
         : rige ? `desde el ${diaCorto(rige.vigente_desde, hoy)}` : "",
-      pendiente: falta ? "Falta su horario" : undefined,
+      pendiente: tarde ? `Termina el ${diaCorto(v!.hasta!, hoy)}` : falta ? "Falta su horario" : undefined,
+      cambia: base && casillas.some((c) => c.antes !== undefined) ? queCambia(previa, base) : "",
       semana: SEMANA_TIPO.map((iso) => { const d = base?.[diaTipo(iso)]; return d ? { entrada: aDecimal(d.e), salida: aDecimal(d.s) } : null; }),
     };
   };
@@ -103,10 +120,21 @@ export function SemanaBase({ rol, sedes, personas, tramos, ventanas, jornadas, b
         seccion="base"
         descripcion="Lo que le toca a cada persona todas las semanas. Los cambios de un día van en Semana."
         ayuda={ayuda}
-        controles={puedeVerTodasLasSedes(rol) ? <SelectorDeSede sedes={sedes} elegida={sede} alElegir={alElegirSede} /> : undefined}
+        controles={
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3 max-sm:w-full">
+            {fechas.length > 0 && <ComoQueda fechas={fechas} hoy={hoy} mira={mira} celular={celular} alMirar={setMirada} />}
+            {puedeVerTodasLasSedes(rol) && <SelectorDeSede sedes={sedes} elegida={sede} alElegir={alElegirSede} />}
+          </div>
+        }
       />
       <FiltroDeTurnos elegido={tipo} cuantas={cuantasHacen(filas.map((f) => f.semana))} alElegir={setTipo} className="mb-4" />
       {children}
+      {enFuturo && (
+        <p className="mb-3 text-sm">
+          <strong className="font-medium">Así queda desde el {fechaLarga(mira)}. {cambian(fechas.find((f) => f.desde === mira)!.quienes, conHorario)}</strong>{" "}
+          <span className="text-taupe">{celular ? "Bajo cada nombre dice qué cambia." : "Lo punteado es lo que cambia ese día."}</span>
+        </p>
+      )}
       {conHorario.length === 0 ? <p className="text-sm text-taupe">Aquí nadie lleva horario base.</p>
         : aLaVista.length === 0 ? <p className="text-sm text-taupe">Nadie hace ese turno en esta sede.</p>
         : celular ? <ListaTelefono filas={aLaVista} tipo={tipo} alAbrir={alAbrir} /> : (
@@ -121,6 +149,43 @@ export function SemanaBase({ rol, sedes, personas, tramos, ventanas, jornadas, b
       )}
     </>
   );
+}
+
+/** Más fechas que estas no entran en una fila de botones: se eligen de una lista. */
+const FECHAS_A_LA_VISTA = 3;
+
+function ComoQueda({ fechas, hoy, mira, celular, alMirar }: { fechas: readonly { desde: string; quienes: string[] }[]; hoy: string; mira: string; celular: boolean; alMirar: (fecha: string) => void }) {
+  if (fechas.length > FECHAS_A_LA_VISTA) {
+    return (
+      <CampoSelect tamano="sm" aria-label="Cómo queda" value={mira} onChange={(e) => alMirar(e.target.value)}>
+        <option value={hoy}>Cómo queda hoy</option>
+        {fechas.map((f) => <option key={f.desde} value={f.desde}>Desde el {diaCorto(f.desde, hoy)} ({f.quienes.length})</option>)}
+      </CampoSelect>
+    );
+  }
+  return (
+    <div className="flex items-center gap-2.5 max-sm:w-full">
+      <span className="text-[13px] text-taupe max-sm:hidden">Cómo queda</span>
+      <Conmutador etiqueta="Cómo queda desde qué fecha" valor={mira} alCambiar={alMirar} className="max-sm:w-full max-sm:[&_button]:min-h-11 max-sm:[&_button]:px-1.5"
+        opciones={[{ valor: hoy, texto: "Hoy" }, ...fechas.map((f) => ({ valor: f.desde, texto: `${celular ? "" : "Desde el "}${diaCorto(f.desde, hoy)}`, cuantos: f.quienes.length }))]} />
+    </div>
+  );
+}
+
+/** «lunes 4 de enero». */
+const fechaLarga = (iso: string) => new Intl.DateTimeFormat("es-PE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`)).replace(",", "");
+
+/** «Cambian Ana, Elena y Nadia.» Con muchas, cuántas. */
+function cambian(ids: readonly string[], personas: readonly PersonaDeLaBase[]): string {
+  const nombres = personas.filter((p) => ids.includes(p.id)).map((p) => p.nombres.split(" ")[0]);
+  return nombres.length > 5 ? `Cambian ${nombres.length} personas.` : `${nombres.length === 1 ? "Cambia" : "Cambian"} ${lista(nombres)}.`;
+}
+
+const enTexto = (d: Dia | undefined) => (d ? `${horaCorta(aDecimal(d.e))}–${horaCorta(aDecimal(d.s))}` : "libre");
+/** Lo que ese día decía, si ahora dice otra cosa. Con las mismas horas, lo que cambió es el almuerzo. */
+function loDeAntes(antes: Dia | undefined, ahora: Dia | undefined): string | undefined {
+  if (enTexto(antes) !== enTexto(ahora)) return enTexto(antes);
+  return antes && ahora && antes.r !== ahora.r ? (antes.r > 0 ? `${antes.r} min de almuerzo` : "sin almuerzo") : undefined;
 }
 
 /** El teléfono: siete horas escritas no caben en 390 px, así que cada día es un bloque de pie, arriba mañana y abajo tarde. */
@@ -138,6 +203,7 @@ function ListaTelefono({ filas, tipo, alAbrir }: { filas: readonly FilaDeLaBase[
                 <span className={cx("shrink-0 text-sm font-semibold tabular-nums", f.horas.pasa48 && "text-rojo-profundo")}>{horasTexto(f.horas.horas)}</span>
               </span>
               <BloquesDeLaSemana turnos={f.semana} almuerza={f.casillas.map((c) => c.tipo === "turno" && Boolean(c.almuerza))} tipo={tipo} />
+              {f.cambia && <span className="block text-xs text-pizarra">{f.cambia}</span>}
               {f.pendiente && <span className="block text-xs font-medium text-ambar">{f.pendiente}</span>}
             </button>
           </li>
