@@ -6,13 +6,13 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-12-29 — Lo que se arma en la semana se deja fijo a varias personas (parte 2 de 4) · migración **0655 por pegar** · pruebas 539 y `tests/alcance-de-cambios.test.ts` · rama `claude/upbeat-mccarthy-ug21ah` · **en local: falta que Felipe la vea**
+## 2026-12-29 — Lo que se arma en la semana se deja fijo a varias personas (parte 2 de 4) · migración **0655 pegada** · pruebas 539 y `tests/alcance-de-cambios.test.ts` · rama `claude/upbeat-mccarthy-ug21ah` · **Felipe la vio en su computadora el 2026-12-29 y pidió abrir el PR; sin fusionar**
 
 **Qué cambia.** Al guardar lo que se armó arrastrando se elige «Solo esta semana» (viene puesto), «Fijo desde» o «Entre fechas». Antes de guardar
 se lee qué le queda a cada una y qué cambia en las semanas que no se ven. El aviso del almuerzo que no cuadra trae su botón (decisión de Felipe:
-con botón, no solo). La regla: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), punto 16.
+con botón, no solo). La regla: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), punto 17.
 
-**0655 — se pega ANTES de fusionar.** Tres funciones nuevas (`fn_cambios_de_semana_plan`, `_guardar` y una interna) y dos filas en
+**0655 — Felipe la pegó en producción el 2026-12-29, antes del PR.** Falta ver la fila que devolvió. Tres funciones nuevas (`fn_cambios_de_semana_plan`, `_guardar` y una interna) y dos filas en
 `modulos_panel_recursos`. No reescribe ninguna función y no toca tablas. La pantalla nueva guarda siempre por ella: sin la 0655, la semana por
 persona no guarda.
 
@@ -25,6 +25,20 @@ sabotajes. 72 guardados cruzados, tres a la vez, sin bloqueos.
 1280 × 720, tableta táctil, teléfono y modo oscuro. **No se probó en Safari**, ni contra producción.
 
 **Falta:** las partes 3 (Horario base con la misma tabla) y 4 (ordenar los turnos que no coinciden con su base).
+
+---
+
+## 2026-12-29 — Horarios dice con palabras si falta gente · sin SQL · prueba `tests/vista-horarios.test.ts` · rama `claude/zealous-maxwell-kke006` · **visto en capturas el 2026-12-29 y pedido el PR en el chat**
+
+**De dónde sale.** Pedido en el chat: los números con suma y resta del mapa no se entienden sin preguntar, y lo van a usar las colaboradoras.
+
+**Qué cambia, solo cómo se lee.** Cada casilla dice cuántas hay y, debajo, «falta 1», «justo» o «1 de más», en vez de «5 −1». El panel dice «5 en
+piso, se necesitan 6», de qué hora a qué hora, quién es líder y quiénes descansan; y si hay más personas a la vista que las que se cuentan, dice por qué.
+La cabecera del día dice «vienen 10». «Lo primero» y el botón rojo del teléfono dicen que son horas de la semana. Ninguna cuenta cambia.
+Decisión: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), punto 16.
+
+**Verificado en local, con datos inventados:** vitest y typecheck enteros; en el navegador, la semana de 768 a 1920 px sin que ninguna palabra se salga de su
+casilla, un día abierto, oscuro, teléfono, y una sede sin metas. **No verificado:** Safari, ni que alguien de una tienda lo lea sin ayuda.
 
 ---
 

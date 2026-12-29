@@ -126,6 +126,15 @@ export const NOVEDADES: readonly Novedad[] = [
     audiencia: "panel",
   },
   {
+    id: "2026-12-29-horarios-dice-con-palabras-si-falta-gente",
+    fecha: "2026-12-29",
+    titulo: "Horarios dice con palabras si falta gente",
+    queMejoro:
+      "En «Horarios», cada casilla dice cuántas personas hay en piso y, debajo, «falta 1», «justo» o «1 de más». Antes decía «5 −1» y parecía una resta.\n\n" +
+      "Toca una casilla y a la derecha lees la cuenta completa: «5 en piso, se necesitan 6». También dice quién es líder y quiénes descansan ese día.",
+    audiencia: "panel",
+  },
+  {
     id: "2026-12-29-horarios-con-honorarios-y-preseleccion",
     fecha: "2026-12-29",
     titulo: "Horarios: mira si alcanza sumando a honorarios y preselección",
