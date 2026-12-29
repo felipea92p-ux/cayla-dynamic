@@ -88,7 +88,7 @@ export interface EdicionDeTabla {
 const HASTA_EL_CIERRE = 21;
 const orden = (f: FilaSemana) => (f.lider ? 0 : f.aparte || f.seSuma ? 2 : 1);
 /** Como se ven las filas. `sort` es estable: dentro de cada grupo queda el orden por nombre con que llegan. */
-export const enOrden = (filas: readonly FilaSemana[]) => [...filas].sort((a, b) => orden(a) - orden(b));
+export const enOrden = <F extends FilaSemana>(filas: readonly F[]): F[] => [...filas].sort((a, b) => orden(a) - orden(b));
 const COLUMNAS = "grid grid-cols-[minmax(8.5rem,1.3fr)_repeat(7,minmax(0,1fr))_5.5rem] items-center gap-1.5";
 
 export function TablaSemana({ dias, filas, tipo = null, alTocarPersona, alTocarCasilla, edicion, esquina }: {
@@ -158,7 +158,7 @@ export function TablaSemana({ dias, filas, tipo = null, alTocarPersona, alTocarC
                   type="button"
                   disabled={!alTocarCasilla}
                   {...propsDe(f.id, d.iso)}
-                  aria-label={`${f.nombre}, ${d.abr} ${d.num}: ${texto}${aviso}`}
+                  aria-label={`${f.nombre}, ${[d.abr, d.num].filter(Boolean).join(" ")}: ${texto}${aviso}`}
                   title={c.enBorrador ? "El borrador de la semana cambia este día: si lo cambias aquí y después se publica el borrador, se queda lo del borrador." : texto}
                   className={cx("group flex h-full w-full items-center px-[3px] focus-visible:outline-offset-[-2px] disabled:cursor-default", elegida(fila, i) && "bg-rojo/15")}
                   style={{

@@ -1,12 +1,38 @@
 // Lo que Horario base dice antes y después de guardar (2026-12-29).
 import { describe, expect, it } from "vitest";
 import {
-  avisosDeLaSemana, HORARIO_DE_PARTIDA, horarioParaEmpezar, horasDeLaSemana, queCambia, turnosQueQuedaronAtras, type PorDia, type TurnoPuesto,
+  avisosDeLaSemana, baseEl, diaTipo, SEMANA_TIPO, semanaDe, turnoDe, HORARIO_DE_PARTIDA, horarioParaEmpezar, horasDeLaSemana, queCambia, turnosQueQuedaronAtras, type PorDia, type TurnoPuesto,
 } from "@/lib/admin/horario-base";
 import type { HorarioTramo } from "@/lib/admin/jornada-esperada";
 
 const semana = (dias: number[], e = "10:00", s = "20:00", r = 45): PorDia => Object.fromEntries(dias.map((d) => [d, { e, s, r }]));
 const LV = [1, 2, 3, 4, 5];
+
+describe("lo que dice un horario guardado", () => {
+  const tramo = { horario_por_dia: null, dias_laborables: [1, 2], hora_entrada: "09:00:00", hora_salida: "18:00:00", almuerzo_min_minutos: 45 };
+  it("un día que no dice su refrigerio lleva el del tramo, no una hora inventada", () => {
+    expect(semanaDe({ ...tramo, almuerzo_min_minutos: 0, horario_por_dia: { 1: { e: "07:45", s: "14:15" }, 2: { e: "10:00", s: "20:00", r: 60 } } }))
+      .toEqual({ 1: { e: "07:45", s: "14:15", r: 0 }, 2: { e: "10:00", s: "20:00", r: 60 } });
+  });
+  it("un día sin hora de entrada es descanso", () => {
+    expect(semanaDe({ ...tramo, horario_por_dia: { 1: {}, 2: { e: "10:00", s: "20:00", r: 0 } } })).toEqual({ 2: { e: "10:00", s: "20:00", r: 0 } });
+  });
+  it("los horarios viejos, de una sola hora, se leen igual", () => {
+    expect(semanaDe(tramo)).toEqual({ 1: { e: "09:00", s: "18:00", r: 45 }, 2: { e: "09:00", s: "18:00", r: 45 } });
+  });
+  it("en cada fecha rige su tramo, y antes del primero no hay ninguno", () => {
+    const t = { ...tramo, persona_id: "ana" };
+    const tramos = [{ ...t, vigente_desde: "2026-01-01", vigente_hasta: "2027-01-03" }, { ...t, dias_laborables: [3], vigente_desde: "2027-01-04", vigente_hasta: null }];
+    expect(Object.keys(baseEl(tramos, "2027-01-03")!)).toEqual(["1", "2"]);
+    expect(Object.keys(baseEl(tramos, "2027-01-04")!)).toEqual(["3"]);
+    expect(baseEl(tramos, "2025-12-31")).toBeNull();
+  });
+  it("la semana sin fechas va de lunes a domingo", () => {
+    expect(SEMANA_TIPO.map(diaTipo)).toEqual([1, 2, 3, 4, 5, 6, 0]);
+    expect(turnoDe({ e: "07:45", s: "14:15", r: 0 })).toEqual({ entrada: 465, salida: 855 });
+    expect(turnoDe(undefined)).toBeNull();
+  });
+});
 
 describe("con qué horario se abre el formulario", () => {
   it("sin nada de dónde partir son 45 h con dos días libres, nunca las 54 de antes", () => {

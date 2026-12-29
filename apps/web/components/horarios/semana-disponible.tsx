@@ -5,12 +5,13 @@
 
 import { cx } from "@/components/ui/cx";
 import { ORDEN_DIAS, aMinutos, textoDelDia, trozosDelDia, type SemanaTipo, type TrozoDelDia, type Ventana } from "@/lib/disponibilidad";
-import { DIA } from "./fila-base";
 
 const RELLENO: Record<TrozoDelDia["estado"], string> = { puede: "bg-verde/35", prefiere_no: "bg-ambar/25", no_puede: "" };
 const EN_VOZ: Record<TrozoDelDia["estado"], string> = { puede: "puede", prefiere_no: "prefiere que no", no_puede: "no puede" };
 /** El horario de una tienda, para el día en que la sede no lo tiene cargado. */
 const DE_SIEMPRE = { abre: 8 * 60, cierra: 21 * 60 };
+
+const DIA = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
 
 export function CasillasDisponibles({ semana, ventana, conTexto = true }: { semana: SemanaTipo | null; ventana: readonly Ventana[]; conTexto?: boolean }) {
   return ORDEN_DIAS.map((d, i) => {
