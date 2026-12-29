@@ -26,7 +26,8 @@
 --   La decisión y lo que reemplaza del horario del mes: docs/adr/0011.
 --
 -- QUÉ ASUME
---   · La 0584, la 0589, la 0591 y la 0648 pegadas. Parámetros (0552).
+--   · La 0584, la 0589, la 0591 y la 0648 pegadas. Parámetros (0552) y los
+--     módulos de cada rol (0652).
 --   · Que solo las funciones escriben `disponibilidades` (0584).
 --
 -- DECIDÍ
@@ -100,8 +101,8 @@ begin
      and to_regprocedure('public.fn_disponibilidad_registrar(uuid,text,text,date,date,jsonb,boolean,text,text,text,text)') is null then
     raise exception 'PARA. Falta la 0589 (fn_disponibilidad_registrar con el motivo del registro).';
   end if;
-  if to_regclass('public.parametros_catalogo') is null then
-    raise exception 'PARA. Falta la 0552 (Parámetros).';
+  if to_regclass('public.parametros_catalogo') is null or to_regclass('public.modulos_panel_recursos') is null then
+    raise exception 'PARA. Falta la 0552 (Parámetros) o la 0652 (los módulos de cada rol).';
   end if;
 end;
 $guardia$;
@@ -174,6 +175,9 @@ comment on function fn_limite_meses_maximo() is
 
 revoke all on function fn_limite_meses_maximo() from public, anon;
 grant execute on function fn_limite_meses_maximo() to authenticated;
+
+-- La llama Horarios (0652). «Lo mío» también: si alguien tiene Horarios apagado, ahí propone 6 y la base decide.
+insert into modulos_panel_recursos (modulo, recurso) values ('horarios', 'rpc/fn_limite_meses_maximo') on conflict do nothing;
 
 -- ── 3 · Lo que comparten enviar y registrar ──────────────────────────────────
 
