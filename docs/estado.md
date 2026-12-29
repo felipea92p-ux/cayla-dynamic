@@ -6,7 +6,7 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-12-29 — La disponibilidad es solo límites con sustento · migración **0656 SIN PEGAR** · prueba 540 · rama `claude/epic-allen-ijhj6h` · **sin PR: falta que Felipe vea las capturas**
+## 2026-12-29 — La disponibilidad es solo límites con sustento · migración **0656 SIN PEGAR** · prueba 540 · rama `claude/epic-allen-ijhj6h` · **PR abierto el 2026-12-29 por pedido en el chat, tras ver las capturas; sin fusionar**
 
 **De dónde sale.** Pedido en el chat: saber si Disponibilidad es necesaria, porque algunas personas marcan lo que les conviene. Se midió en
 producción (solo lectura, en conteos) y se decidió dejarla solo para límites. Las cifras y las siete reglas: [ADR 0011](adr/0011-el-horario-del-mes.md), «Solo límites».
