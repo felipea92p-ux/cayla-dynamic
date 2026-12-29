@@ -7,7 +7,7 @@
 // NO HACE: guardar, ni decidir qué se puede cambiar. Eso es de la pantalla.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { conPedidos, type Cambios, type LoQueTiene, type Pedido } from "./edicion-semana";
+import { conAlmuerzos, conPedidos, type Cambios, type LoQueTiene, type Pedido } from "./edicion-semana";
 
 const NADA: Cambios = new Map();
 
@@ -21,13 +21,15 @@ export function useCambiosDeSemana() {
     if (cuantos) setEstado((e) => ({ cambios: nuevos, atras: [...e.atras, e.cambios] }));
     return cuantos;
   }, [cambios]);
+  /** Decide el almuerzo de unos turnos por guardar. También se deshace. */
+  const almorzar = useCallback((almuerzos: Parameters<typeof conAlmuerzos>[1]) => setEstado((e) => ({ cambios: conAlmuerzos(e.cambios, almuerzos), atras: [...e.atras, e.cambios] })), []);
   const deshacer = useCallback(() => setEstado((e) => (e.atras.length ? { cambios: e.atras.at(-1)!, atras: e.atras.slice(0, -1) } : e)), []);
   /** Suelta todo lo pendiente, y también se puede deshacer: el botón está al lado de «Guardar». */
   const descartar = useCallback(() => setEstado((e) => ({ cambios: NADA, atras: [...e.atras, e.cambios] })), []);
   /** Empieza de cero: ya se guardó, o se va a otra semana. */
   const olvidar = useCallback(() => setEstado({ cambios: NADA, atras: [] }), []);
 
-  return { cambios, cambiar, deshacer, seDeshace: atras.length > 0, descartar, olvidar };
+  return { cambios, cambiar, almorzar, deshacer, seDeshace: atras.length > 0, descartar, olvidar };
 }
 
 /** `hay` sale de `porGuardar`: un cambio que otra persona ya hizo no tiene por qué retener a nadie en la pantalla. */

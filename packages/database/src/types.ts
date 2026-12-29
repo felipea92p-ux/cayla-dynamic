@@ -9141,6 +9141,31 @@ export type Database = {
         Args: { p_id: string | null }
         Returns: undefined
       }
+      fn_cambios_de_semana_guardar: {
+        Args: {
+          p_cambios: Json | null
+          p_descansos?: boolean | null
+          p_desde?: string | null
+          p_hasta?: string | null
+          p_lunes: string | null
+          p_sede_id: string | null
+        }
+        Returns: number
+      }
+      fn_cambios_de_semana_plan: {
+        Args: {
+          p_cambios: Json | null
+          p_descansos?: boolean | null
+          p_desde: string | null
+          p_hasta?: string | null
+        }
+        Returns: {
+          antes: string | null
+          dia: string
+          persona_id: string
+          que: string
+        }[]
+      }
       fn_cargo_de_rol: {
         Args: { p_rol: Database["public"]["Enums"]["rol_usuario"] | null }
         Returns: string

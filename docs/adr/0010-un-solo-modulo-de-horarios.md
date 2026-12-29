@@ -75,6 +75,19 @@ piso a quien estaba almorzando: en el horario de diciembre, 47 de las 68 casilla
     da la cuenta entera, «5 en piso, se necesitan 6»; decía «8 de 7». Las palabras salen de un solo sitio (`estadoEnPalabras` y
     `cuentaEnPalabras`, en `vista-horarios.ts`). La leyenda de colores sale solo con un día abierto, donde las casillas no tienen ancho para la
     palabra. Precisa el punto 8: el texto mínimo es el que hace falta para entender, y un número sin su unidad no alcanza.
+17. **Lo que se arma en la semana se guarda para esos días, fijo o entre dos fechas, a varias personas a la vez** (2026-12-29, parte 2 de cuatro).
+    - **Nace siempre en «Solo esta semana»**, también la siguiente tanda de cambios. Dejar algo fijo mueve las tardanzas de todos los días que
+      siguen: se elige a propósito, y el botón cambia a «Dejar fijo».
+    - **Antes de guardar se lee qué queda**, una línea por persona, y por tema lo que no se ve en esa semana. Lo contesta la base
+      (`fn_cambios_de_semana_plan`), es lo que recorre la que guarda, y sin esa respuesta no se guarda.
+    - **Lo elegido a mano cambia aunque hoy sea descanso o feriado.** En las otras semanas los descansos y feriados se quedan, y se dice cuáles.
+    - **Todo o nada, y por las puertas de siempre** (0655): son funciones nuevas que llaman a las de la 0586, la 0649 y la 0650. No se reescribió
+      ninguna de las que mueven tardanzas u horas.
+    - **El almuerzo que no cuadra se corrige con un botón, no solo** (decisión de Felipe): cambia las horas que le tocan a alguien, y con eso el
+      pago de quien tiene jornada pactada. Con otra hora se vuelve a preguntar, porque la respuesta era para ese turno.
+    - **A quien cobra por honorarios no se le deja un horario fijo**, salvo con su pase a planilla programado: no tiene jornada que cumplir.
+    - **La franja no puede sacar «Guardar» de la pantalla**: los avisos y lo que cambia se desplazan dentro de un tope. En 1280 × 720 lo sacaban.
+      Y si al crecer tapa a quien se está cambiando, la página se corre lo justo; nunca mientras se arrastra ni al desplazarse a mano.
 
 ## Lo que se descartó
 
@@ -97,6 +110,7 @@ piso a quien estaba almorzando: en el horario de diciembre, 47 de las 68 casilla
 ## Se rompe si
 
 - DO no registra en Contratos quién sigue: a 60 días o menos sin decidir, la persona sale del horario al terminar su contrato.
+- Cambia lo que contesta `fn_horario_en_fechas_plan` y no `fn_cambios_de_semana_plan`: lo vigila la prueba 539.
 - La selección deja elegir una casilla que la base rechaza (el turno propio de una líder, alguien de administración, un día que ya llegó): el
   guardado es todo o nada, y una sola hace fallar a las demás. Lo decide `seEdita`, en la página.
 - Alguien vuelve a contar gente en una de las piezas: dos partes de la misma pantalla se contradicen.

@@ -112,6 +112,8 @@ export interface Pedido {
 export interface Cambio extends Pedido {
   /** Lo que ese día decía cuando se cambió: si después dice otra cosa, alguien más lo tocó. */
   antes: Turno | null;
+  /** Los minutos de almuerzo que alguien decidió para ese turno: 0 = no almuerza. Sin decidir, sigue lo que ese día ya decía. */
+  refrigerio?: number;
 }
 export type Cambios = ReadonlyMap<string, Cambio>;
 export type LoQueTiene = (personaId: string, fecha: string) => Turno | null;
@@ -130,13 +132,25 @@ export function conPedidos(cambios: Cambios, pedidos: readonly Pedido[], tiene: 
   return { cambios: cuantos ? nuevos : cambios, cuantos };
 }
 
+/** Decide el almuerzo de unos turnos que ya están por guardar. Es de ESE turno: si después se le pone otra hora, se vuelve a mirar. */
+export function conAlmuerzos(cambios: Cambios, almuerzos: readonly { personaId: string; fecha: string; minutos: number }[]): Cambios {
+  const nuevos = new Map(cambios);
+  for (const { personaId, fecha, minutos } of almuerzos) {
+    const c = nuevos.get(claveDe(personaId, fecha));
+    if (c?.turno) nuevos.set(claveDe(personaId, fecha), { ...c, refrigerio: minutos });
+  }
+  return nuevos;
+}
+
 /** Los que todavía cambian algo: si otra persona ya dejó ese día así, no hay nada que guardar. */
 export const porGuardar = (cambios: Cambios, tiene: LoQueTiene): Cambio[] =>
-  [...cambios.values()].filter((c) => !mismoTurno(c.turno, tiene(c.personaId, c.fecha)));
+  [...cambios.values()].filter((c) => c.refrigerio !== undefined || !mismoTurno(c.turno, tiene(c.personaId, c.fecha)));
 
-/** Lo que pide fn_publicar_semana. */
-export const filasDeCambios = (cambios: readonly Pedido[]): FilaPublicar[] =>
-  cambios.map(({ personaId, fecha, turno }) => ({ persona_id: personaId, fecha, entrada: turno && aHHMM(turno.entrada), salida: turno && aHHMM(turno.salida) }));
+/** Lo que piden fn_cambios_de_semana_plan y fn_cambios_de_semana_guardar (0655). */
+export const filasDeCambios = (cambios: readonly (Pedido & Pick<Cambio, "refrigerio">)[]): (FilaPublicar & { refrigerio: number | null })[] =>
+  cambios.map(({ personaId, fecha, turno, refrigerio }) => ({
+    persona_id: personaId, fecha, entrada: turno && aHHMM(turno.entrada), salida: turno && aHHMM(turno.salida), refrigerio: refrigerio ?? null,
+  }));
 
 /**
  * Un arrastre de lunes a domingo pasa por encima de un feriado sin que nadie lo piense, y un feriado con turno puesto sí cuenta
@@ -153,6 +167,12 @@ export function sinPisarFeriados(pedidos: readonly Pedido[], esFeriado: (fecha: 
 /** Entre el fin de un turno y el inicio del siguiente. No impide guardar: lo dice. */
 export const DESCANSO_MINIMO_HORAS = 12;
 
+export interface Aviso {
+  texto: string;
+  /** El almuerzo que no cuadra se corrige ahí mismo, a todas: quitarlo o ponerlo cambia las horas que les tocan, así que lo decide una persona. */
+  almuerzo?: { almuerza: boolean; casillas: { personaId: string; fecha: string }[] };
+}
+
 /**
  * Los avisos de lo que está por guardar, del que más pesa al que menos, uno por tema: con uno por persona, cambiar a tres daba nueve
  * renglones y no se leía ninguno. Solo hablan de lo que se está cambiando: lo que ya estaba así
@@ -165,7 +185,7 @@ export function avisosDeLosCambios(a: {
   tiene: LoQueTiene;
   /** Las horas de su semana con los cambios puestos. */
   horas: (personaId: string) => number;
-  /** Los minutos de almuerzo que se le descuentan ese día. Cambiar el turno no los cambia. */
+  /** Los minutos de almuerzo que se le descontarían ese día. Cambiar el turno no los cambia: se deciden aparte. */
   refrigerio: (personaId: string, fecha: string) => number;
   /** ¿Con un turno así suele almorzar? null = no hay con qué compararlo. */
   almuerza: (personaId: string, turno: Turno) => boolean | null;
@@ -176,7 +196,7 @@ export function avisosDeLosCambios(a: {
   nombre: (personaId: string) => string;
   /** «mié 6». */
   dia: (fecha: string) => string;
-}): string[] {
+}): Aviso[] {
   const { cambios, fechas, tiene } = a;
   const porPersona = new Map<string, Map<string, Cambio>>();
   for (const c of cambios) porPersona.set(c.personaId, (porPersona.get(c.personaId) ?? new Map()).set(c.fecha, c));
@@ -200,19 +220,22 @@ export function avisosDeLosCambios(a: {
     });
   });
   const feriado = aQuienes((g) => enDias(conTurno(g.suyos).filter((c) => a.faltaSiNoViene(g.id, c.fecha))));
-  const deMas = aQuienes((g) => enDias(conTurno(g.suyos).filter((c) => a.refrigerio(g.id, c.fecha) > 0 && a.almuerza(g.id, c.turno) === false)));
-  const deMenos = aQuienes((g) => enDias(conTurno(g.suyos).filter((c) => a.refrigerio(g.id, c.fecha) === 0 && a.almuerza(g.id, c.turno) === true)));
+  // Si alguien ya lo decidió para ese turno, no se le vuelve a preguntar.
+  const noCuadra = (almuerza: boolean) => (g: (typeof gente)[number]) =>
+    conTurno(g.suyos).filter((c) => c.refrigerio === undefined && a.refrigerio(g.id, c.fecha) > 0 !== almuerza && a.almuerza(g.id, c.turno) === almuerza);
+  const deMas = aQuienes((g) => enDias(noCuadra(false)(g))), deMenos = aQuienes((g) => enDias(noCuadra(true)(g)));
+  const arreglo = (almuerza: boolean) => ({ almuerza, casillas: gente.flatMap(noCuadra(almuerza)).map(({ personaId, fecha }) => ({ personaId, fecha })) });
   const borrador = gente.filter((g) => a.enBorrador(g.id)).map((g) => g.nombre);
 
   const s = (n: number, uno: string, varios: string) => (n === 1 ? uno : varios);
   return [
-    ...(otraPersona.cuantas ? [`Otra persona cambió mientras editabas a ${otraPersona.texto}: si guardas, queda lo tuyo.`] : []),
-    ...(pasa48.cuantas ? [`${s(pasa48.cuantas, "Pasa", "Pasan")} de ${MAXIMO_LEGAL_H} h en la semana: ${pasa48.texto}.`] : []),
-    ...(descanso.cuantas ? [`Menos de ${DESCANSO_MINIMO_HORAS} h entre un turno y el otro: ${descanso.texto}.`] : []),
-    ...(feriado.cuantas ? [`Con turno en feriado: ${feriado.texto}. Si no ${s(feriado.cuantas, "viene", "vienen")}, cuenta como falta.`] : []),
-    ...(deMas.cuantas ? [`Se descuenta un almuerzo que con ese turno no ${s(deMas.cuantas, "suele", "suelen")} tomar: ${deMas.texto}. Se cambia al abrir el día, después de guardar.`] : []),
-    ...(deMenos.cuantas ? [`Sin almuerzo, y con ese turno sí ${s(deMenos.cuantas, "suele", "suelen")} almorzar: ${deMenos.texto}. Se cambia al abrir el día, después de guardar.`] : []),
-    ...(borrador.length ? [`El borrador guardado también cambia a ${lista(borrador)}: si después se publica, manda el borrador.`] : []),
+    ...(otraPersona.cuantas ? [{ texto: `Otra persona cambió mientras editabas a ${otraPersona.texto}: si guardas, queda lo tuyo.` }] : []),
+    ...(pasa48.cuantas ? [{ texto: `${s(pasa48.cuantas, "Pasa", "Pasan")} de ${MAXIMO_LEGAL_H} h en la semana: ${pasa48.texto}.` }] : []),
+    ...(descanso.cuantas ? [{ texto: `Menos de ${DESCANSO_MINIMO_HORAS} h entre un turno y el otro: ${descanso.texto}.` }] : []),
+    ...(feriado.cuantas ? [{ texto: `Con turno en feriado: ${feriado.texto}. Si no ${s(feriado.cuantas, "viene", "vienen")}, cuenta como falta.` }] : []),
+    ...(deMas.cuantas ? [{ texto: `Se descuenta un almuerzo que con ese turno no ${s(deMas.cuantas, "suele", "suelen")} tomar: ${deMas.texto}.`, almuerzo: arreglo(false) }] : []),
+    ...(deMenos.cuantas ? [{ texto: `Sin almuerzo, y con ese turno sí ${s(deMenos.cuantas, "suele", "suelen")} almorzar: ${deMenos.texto}.`, almuerzo: arreglo(true) }] : []),
+    ...(borrador.length ? [{ texto: `El borrador guardado también cambia a ${lista(borrador)}: si después se publica, manda el borrador.` }] : []),
   ];
 }
 
