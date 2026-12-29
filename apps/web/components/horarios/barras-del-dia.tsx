@@ -35,7 +35,7 @@ export interface BarraDelDia {
   horas: string;
 }
 
-const FILA = "grid grid-cols-[7.5rem_minmax(0,1fr)_3.25rem] items-center gap-2.5";
+const FILA = "grid grid-cols-[8.5rem_minmax(0,1fr)_3.25rem] items-center gap-2.5";
 
 export function BarrasDelDia({ dia, eje, ahora, elegida, alElegirHora, barras, descansan, alTocarPersona, alTocarBarra }: {
   dia: DiaVista;

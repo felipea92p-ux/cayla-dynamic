@@ -90,8 +90,8 @@ export function TablaSemana({ dias, filas, tipo = null, alTocarPersona, alTocarC
             <button type="button" onClick={() => alTocarPersona(f.id)} title={`Ver la semana de ${f.nombre}`} className="flex min-h-10 w-full min-w-0 items-center gap-2.5 text-left text-sm font-medium hover:underline">
               <Circulo nombre={f.corto} lider={f.lider} aparte={Boolean(f.aparte)} />
               <span className="min-w-0">
-                <span className="flex items-center gap-1.5"><span className="truncate">{f.corto}</span>{f.seSuma && <IconoDeQuienSeSuma quien={f.seSuma} escrito className="h-3.5 w-3.5 text-pizarra" />}</span>
-                {(f.aparte || f.seSuma || f.fechas) && <span className="block truncate text-[11px] font-normal text-taupe">{[f.seSuma ? NOMBRE_DE_QUIEN_SE_SUMA[f.seSuma] : f.aparte, f.fechas].filter(Boolean).join(", ")}</span>}
+                <span className="flex items-center gap-1.5"><span className="truncate">{f.corto}</span>{f.seSuma && <IconoDeQuienSeSuma quien={f.seSuma} escrito={!f.fechas} className="h-3.5 w-3.5 text-pizarra" />}</span>
+                {(f.aparte || f.seSuma || f.fechas) && <span className="block truncate text-[11px] font-normal text-taupe">{/* Por honorarios y con su pase programado: el recibo ya dice lo primero, y las dos cosas no caben. */}{f.seSuma ? f.fechas || NOMBRE_DE_QUIEN_SE_SUMA[f.seSuma] : [f.aparte, f.fechas].filter(Boolean).join(", ")}</span>}
                 {f.pendiente && <span className="block truncate text-[11px] font-medium text-ambar">{f.pendiente}</span>}
                 {f.lider && <span className="sr-only">, líder de equipo</span>}
               </span>
