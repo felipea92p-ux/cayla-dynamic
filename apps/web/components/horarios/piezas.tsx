@@ -2,10 +2,12 @@
 
 // Lo que comparten el mapa, el panel, el día abierto, la tabla y el teléfono en Horarios (ADR 0010).
 
+import { Hourglass, ReceiptText, Utensils, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cx } from "@/components/ui/cx";
 import { CLASE_DEL_TURNO, type TipoDeTurno } from "@/lib/turno-color";
 import { horaCorta, iniciales } from "@/lib/admin/vista-horarios";
+import { NOMBRE_DE_QUIEN_SE_SUMA, type SeSuma } from "@/lib/admin/quienes-se-suman";
 import type { CeldaConNombres } from "@/lib/admin/semana-con-nombres";
 import { tonoDeHora } from "@/lib/admin/semana-por-persona";
 
@@ -29,6 +31,52 @@ export function Circulo({ nombre, turno, lider, aparte, grande = false }: {
       {iniciales(nombre)}
     </span>
   );
+}
+
+/** El tenedor del terminal de marcaje. Suelto solo va dentro de un tramo ya pintado de ámbar (`TRAMO_DE_ALMUERZO`); si no, va en su sello. */
+export const IconoAlmuerzo = Utensils;
+
+/** El rato del almuerzo dentro de una barra: el ámbar de «En refrigerio» en el terminal. */
+export const TRAMO_DE_ALMUERZO = "bg-ambar text-crema";
+
+const SELLO = {
+  /** Los bloques del teléfono y las líneas de texto. */
+  chico: "h-4 w-4 [&>svg]:h-2.5 [&>svg]:w-2.5",
+  medio: "h-5 w-5 [&>svg]:h-3 [&>svg]:w-3",
+  /** El tamaño del terminal: donde el turno es grande. */
+  grande: "h-7 w-7 [&>svg]:h-[15px] [&>svg]:w-[15px]",
+  /** La casilla de la tabla: en una mediana el de 20 px taparía la última cifra de «10:00–20:45». */
+  casilla: "h-4 w-4 [&>svg]:h-2.5 [&>svg]:w-2.5 @[68rem]:h-5 @[68rem]:w-5 @[68rem]:[&>svg]:h-3 @[68rem]:[&>svg]:w-3",
+  /** Un día dentro de un bloque de varios: lo escrito va al centro y pasa por debajo. */
+  enBloque: "h-4 w-4 [&>svg]:h-2.5 [&>svg]:w-2.5",
+} as const;
+
+/**
+ * Ese turno lleva almuerzo: el círculo ámbar del terminal (`InsigniaDeEstado`), con el mismo ícono y el mismo trazo. `esquina` lo asoma por
+ * arriba a la derecha de su casilla, como allá por la foto; quien lo contiene lleva `relative` y no recorta. No dice nada a quien no ve: lo
+ * dice quien lo pone.
+ */
+export function SelloDeAlmuerzo({ tam = "medio", esquina = false, apagado = false }: {
+  tam?: keyof typeof SELLO;
+  esquina?: boolean;
+  /** Su turno no es del tipo elegido en el filtro. */
+  apagado?: boolean;
+}) {
+  return (
+    <span aria-hidden title="Con almuerzo" className={cx("grid shrink-0 place-items-center rounded-pildora", TRAMO_DE_ALMUERZO, SELLO[tam],
+      esquina && cx("pointer-events-none absolute z-10 -right-1", tam === "chico" ? "-top-1" : "-top-1.5 ring-2 ring-crema"),
+      apagado && "opacity-30")}>
+      <Utensils strokeWidth={2.5} />
+    </span>
+  );
+}
+
+const ICONO_DE_QUIEN_SE_SUMA: Record<SeSuma, LucideIcon> = { honorarios: ReceiptText, preseleccion: Hourglass };
+
+/** El recibo (por honorarios) o el reloj de arena (preselección). Con su nombre para quien no ve el ícono, salvo que ya esté escrito al lado. */
+export function IconoDeQuienSeSuma({ quien, className, escrito = false }: { quien: SeSuma; className?: string; /** El nombre va escrito junto al ícono. */ escrito?: boolean }) {
+  const Icono = ICONO_DE_QUIEN_SE_SUMA[quien];
+  return <Icono aria-hidden={escrito || undefined} aria-label={escrito ? undefined : NOMBRE_DE_QUIEN_SE_SUMA[quien]} className={cx("shrink-0", className)} />;
 }
 
 const TAMANO = { dia: "text-2xl", horas: "text-3xl", hora: "text-4xl tracking-tight" } as const;

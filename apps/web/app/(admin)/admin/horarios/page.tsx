@@ -59,10 +59,11 @@ import { BarrasDelDia, type BarraDelDia } from "@/components/horarios/barras-del
 import { MapaSemana } from "@/components/horarios/mapa-semana";
 import { PanelHora } from "@/components/horarios/panel-hora";
 import { FiltroDeTurnos } from "@/components/horarios/filtro-de-turnos";
+import { SumarOcultas } from "@/components/horarios/sumar-ocultas";
+import { IconoDeQuienSeSuma, LeyendaDeHoras } from "@/components/horarios/piezas";
 import { PendientesDeLaSemana } from "@/components/horarios/pendientes-de-la-semana";
 import { SelectorDeSede } from "@/components/horarios/selector-de-sede";
 import { cambioPartido, type Pendiente } from "@/lib/admin/pendientes-de-la-semana";
-import { LeyendaDeHoras } from "@/components/horarios/piezas";
 import { SemanaPersona, horasTexto } from "@/components/horarios/semana-persona";
 import { VistaTelefono } from "@/components/horarios/vista-telefono";
 import { cuantasHacen, haceTurno, type TurnosDe } from "@/lib/admin/filtro-de-turno";
@@ -80,6 +81,7 @@ import { diaMes } from "@/lib/disponibilidad";
 import { useAlcanceDeCambios } from "@/lib/admin/use-alcance-de-cambios";
 import { useCambiosDeSemana, useNoPerderCambios } from "@/lib/admin/use-cambios-de-semana";
 import { cambioDelEquipo, estaEnLaSemana, fraseDeFechas, fueraDeSusFechas, lineaDeFechas, pendienteDeSuContrato, porDecidir, semanaCortada, textoDelCambio, type Ventana, type Ventanas } from "@/lib/admin/ventanas-horario";
+import { cuantasSeSuman, esPorHonorarios, seSumaEl, seSumaTodaLaSemana, textoDeQuienesSeSuman } from "@/lib/admin/quienes-se-suman";
 import { interruptoresVidrio } from "@/lib/vidrio";
 import { prefiereQuieto } from "@/lib/vidrio-movimiento";
 import { useEsCelular } from "@/lib/use-vidrio-lateral";
@@ -105,7 +107,7 @@ function etiquetaDia(iso: string): { abr: string; num: string } {
   return { abr: DIAS_ABR[d.getUTCDay()], num: `${d.getUTCDate()} ${MESES[d.getUTCMonth()]}` };
 }
 
-interface Persona { id: string; nombres: string; apellidos: string; rol: string; funcion: string; esEncargadaPiso: boolean; tipoVinculo: string | null; personal_direccion: boolean | null; }
+interface Persona { id: string; nombres: string; apellidos: string; rol: string; funcion: string; esEncargadaPiso: boolean; /** Para el horario: quien tiene su pase programado ya es «planilla». */ tipoVinculo: string | null; /** El guardado en su ficha, hoy. */ vinculo: string | null; personal_direccion: boolean | null; }
 /** «María V.»: en una casilla o un círculo no cabe el completo, y con la inicial del apellido dos «Diana» se distinguen. */
 const nombreCorto = (p: { nombres: string; apellidos?: string | null }) => `${p.nombres.split(" ")[0]}${p.apellidos ? ` ${p.apellidos[0]}.` : ""}`;
 
@@ -602,9 +604,11 @@ export default function TurnosPage() {
     setDiaElegido(iso);
   }
 
-  // Todo el equipo de la sede, y desde y hasta cuándo trabaja cada quien (0653). `null` = no se pudo leer: se ve a todos, como
-  // antes, y la pantalla lo dice. `personas` (abajo, con `dias`) es el equipo de la semana que se mira.
-  const [equipo, setEquipo] = useState<Persona[]>([]);
+  // Toda la gente de la sede, y desde y hasta cuándo trabaja cada quien (0653). `null` = no se pudo leer: se ve a todos, como
+  // antes, y la pantalla lo dice. `equipo` son quienes van en el horario; `personas` (abajo, con `dias`), a quiénes se ve esta semana.
+  const [gente, setGente] = useState<Persona[]>([]);
+  /** Sumar a quien cobra por honorarios o está en preselección. No se guarda entre visitas: encendido, el mapa dice «alcanza» con gente que no cuenta. */
+  const [quiereSumar, setQuiereSumar] = useState(false);
   const [ventanasLeidas, setVentanas] = useState<Ventanas | null>(SIN_VENTANAS);
   const ventanas = ventanasLeidas ?? SIN_VENTANAS;
   const [areas, setAreas] = useState<Area[]>(AREAS_FALLBACK);
@@ -674,13 +678,25 @@ export default function TurnosPage() {
 
   const dias = useMemo(() => Array.from({ length: 7 }, (_, i) => sumarDias(lunes, i)), [lunes]);
   // Quien todavía no entra, o ya terminó, no sale en esa semana: ni en el mapa, ni en la tabla, ni en la propuesta.
-  const personas = useMemo(() => equipo.filter((p) => estaEnLaSemana(ventanas.get(p.id), dias)), [equipo, ventanas, dias]);
+  const equipo = useMemo(() => gente.filter((p) => !esPorHonorarios(p.vinculo) || ventanas.has(p.id)), [gente, ventanas]);
+  const porSumar = useMemo(() => cuantasSeSuman(gente, ventanas, dias), [gente, ventanas, dias]);
+  const sumando = quiereSumar && porSumar.honorarios + porSumar.preseleccion > 0;
+  /** Sus fechas de contrato, sin más. Es lo que miran la propuesta y el borrador, se esté sumando o no. */
+  const fueraDelPlan = useCallback((personaId: string, iso: string) => fueraDeSusFechas(ventanas.get(personaId), iso), [ventanas]);
+  /** Lo que se ve: al sumar, los días por honorarios de quien pasa a planilla dejan de estar vacíos. */
+  const fueraEl = useCallback((personaId: string, iso: string) => {
+    const cuando = fueraDelPlan(personaId, iso);
+    return cuando === "antes" && sumando && ventanas.get(personaId)?.entra_por === "pase" ? null : cuando;
+  }, [fueraDelPlan, sumando, ventanas]);
+  const personas = useMemo(
+    () => (sumando ? gente.filter((p) => dias.some((d) => fueraEl(p.id, d) === null)) : equipo.filter((p) => estaEnLaSemana(ventanas.get(p.id), dias))),
+    [sumando, gente, equipo, ventanas, dias, fueraEl],
+  );
   // Lo que se cambió en la tabla y todavía no se guarda (ADR 0010, 2026-12-29): el mapa, las horas y lo que falta se cuentan con eso puesto.
   const { cambios, cambiar, almorzar, deshacer, seDeshace, descartar, olvidar } = useCambiosDeSemana();
   const [guardandoCambios, setGuardandoCambios] = useState(false);
   /** Lo que la franja de esos cambios tiene que decir ya: no se guardaron, o alguien quiso irse sin guardarlos. */
   const [urgente, setUrgente] = useState<string | null>(null);
-  const fueraEl = useCallback((personaId: string, iso: string) => fueraDeSusFechas(ventanas.get(personaId), iso), [ventanas]);
   const diaAbierto = diaElegido !== null && dias.includes(diaElegido) ? diaElegido : null;
   const supabase = useMemo(() => createAdminSupabaseClient(), []);
   const reqId = useRef(0); // "última carga gana": descarta respuestas fuera de orden
@@ -760,8 +776,8 @@ export default function TurnosPage() {
       // decisión de Felipe (2026-09-12) — así que entra a la grilla con el
       // mismo `OR` puntual, sin tocar `en_planilla` ni el escalafón
       // disciplinario, que siguen igual para las demás pantallas.
-      // También quien cobra por honorarios, pero solo si tiene su pase a planilla (0639): abajo se queda la que trae fila en
-      // `fn_horarios_ventanas`, y desde la fecha de su pase.
+      // También quien cobra por honorarios: va en el horario solo si tiene su pase a planilla (0639), desde esa fecha. Las demás se
+      // ven al tocar «Sumar…» (quienes-se-suman.ts).
       supabase.from("personas").select("id, nombres, apellidos, rol, personal_direccion, tipo_vinculo")
         .eq("sede_base_id", sedeSel).eq("estado", "activo").eq("cuenta_de_servicio", false)
         .or("en_planilla.eq.true,tipo_vinculo.in.(practicante,rxh)")
@@ -816,15 +832,14 @@ export default function TurnosPage() {
     const mapF = new Map(((f as { persona_id: string; funcion: string; es_encargada_piso?: boolean }[] | null) ?? []).map((x) => [x.persona_id, { funcion: x.funcion, esEncargadaPiso: Boolean(x.es_encargada_piso) }]));
     const mapV: Ventanas = new Map((vntErr ? [] : (vnt ?? []) as unknown as Ventana[]).map((x) => [x.persona_id, x] as const));
     setVentanas(vntErr ? null : mapV);
-    setEquipo(((p as (Omit<Persona, "funcion" | "esEncargadaPiso" | "tipoVinculo"> & { tipo_vinculo: string })[]) ?? []).flatMap((x) => {
+    setGente(((p as (Omit<Persona, "funcion" | "esEncargadaPiso" | "tipoVinculo"> & { tipo_vinculo: string })[]) ?? []).map((x) => {
       const fun = mapF.get(x.id);
-      const porHonorarios = x.tipo_vinculo === "rxh";
-      if (porHonorarios && !mapV.has(x.id)) return [];
-      return [{
+      return {
         ...x, funcion: fun?.funcion ?? AREA_DEFAULT, esEncargadaPiso: fun?.esEncargadaPiso ?? false,
-        // Aquí solo se la ve desde su pase: para el horario ya es de planilla, aunque el pase espere el pago del mes para aplicarse.
-        tipoVinculo: porHonorarios ? "planilla" : x.tipo_vinculo,
-      }];
+        vinculo: x.tipo_vinculo,
+        // Con su pase programado, para el horario ya es de planilla, aunque el pase espere el pago del mes para aplicarse.
+        tipoVinculo: esPorHonorarios(x.tipo_vinculo) && mapV.has(x.id) ? "planilla" : x.tipo_vinculo,
+      };
     }));
     const mapH = new Map<string, Horario[]>();
     for (const x of (h as HorarioTramo[]) ?? []) {
@@ -1055,13 +1070,15 @@ export default function TurnosPage() {
     };
     return { manana: muestras(HORA_INICIO, CORTE_TARDE), tarde: muestras(CORTE_TARDE, HORA_FIN), lideres: lideresDelDia(rangosDe(iso)) };
   };
-  const cuentaEnPiso = useCallback(
-    (p: Persona) => cuentaEnCobertura(
-      { rol: p.rol, tipoVinculo: p.tipoVinculo, esEncargadaPiso: p.esEncargadaPiso, areaOperativa: esOperativaEn(areas, p.funcion) },
+  const cuentaDelPlan = useCallback(
+    (p: Persona, tipoVinculo = p.tipoVinculo) => cuentaEnCobertura(
+      { rol: p.rol, tipoVinculo, esEncargadaPiso: p.esEncargadaPiso, areaOperativa: esOperativaEn(areas, p.funcion) },
       tipoSedeSel,
     ),
     [areas, tipoSedeSel],
   );
+  // Al sumar, quien está en preselección cuenta como una más: es la pregunta que se está haciendo.
+  const cuentaEnPiso = useCallback((p: Persona) => cuentaDelPlan(p, sumando ? null : p.tipoVinculo), [cuentaDelPlan, sumando]);
   // «Operativa» de Turnos es quien cuenta contra la meta de la sede: en una central, cualquiera del equipo.
   const esOperativa = useCallback((p: Persona) => cuentaEnPiso(p).cuentaEnMetaOp, [cuentaEnPiso]);
   const esEncargada = (p: Persona) => cuentaEnPiso(p).lider;
@@ -1116,7 +1133,7 @@ export default function TurnosPage() {
       // El plan de almacén de un día sin turno se ignora: no hay en qué piso descontarlo.
       const almacen = almacenDe(p.id, iso, { desde: entrada, hasta: salida }, conLoReal);
       const almuerzo = tramoDelAlmuerzo(almuerzos?.get(`${p.id}|${iso}`)?.desde, refrigerioQueQueda(p.id, iso), { desde: entrada, hasta: salida });
-      return [{ id: p.id, nombre: corto, entrada, salida, cuenta, lider, aparte, almacen, almuerzo }];
+      return [{ id: p.id, nombre: corto, entrada, salida, cuenta, lider, aparte, almacen, almuerzo, almuerza: refrigerioQueQueda(p.id, iso) > 0, seSuma: seSumaEl(p.vinculo, ventanas.get(p.id), iso) }];
     });
 
   // ── La propuesta de la semana (2026-11-03): se arma aquí, se dibuja en la Integrada, se publica con la 0586 ──
@@ -1130,6 +1147,12 @@ export default function TurnosPage() {
   const propuestaVigente = propuesta && propuesta.lunes === lunes && propuesta.sede === sedeSel ? propuesta : null;
   // Lo que tiene hoy cada persona cada día, en minutos (turno puntual u horario base); null = descansa.
   const turnoActualMin = useCallback((personaId: string, fecha: string): TurnoMin | null => enMinutos(celda(personaId, fecha)), [celda]);
+  // Lo mismo, sin lo que se está sumando. La propuesta y el borrador comparan contra esto: con los días por honorarios adentro, «no lo
+  // propuse» se leería como «ponle descanso», y publicar borraría esos turnos.
+  const turnoDelPlanMin = useCallback(
+    (personaId: string, fecha: string): TurnoMin | null => (fueraDelPlan(personaId, fecha) ? null : enMinutos(celdaSinFechas(personaId, fecha))),
+    [fueraDelPlan, celdaSinFechas],
+  );
   // Un cambio de alguien que mientras tanto dejó la sede, o de un día que ya llegó, no se puede guardar y haría fallar a los demás.
   const hoyIso = hoyLima();
   const sinGuardar = porGuardar(cambios, turnoActualMin).filter((c) => c.fecha > hoyIso && personas.some((p) => p.id === c.personaId) && fueraEl(c.personaId, c.fecha) === null);
@@ -1186,17 +1209,18 @@ export default function TurnosPage() {
       const restr = restriccionesDesdeDisponibilidad((disp ?? []) as { persona_id: string; fecha: string; desde: string | null; hasta: string | null; estado: string }[]);
       const ausencias = diasDeAusencia((aus ?? []) as { persona_id: string; fecha_inicio: string; fecha_fin: string; anulada: boolean }[], dias);
       const jornadas = new Map(((jor ?? []) as { id: string; jornada_semanal_horas: number | null }[]).map((x) => [x.id, x.jornada_semanal_horas === null ? null : Number(x.jornada_semanal_horas)]));
-      const personasSug: PersonaSugerencia[] = personas.filter((p) => esOperativa(p) || esEncargada(p)).flatMap((p) => {
-        const actual = Object.fromEntries(dias.map((f) => [f, turnoActualMin(p.id, f)]));
+      const delPlan = equipo.filter((p) => estaEnLaSemana(ventanas.get(p.id), dias)).map((p) => ({ p, cuenta: cuentaDelPlan(p) }));
+      const personasSug: PersonaSugerencia[] = delPlan.filter(({ cuenta }) => cuenta.cuentaEnMetaOp || cuenta.lider).flatMap(({ p, cuenta }) => {
+        const actual = Object.fromEntries(dias.map((f) => [f, turnoDelPlanMin(p.id, f)]));
         // Quien entra o termina a mitad de semana: su semana entera dice cuánto trabaja, y los días en que no está se descuentan
         // como una ausencia. Sin esto, a quien termina el miércoles se le pedirían sus 45 h en tres días.
-        const entera = Object.fromEntries(dias.map((f) => [f, fueraEl(p.id, f) ? enMinutos(celdaSinFechas(p.id, f)) : actual[f]]));
+        const entera = Object.fromEntries(dias.map((f) => [f, fueraDelPlan(p.id, f) ? enMinutos(celdaSinFechas(p.id, f)) : actual[f]]));
         const refrigerioMin = horarioVigente(horarios.get(p.id) ?? [], lunes)?.almuerzo_min_minutos ?? 0;
         const trabajados = dias.filter((f) => entera[f]);
         if (trabajados.length === 0) return [];
         const r = restr.get(p.id) ?? { fijos: new Set<string>(), bloques: {} };
         // Una ausencia es un «no puede» de todo el día, y descuenta de lo que tiene que sumar esa semana.
-        const ausente = new Set([...(ausencias.get(p.id) ?? []), ...dias.filter((f) => fueraEl(p.id, f))]);
+        const ausente = new Set([...(ausencias.get(p.id) ?? []), ...dias.filter((f) => fueraDelPlan(p.id, f))]);
         const perdidos = trabajados.filter((f) => ausente.has(f)).length;
         for (const f of ausente) (r.bloques[f] ??= []).push({ desde: 0, hasta: 24 * 60, estado: "no_puede" });
         // El objetivo se mide con el MISMO refrigerio con que el motor arma y cuenta los turnos (uno por persona,
@@ -1212,7 +1236,7 @@ export default function TurnosPage() {
         // Quien está en almacén todo el turno todos los días que trabaja (su puesto base, 0588) no suma en piso.
         // El motor mide por persona, no por día: un día suelto en almacén no se descuenta aquí.
         const todoEnAlmacen = trabajados.every((f) => puestoDe(p.id, f).todoElTurno);
-        return [{ id: p.id, nombre: corto, cuenta: esOperativa(p) && !todoEnAlmacen, lider: esEncargada(p), objetivoHoras, diasTrabajo, refrigerioMin, actual, fijos: r.fijos, bloques: r.bloques }];
+        return [{ id: p.id, nombre: corto, cuenta: cuenta.cuentaEnMetaOp && !todoEnAlmacen, lider: cuenta.lider, objetivoHoras, diasTrabajo, refrigerioMin, actual, fijos: r.fijos, bloques: r.bloques }];
       });
       if (personasSug.length === 0) {
         avisar("error", "No hay a quién proponerle turno: nadie de la sede tiene horario esta semana.");
@@ -1229,7 +1253,7 @@ export default function TurnosPage() {
 
   const filasDeLaPropuesta = propuestaVigente
     ? filasParaPublicar({
-        propuesta: propuestaVigente.prop, actual: turnoActualMin, fechas: dias,
+        propuesta: propuestaVigente.prop, actual: turnoDelPlanMin, fechas: dias,
         lider: esRolEncargada(rol) && yo ? { id: yo.id, jornada: propuestaVigente.jornadas.get(yo.id) ?? null } : undefined,
       })
     : null;
@@ -1316,12 +1340,12 @@ export default function TurnosPage() {
   const jornadaDe = (id: string) => (semanaCortada(ventanas.get(id), dias) ? null : jornadasSede.get(id) ?? null);
   const semanaBorrador: SemanaTurnos | null = useMemo(
     // Un borrador guardado antes de saber que alguien no seguía trae días en que ya no está: se dejan fuera, no se publican.
-    () => (borradorVigente ? semanaDesdeBorrador(borradorVigente.filas.filter((f) => fueraEl(f.persona_id, f.fecha) === null), dias, turnoActualMin) : null),
-    [borradorVigente, dias, turnoActualMin, fueraEl],
+    () => (borradorVigente ? semanaDesdeBorrador(borradorVigente.filas.filter((f) => fueraDelPlan(f.persona_id, f.fecha) === null), dias, turnoDelPlanMin) : null),
+    [borradorVigente, dias, turnoDelPlanMin, fueraDelPlan],
   );
   const publicacionBorrador = semanaBorrador
     ? filasParaPublicar({
-        propuesta: comoPropuesta(semanaBorrador, dias, refrigerioAlPublicar), actual: turnoActualMin, fechas: dias,
+        propuesta: comoPropuesta(semanaBorrador, dias, refrigerioAlPublicar), actual: turnoDelPlanMin, fechas: dias,
         lider: esRolEncargada(rol) && yo ? { id: yo.id, jornada: jornadasSede.get(yo.id) ?? null } : undefined,
       })
     : null;
@@ -1333,7 +1357,7 @@ export default function TurnosPage() {
   const filasComparativa: FilaComparativa[] = semanaBorrador
     ? (() => {
         const medir = (despues: SemanaTurnos) => compararSemanas({
-          fechas: dias, antes: turnoActualMin, despues, refrigerioMin: refrigerioDe, jornada: jornadaDe,
+          fechas: dias, antes: turnoDelPlanMin, despues, refrigerioMin: refrigerioDe, jornada: jornadaDe,
         });
         const sugerido = new Map((propuestaVigente ? medir(propuestaVigente.prop.turnos) : []).map((x) => [x.id, x.despues]));
         return medir(semanaBorrador)
@@ -1351,7 +1375,8 @@ export default function TurnosPage() {
     setGuardandoBorrador(true);
     const { error } = await supabase.rpc("fn_turnos_borrador_guardar", {
       p_sede_id: sedeSel, p_lunes: lunes,
-      p_dias: filasDelBorradorParaGuardar(semana, dias, hoyLima(), conHorario) as unknown as Json,
+      // Los días en que todavía no entra o ya terminó no son del plan: la base los rechaza (0654).
+      p_dias: filasDelBorradorParaGuardar(semana, dias, hoyLima(), conHorario).filter((f) => fueraDelPlan(f.persona_id, f.fecha) === null) as unknown as Json,
       p_notas: [...notas].filter(([, t]) => t.trim()).map(([persona_id, nota]) => ({ persona_id, nota: nota.trim() })) satisfies Json,
       p_origen: origen,
     });
@@ -1401,7 +1426,7 @@ export default function TurnosPage() {
   // Los turnos de un día tal como los dibuja la Integrada, con la propuesta encima si la hay.
   const turnosDeLaIntegrada = (iso: string): TurnoConNombre[] => {
     if (!capa) return turnosConNombreDe(iso);
-    const propios = turnosConNombreDe(iso).filter((t) => !capa.ids.has(t.id));
+    const propios = turnosConNombreDe(iso).filter((t) => !capa.ids.has(t.id) || fueraDelPlan(t.id, iso));
     const propuestos = personas.flatMap((p) => {
       if (!capa.ids.has(p.id)) return [];
       const t = capa.turnos[p.id]?.[iso] ?? null;
@@ -1409,7 +1434,7 @@ export default function TurnosPage() {
       const cuenta = esOperativa(p), lider = esEncargada(p);
       const corto = nombreCorto(p);
       const entrada = t.entrada / 60, salida = t.salida / 60;
-      return [{ id: p.id, nombre: corto, entrada, salida, cuenta, lider, almacen: almacenDe(p.id, iso, { desde: entrada, hasta: salida }, false) }];
+      return [{ id: p.id, nombre: corto, entrada, salida, cuenta, lider, almuerza: refrigerioDe(p.id, iso) > 0, almacen: almacenDe(p.id, iso, { desde: entrada, hasta: salida }, false) }];
     });
     return [...propios, ...propuestos];
   };
@@ -1433,11 +1458,14 @@ export default function TurnosPage() {
   // Lo que está sin guardar se ve igual que una propuesta: lo nuevo, con lo de antes tachado.
   const textoTurno = (t: TurnoMin | null) => (t ? `${decimalAHHMM(t.entrada / 60)}–${decimalAHHMM(t.salida / 60)}` : "descanso");
   const enCapa = (personaId: string, iso: string): TurnoMin | null | undefined =>
-    capa ? (capa.ids.has(personaId) ? (capa.turnos[personaId]?.[iso] ?? null) : undefined) : pendientes.get(claveDe(personaId, iso))?.turno;
+    capa ? (capa.ids.has(personaId) && fueraDelPlan(personaId, iso) === null ? (capa.turnos[personaId]?.[iso] ?? null) : undefined) : pendientes.get(claveDe(personaId, iso))?.turno;
   const cambiaEnBorrador = (personaId: string, iso: string) =>
-    Boolean(semanaBorrador?.[personaId]) && !mismoTurno(semanaBorrador![personaId][iso] ?? null, turnoActualMin(personaId, iso));
+    Boolean(semanaBorrador?.[personaId]) && !mismoTurno(semanaBorrador![personaId][iso] ?? null, turnoDelPlanMin(personaId, iso));
   const filasDeLaSemana = (): FilaSemana[] =>
     personas.map((p) => {
+      const seSuma = seSumaTodaLaSemana(p.vinculo, ventanas.get(p.id), dias);
+      // Con sus días por honorarios a la vista, «desde el 1 ene» a secas diría que esos días no viene: «planilla el 1 ene».
+      const fechas = lineaDeFechas(ventanas.get(p.id), lunes);
       const casillas = dias.map((iso): CasillaSemana => {
         const cuando = fueraEl(p.id, iso);
         if (cuando) return { tipo: "fuera", cuando };
@@ -1446,7 +1474,7 @@ export default function TurnosPage() {
         if (nuevo !== undefined && !mismoTurno(nuevo, actual)) {
           const antes = textoTurno(actual);
           return nuevo
-            ? { tipo: "turno", entrada: decimalAHHMM(nuevo.entrada / 60), salida: decimalAHHMM(nuevo.salida / 60), almacen: null, antes }
+            ? { tipo: "turno", entrada: decimalAHHMM(nuevo.entrada / 60), salida: decimalAHHMM(nuevo.salida / 60), almacen: null, almuerza: refrigerioQueQueda(p.id, iso) > 0, antes }
             : { tipo: "descanso", antes };
         }
         const enBorrador = nuevo === undefined && cambiaEnBorrador(p.id, iso);
@@ -1458,13 +1486,15 @@ export default function TurnosPage() {
         const todoElTurno = alm.length === 1 && alm[0].desde <= turno.desde + 1e-9 && alm[0].hasta >= turno.hasta - 1e-9;
         const almacen = alm.length === 0 ? null : todoElTurno ? "todo el turno" : alm.map((a) => `${decimalAHHMM(a.desde)}–${decimalAHHMM(a.hasta)}`).join(", ");
         const alm2 = tramoDelAlmuerzo(almuerzos?.get(`${p.id}|${iso}`)?.desde, refrigerioQueQueda(p.id, iso), turno);
-        return { tipo: "turno", entrada: hhmm(c.entrada), salida: c.salida ? hhmm(c.salida) : null, almacen, almuerzo: alm2 && decimalAHHMM(alm2.desde), enBorrador };
+        return { tipo: "turno", entrada: hhmm(c.entrada), salida: c.salida ? hhmm(c.salida) : null, almacen, almuerza: refrigerioQueQueda(p.id, iso) > 0, almuerzo: alm2 && decimalAHHMM(alm2.desde), enBorrador,
+          // Si es así toda la semana lo dice su fila; aquí, solo los días que son distintos de los demás.
+          seSuma: seSuma ? null : seSumaEl(p.vinculo, ventanas.get(p.id), iso) };
       });
       const visible = (f: string) => { const n = enCapa(p.id, f); return n === undefined ? turnoActualMin(p.id, f) : n; };
       const netas = horasNetas(Object.fromEntries(dias.map((f) => [f, visible(f)])), dias, (f) => refrigerioQueQueda(p.id, f));
       return {
-        id: p.id, nombre: `${p.nombres} ${p.apellidos ?? ""}`.trim(), corto: nombreCorto(p), lider: esEncargada(p), aparte: aparteDe(p), casillas,
-        fechas: lineaDeFechas(ventanas.get(p.id), lunes), pendiente: pendienteDeSuContrato(ventanas.get(p.id)),
+        id: p.id, nombre: `${p.nombres} ${p.apellidos ?? ""}`.trim(), corto: nombreCorto(p), lider: esEncargada(p), aparte: aparteDe(p), seSuma, casillas,
+        fechas: sumando && ventanas.get(p.id)?.entra_por === "pase" && fechas.startsWith("desde") ? fechas.replace("desde", "planilla") : fechas, pendiente: pendienteDeSuContrato(ventanas.get(p.id)),
         horas: cumpleJornada(netas.total, jornadaDe(p.id), netas.porDia),
       };
     });
@@ -1766,15 +1796,20 @@ export default function TurnosPage() {
   );
   const elegirSede = (id: string) => siNadaPendiente(() => { setSedeSel(id); setPersonaElegida(null); setHoraElegida(null); setTipoElegido(null); });
 
+  const botonDeSumar = <SumarOcultas quienes={textoDeQuienesSeSuman(porSumar)} sumando={sumando}
+    // Al dejar de sumar, sus filas se van: un cambio sin guardar en una de ellas desaparecería sin decirlo.
+    alCambiar={(v) => (v ? setQuiereSumar(true) : siNadaPendiente(() => setQuiereSumar(false)))} />;
+
   // ── La semana ────────────────────────────────────────────────────────────────
   // Se cuenta una vez (cuentaDeLaSemana) y de ahí leen el mapa, el panel, el día abierto, la tabla y el teléfono.
   function laSemana(): ReactNode {
     if (personas.length === 0) {
-      if (equipo.length === 0) return <SinDatos texto="Todavía no hay nadie asignado a esta sede." pista="Se asigna en Equipo, en la ficha de cada quien." />;
+      if (gente.length === 0) return <SinDatos texto="Todavía no hay nadie asignado a esta sede." pista="Se asigna en Equipo, en la ficha de cada quien." />;
       return (
         <div className="space-y-6">
           {celular && flechasDeSemana}
           <SinDatos texto="Nadie del equipo tiene contrato para esta semana." pista="Sus contratos terminan antes o todavía no empiezan. Quién sigue se decide en Contratos." />
+          {botonDeSumar}
         </div>
       );
     }
@@ -1802,14 +1837,14 @@ export default function TurnosPage() {
     if (elegida) {
       return (
         <SemanaPersona
-          id={elegida.id} nombre={elegida.nombre} lider={elegida.lider} horas={elegida.horas} eje={eje}
+          id={elegida.id} nombre={elegida.nombre} lider={elegida.lider} seSuma={elegida.seSuma} horas={elegida.horas} eje={eje}
           contrato={fraseDeFechas(ventanas.get(elegida.id), hoyLima())}
           alDecidir={ventanas.get(elegida.id)?.puede_decidir ? () => setQuedaEdit(elegida.id) : undefined}
           alVolver={() => setPersonaElegida(null)}
           alTocarDia={puedeVer ? (iso) => abrir(elegida.id, iso) : undefined}
           dias={vista.map((d) => {
             const t = d.turnos.find((x) => x.id === elegida.id);
-            return { iso: d.iso, abr: d.abr, num: d.num, hoy: d.hoy, fuera: fueraEl(elegida.id, d.iso), turno: t ? { entrada: t.entrada, salida: t.salida, almuerzo: t.almuerzo ?? null, almacen: t.almacen ?? [], horas: horasDelDia(t, d.iso) } : null };
+            return { iso: d.iso, abr: d.abr, num: d.num, hoy: d.hoy, fuera: fueraEl(elegida.id, d.iso), turno: t ? { entrada: t.entrada, salida: t.salida, almuerzo: t.almuerzo ?? null, almuerza: Boolean(t.almuerza), almacen: t.almacen ?? [], horas: horasDelDia(t, d.iso) } : null };
           })}
         />
       );
@@ -1831,7 +1866,7 @@ export default function TurnosPage() {
     const barrasDe = (d: DiaVista): BarraDelDia[] => d.turnos.filter((t) => haceTurno([t], tipoElegido))
       .sort((a, b) => a.entrada - b.entrada || a.salida - b.salida || a.nombre.localeCompare(b.nombre, "es"))
       .map((t) => ({
-        id: t.id, nombre: t.nombre, lider: t.lider, aparte: t.aparte, entrada: t.entrada, salida: t.salida, almuerzo: t.almuerzo ?? null, almacen: t.almacen ?? [],
+        id: t.id, nombre: t.nombre, lider: t.lider, aparte: t.aparte, entrada: t.entrada, salida: t.salida, almuerzo: t.almuerzo ?? null, almuerza: Boolean(t.almuerza), seSuma: t.seSuma, almacen: t.almacen ?? [],
         marcado: d.iso <= ahora.iso ? marcadoDe(t.id, d.iso, { desde: t.entrada, hasta: t.salida }) : [],
         horas: horasDelDia(t, d.iso),
       }));
@@ -1908,11 +1943,12 @@ export default function TurnosPage() {
       return (
         <div className="space-y-3.5">
           {planDeLaSemana()}
+          {botonDeSumar}
           <VistaTelefono
             modo={modoVista} dias={vista} horas={horas} ahora={ahora} elegida={lugar} alElegir={elegir} faltas={pide.falta} navegacion={flechasDeSemana}
             filtro={filtroDeTurnos(modoVista === "persona" ? filas.map((f) => semanaDe(f.id)) : vista[lugar.dia].turnos.map((t) => [t]))} tipo={tipoElegido} vacio={nadieHace(modoVista === "persona" ? "esta semana" : "este día")}
             barras={barrasDe(vista[lugar.dia])} descansan={libresEl(vista[lugar.dia])} alTocarPersona={tocarPersona}
-            equipo={filasVisibles.map((f) => ({ id: f.id, nombre: corto(f.id), horas: horasTexto(f.horas.horas), pasa48: f.horas.pasa48, turnos: semanaDe(f.id), fechas: f.fechas, fuera: f.casillas.map((c) => c.tipo === "fuera") }))}
+            equipo={filasVisibles.map((f) => ({ id: f.id, nombre: corto(f.id), horas: horasTexto(f.horas.horas), pasa48: f.horas.pasa48, turnos: semanaDe(f.id), fechas: f.fechas, seSuma: f.seSuma, fuera: f.casillas.map((c) => c.tipo === "fuera"), almuerza: f.casillas.map((c) => c.tipo === "turno" && Boolean(c.almuerza)), porDia: f.casillas.map((c) => (c.tipo === "turno" && c.seSuma) || null) }))}
           />
           {modoVista === "hora" && detalleDelDia(vista[lugar.dia].iso)}
           {Boolean(nBase || nTope || textoDelCambio(cambio) || sinDecidir.length) && pendientes}
@@ -1929,6 +1965,7 @@ export default function TurnosPage() {
           {pendientes}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             {modoVista === "hora" ? <LeyendaDeHoras /> : filtroDeTurnos(filas.map((f) => semanaDe(f.id)))}
+            {botonDeSumar}
             {conmutador}
           </div>
         </div>
@@ -2023,7 +2060,8 @@ export default function TurnosPage() {
             const c = celda(id, f);
             return "entrada" in c && c.salida ? [{ fecha: f, entrada: hhmm(c.entrada), salida: hhmm(c.salida), refrigerioMin: refrigerioDe(id, f) }] : [];
           })),
-          esFeriado: (f) => feriadosSemana.has(f), enBorrador: (id) => Boolean(semanaBorrador?.[id]), nombre: corto, dia,
+          // A quien ese día cobra por honorarios no se le cuenta falta: el aviso del feriado sería falso.
+          faltaSiNoViene: (id, f) => feriadosSemana.has(f) && seSumaEl(nombrePersona(id)?.vinculo ?? null, ventanas.get(id), f) !== "honorarios", enBorrador: (id) => Boolean(semanaBorrador?.[id]), nombre: corto, dia,
         })}
       />
     );
@@ -2061,10 +2099,11 @@ export default function TurnosPage() {
               secciones={[
                 { titulo: "Cambiar varios días a la vez", texto: "En «Por persona», arrastra sobre las casillas, o suma sueltas con Ctrl (⌘ en Mac) y clic. Escribe la hora (14-20:45) o toca uno de los turnos de abajo, y guarda todo junto. También se copia y se pega, aquí o con Excel, y el cuadrito rojo de la esquina repite lo elegido hacia donde lo arrastres. El almuerzo, el almacén y dejarlo fijo están en «Abrir el día», o con doble clic." },
                 { titulo: "Los números", texto: "Cuántas hay en piso en el peor momento de esa hora, contra la meta. La esquina negra: en algún momento no hay líder." },
-                { titulo: "Quién suma", texto: "Solo las áreas operativas de la sede. Otras áreas y quien está en preselección salen punteadas y no suman." },
+                { titulo: "Quién suma", texto: "Solo las áreas operativas de la sede. Otras áreas y quien está en preselección salen punteadas y no suman. Quien cobra por honorarios no sale: no tiene horario que cumplir." },
+                { titulo: "Sumar honorarios y preselección", texto: "El botón de al lado de los filtros las muestra con su turno y las cuenta, para ver si alcanza con ellas. El recibo es de quien cobra por honorarios; el reloj de arena, de quien está en preselección. Al quitarlo, el mapa vuelve a contar solo al equipo." },
                 { titulo: "Quién entra y quién sale", texto: "Sale de su contrato: quien pasa a planilla aparece desde ese día, y quien no continúa, hasta su último día. Bajo cada nombre dice hasta cuándo. Un día punteado es uno en que todavía no entra o ya no está." },
                 { titulo: "Mañana, día largo o tarde", texto: `${QUE_ES_CADA_TURNO} Toca uno en «Por persona», o con un día abierto, para ver solo a quienes lo hacen; tócalo otra vez para verlas a todas. Cuánta gente hay en piso se sigue contando con todo el equipo.` },
-                { titulo: "Almuerzo", texto: "Se pone al editar un turno. En ese rato la persona deja de contar en piso; sin hora, cuenta todo su turno. Si sale antes de almorzar, apaga «Almuerza en su turno» y sus horas son las del turno completo." },
+                { titulo: "Almuerzo", texto: "El círculo con el tenedor, el mismo del terminal, marca los turnos que llevan almuerzo; si ya tiene hora, la dice. Se pone al editar un turno. En ese rato la persona deja de contar en piso; sin hora, cuenta todo su turno. Si sale antes de almorzar, apaga «Almuerza en su turno» y sus horas son las del turno completo." },
                 { titulo: "Almacén", texto: "Se pone al editar un turno. Quien está en almacén no cuenta en piso. La línea azul al pie de una barra es lo que marcó en el terminal." },
                 { titulo: "Sugerir la semana", texto: "Arma una propuesta con la venta de las últimas 4 semanas, la disponibilidad aprobada, las ausencias y la jornada de cada una. No publica nada hasta que lo decidas." },
                 { titulo: "Un día que ya pasó", texto: "Se puede repetir hora por hora con lo que se marcó de verdad. Hoy cuenta lo marcado hasta ahora y el plan de ahí en adelante." },
@@ -2314,12 +2353,16 @@ export default function TurnosPage() {
           // Quien está en preselección en un feriado: se recomienda descanso y, para dejarlo trabajar, hay que confirmarlo.
           const avisoPrueba = pruebaDeLaPersona(edit.personaId, edit.fecha);
           const faltaConfirmar = avisoPrueba !== null && !confirmaFeriado;
+          // Por honorarios se anota cuándo viene, día por día: no tiene jornada, así que no se le pone un horario base.
+          const porHonorarios = seSumaEl(p?.vinculo, ventanas.get(edit.personaId), edit.fecha) === "honorarios";
+          const sinHorarioBase = esPorHonorarios(p?.vinculo) && !ventanas.has(edit.personaId);
 
           return (
             <Modal abierto onCerrar={() => setEdit(null)} bloqueado={guardando} ancho="lg">
               <h3 className="mb-1 font-serif text-lg">{p?.nombres} {p?.apellidos}</h3>
               <p className="mb-4 text-sm text-taupe">
                 {abr} {num}{!propio && semanaDelEdit.length > 0 && <>, su día libre<span className="block">Estas son las horas que suele hacer.</span></>}
+                {porHonorarios && <span className="mt-1 flex items-start gap-1.5"><IconoDeQuienSeSuma quien="honorarios" escrito className="mt-0.5 h-3.5 w-3.5 text-pizarra" />Por honorarios: solo anota cuándo viene. No le cuenta tardanzas ni faltas.</span>}
               </p>
               {propio ? (
                 <p className="mb-2 rounded-lg bg-rojo/10 px-3 py-2 text-sm text-rojo">
@@ -2395,7 +2438,7 @@ export default function TurnosPage() {
                   </Rotulo>
                   <div role="group" aria-label="Guardar para" className="mt-1.5 flex flex-wrap gap-2">
                     <Filtro activo={alcance === "dia"} disabled={guardando} onClick={() => setAlcance("dia")}>Solo este día</Filtro>
-                    <Filtro activo={alcance === "adelante"} disabled={guardando} onClick={() => setAlcance("adelante")}>De aquí en adelante</Filtro>
+                    {!sinHorarioBase && <Filtro activo={alcance === "adelante"} disabled={guardando} onClick={() => setAlcance("adelante")}>De aquí en adelante</Filtro>}
                     <Filtro activo={alcance === "fechas"} disabled={guardando} onClick={() => setAlcance("fechas")}>Entre fechas</Filtro>
                   </div>
                   {alcance !== "dia" ? (

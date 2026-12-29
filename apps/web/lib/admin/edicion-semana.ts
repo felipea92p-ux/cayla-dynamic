@@ -189,7 +189,8 @@ export function avisosDeLosCambios(a: {
   refrigerio: (personaId: string, fecha: string) => number;
   /** ¿Con un turno así suele almorzar? null = no hay con qué compararlo. */
   almuerza: (personaId: string, turno: Turno) => boolean | null;
-  esFeriado: (fecha: string) => boolean;
+  /** Es feriado y, con turno puesto, no venir le cuenta como falta (0650). A quien cobra por honorarios, no. */
+  faltaSiNoViene: (personaId: string, fecha: string) => boolean;
   /** El borrador guardado también cambia a esta persona. */
   enBorrador: (personaId: string) => boolean;
   nombre: (personaId: string) => string;
@@ -218,7 +219,7 @@ export function avisosDeLosCambios(a: {
       return cambia && ayer && hoy && 24 * 60 - ayer.salida + hoy.entrada < DESCANSO_MINIMO_HORAS * 60 ? [`${a.dia(fechas[i])} a ${a.dia(f)}`] : [];
     });
   });
-  const feriado = aQuienes((g) => enDias(conTurno(g.suyos).filter((c) => a.esFeriado(c.fecha))));
+  const feriado = aQuienes((g) => enDias(conTurno(g.suyos).filter((c) => a.faltaSiNoViene(g.id, c.fecha))));
   // Si alguien ya lo decidió para ese turno, no se le vuelve a preguntar.
   const noCuadra = (almuerza: boolean) => (g: (typeof gente)[number]) =>
     conTurno(g.suyos).filter((c) => c.refrigerio === undefined && a.refrigerio(g.id, c.fecha) > 0 !== almuerza && a.almuerza(g.id, c.turno) === almuerza);

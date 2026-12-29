@@ -19,19 +19,21 @@
 // borrador-semana.ts.
 // ============================================================================
 
-import { Coffee, Package } from "lucide-react";
+import { Package } from "lucide-react";
 import { Fragment, useRef, useState, type KeyboardEvent, type PointerEvent as ToqueDePuntero, type ReactNode } from "react";
 import { BarraDeHoras, horasTexto } from "@/components/horarios/semana-persona";
-import { CASILLA, Circulo, HorasDelTurno } from "@/components/horarios/piezas";
+import { CASILLA, Circulo, HorasDelTurno, IconoDeQuienSeSuma, SelloDeAlmuerzo } from "@/components/horarios/piezas";
 import { cx } from "@/components/ui/cx";
 import { textoCumple, type Cumple } from "@/lib/admin/borrador-semana";
 import { aDecimal } from "@/lib/admin/almacen";
 import { claveDe, diasIguales, estirar, nombreDelTramo, partesDe, rectangulo } from "@/lib/admin/edicion-semana";
+import { NOMBRE_DE_QUIEN_SE_SUMA, type SeSuma } from "@/lib/admin/quienes-se-suman";
 import { horaCorta } from "@/lib/admin/vista-horarios";
 import { claseDelTurno, tipoDeTurno, type TipoDeTurno } from "@/lib/turno-color";
 
 export type CasillaSemana = (
-  | { tipo: "turno"; entrada: string; salida: string | null; almacen: string | null; /** «13:00», si se sabe. */ almuerzo?: string | null }
+  | { tipo: "turno"; entrada: string; salida: string | null; almacen: string | null; /** Lleva almuerzo, tenga hora o no. */ almuerza?: boolean; /** «13:00», si se sabe. */ almuerzo?: string | null;
+      /** Ese día es por honorarios, de alguien que pasa a planilla esta semana. */ seSuma?: SeSuma | null }
   | { tipo: "descanso" }
   | { tipo: "sin_turno" }
   /** Ese día todavía no entra, o ya terminó su contrato (0653): no se le pone turno. */
@@ -51,6 +53,8 @@ export interface FilaSemana {
   lider: boolean;
   /** Por qué no suma a la meta («preselección», el área). Si viene, la fila va al final, punteada. */
   aparte?: string;
+  /** Se sumó con el botón y toda su semana es así (quienes-se-suman.ts): va al final, con su ícono. */
+  seSuma?: SeSuma | null;
   /** «hasta el 30 jun», «desde el 1 ene». Vacío si no hay nada que decir. */
   fechas?: string;
   /** «Falta su firma», «Falta decidir»: lo que DO tiene pendiente con su contrato. */
@@ -82,7 +86,7 @@ export interface EdicionDeTabla {
 
 /** Un turno sin hora de salida se pinta como si llegara al cierre: es lo mismo que cuenta el mapa. */
 const HASTA_EL_CIERRE = 21;
-const orden = (f: FilaSemana) => (f.lider ? 0 : f.aparte ? 2 : 1);
+const orden = (f: FilaSemana) => (f.lider ? 0 : f.aparte || f.seSuma ? 2 : 1);
 /** Como se ven las filas. `sort` es estable: dentro de cada grupo queda el orden por nombre con que llegan. */
 export const enOrden = (filas: readonly FilaSemana[]) => [...filas].sort((a, b) => orden(a) - orden(b));
 const COLUMNAS = "grid grid-cols-[minmax(8.5rem,1.3fr)_repeat(7,minmax(0,1fr))_5.5rem] items-center gap-1.5";
@@ -128,8 +132,8 @@ export function TablaSemana({ dias, filas, tipo = null, alTocarPersona, alTocarC
             <button type="button" onClick={() => alTocarPersona(f.id)} title={`Ver la semana de ${f.nombre}`} className="flex min-h-10 w-full min-w-0 items-center gap-2.5 text-left text-sm font-medium hover:underline">
               <Circulo nombre={f.corto} lider={f.lider} aparte={Boolean(f.aparte)} />
               <span className="min-w-0">
-                <span className="block truncate">{f.corto}</span>
-                {(f.aparte || f.fechas) && <span className="block truncate text-[11px] font-normal text-taupe">{[f.aparte, f.fechas].filter(Boolean).join(", ")}</span>}
+                <span className="flex items-center gap-1.5"><span className="truncate">{f.corto}</span>{f.seSuma && <IconoDeQuienSeSuma quien={f.seSuma} escrito={!f.fechas} className="h-3.5 w-3.5 text-pizarra" />}</span>
+                {(f.aparte || f.seSuma || f.fechas) && <span className="block truncate text-[11px] font-normal text-taupe">{/* Por honorarios y con su pase programado: el recibo ya dice lo primero, y las dos cosas no caben. */}{f.seSuma ? f.fechas || NOMBRE_DE_QUIEN_SE_SUMA[f.seSuma] : [f.aparte, f.fechas].filter(Boolean).join(", ")}</span>}
                 {f.pendiente && <span className="block truncate text-[11px] font-medium text-ambar">{f.pendiente}</span>}
                 {f.lider && <span className="sr-only">, líder de equipo</span>}
               </span>
@@ -144,7 +148,7 @@ export function TablaSemana({ dias, filas, tipo = null, alTocarPersona, alTocarC
               return <div key={d.iso} role={celda} style={lugar} className="h-10 min-w-0" title={`${f.corto}: ${que}`}><span className="sr-only">{que}</span></div>;
             }
             const texto = c.tipo === "turno"
-              ? `${c.entrada} a ${c.salida ?? "sin salida"}${c.almuerzo ? `, almuerza a las ${c.almuerzo}` : ""}${c.almacen ? `, almacén ${c.almacen}` : ""}`
+              ? `${c.entrada} a ${c.salida ?? "sin salida"}${c.almuerzo ? `, almuerza a las ${c.almuerzo}` : c.almuerza ? ", con almuerzo" : ""}${c.seSuma ? `, ${NOMBRE_DE_QUIEN_SE_SUMA[c.seSuma]}` : ""}${c.almacen ? `, almacén ${c.almacen}` : ""}`
               : c.tipo === "descanso" ? "descanso" : "sin turno";
             const aviso = c.antes !== undefined ? `, antes ${c.antes}` : c.enBorrador ? ", el borrador cambia este día" : "";
             return (
@@ -183,9 +187,13 @@ export function TablaSemana({ dias, filas, tipo = null, alTocarPersona, alTocarC
   );
 }
 
-/** Se unen los turnos con las mismas horas en el mismo puesto. El almuerzo puede variar de un día a otro: se escribe en su día. */
+/**
+ * Se unen los turnos con las mismas horas en el mismo puesto. El almuerzo puede variar de un día a otro: su sello y su hora van en su día. Un
+ * día por honorarios no se une con uno de planilla: el bloque lleva un solo recibo, y tiene que valer para todos sus días.
+ */
 const seUnen = (a: CasillaSemana, b: CasillaSemana) =>
-  a.tipo === "turno" && b.tipo === "turno" && a.entrada === b.entrada && a.salida === b.salida && a.almacen === b.almacen;
+  a.tipo === "turno" && b.tipo === "turno" && a.entrada === b.entrada && a.salida === b.salida && a.almacen === b.almacen
+  && (a.seSuma ?? null) === (b.seSuma ?? null);
 
 /** Lo que cambia la propuesta, el borrador o lo que está sin guardar. */
 const cambia = (c: CasillaSemana) => c.antes !== undefined || Boolean(c.enBorrador);
@@ -212,22 +220,34 @@ function Bloques({ casillas, dias, tipo, apagada }: { casillas: CasillaSemana[];
       return <span key={clave} aria-hidden style={lugar} className={cx(CASILLA, "bg-sand/40 text-taupe")}>{detalles[0].dibujo}</span>;
     }
     const turno = { entrada: aDecimal(c.entrada), salida: c.salida ? aDecimal(c.salida) : null };
-    const color = claseDelTurno(tipoDeTurno(turno.entrada, turno.salida ?? HASTA_EL_CIERRE), tipo);
+    const suyo = tipoDeTurno(turno.entrada, turno.salida ?? HASTA_EL_CIERRE), color = claseDelTurno(suyo, tipo);
+    const uno = cuantos === 1, recibo = c.seSuma && <IconoDeQuienSeSuma quien={c.seSuma} escrito className="h-3 w-3" />;
+    // Mientras la casilla no sobra a los lados, la hora le deja la esquina al sello: se corre a la izquierda (en dos pisos) o baja (en dos líneas).
+    const almuerzan = casillas.slice(tramo.desde, tramo.hasta + 1).map((x) => x.tipo === "turno" && Boolean(x.almuerza));
+    const cede = almuerzan.includes(true) && cx(uno && "pr-3.5 @[52rem]:pr-1", (recibo || detalles.some((x) => x.dibujo)) && cx("@[52rem]:translate-y-1", uno && "@[68rem]:translate-y-0"));
     return (
       <Fragment key={clave}>
         <span aria-hidden style={lugar} className={cx(CASILLA, color, apagada && "opacity-60")} />
-        <span aria-hidden style={lugar} className={cx(CASILLA, color, "pointer-events-none z-[2] !bg-transparent", apagada && "opacity-60")}>
+        <span aria-hidden style={lugar} className={cx(CASILLA, color, "pointer-events-none z-[2] !bg-transparent", cede, apagada && "opacity-60")}>
           <span className="flex items-center gap-1 whitespace-nowrap">
-            {cuantos === 1 ? <HorasDelTurno entrada={turno.entrada} salida={turno.salida} /> : `${horaCorta(turno.entrada)}–${turno.salida === null ? "…" : horaCorta(turno.salida)}`}
+            {recibo && <span className={cx("contents", uno && "@[52rem]:hidden @[66rem]:contents")}>{recibo}</span>}
+            {uno ? <HorasDelTurno entrada={turno.entrada} salida={turno.salida} /> : `${horaCorta(turno.entrada)}–${turno.salida === null ? "…" : horaCorta(turno.salida)}`}
             {cuantos > 1 && <span className="hidden font-normal @[52rem]:inline">{nombreDelTramo(tramo, abr)}</span>}
             {c.almacen && <Package className="hidden h-3.5 w-3.5 shrink-0 @[52rem]:block" />}
           </span>
-          {iguales ? detalles[0].dibujo : (
+          {/* En una casilla mediana el recibo no cabe al lado de la hora: baja con la segunda línea. */}
+          {iguales ? (uno && recibo ? <span className="flex items-center gap-1"><span className="hidden @[52rem]:block @[66rem]:hidden">{recibo}</span>{detalles[0].dibujo}</span> : detalles[0].dibujo) : (
             <span className="grid w-full justify-items-center" style={{ gridTemplateColumns: `repeat(${cuantos}, minmax(0, 1fr))` }}>
               {detalles.map((x, i) => <span key={i} className="row-start-1" style={{ gridColumnStart: i + 1 }}>{x.dibujo}</span>)}
             </span>
           )}
         </span>
+        {/* Uno por día, aunque el bloque sea uno: solo al final, «mar a dom» parecería que almuerza el domingo. */}
+        {almuerzan.map((si, i) => si && (
+          <span key={i} aria-hidden style={{ gridColumn: tramo.desde + i + 2, gridRow: 1 }} className="pointer-events-none relative z-[3] h-10">
+            <SelloDeAlmuerzo tam={uno ? "casilla" : "enBloque"} esquina apagado={tipo !== null && tipo !== suyo} />
+          </span>
+        ))}
       </Fragment>
     );
   })];
@@ -237,7 +257,7 @@ function Bloques({ casillas, dias, tipo, apagada }: { casillas: CasillaSemana[];
 function detalleDe(c: CasillaSemana): { clave: string; dibujo: ReactNode } {
   if (c.antes !== undefined) return { clave: `antes ${c.antes}`, dibujo: <span className="hidden text-[11px] font-normal line-through @[52rem]:block">{c.antes}</span> };
   if (c.tipo !== "turno" || !c.almuerzo) return { clave: "", dibujo: null };
-  return { clave: c.almuerzo, dibujo: <span className="hidden items-center gap-0.5 text-[11px] font-normal @[52rem]:flex"><Coffee className="h-3 w-3" />{horaCorta(aDecimal(c.almuerzo))}</span> };
+  return { clave: c.almuerzo, dibujo: <span className="hidden text-[11px] font-normal @[52rem]:block">{horaCorta(aDecimal(c.almuerzo))}</span> };
 }
 
 /** El marco de lo elegido va solo por fuera: se dibuja el lado que no tiene otra casilla elegida al lado. */
