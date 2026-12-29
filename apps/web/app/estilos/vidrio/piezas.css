@@ -568,6 +568,51 @@
     }
   }
 
+  /* La pestaña que es un enlace (Horarios): su esquina y su alto, sin la raya negra del diseño anterior, que asomaba bajo la gota. */
+  [data-vidrio="panel"] .vidrio-pestanas > a:not(.hoja *) {
+    margin: 0;
+    min-height: 36px;
+    padding: 0 15px;
+    border: 0;
+    border-radius: 999px;
+  }
+  [data-vidrio="panel"] .vidrio-pestanas:not([data-gota]) > a[aria-current="page"]:not(.hoja *) {
+    background: var(--gota-marca);
+    box-shadow: var(--gota-luz);
+  }
+
+  /* ---------- El conmutador (dos maneras de ver lo mismo): el pozo y la gota clara de las pestañas ----------
+     No la ahumada: en Horarios queda al lado de los filtros, y ahí lo ahumado dice «esto está filtrando». */
+  [data-vidrio="panel"] [role="radiogroup"].bg-sand:not(.hoja *) {
+    gap: 2px;
+    padding: 4px;
+    background: var(--pozo-fondo);
+    box-shadow: var(--pozo-sombra);
+  }
+  [data-vidrio="panel"] [role="radiogroup"].bg-sand > [role="radio"]:not(.hoja *) {
+    color: color-mix(in srgb, var(--color-tinta) 72%, transparent);
+    transition: color 200ms var(--ease-cayla), background 200ms var(--ease-cayla);
+  }
+  [data-vidrio="panel"] [role="radiogroup"].bg-sand > [role="radio"][aria-checked="true"]:not(.hoja *) {
+    color: var(--color-tinta);
+    background: var(--gota-marca);
+    box-shadow: var(--gota-luz);
+  }
+
+  /* ---------- El selector de sede: una gota con su emblema ---------- */
+  [data-vidrio="panel"] button.vidrio-sede.bg-papel:not(.hoja *) {
+    border-radius: 18px;
+    border-color: var(--color-borde-control);
+    background: var(--gota-fondo-encima);
+    box-shadow: var(--gota-luz);
+    transition: background 200ms var(--ease-cayla);
+  }
+  @media (hover: hover) {
+    [data-vidrio="panel"] button.vidrio-sede.bg-papel:not(:disabled, .hoja *):hover {
+      background: var(--gota-marca);
+    }
+  }
+
   /* ---------- El vacío: lo que falta es un hueco que espera llenarse ----------
      Sin caja: un ícono en su hueco y la frase. La acción que lo resuelve es lo único que sobresale, y su botón ya es gota. */
   [data-vidrio="panel"] .vidrio-vacio:not(.hoja *) {
@@ -599,11 +644,11 @@
     backdrop-filter: var(--vidrio-flota-filtro);
     box-shadow: var(--vidrio-flota-sombra);
   }
-  [data-vidrio="panel"] [role="menu"].bg-papel [role="menuitem"] {
+  [data-vidrio="panel"] [role="menu"].bg-papel :is([role="menuitem"], [role="menuitemradio"]) {
     border-radius: 14px;
     transition: background 180ms var(--ease-cayla), box-shadow 180ms var(--ease-cayla);
   }
-  [data-vidrio="panel"] [role="menu"].bg-papel [role="menuitem"]:not([aria-disabled="true"], :disabled):is(:hover, :focus) {
+  [data-vidrio="panel"] [role="menu"].bg-papel :is([role="menuitem"], [role="menuitemradio"]):not([aria-disabled="true"], :disabled):is(:hover, :focus) {
     background: var(--gota-marca), var(--color-papel);
     box-shadow: var(--gota-luz);
   }

@@ -43,6 +43,17 @@ piso a quien estaba almorzando: en el horario de diciembre, 47 de las 68 casilla
     pase a planilla, la fecha de fin, la decisión de renovar y el contrato que sigue— por una sola función, `fn_horarios_ventanas`. Quien
     todavía no entra o ya terminó no sale en esa semana, no cuenta en el mapa y no recibe turno al copiar ni al sugerir. DO decide «hasta
     cuándo se queda» desde aquí, pero es la misma decisión de Contratos, no una fecha aparte. La líder ve las fechas y no el motivo.
+12. **La parte de arriba tiene tres filas y cada una contesta una pregunta** (2026-12-29, Felipe eligió mirando siete diseños). Qué pantalla
+    es; de qué sede y de qué semana; qué falta y cómo se mira. Los avisos van en un botón con su cuenta y el más urgente escrito al lado
+    (`<PendientesDeLaSemana>`): eran hasta ocho pastillas con la misma forma que los filtros. El que se elige queda a la vista con una equis.
+    La sede lleva un emblema que sale de su tipo y su ciudad (`lib/emblema-de-sede.ts`), con los colores que Retail ya usa. Solo en la
+    computadora: el teléfono es otro diseño (punto 6). El selector es una pieza nueva: si pasa a otra pantalla, primero se propone en Retail.
+13. **Honorarios y preselección se suman con un botón, apagado al entrar** (2026-12-29, pedido de Felipe). Normalmente quien cobra por honorarios
+    no sale y quien está en preselección no cuenta. «Sumar…» las muestra con su turno y su ícono, y el mapa las cuenta: responde «¿alcanza con
+    ellas?». No se guarda entre visitas, porque encendido el mapa dice que alcanza con gente que no cuenta. La propuesta y el borrador no lo
+    miran nunca (`fueraDelPlan`, `turnoDelPlanMin`): si los días por honorarios entraran ahí, publicar les borraría el turno.
+14. **El almuerzo es el tenedor del terminal, y sale aunque no tenga hora** (2026-12-29, pedido de Felipe). Era una taza que solo aparecía con la
+    hora puesta, y casi nadie la pone: no se veía ninguna.
 
 ## Lo que se descartó
 
