@@ -57,6 +57,9 @@ import { BarrasDelDia, type BarraDelDia } from "@/components/horarios/barras-del
 import { MapaSemana } from "@/components/horarios/mapa-semana";
 import { PanelHora } from "@/components/horarios/panel-hora";
 import { FiltroDeTurnos } from "@/components/horarios/filtro-de-turnos";
+import { PendientesDeLaSemana } from "@/components/horarios/pendientes-de-la-semana";
+import { SelectorDeSede } from "@/components/horarios/selector-de-sede";
+import { cambioPartido, type Pendiente } from "@/lib/admin/pendientes-de-la-semana";
 import { LeyendaDeHoras } from "@/components/horarios/piezas";
 import { SemanaPersona, horasTexto } from "@/components/horarios/semana-persona";
 import { VistaTelefono } from "@/components/horarios/vista-telefono";
@@ -112,7 +115,7 @@ function rangoDeSemana(lunes: string): string {
 // Escribir una copia acá sería exactamente la quinta que CLAUDE.md prohíbe.
 type Horario = HorarioTramo;
 type Turno = TurnoDia;
-interface Sede { id: string; codigo: string; nombre: string; tipo: string }
+interface Sede { id: string; codigo: string; nombre: string; tipo: string; ciudad: string | null }
 
 type Celda =
   | { tipo: "turno"; entrada: string; salida: string | null; refrigerio?: number }
@@ -694,7 +697,7 @@ export default function TurnosPage() {
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data }) => {
       if (!data.session) { router.replace("/admin/login"); return; }
-      const { data: s, error: eS } = await supabase.from("sedes").select("id, codigo, nombre, tipo").order("codigo");
+      const { data: s, error: eS } = await supabase.from("sedes").select("id, codigo, nombre, tipo, ciudad").order("codigo");
       // Sin esto, si la consulta fallaba `sedes` se quedaba en [] en silencio:
       // el selector de sede salía vacío y la pantalla no decía por qué —
       // se leía como "no hay sedes", no como el error que de verdad era.
@@ -1738,6 +1741,13 @@ export default function TurnosPage() {
     </div>
   );
 
+  // En la computadora va pegado a lo que cambia, junto a los filtros; en el teléfono, arriba y a todo el ancho.
+  const conmutador = (
+    <Conmutador etiqueta="Cómo ver la semana" valor={modoVista} alCambiar={(v) => { verLaSemana(v); setDiaElegido(null); setAtender(null); }} className="w-full sm:w-auto"
+      opciones={[{ valor: "hora", texto: "Por hora", icono: <Clock aria-hidden /> }, { valor: "persona", texto: "Por persona", icono: <UserRound aria-hidden /> }]} />
+  );
+  const elegirSede = (id: string) => { setSedeSel(id); setPersonaElegida(null); setHoraElegida(null); setTipoElegido(null); };
+
   // ── La semana ────────────────────────────────────────────────────────────────
   // Se cuenta una vez (cuentaDeLaSemana) y de ahí leen el mapa, el panel, el día abierto, la tabla y el teléfono.
   function laSemana(): ReactNode {
@@ -1818,31 +1828,36 @@ export default function TurnosPage() {
       && !dias.some((d) => fueraEl(p.id, d) === null && tieneDias(horarioVigente(horarios.get(p.id) ?? [], d)))).length;
     const cambio = cambioDelEquipo(equipo.map((p) => p.id), ventanas, lunes);
     const sinDecidir = porDecidir(equipo.map((p) => p.id), ventanas);
-    const pendientes = (
-      <ParaAtender
-        items={[
-          ...(celular ? [] : [
-            { clave: "falta", texto: `Falta gente en ${pide.falta.length} hora${pide.falta.length === 1 ? "" : "s"}`, n: pide.falta.length, tono: "rojo" as const },
-            { clave: "lider", texto: `${pide.sinLider.length} hora${pide.sinLider.length === 1 ? "" : "s"} sin líder`, n: pide.sinLider.length, tono: "ambar" as const },
-          ]),
-          { clave: "equipo", texto: textoDelCambio(cambio) || "El equipo no cambia", n: cambio.entran.length + cambio.salen.length, tono: cambio.despues < cambio.antes ? "ambar" as const : "pizarra" as const },
-          { clave: "decidir", texto: `${sinDecidir.length} contrato${sinDecidir.length === 1 ? "" : "s"} por decidir`, n: sinDecidir.length, tono: "ambar" as const },
-          { clave: "pedidos", texto: `${nPedidos} por responder`, n: nPedidos, tono: "pizarra" as const },
-          { clave: "sin", texto: `${sinHorario} sin horario`, n: sinHorario, tono: "ambar" as const },
-          { clave: "base", texto: `${nBase} distinto${nBase === 1 ? "" : "s"} a su horario base${nEspejos > 0 ? `, ${nEspejos} por limpiar` : ""}`, n: nBase ?? 0, tono: "ambar" },
-          { clave: "tope", texto: `${nTope} cerca de las 48 h`, n: nTope ?? 0, tono: topeGrave ? "rojo" : "ambar" },
-        ]}
-        activa={atender}
-        alTocar={(clave) => {
-          if (clave === "pedidos") return router.push(RUTA_HORARIOS.disponibilidad);
-          if (clave === "sin") return router.push(RUTA_HORARIOS.base);
-          const nueva = atender === clave ? null : (clave as NonNullable<typeof atender>);
-          setAtender(nueva);
-          const primera = nueva === "falta" ? pide.falta[0] : nueva === "lider" ? pide.sinLider[0] : undefined;
-          if (primera) { verLaSemana("hora"); setDiaElegido(null); setHoraElegida({ iso: dias[primera.dia], desde: horas[primera.hora] }); }
-        }}
-      />
-    );
+    const plural = (n: number, uno: string, varios: string) => (n === 1 ? uno : varios);
+    const porLimpiar = nEspejos > 0 ? `, ${nEspejos} por limpiar` : "";
+    // Por importancia: de aquí sale también «Lo primero». En el teléfono las dos de cobertura ya las dice VistaTelefono.
+    const avisos: Pendiente<NonNullable<typeof atender> | "pedidos" | "sin">[] = [
+      ...(celular ? [] : [
+        { clave: "falta" as const, n: pide.falta.length, tono: "rojo" as const, texto: `Falta gente en ${pide.falta.length} ${plural(pide.falta.length, "hora", "horas")}`,
+          cifra: String(pide.falta.length), nombre: `${plural(pide.falta.length, "hora", "horas")} con falta de gente` },
+        { clave: "lider" as const, n: pide.sinLider.length, tono: "ambar" as const, texto: `${pide.sinLider.length} ${plural(pide.sinLider.length, "hora", "horas")} sin líder`,
+          cifra: String(pide.sinLider.length), nombre: `${plural(pide.sinLider.length, "hora", "horas")} sin líder` },
+      ]),
+      { clave: "equipo", n: cambio.entran.length + cambio.salen.length, tono: cambio.despues < cambio.antes ? "ambar" : "pizarra", texto: textoDelCambio(cambio) || "El equipo no cambia", ...cambioPartido(cambio) },
+      { clave: "decidir", n: sinDecidir.length, tono: "ambar", texto: `${sinDecidir.length} ${plural(sinDecidir.length, "contrato", "contratos")} por decidir`,
+        cifra: String(sinDecidir.length), nombre: `${plural(sinDecidir.length, "contrato", "contratos")} por decidir` },
+      { clave: "pedidos", n: nPedidos, tono: "pizarra", texto: `${nPedidos} por responder`, cifra: String(nPedidos), nombre: "por responder" },
+      { clave: "sin", n: sinHorario, tono: "ambar", texto: `${sinHorario} sin horario`, cifra: String(sinHorario), nombre: "sin horario" },
+      { clave: "base", n: nBase ?? 0, tono: "ambar", texto: `${nBase} ${plural(nBase ?? 0, "distinto", "distintos")} a su horario base${porLimpiar}`,
+        cifra: String(nBase ?? 0), nombre: `${plural(nBase ?? 0, "distinto", "distintos")} a su horario base${porLimpiar}` },
+      { clave: "tope", n: nTope ?? 0, tono: topeGrave ? "rojo" : "ambar", texto: `${nTope} cerca de las 48 h`, cifra: String(nTope ?? 0), nombre: "cerca de las 48 h" },
+    ];
+    const tocarAviso = (clave: (typeof avisos)[number]["clave"]) => {
+      if (clave === "pedidos") return router.push(RUTA_HORARIOS.disponibilidad);
+      if (clave === "sin") return router.push(RUTA_HORARIOS.base);
+      const nueva = atender === clave ? null : clave;
+      setAtender(nueva);
+      const primera = nueva === "falta" ? pide.falta[0] : nueva === "lider" ? pide.sinLider[0] : undefined;
+      if (primera) { verLaSemana("hora"); setDiaElegido(null); setHoraElegida({ iso: dias[primera.dia], desde: horas[primera.hora] }); }
+    };
+    const pendientes = celular
+      ? <ParaAtender items={avisos} activa={atender} alTocar={(clave) => tocarAviso(clave as (typeof avisos)[number]["clave"])} />
+      : <PendientesDeLaSemana items={avisos} activa={atender} alTocar={tocarAviso} />;
 
     const enDetalle = (id: string) => {
       const p = equipo.find((x) => x.id === id)!, v = ventanas.get(id);
@@ -1891,9 +1906,12 @@ export default function TurnosPage() {
     return (
       <div className="space-y-4">
         {planDeLaSemana()}
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 [&>*]:!mb-0">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           {pendientes}
-          {modoVista === "hora" ? <LeyendaDeHoras /> : filtroDeTurnos(filas.map((f) => semanaDe(f.id)))}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {modoVista === "hora" ? <LeyendaDeHoras /> : filtroDeTurnos(filas.map((f) => semanaDe(f.id)))}
+            {conmutador}
+          </div>
         </div>
         {detalleDelEquipo}
         {modoVista === "persona" ? (filasVisibles.length > 0 ? tablaDeTurnos(vista, filasVisibles, tocarPersona) : nadieHace("esta semana")) : (<>
@@ -1982,19 +2000,16 @@ export default function TurnosPage() {
           ))}
           controles={
             <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 sm:w-auto">
-              {!personaElegida && (
-                <Conmutador etiqueta="Cómo ver la semana" valor={modoVista} alCambiar={(v) => { verLaSemana(v); setDiaElegido(null); setAtender(null); }} className="w-full sm:w-auto"
-                  opciones={[{ valor: "hora", texto: "Por hora", icono: <Clock aria-hidden /> }, { valor: "persona", texto: "Por persona", icono: <UserRound aria-hidden /> }]} />
-              )}
+              {celular && !personaElegida && conmutador}
               {!celular && flechasDeSemana}
-              {esAdmin && (
-                <div className="w-full sm:w-44">
+              {esAdmin && (celular ? (
+                <div className="w-full">
                   {/* El nombre, no el código: quien arma turnos piensa en «Tienda LIM», no en «003». */}
-                  <CampoSelect tamano="sm" aria-label="Sede" value={sedeSel} onChange={(e) => { setSedeSel(e.target.value); setPersonaElegida(null); setHoraElegida(null); setTipoElegido(null); }}>
+                  <CampoSelect tamano="sm" aria-label="Sede" value={sedeSel} onChange={(e) => elegirSede(e.target.value)}>
                     {sedes.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
                   </CampoSelect>
                 </div>
-              )}
+              ) : <SelectorDeSede sedes={sedes} elegida={sedeSel} alElegir={elegirSede} />)}
             </div>
           }
         />

@@ -115,6 +115,16 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-29-la-parte-de-arriba-de-horarios-mas-ordenada",
+    fecha: "2026-12-29",
+    titulo: "Horarios: lo que falta atender está en un solo botón",
+    queMejoro:
+      "En la computadora, los avisos de «Horarios» ya no van sueltos debajo de las pestañas. El botón «Para atender» dice cuántos hay, y al lado " +
+      "se lee el más urgente. Tócalo para ver la lista. Al elegir un aviso, su nombre queda a la vista; con la equis dejas de verlo.\n\n" +
+      "«Por hora» y «Por persona» están ahora junto a los filtros de turno. Quien ve varias sedes las reconoce por su ícono y su color.",
+    audiencia: "panel",
+  },
+  {
     id: "2026-12-28-horarios-sabe-hasta-cuando-trabaja-cada-quien",
     fecha: "2026-12-28",
     titulo: "Horarios ya sabe desde y hasta cuándo trabaja cada persona",
