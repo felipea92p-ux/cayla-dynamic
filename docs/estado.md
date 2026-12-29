@@ -66,6 +66,42 @@ sabotajes. 72 guardados cruzados, tres a la vez, sin bloqueos.
 
 ---
 
+## 2026-12-29 — Horarios marca «Hoy» y resalta las horas de una persona · sin SQL · rama `claude/quirky-cori-ss4k3p` · **Felipe lo vio en la demo el 2026-12-29 y pidió abrir el PR; sin fusionar**
+
+**De dónde sale.** Felipe: que se distinga el horario de hoy, y que al pasar por el nombre de una colaboradora se noten más sus horas, solo desde los
+nombres de la izquierda. Eligió sobre una demo con tres maneras de marcar hoy y dos de resaltar a la persona.
+
+**Qué cambia, en Horarios · Semana · Por persona.** La fecha de hoy lleva encima la etiqueta «Hoy». Al pasar por un nombre, o al llegar a él con el
+teclado, las otras filas se apagan y crecen la hora de sus turnos y su total. Es solo hoja de estilos (`estilos/vidrio/pantallas.css`): ningún
+dato ni ninguna cuenta cambia, y donde no hay ratón no existe.
+
+**Lo que Felipe no quiso:** una franja clara, un marco o los otros días apagados en la columna de hoy, y separar el día de hoy de los bloques de varios
+días. Los bloques siguen unidos.
+
+**Verificado con datos inventados:** vitest, typecheck y linter; en Chromium, la tabla sola a 800, 1024 y 1500 px, claro y oscuro: nada cambia de lugar y ninguna
+hora se sale de su casilla. **No verificado:** la pantalla entera con la base, ni Safari.
+
+---
+
+## 2026-12-29 — El Historial de Horarios deja de esconder cambios · sin SQL · prueba `tests/historial-horario.test.ts` · rama `claude/cool-gauss-96l462` · **Felipe vio las capturas el 2026-12-29 y pidió el PR; sin fusionar**
+
+**De dónde sale.** Felipe abrió el Historial y lo vio vacío, el día después de cambiar horarios. Medido en producción (solo lectura): los cambios
+estaban guardados, 140 de Tienda TRU y 6 de Oficina TRU ese día; la pantalla se había abierto en Central, que nunca tuvo uno.
+
+**Qué cambia.** (1) Quien ve todas las sedes empieza en «Todas las sedes», con la sede bajo cada nombre, y el vacío dice de qué sede y de qué
+período habla. (2) Se leía un máximo de 300 sin avisarlo: Tienda TRU tenía 759 en 30 días y 459 no salían. Ahora dice cuántos son y «Ver más» trae
+la tanda que sigue; el tipo de cambio se le pregunta a la base, así un tipo poco usado no sale vacío por haber quedado en otra tanda. (3) Los
+descansos dicen su día: `fn_set_descanso` escribe otra frase y no se leía (62 en producción). También en «Cambios a tu horario», de Lo mío.
+
+**Verificado en local, con datos inventados:** 432 cambios en la base y 432 en pantalla tras «Ver más»; DO, líder de Tienda TRU y de Tienda AQP,
+teléfono y oscuro; un cambio hecho entre las dos lecturas no repite ni pierde filas; si «Ver más» falla, lo avisa y conserva lo que ya se veía.
+**No se probó en Safari.**
+
+**Lo que queda corto:** la disponibilidad se busca por el día en que se envió. Una enviada hace dos meses y aprobada ayer no sale en «Últimos 30
+días». Hoy no hay ningún caso.
+
+---
+
 ## 2026-12-29 — Horarios dice con palabras si falta gente · sin SQL · prueba `tests/vista-horarios.test.ts` · rama `claude/zealous-maxwell-kke006` · **visto en capturas el 2026-12-29 y pedido el PR en el chat**
 
 **De dónde sale.** Pedido en el chat: los números con suma y resta del mapa no se entienden sin preguntar, y lo van a usar las colaboradoras.
@@ -80,7 +116,7 @@ casilla, un día abierto, oscuro, teléfono, y una sede sin metas. **No verifica
 
 ---
 
-## 2026-12-29 — Horarios suma a honorarios y preselección, y el almuerzo se ve · migración **0654 pegada** · prueba 538 · rama `claude/gifted-carson-n2yssq` · **publicado con el #807 el 2026-12-29**
+## 2026-12-29 — Horarios suma a honorarios y preselección, y el almuerzo se ve · migración **0654 pegada** · prueba 538 · rama `claude/gifted-carson-n2yssq` · **en PR, sin publicar**
 
 **De dónde sale.** Felipe: poder ver y simular el horario de quien está en preselección o por honorarios, con un ícono que las distinga, y un
 tenedor como el del terminal en los turnos que llevan almuerzo.
@@ -105,7 +141,7 @@ viene, cuenta como falta» no sale para honorarios. En un bloque de varios días
 
 ---
 
-## 2026-12-29 — La semana por persona se edita como en Excel (parte 1 de 4) · sin SQL · prueba `tests/edicion-semana.test.ts` · rama `claude/upbeat-mccarthy-ug21ah` · **publicada con el #806 el 2026-12-29**
+## 2026-12-29 — La semana por persona se edita como en Excel (parte 1 de 4) · sin SQL · prueba `tests/edicion-semana.test.ts` · rama `claude/upbeat-mccarthy-ug21ah` · **Felipe la vio en su computadora el 2026-12-29 y pidió abrir el PR; sin fusionar**
 
 **De dónde sale.** Felipe: poder «editar tipo excel arrastrando el cursor para seleccionar días», y que el mismo horario se vea como «celdas
 combinadas». Antes de construir se comparó con UKG, Workday, Dayforce, Deputy, Microsoft Shifts y Quinyx:
@@ -124,7 +160,11 @@ a mayo de 2027. Lo vigila `tests/siembra-local.test.ts`.
 (cambian solo los días pedidos, el horario base queda igual, cada día deja su rastro, y si uno falla no se guarda ninguno); claro, oscuro,
 tableta táctil y teléfono. **No se probó en Safari**: el contenedor solo trae Chromium. Ahí, mirar pegar con ⌘V sobre la tabla.
 
-**Lo que quedaba corto** (el descuento de almuerzo al pasar de un turno largo a uno corto) lo resuelve la parte 2, arriba.
+**Lo que queda corto:** cambiar un turno largo por uno corto deja el descuento de almuerzo que ese día tenía. La franja lo avisa, pero se
+arregla abriendo día por día. Conviene que la migración de la parte 2 guarde también el almuerzo.
+
+**Falta:** las partes 2 (dejarlo fijo a varias personas, con migración), 3 (Horario base con la misma tabla) y 4 (ordenar
+los turnos que no coinciden con su base).
 
 ---
 

@@ -149,6 +149,25 @@ export const NOVEDADES: readonly Novedad[] = [
     audiencia: "panel",
   },
   {
+    id: "2026-12-29-horarios-marca-hoy-y-resalta-a-una-persona",
+    fecha: "2026-12-29",
+    titulo: "Horarios marca el día de hoy y resalta las horas de cada quien",
+    queMejoro:
+      "En «Horarios», en «Por persona», el día de hoy lleva la palabra «Hoy» encima de su fecha.\n\n" +
+      "Pasa el ratón por un nombre de la izquierda: sus horas crecen y las demás filas se apagan, para leer su semana sin perder la línea.",
+    audiencia: "panel",
+  },
+  {
+    id: "2026-12-29-el-historial-de-horarios-muestra-todo",
+    fecha: "2026-12-29",
+    titulo: "El Historial de Horarios muestra todos los cambios",
+    queMejoro:
+      "En «Horarios», el Historial dice cuántos cambios hay en el período y, si son muchos, trae los anteriores con «Ver más». Antes mostraba los " +
+      "300 más recientes y no avisaba que había otros.\n\n" +
+      "Quien ve varias sedes empieza viendo todas, con la sede debajo de cada nombre. Y cuando alguien pasa a descanso, ahora se lee de qué día es.",
+    audiencia: "panel",
+  },
+  {
     id: "2026-12-29-horarios-dice-con-palabras-si-falta-gente",
     fecha: "2026-12-29",
     titulo: "Horarios dice con palabras si falta gente",
