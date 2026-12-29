@@ -14,6 +14,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import sharp from "sharp";
+import { diaDelOlvido, periodo, sumarDias } from "./fechas-de-siembra.mjs";
 
 const CLAVE = "Colibri-Local-2026"; // cumple la regla de clave fuerte: sin ella, las cuentas con poder no pasan de la pantalla «Nueva clave»
 const ZONA = "-05"; // Perú no cambia de hora: alcanza con el desplazamiento fijo.
@@ -21,7 +22,6 @@ const ZONA = "-05"; // Perú no cambia de hora: alcanza con el desplazamiento fi
 const ahoraLima = new Date(Date.now() - 5 * 3600 * 1000);
 const fecha = (d) => d.toISOString().slice(0, 10);
 const HOY = fecha(ahoraLima);
-const sumarDias = (iso, n) => fecha(new Date(Date.parse(iso) + n * 86400000));
 const esc = (s) => (s === null || s === undefined ? "null" : `'${String(s).replaceAll("'", "''")}'`);
 
 // Los valores de comun.sh, para poder correr este archivo solo. Una variable ya puesta gana, y por defecto solo apunta a la base local: nunca a producción.
@@ -210,17 +210,11 @@ async function sembrarTodo() {
   psql(base);
 
   // ── Periodos: dos anteriores, el abierto, y dos meses raros (febrero y uno de 20 días, el mínimo que la base admite).
-  const [anio, mes, dia] = HOY.split("-").map(Number);
-  const inicioActual = dia >= 29 ? new Date(Date.UTC(anio, mes - 1, 29)) : new Date(Date.UTC(anio, mes - 2, 29));
-  const finDe = (d) => fecha(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 28)));
-  const atras = (d, n) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - n, 29));
   psql(`
     insert into periodos_planilla (fecha_ini, fecha_fin, creado_por) values
       ('2026-01-29', '2026-02-28', ${esc(ALMA)}),
       ('2026-03-01', '2026-03-20', ${esc(ALMA)}),
-      (${esc(fecha(atras(inicioActual, 2)))}, ${esc(finDe(atras(inicioActual, 2)))}, ${esc(ALMA)}),
-      (${esc(fecha(atras(inicioActual, 1)))}, ${esc(finDe(atras(inicioActual, 1)))}, ${esc(ALMA)}),
-      (${esc(fecha(inicioActual))}, ${esc(finDe(inicioActual))}, ${esc(ALMA)});
+      ${[2, 1, 0].map((n) => periodo(HOY, n)).map(({ ini, fin }) => `(${esc(ini)}, ${esc(fin)}, ${esc(ALMA)})`).join(",\n      ")};
   `);
 
   const marcas = sembrarMarcas(sumarDias(HOY, -100));
@@ -259,6 +253,7 @@ function sembrarMarcas(desde) {
       from personas p join sedes s on s.id = p.sede_base_id
       join horarios_asignados h on h.persona_id = p.id
      where p.estado = 'activo'`).split("\n").filter(Boolean);
+  const olvido = diaDelOlvido(HOY);
   const finHoy = ahoraLima.getUTCHours() * 60 + ahoraLima.getUTCMinutes();
   const filas = [];
   for (const linea of personas) {
@@ -283,7 +278,7 @@ function sembrarMarcas(desde) {
       marca("salida_almuerzo", almuerzo);
       marca("retorno_almuerzo", almuerzo + 45 + Math.floor(r() * 25));
       // Alguien olvida marcar la salida: esa jornada queda para Correcciones.
-      if (!(nombre === "Rosa" && d === sumarDias(HOY, -2))) marca("salida_final", finJornada + Math.floor(r() * 12));
+      if (!(nombre === "Rosa" && d === olvido)) marca("salida_final", finJornada + Math.floor(r() * 12));
     }
   }
   if (filas.length === 0) return 0;
