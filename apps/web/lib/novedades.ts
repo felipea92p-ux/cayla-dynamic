@@ -115,6 +115,16 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-29-el-historial-de-horarios-muestra-todo",
+    fecha: "2026-12-29",
+    titulo: "El Historial de Horarios ya no se guarda nada",
+    queMejoro:
+      "En «Horarios», el Historial dice cuántos cambios hay en el período y, si son muchos, trae los anteriores con «Ver más». Antes mostraba los " +
+      "300 más recientes y no avisaba que había otros.\n\n" +
+      "Quien ve varias sedes empieza viendo todas, con la sede debajo de cada nombre. Y cuando alguien pasa a descanso, ahora se lee de qué día es.",
+    audiencia: "panel",
+  },
+  {
     id: "2026-12-29-horarios-con-honorarios-y-preseleccion",
     fecha: "2026-12-29",
     titulo: "Horarios: mira si alcanza sumando a honorarios y preselección",
