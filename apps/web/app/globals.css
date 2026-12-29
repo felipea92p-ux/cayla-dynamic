@@ -548,6 +548,16 @@
 }
 .menu-se-hace-notar { animation: late 480ms var(--ease-salida) 700ms 2; }
 
+/* Un parpadeo que llama la atención y se termina: cuatro veces y menos de cinco segundos, que es lo que admite WCAG 2.2.2 sin un botón para
+   pararlo. Una por segundo, lejos de las tres que marcan el límite de destellos. Es una capa detrás del botón, así que la letra no parpadea.
+   El color va aquí y no como `bg-rojo/45`: el vidrio cambia esa clase por el rosado pálido de sus insignias, y no se notaba.
+   La usa «Atajos», en Horarios (components/horarios/atajos-de-la-tabla.tsx). */
+@keyframes se-hace-ver {
+  0%, 100% { opacity: 0; }
+  50% { opacity: 1; }
+}
+.se-hace-ver { background-color: color-mix(in srgb, var(--color-rojo) 45%, transparent); opacity: 0; animation: se-hace-ver 1s ease-in-out 700ms 4; }
+
 @keyframes entra-seccion {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
@@ -570,6 +580,7 @@
   .cajon-entra .fila-en-cascada,
   .titulo-entra,
   .menu-se-hace-notar,
+  .se-hace-ver,
   #detalle ~ *,
   .entra-seccion {
     animation: none;

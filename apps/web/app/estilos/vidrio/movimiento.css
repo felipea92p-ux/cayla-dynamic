@@ -593,7 +593,8 @@
    `transitionend` (lo vigila tests/vidrio-movimiento.test.ts), así que no hay nada que se quede esperando.
 
    La excepción son las SEÑALES DE ESPERA (`data-senal`): el colibrí de «Guardando…» y el hilo y el anillo del loader. Sin ellas un guardado lento
-   parece colgado y la persona aprieta dos veces. Si el aparato pide menos movimiento, sus reglas de `reduce` siguen mandando, también sobre ellas.
+   parece colgado y la persona aprieta dos veces. Y una sola que no es de espera, pedida por Felipe el 2026-12-29: el parpadeo de «Atajos», en
+   Horarios, que dura menos de cinco segundos y se acaba para siempre al abrirlo. Si el aparato pide menos movimiento, sus reglas de `reduce` siguen mandando, también sobre ellas.
 
    Va al final, sin capa y con `!important`: le gana a las animaciones de este archivo que llevan `!important` (misma especificidad, después) y a
    toda utilidad. Cuelga del panel, así que el terminal no cambia; y en `screen`, así que el papel tampoco. */
