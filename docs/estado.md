@@ -6,7 +6,7 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-12-28 — El contrato dice desde y hasta cuándo va cada quien en Horarios · migración **0653 SIN PEGAR** · prueba 537 · rama `claude/gifted-carson-n2yssq` · **sin PR**
+## 2026-12-28 — El contrato dice desde y hasta cuándo va cada quien en Horarios · migración **0653 PEGADA Y VERIFICADA (2026-12-28)** · prueba 537 · rama `claude/gifted-carson-n2yssq` · **PR abierto el 2026-12-28 por pedido de Felipe, sin fusionar**
 
 **De dónde sale.** Felipe: quienes cobran por honorarios y entran a planilla en enero no aparecían en Horarios, y quienes no renuevan seguían
 contando. Medido en producción (solo lectura): en Tienda TRU, tres con su pase programado para el 1 de enero no salían, y dos que terminan
@@ -20,8 +20,11 @@ fechas. **Horario base** deja asignarle horario a quien está por entrar, desde 
 [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), punto 10.
 
 **0653.** `fn_horarios_ventanas` (nueva, solo lectura; la líder recibe solo su sede y solo fechas) y `fn_copiar_semana_anterior` reescrita desde
-la 0439 (md5 de partida en producción: `ecc751ab…`, igual al del repo). No toca marcajes, jornadas ni pago. **Se pega antes de fusionar.** Sin
-ella la pantalla sigue como antes y avisa que no pudo leer las fechas.
+la 0439 (md5 de partida en producción: `ecc751ab…`, igual al del repo). No toca marcajes, jornadas ni pago. Sin
+ella la pantalla sigue como antes y avisa que no pudo leer las fechas. **Pegada en producción el 2026-12-28** por una sesión, a pedido de
+Felipe («Pega la 0651 y abre PR»), con el conector de Supabase: todo en `true` y las dos funciones con el md5 del repo (`d270a36c…`,
+`42771d17…`). Se llamaba 0651; se renumeró antes de pegarla porque ese número lo tomó el PR de roles (#801) y ya estaba en producción.
+**Después de pegar la 0652** (roles) hay que correr el insert del bloque 3 de la 0653, o repegarla: anota de qué módulo son sus funciones.
 
 **Verificado en local, con datos inventados:** pgTAP y vitest enteros; la 537 en rojo con la versión anterior de «Copiar»; en el navegador, DO y
 líder, escritorio y teléfono, claro y oscuro, mirando la base después de cada guardado. La regla, corrida como consulta sobre los datos
