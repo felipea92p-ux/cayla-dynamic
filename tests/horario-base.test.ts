@@ -136,9 +136,9 @@ describe("los turnos que se quedaron con la hora de antes", () => {
 });
 
 describe("«fijo desde», bajo cada nombre en «Siempre»", () => {
-  it("con el día si es reciente, también al cruzar el año; si es de hace mucho, solo el mes", () => {
-    expect(fijoDesde("2026-12-28", "2026-12-29")).toBe("fijo desde el 28 dic");
-    expect(fijoDesde("2026-12-28", "2027-01-15")).toBe("fijo desde el 28 dic");
-    expect(fijoDesde("2025-08-31", "2026-12-29")).toBe("fijo desde ago 2025");
+  it("con el día si es reciente, también al cruzar el año; si es de hace mucho, solo el año", () => {
+    expect(fijoDesde("2026-12-28", "2026-12-29")).toBe("fijo desde 28 dic");
+    expect(fijoDesde("2026-12-28", "2027-01-15")).toBe("fijo desde 28 dic");
+    expect(fijoDesde("2025-08-31", "2026-12-29")).toBe("fijo desde 2025");
   });
 });

@@ -62,39 +62,41 @@ export function CabeceraHorarios({
   return (
     <>
       <CabeceraPagina sobretitulo={sobretituloDeHoy("Asistencia")} titulo="Horarios" descripcion={descripcion} ayuda={ayuda} accion={accion} />
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-x-5 gap-y-3 print:hidden">
-        <div className="hidden sm:block">
-          <Pestanas
-            etiqueta="Secciones de Horarios"
-            enBarra
-            activa={activa}
-            pestanas={SECCIONES_HORARIOS.map((s) => ({ clave: s, texto: NOMBRE_SECCION[s], href: RUTA_HORARIOS[s], aviso: avisos[s] }))}
-          />
-        </div>
-        <nav aria-label="Secciones de Horarios" className="grid w-full grid-cols-3 gap-0.5 rounded-superficie border border-sand p-1 sm:hidden">
-          {SECCIONES_HORARIOS.map((s) => {
-            const Icono = ICONO[s];
-            const n = avisos[s] ?? 0;
-            return (
-              <Link
-                key={s}
-                href={RUTA_HORARIOS[s]}
-                aria-current={s === activa ? "page" : undefined}
-                className={cx(
-                  "relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-control text-center text-[11px] font-medium leading-tight",
-                  s === activa ? "bg-tinta text-crema" : "text-taupe",
-                )}
-              >
-                <Icono aria-hidden className="h-5 w-5" strokeWidth={1.8} />
-                {NOMBRE_SECCION[s]}
-                {n > 0 && (
-                  <span className="absolute left-1/2 top-1 ml-1.5 min-w-4 rounded-full bg-rojo px-1 text-[10px] font-semibold leading-4 text-crema">{n}</span>
-                )}
-              </Link>
-            );
-          })}
-        </nav>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-3 max-sm:w-full">
+      {/* El alto del selector de sede, también mientras no llega: si no, la fila baja unos píxeles cuando aparece. */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-x-5 gap-y-3 sm:min-h-[52px] print:hidden">
+        {/* El interruptor va pegado a las pestañas y no con los controles, que cambian de un lado al otro: así no se mueve de debajo del ratón. */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 max-sm:w-full">
+          <div className="hidden sm:block">
+            <Pestanas
+              etiqueta="Secciones de Horarios"
+              enBarra
+              activa={activa}
+              pestanas={SECCIONES_HORARIOS.map((s) => ({ clave: s, texto: NOMBRE_SECCION[s], href: RUTA_HORARIOS[s], aviso: avisos[s] }))}
+            />
+          </div>
+          <nav aria-label="Secciones de Horarios" className="grid w-full grid-cols-3 gap-0.5 rounded-superficie border border-sand p-1 sm:hidden">
+            {SECCIONES_HORARIOS.map((s) => {
+              const Icono = ICONO[s];
+              const n = avisos[s] ?? 0;
+              return (
+                <Link
+                  key={s}
+                  href={RUTA_HORARIOS[s]}
+                  aria-current={s === activa ? "page" : undefined}
+                  className={cx(
+                    "relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-control text-center text-[11px] font-medium leading-tight",
+                    s === activa ? "bg-tinta text-crema" : "text-taupe",
+                  )}
+                >
+                  <Icono aria-hidden className="h-5 w-5" strokeWidth={1.8} />
+                  {NOMBRE_SECCION[s]}
+                  {n > 0 && (
+                    <span className="absolute left-1/2 top-1 ml-1.5 min-w-4 rounded-full bg-rojo px-1 text-[10px] font-semibold leading-4 text-crema">{n}</span>
+                  )}
+                </Link>
+              );
+            })}
+          </nav>
           {alCambiarDeTiempo && (
             <Conmutador
               etiqueta="Qué horario se mira" valor={activa === seccion ? "semana" : "base"} className="max-sm:w-full max-sm:[&_button]:min-h-11"
@@ -102,8 +104,8 @@ export function CabeceraHorarios({
               alCambiar={(v) => { if (v !== seccion) alCambiarDeTiempo(() => router.push(RUTA_HORARIOS[v])); }}
             />
           )}
-          {controles}
         </div>
+        {controles}
       </div>
     </>
   );

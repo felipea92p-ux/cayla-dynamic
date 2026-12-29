@@ -107,7 +107,7 @@ piso a quien estaba almorzando: en el horario de diciembre, 47 de las 68 casilla
     - **«Siempre» no se puede confundir:** marco y franja rojos, columnas sin fecha y un botón que dice desde cuándo queda fijo.
     - **«Esta semana» dice qué días no siguen lo de siempre:** una esquina del color de la letra, y al elegir ese día, cuál era. No es roja: en una
       campaña más de la mitad de los días son distintos a propósito, y en esta tabla el rojo ya dice «elegido». Un feriado no se marca.
-    - **Bajo cada nombre, «fijo desde el 28 dic»**, y no «desde»: en la otra vista esa línea habla de su contrato.
+    - **Bajo cada nombre, «fijo desde 28 dic»**, y no «desde»: en la otra vista esa línea habla de su contrato.
     - Lo que solo se hace en la ventana de cada persona (puesto base, corregir días ya trabajados) no se movió.
 
 ## Lo que se descartó
