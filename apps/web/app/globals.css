@@ -108,6 +108,17 @@
   --color-turno-tarde: #34506e;
   --color-sobre-tarde: #fbf8f2; /* la letra sobre la tarde; sobre las otras dos va `tinta-fija` */
   --color-de-mas: #c3d0dc; /* una hora con más gente que su meta, en el mapa */
+  /* Cinco colores de DATO y su ícono (2026-12-29): el emblema de cada sede en Horarios (lib/emblema-de-sede.ts). Son los que Retail ya usa para sus
+     sedes (`color-sede-*`), así una tienda tiene el mismo color en los dos sistemas. Es identidad, no estado: el nombre va siempre al lado, y un
+     color nunca dice por sí solo de qué sede se habla. Medido como se pinta, ícono sobre el relleno (pide 3:1): Trujillo 5.7:1 (claro) · 3.6:1
+     (oscuro), Arequipa 3.9 · 3.2, Lima 4.3 · 3.1, taller 5.6 · 3.8, central 3.3 · 4.0. Por eso el ícono es blanco y no `papel`: con papel,
+     Arequipa y Lima bajaban a 2.98 y 2.90 en oscuro. */
+  --color-sede-tru: #2f6aa3;
+  --color-sede-aqp: #c26a2e;
+  --color-sede-lim: #1d8a72;
+  --color-sede-taller: #8a4fa8;
+  --color-sede-central: #9a8b7b;
+  --color-sobre-sede: #ffffff; /* igual en los dos temas: va sobre un relleno, no sobre la página */
 
   /* ── Radios ───────────────────────────────────────────────────
      Antes convivían 7 escalas (rounded, rounded-md, rounded-lg, rounded-xl,
@@ -193,6 +204,11 @@
     --color-turno-tarde: #86a9cf;
     --color-sobre-tarde: #14181d;
     --color-de-mas: #3a4a5c;
+    --color-sede-tru: #4f8ad0;
+    --color-sede-aqp: #d27b3c;
+    --color-sede-lim: #2fa585;
+    --color-sede-taller: #a26cc6;
+    --color-sede-central: #8a7d70;
     --firma-fondo: var(--color-crema-fija);
     --firma-aire: 0.25rem 0.5rem;
     /* Sin esto, el calendario de <input type="date">, la lista de <select>,
@@ -222,6 +238,11 @@
   --color-turno-tarde: #86a9cf;
   --color-sobre-tarde: #14181d;
   --color-de-mas: #3a4a5c;
+  --color-sede-tru: #4f8ad0;
+  --color-sede-aqp: #d27b3c;
+  --color-sede-lim: #2fa585;
+  --color-sede-taller: #a26cc6;
+  --color-sede-central: #8a7d70;
   --firma-fondo: var(--color-crema-fija);
   --firma-aire: 0.25rem 0.5rem;
   color-scheme: dark;
@@ -863,6 +884,11 @@
     --color-turno-tarde: #34506e;
     --color-sobre-tarde: #fbf8f2;
     --color-de-mas: #c3d0dc;
+    --color-sede-tru: #2f6aa3;
+    --color-sede-aqp: #c26a2e;
+    --color-sede-lim: #1d8a72;
+    --color-sede-taller: #8a4fa8;
+    --color-sede-central: #9a8b7b;
     --firma-fondo: transparent;
     --firma-aire: 0;
     color-scheme: light;

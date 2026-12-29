@@ -6,6 +6,20 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
+## 2026-12-29 — La parte de arriba de Horarios, en tres filas · sin migración · rama `claude/funny-johnson-5c7lw0` · **Felipe lo vio en capturas el 2026-12-29 y pidió subirlo y abrir el PR**
+
+**De dónde sale.** Felipe sintió sueltos los avisos de «Para atender» y poco clara la sede. Vio seis diseños en un lienzo, unió dos y pidió
+construir el séptimo. Decisión: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), punto 12.
+
+**Qué cambia, solo en la computadora.** Los avisos van en el botón «Para atender» con su cuenta, y al lado el más urgente. El elegido queda a la
+vista y se quita con la equis. «Por hora / Por persona» baja junto a los filtros. La sede es un botón con ícono y color según su tipo y su
+ciudad. La líder de equipo sigue sin selector. En el teléfono solo cambia el color de «Por hora / Por persona».
+
+**De paso:** la raya negra que asomaba debajo de la pestaña elegida ya no está. Venía de que las pestañas de Horarios son enlaces y el vidrio
+solo cubría las que son botones.
+
+---
+
 ## 2026-12-28 — El contrato dice desde y hasta cuándo va cada quien en Horarios · migración **0653 PEGADA Y VERIFICADA (2026-12-28)** · prueba 537 · rama `claude/gifted-carson-n2yssq` · **PR #804 abierto el 2026-12-28 por pedido de Felipe, sin fusionar**
 
 **De dónde sale.** Felipe: quienes cobran por honorarios y entran a planilla en enero no aparecían en Horarios, y quienes no renuevan seguían
