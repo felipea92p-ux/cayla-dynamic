@@ -16,7 +16,7 @@ piso a quien estaba almorzando: en el horario de diciembre, 47 de las 68 casilla
 
 ## Lo decidido
 
-1. **Una pantalla, cuatro secciones en una sola fila:** Semana, Horario base, Disponibilidad, Historial. Cada una tiene su dirección
+1. **Una pantalla, cuatro secciones en una sola fila:** Semana, Horario base, Disponibilidad, Historial. (Desde el 2026-12-29 son tres pestañas: punto 19.) Cada una tiene su dirección
    (`lib/admin/secciones-horarios.ts`); las viejas redirigen y conservan sus parámetros. No hay un segundo nivel de pestañas.
 2. **Semana se mira por hora o por persona, una a la vez.** Abre por hora, que es donde se ve lo que hay que arreglar, y un interruptor
    (`<Conmutador>`) pasa a la fila de cada persona. Juntas en la misma página cargaban la pantalla (Felipe, 2026-12-26, al ver las
@@ -100,9 +100,22 @@ piso a quien estaba almorzando: en el horario de diciembre, 47 de las 68 casilla
     - **Lo que no es de la tabla se quedó en la ventana de la persona:** empezar hoy mismo, copiar el de otra, los anteriores, el puesto base y
       corregir días ya trabajados. Asignar a varias desde una ventana se quitó: guardaba persona por persona, y si una fallaba las demás ya
       habían cambiado.
+19. **Horario base deja de ser una pestaña: es «Siempre», dentro de Semana** (2026-12-29, Felipe eligió entre cuatro ideas que probó en una
+    demo). Con la misma tabla (punto 18) las dos parecían copias, y al compararlas preguntó «¿por qué los horarios no coinciden?».
+    - **Un interruptor, «Esta semana | Siempre».** Cada lado sigue cargando lo suyo y con su dirección: `/admin/horarios/base` abre igual, porque
+      la Bandeja, Desempeño y Planilla mandan ahí. Con cambios sin guardar no se pasa, y al volver se está en la misma semana.
+    - **«Siempre» no se puede confundir:** marco y franja rojos, columnas sin fecha y un botón que dice desde cuándo queda fijo.
+    - **«Esta semana» dice qué días no siguen lo de siempre:** una esquina del color de la letra, y al elegir ese día, cuál era. No es roja: en una
+      campaña más de la mitad de los días son distintos a propósito, y en esta tabla el rojo ya dice «elegido». Un feriado no se marca.
+    - **Bajo cada nombre, «fijo desde el 28 dic»**, y no «desde»: en la otra vista esa línea habla de su contrato.
+    - Lo que solo se hace en la ventana de cada persona (puesto base, corregir días ya trabajados) no se movió.
 
 ## Lo que se descartó
 
+- **Comparar lo fijo con lo que se trabaja y proponer «dejar fijo» lo que ya es costumbre** (2026-12-29). Se midió antes de construirla, en
+  producción y solo con conteos: cero costumbres en las cuatro sedes, mirando 4, 6 u 8 semanas. En Tienda TRU más de la mitad de los días eran
+  distintos a lo fijo, pero sin repetirse. Si se retoma, cuentan solo las semanas desde que rige el horario actual: sin esa regla proponía volver
+  a horarios que ya se habían reemplazado. También quedaron fuera los relevos (quien entra recibe el horario de quien termina) y las plantillas.
 - **«5 de 6» en cada casilla.** Se entiende cuando falta gente y deja de entenderse cuando sobra: «8 de 7».
 - **«Faltó 1» en las horas que ya pasaron.** En un sistema de asistencia, «faltó» es que alguien no vino.
 
