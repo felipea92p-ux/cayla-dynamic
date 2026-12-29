@@ -137,6 +137,17 @@ export const NOVEDADES: readonly Novedad[] = [
     audiencia: "panel",
   },
   {
+    id: "2026-12-29-horario-base-dice-que-cambia",
+    fecha: "2026-12-29",
+    titulo: "Horario base te dice qué cambia y qué revisar",
+    queMejoro:
+      "En «Horarios», «Horario base», un horario programado ahora dice qué cambia: por ejemplo, «lun libre, sáb 10:00–20:00». Antes solo mostraba las " +
+      "horas, y si cambiaba el día libre parecía igual.\n\n" +
+      "Al guardar, te avisa si quedaron turnos ya puestos con la hora de antes, también cuando asignas a varias personas a la vez. Y antes de guardar te " +
+      "dice si la semana pasa de 48 horas, si no queda un día libre o si el horario empieza después del último día de la persona.",
+    audiencia: "panel",
+  },
+  {
     id: "2026-12-29-horarios-marca-hoy-y-resalta-a-una-persona",
     fecha: "2026-12-29",
     titulo: "Horarios marca el día de hoy y resalta las horas de cada quien",

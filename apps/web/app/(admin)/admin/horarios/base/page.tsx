@@ -1,12 +1,14 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MoreHorizontal } from "lucide-react";
 import { createAdminSupabaseClient } from "@cayla-dynamic/database";
 import { useAlDia } from "@/lib/tiempo-real";
 import { usePersonaActual } from "@/lib/admin/use-rol";
 import { useEsCelular } from "@/lib/use-vidrio-lateral";
+import { prefiereQuieto } from "@/lib/vidrio-movimiento";
 import { Cargando } from "@/components/cargando";
 import { useToast } from "@/components/toast";
 import { mensajeDeError } from "@/lib/admin/mensaje-error";
@@ -40,7 +42,10 @@ import { baseEsAlmacen, baseVigenteDesde, type PeriodoBase } from "@/lib/puestos
 // cinco columnas por jornada, y esa no se lee en una columna estrecha con
 // scroll horizontal — va en Modal ancho="lg".
 import { Modal } from "@/components/ui/modal";
-import { fueraDeSusFechas, lineaDeFechas, type Ventana, type Ventanas } from "@/lib/admin/ventanas-horario";
+import { diaCorto, fraseDeFechas, fueraDeSusFechas, lineaDeFechas, type Ventana, type Ventanas } from "@/lib/admin/ventanas-horario";
+import { avisosDeLaSemana, HORARIO_DE_PARTIDA, horarioParaEmpezar, queCambia, turnosQueQuedaronAtras, type Dia, type PorDia, type TurnoPuesto } from "@/lib/admin/horario-base";
+import { RUTA_HORARIOS } from "@/lib/admin/secciones-horarios";
+import { traerTodo } from "@/lib/admin/traer-todo";
 import { ROLES_DO, esRolEncargada, etiquetaDeSede, hoyLima, puedeOperarEquipo, maximoSemanalPracticante, leCorrespondeHorario, sumarDias, type EtiquetaDeSede } from "@cayla-dynamic/shared";
 // horasDia() reimplementaba (salida − entrada) − refrigerio a mano, sin el
 // ajuste "si la salida no es posterior a la entrada, el turno cruza
@@ -48,7 +53,7 @@ import { ROLES_DO, esRolEncargada, etiquetaDeSede, hoyLima, puedeOperarEquipo, m
 // reusa). Sin eso, un horario nocturno (p. ej. 21:00–05:00) daba 0 horas en
 // vez de las ocho reales, escondiendo el aviso de exceso legal semanal de
 // una practicante.
-import { horasEntre as horasDia, esTurnoEspejoViejo, type HorarioTramo } from "@/lib/admin/jornada-esperada";
+import { horasEntre as horasDia, type HorarioTramo } from "@/lib/admin/jornada-esperada";
 import { diaMes, lista } from "@/lib/disponibilidad";
 import { opcionesRefrigerio, etiquetaRefrigerio, yaLlegaAlmorzada, diasQueYaLlegaAlmorzada } from "@/lib/admin/refrigerio";
 
@@ -113,8 +118,6 @@ function diasEntreLima(desde: string, hasta: string): number {
   return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86_400_000);
 }
 
-type Dia = { e: string; s: string; r: number };
-type PorDia = Record<number, Dia>;
 interface Persona {
   id: string; nombres: string; apellidos: string; rol: string; sede_base_id: string;
   // Para avisar del máximo legal de una practicante (0324) — llegan por
@@ -173,8 +176,13 @@ function analizar(h?: Horario): { porDia: PorDia; dias: number[]; uniforme: bool
     const r = h.almuerzo_min_minutos ?? 60;
     for (const d of h.dias_laborables ?? [1, 2, 3, 4, 5, 6]) pd[d] = { e: h.hora_entrada.slice(0, 5), s: h.hora_salida.slice(0, 5), r };
   } else {
-    for (const d of [1, 2, 3, 4, 5, 6]) pd[d] = { e: "08:00", s: "18:00", r: 60 };
+    Object.assign(pd, HORARIO_DE_PARTIDA);
   }
+  return resumir(pd);
+}
+
+/** Lo que el formulario necesita saber de una semana: qué días, si todos son iguales y con qué horas. */
+function resumir(pd: PorDia) {
   const dias = Object.keys(pd).map(Number).sort((a, b) => a - b);
   const first = dias.length ? pd[dias[0]] : { e: "08:00", s: "18:00", r: 60 };
   const uniforme = dias.every((d) => pd[d].e === first.e && pd[d].s === first.s && pd[d].r === first.r);
@@ -269,6 +277,7 @@ function useFormularioHorario() {
 
   return {
     modoPorDia, entrada, salida, refri, dias, porDia, totalSemana, diasSinRefrigerioSugerido,
+    diasQueTrabaja: modoPorDia ? Object.keys(porDia).length : dias.length,
     setEntrada, setSalida, setRefri,
     aplicarAnalisis, toggleDia, toggleDiaPorDia, setCampoPorDia, setRefriPorDia, cambiarModo, construirHorario,
     ponerSinRefrigerio,
@@ -364,6 +373,12 @@ function GrillaHorario({ f }: { f: FormularioHorario }) {
   );
 }
 
+/** Lo que conviene mirar de esta semana antes de guardarla. No apaga «Guardar»: Dynamic avisa y decide la persona. */
+function AvisosDeLaSemana({ f, sinMaximo = false }: { f: FormularioHorario; sinMaximo?: boolean }) {
+  const avisos = avisosDeLaSemana(sinMaximo ? 0 : f.totalSemana, f.diasQueTrabaja);
+  return avisos.length > 0 && <BannerAviso enLinea variante="advertencia" className="mt-3 text-sm">{avisos.join(" ")}</BannerAviso>;
+}
+
 const ABR = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 const DIAS_DE_LUNES_A_DOMINGO = [1, 2, 3, 4, 5, 6, 0];
 const enHoras = (hm: string) => { const [h, m] = hm.split(":").map(Number); return h + m / 60; };
@@ -435,6 +450,13 @@ export default function HorariosPage() {
   const [masivoDesde, setMasivoDesde] = useState(hoyLima());
   const [masivoMotivo, setMasivoMotivo] = useState("");
   const [guardandoMasivo, setGuardandoMasivo] = useState(false);
+  /** El formulario se abrió con el horario que más se repite en su sede, y no con el de la persona: se dice. */
+  const [parteDeLaSede, setParteDeLaSede] = useState(false);
+  /** Tras guardar: a quién le quedaron turnos puestos con la hora de antes. Se queda a la vista hasta que se cierra; en un aviso de 4 s se perdía. */
+  const [atrasados, setAtrasados] = useState<{ nombre: string; cuantos: number }[] | "no_se_sabe" | null>(null);
+  const avisoAtrasados = useRef<HTMLDivElement | null>(null);
+  // El aviso va arriba de la lista y se guarda desde cualquier fila: si no se ve, se lleva la pantalla hasta él.
+  useEffect(() => { if (atrasados) avisoAtrasados.current?.scrollIntoView({ block: "nearest", behavior: prefiereQuieto() ? "auto" : "smooth" }); }, [atrasados]);
   const focoAlAbrirMasivo = useRef<HTMLElement | null>(null);
 
   // ── Corrección retroactiva (0447): aparte del cambio normal a propósito —
@@ -573,7 +595,7 @@ export default function HorariosPage() {
     return abierto.vigente_desde > hoy ? vigentesHoy.get(p.id) : abierto;
   }
   // analizar(undefined) NO significa "sin horario": rellena una semana
-  // completa 08:00-18:00 de L a S para que el formulario de "Asignar"
+  // completa (HORARIO_DE_PARTIDA) para que el formulario de "Asignar"
   // arranque con algo editable. Este guard es el que hace que "con/sin
   // horario" (filtro, resumen, alerta) signifiquen lo mismo en toda la
   // pantalla — antes de esto el filtro "sin horario" no encontraba a nadie.
@@ -620,8 +642,19 @@ export default function HorariosPage() {
   const cuantasPorTurno = cuantasHacen(sinFiltroDeTurno.map(semanaDe));
   const filtrados = sinFiltroDeTurno.filter((p) => haceTurno(semanaDe(p), filtroTurno));
 
+  /** Con qué horario se abre el formulario de estas personas (horario-base.ts). */
+  function partida(elegidas: Persona[]) {
+    const ids = new Set(elegidas.map((p) => p.id));
+    const deSede = new Set(elegidas.map((p) => p.sede_base_id));
+    const semanas = (ps: Persona[]) => ps.flatMap((p) => { const h = horarios.get(p.id); return h ? [analizar(h).porDia] : []; });
+    return horarioParaEmpezar(semanas(elegidas), semanas(personas.filter((p) => !ids.has(p.id) && deSede.has(p.sede_base_id))));
+  }
+
   function abrirEdicion(p: Persona, boton?: HTMLElement | null) {
-    form.aplicarAnalisis(analizar(horarios.get(p.id)));
+    const suyo = horarios.get(p.id);
+    const inicio = suyo ? null : partida([p]);
+    form.aplicarAnalisis(inicio ? resumir(inicio.horario) : analizar(suyo));
+    setParteDeLaSede(inicio?.deLaSede ?? false);
     setEditando(p);
     // Quien todavía no entra recibe su horario desde su primer día, no desde hoy.
     const primerDia = ventanas.get(p.id)?.desde;
@@ -664,42 +697,41 @@ export default function HorariosPage() {
     });
   }
 
-  function abrirMasivo(boton?: HTMLElement | null) {
-    formMasivo.aplicarAnalisis(analizar(undefined));
+  function abrirMasivo(ids: ReadonlySet<string>, boton?: HTMLElement | null) {
+    const inicio = partida(editables.filter((p) => ids.has(p.id)));
+    formMasivo.aplicarAnalisis(resumir(inicio.horario));
+    setParteDeLaSede(inicio.deLaSede);
     setMasivoDesde(hoyLima());
     setMasivoMotivo("");
     focoAlAbrirMasivo.current = boton ?? null;
     setMasivoAbierto(true);
   }
 
-  // Cambiar el horario base no toca la tabla `turnos` (fn_set_horario_semanal
-  // es limpio en eso), pero puede dejar turnos puntuales VIEJOS apuntando a un
-  // tramo que esta persona ya no tiene vigente — el caso de Diana (set-2026):
-  // el turno del día MANDA sobre el horario base, así que un "espejo" así
-  // sigue generando tardanzas falsas en silencio. Esto solo avisa; el único
-  // camino para corregir sigue siendo la pantalla de Turnos, fila por fila.
-  async function turnosDesactualizadosPor(supabase: ReturnType<typeof createAdminSupabaseClient>, personaId: string): Promise<string[]> {
-    const { data: periodo } = await supabase.from("periodos_planilla")
+  // Cambiar el horario base no toca la tabla `turnos` (fn_set_horario_semanal es limpio en eso), pero puede dejar turnos puestos
+  // que repiten un horario que esta persona ya no tiene — el caso de Diana (set-2026): el turno del día MANDA, así que un
+  // «espejo» así sigue generando tardanzas falsas en silencio. Esto solo avisa; se corrige en Semana. Vale igual para una
+  // persona que para varias: hasta el 2026-12-29 asignar en bloque no lo miraba.
+  async function revisarTurnosPuestos(ids: string[]) {
+    if (ids.length === 0) { setAtrasados(null); return; }
+    const supabase = createAdminSupabaseClient();
+    const { data: periodo, error: errPer } = await supabase.from("periodos_planilla")
       .select("fecha_ini").eq("estado", "abierto")
       .order("fecha_ini", { ascending: true }).limit(1).maybeSingle();
-    // Sin periodo abierto (caso raro/borde) el piso es hoy, igual que el
-    // comportamiento de siempre: no hay planilla corriendo a la que avisarle.
+    // Sin periodo abierto (caso raro/borde) el piso es hoy: no hay planilla corriendo a la que avisarle.
     const piso = periodo?.fecha_ini ?? hoyLima();
-    const [{ data: turnosPersona }, { data: tramosHistoricos }] = await Promise.all([
-      supabase.from("turnos").select("fecha, hora_entrada, hora_salida, es_descanso")
-        .eq("persona_id", personaId).gte("fecha", piso).order("fecha"),
-      // Sin filtrar vigente_hasta: hace falta el historial completo para que
-      // esTurnoEspejoViejo pueda distinguir "coincide con el vigente" (nada
-      // que avisar) de "coincide con uno que ya no lo es" (probable espejo).
+    const [{ data: puestos, error: errT }, { data: tramos, error: errH }] = await Promise.all([
+      traerTodo<TurnoPuesto>((de, a) => supabase.from("turnos").select("persona_id, fecha, hora_entrada, hora_salida, es_descanso")
+        .in("persona_id", ids).gte("fecha", piso).order("fecha").order("persona_id").range(de, a)),
+      // Sin filtrar vigente_hasta: para saber que un turno repite un horario que ya no tiene hace falta el historial completo.
       supabase.from("horarios_asignados")
         .select("persona_id, hora_entrada, hora_salida, dias_laborables, horario_por_dia, almuerzo_min_minutos, vigente_desde, vigente_hasta")
-        .eq("persona_id", personaId),
+        .in("persona_id", ids),
     ]);
-    const tramos = (tramosHistoricos as HorarioTramo[] | null) ?? [];
-    const turnosTyped = (turnosPersona as { fecha: string; hora_entrada: string | null; hora_salida: string | null; es_descanso: boolean }[] | null) ?? [];
-    return turnosTyped
-      .filter((t) => esTurnoEspejoViejo(t.fecha, { hora_entrada: t.hora_entrada, hora_salida: t.hora_salida, es_descanso: t.es_descanso }, tramos))
-      .map((t) => t.fecha);
+    // El horario ya se guardó bien. Que no se pudo mirar se dice: callarlo se lee como «no quedó ninguno».
+    if (errPer || errT || errH) { setAtrasados("no_se_sabe"); return; }
+    const atras = turnosQueQuedaronAtras(puestos ?? [], (tramos as HorarioTramo[] | null) ?? []);
+    setAtrasados(atras.size === 0 ? null : personas.filter((p) => atras.has(p.id))
+      .map((p) => ({ nombre: `${p.nombres} ${p.apellidos}`, cuantos: atras.get(p.id)!.length })));
   }
 
   // El puesto base (0588): su propia puerta, aparte del horario. No toca horas, turnos ni pago.
@@ -736,16 +768,8 @@ export default function HorariosPage() {
     if (error) { avisar("error", mensajeDeError(error)); return; }
     setEditando(null);
     await cargar();
-    let mensaje = "Horario guardado.";
-    try {
-      const fechas = await turnosDesactualizadosPor(supabase, personaId);
-      if (fechas.length > 0) {
-        mensaje = `Horario guardado. ${fechas.length === 1 ? "Un turno puntual ya no coincide: revísalo" : `${fechas.length} turnos puntuales ya no coinciden: revísalos`} en Semana.`;
-      }
-    } catch {
-      // El horario ya se guardó bien; solo no se pudo avisar del cruce con turnos.
-    }
-    avisar("ok", mensaje);
+    avisar("ok", "Horario guardado.");
+    await revisarTurnosPuestos([personaId]);
   }
 
   // Asignación masiva: el mismo RPC de siempre, una vez por persona
@@ -766,6 +790,7 @@ export default function HorariosPage() {
     setGuardandoMasivo(true);
     const supabase = createAdminSupabaseClient();
     const fallidos: string[] = [];
+    const guardados: string[] = [];
     for (const id of ids) {
       const { error } = await supabase.rpc("fn_set_horario_semanal", {
         p_persona_id: id, p_vigente_desde: masivoDesde, p_horario: horario, p_motivo: masivoMotivo.trim(),
@@ -773,6 +798,8 @@ export default function HorariosPage() {
       if (error) {
         const persona = editables.find((x) => x.id === id);
         fallidos.push(persona ? `${persona.nombres} ${persona.apellidos}` : id);
+      } else {
+        guardados.push(id);
       }
     }
     setGuardandoMasivo(false);
@@ -784,6 +811,7 @@ export default function HorariosPage() {
     } else {
       avisar("error", `No se pudo asignar a: ${fallidos.join(", ")}. El resto sí se guardó.`);
     }
+    await revisarTurnosPuestos(guardados);
   }
 
   // ── Corrección retroactiva (0447) ────────────────────────────────────────
@@ -960,7 +988,7 @@ export default function HorariosPage() {
               }}
               extra={filtroEstado === "sin_horario" && sinHorarioLista.length > 0 ? (
                 <Boton variante="primario" tamano="sm"
-                  onClick={(e) => { setSeleccionados(new Set(sinHorarioLista.map((p) => p.id))); abrirMasivo(e.currentTarget); }}>
+                  onClick={(e) => { const ids = new Set(sinHorarioLista.map((p) => p.id)); setSeleccionados(ids); abrirMasivo(ids, e.currentTarget); }}>
                   Asignar horario a {sinHorarioLista.length === 1 ? "esta persona" : `las ${sinHorarioLista.length}`} →
                 </Boton>
               ) : undefined}
@@ -970,11 +998,28 @@ export default function HorariosPage() {
 
         {!cargando && personas.length > 0 && <FiltroDeTurnos elegido={filtroTurno} cuantas={cuantasPorTurno} alElegir={setFiltroTurno} className="mb-4" />}
 
+        {atrasados !== null && (
+          <div ref={avisoAtrasados} className="mb-4 scroll-mt-28"><BannerAviso enLinea role="status">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <p className="min-w-0 flex-1 basis-72">
+                {atrasados === "no_se_sabe" ? "El horario se guardó, pero no se pudo ver si quedaron turnos puestos con la hora de antes. Míralo en Semana." : (<>
+                  <b className="font-medium">Quedaron turnos puestos con la hora de antes, y esos días mandan ellos:</b>{" "}
+                  {lista(atrasados.map((x) => `${x.nombre} (${x.cuantos})`))}. En Semana están en «distintos a su horario base».
+                </>)}
+              </p>
+              <span className="flex items-center gap-4">
+                <Link href={RUTA_HORARIOS.semana} className="font-medium underline underline-offset-4">Ir a Semana</Link>
+                <Boton variante="enlace" className="text-taupe" onClick={() => setAtrasados(null)}>Cerrar</Boton>
+              </span>
+            </div>
+          </BannerAviso></div>
+        )}
+
         {/* ── Selección múltiple: solo aparece cuando hay algo elegido ── */}
         {seleccionados.size > 0 && (
           <div className="mb-4 flex flex-wrap items-center gap-3 rounded-control border border-taupe/30 bg-hueso px-4 py-2.5 text-sm">
             <span className="font-medium text-tinta">{seleccionados.size} seleccionada{seleccionados.size === 1 ? "" : "s"}</span>
-            <Boton variante="primario" tamano="sm" onClick={(e) => abrirMasivo(e.currentTarget)}>Asignar horario →</Boton>
+            <Boton variante="primario" tamano="sm" onClick={(e) => abrirMasivo(seleccionados, e.currentTarget)}>Asignar horario →</Boton>
             <Boton variante="secundario" tamano="sm" onClick={() => setSeleccionados(new Set())}>Cancelar selección</Boton>
           </div>
         )}
@@ -1016,7 +1061,9 @@ export default function HorariosPage() {
                   const prueba = pruebas.get(p.id);
                   // Solo lo que está por cambiar: quien entra, o quien termina en los próximos 60 días (la ventana de Contratos).
                   const v = ventanas.get(p.id);
-                  const fechas = v && ((v.desde && v.desde > hoy) || (v.hasta && v.hasta <= sumarDias(hoy, 60))) ? lineaDeFechas(v, hoy) : "";
+                  // Programado para cuando su contrato ya terminó: no va a servir si no se decide que sigue.
+                  const tarde = programado && fueraDeSusFechas(v, abierto.vigente_desde) === "despues";
+                  const fechas = v && ((v.desde && v.desde > hoy) || (v.hasta && (tarde || v.hasta <= sumarDias(hoy, 60)))) ? lineaDeFechas(v, hoy) : "";
                   return (
                     <FilaBase
                       key={p.id}
@@ -1047,7 +1094,8 @@ export default function HorariosPage() {
                           {programado && aFuturo && (
                             <>
                               <Insignia variante="informativo" tamano="sm">Programado</Insignia>
-                              <span>desde {fechaCorta(abierto.vigente_desde)}: {aFuturo.dias.length === 0 ? "sin días" : aFuturo.uniforme ? `${aFuturo.e}–${aFuturo.s}` : "varía por día"}</span>
+                              <span>desde {fechaCorta(abierto.vigente_desde)}: {queCambia(conSemana ? a.porDia : null, aFuturo.porDia)}</span>
+                              {tarde && <Insignia variante="advertencia" tamano="sm">Después de su último día</Insignia>}
                             </>
                           )}
                           {seExcede && <span title={`Supera el máximo legal de ${maxLegal} h/semana de una practicante ${p.practicante_modalidad} (art. 44, Ley 28518)`}><Insignia variante="alerta" tamano="sm">supera {maxLegal} h legales</Insignia></span>}
@@ -1094,6 +1142,13 @@ export default function HorariosPage() {
               </BannerAviso>
             );
           })()}
+
+          {editando && fueraDeSusFechas(ventanas.get(editando.id), desde) === "despues" && (
+            <BannerAviso enLinea variante="advertencia" className="mt-3 text-sm">
+              {fraseDeFechas(ventanas.get(editando.id), hoy)} Este horario empieza después: solo servirá si sigue.
+            </BannerAviso>
+          )}
+          {parteDeLaSede && <p className="mt-3 text-sm text-taupe">Empieza con el horario que más se repite en su sede.</p>}
 
           <details className="mt-3 text-sm">
             <summary className="cursor-pointer text-taupe">Copiar el horario de otra persona</summary>
@@ -1178,6 +1233,9 @@ export default function HorariosPage() {
             );
           })()}
 
+          {/* El máximo de una practicante ya se dijo arriba, y a dirección la ley la excluye de la jornada máxima. */}
+          <AvisosDeLaSemana f={form} sinMaximo={!editando || editando.personal_direccion || maximoSemanalPracticante(editando.tipo_vinculo, editando.practicante_modalidad) !== null} />
+
           {editando && bases !== null && tiposSede[editando.sede_base_id] === "tienda" && (() => {
             const desdeBase = baseVigenteDesde(bases.get(editando.id) ?? [], hoy);
             const programada = (bases.get(editando.id) ?? []).find((x) => x.vigente_desde > hoy) ?? null;
@@ -1239,6 +1297,15 @@ export default function HorariosPage() {
               </BannerAviso>
             );
           })()}
+          {(() => {
+            const terminan = editables.filter((p) => seleccionados.has(p.id) && fueraDeSusFechas(ventanas.get(p.id), masivoDesde) === "despues");
+            return terminan.length > 0 && (
+              <BannerAviso enLinea variante="advertencia" className="mt-3 text-sm">
+                Este horario empieza después de su último día, y solo servirá si {terminan.length === 1 ? "sigue" : "siguen"}: {lista(terminan.map((p) => `${p.nombres} ${p.apellidos} (${diaCorto(ventanas.get(p.id)!.hasta!, hoy)})`))}.
+              </BannerAviso>
+            );
+          })()}
+          {parteDeLaSede && <p className="mt-3 text-sm text-taupe">Empieza con el horario que más se repite en su sede.</p>}
 
           <GrillaHorario f={formMasivo} />
 
@@ -1261,6 +1328,7 @@ export default function HorariosPage() {
           })()}
 
           <p className="mt-5 text-sm text-taupe"><strong className="text-lg text-tinta">{fmtH(formMasivo.totalSemana)}</strong> por semana</p>
+          <AvisosDeLaSemana f={formMasivo} />
 
           <div className="mt-4">
             <AreaTexto
