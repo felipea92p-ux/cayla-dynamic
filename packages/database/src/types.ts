@@ -4488,6 +4488,50 @@ export type Database = {
         }
         Relationships: []
       }
+      modulos_panel: {
+        Row: {
+          clave: string
+          fijo: boolean
+          nivel_minimo: Database["public"]["Enums"]["rol_usuario"]
+          nombre: string
+        }
+        Insert: {
+          clave: string
+          fijo?: boolean
+          nivel_minimo: Database["public"]["Enums"]["rol_usuario"]
+          nombre: string
+        }
+        Update: {
+          clave?: string
+          fijo?: boolean
+          nivel_minimo?: Database["public"]["Enums"]["rol_usuario"]
+          nombre?: string
+        }
+        Relationships: []
+      }
+      modulos_panel_recursos: {
+        Row: {
+          modulo: string
+          recurso: string
+        }
+        Insert: {
+          modulo: string
+          recurso: string
+        }
+        Update: {
+          modulo?: string
+          recurso?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "modulos_panel_recursos_modulo_fkey"
+            columns: ["modulo"]
+            isOneToOne: false
+            referencedRelation: "modulos_panel"
+            referencedColumns: ["clave"]
+          },
+        ]
+      }
       movilidad_revisiones_pedidas: {
         Row: {
           atendida_at: string | null
@@ -6058,6 +6102,226 @@ export type Database = {
             columns: ["propuesta_por"]
             isOneToOne: false
             referencedRelation: "terminal_roster"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      roles_acceso: {
+        Row: {
+          archivado_at: string | null
+          creado_at: string
+          creado_por: string | null
+          descripcion: string | null
+          es_sistema: boolean
+          id: string
+          nivel: Database["public"]["Enums"]["rol_usuario"]
+          nombre: string
+          pantalla_al_entrar: string | null
+          version: number
+        }
+        Insert: {
+          archivado_at?: string | null
+          creado_at?: string
+          creado_por?: string | null
+          descripcion?: string | null
+          es_sistema?: boolean
+          id?: string
+          nivel: Database["public"]["Enums"]["rol_usuario"]
+          nombre: string
+          pantalla_al_entrar?: string | null
+          version?: number
+        }
+        Update: {
+          archivado_at?: string | null
+          creado_at?: string
+          creado_por?: string | null
+          descripcion?: string | null
+          es_sistema?: boolean
+          id?: string
+          nivel?: Database["public"]["Enums"]["rol_usuario"]
+          nombre?: string
+          pantalla_al_entrar?: string | null
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "roles_acceso_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "personas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "roles_acceso_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "terminal_roster"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "roles_acceso_pantalla_al_entrar_fkey"
+            columns: ["pantalla_al_entrar"]
+            isOneToOne: false
+            referencedRelation: "modulos_panel"
+            referencedColumns: ["clave"]
+          },
+        ]
+      }
+      roles_acceso_apagados: {
+        Row: {
+          modulo: string
+          rol_id: string
+        }
+        Insert: {
+          modulo: string
+          rol_id: string
+        }
+        Update: {
+          modulo?: string
+          rol_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "roles_acceso_apagados_modulo_fkey"
+            columns: ["modulo"]
+            isOneToOne: false
+            referencedRelation: "modulos_panel"
+            referencedColumns: ["clave"]
+          },
+          {
+            foreignKeyName: "roles_acceso_apagados_rol_id_fkey"
+            columns: ["rol_id"]
+            isOneToOne: false
+            referencedRelation: "roles_acceso"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      roles_acceso_historial: {
+        Row: {
+          accion: string
+          detalle: Json
+          hecho_at: string
+          hecho_por: string
+          id: number
+          rol_id: string
+        }
+        Insert: {
+          accion: string
+          detalle?: Json
+          hecho_at?: string
+          hecho_por: string
+          id?: never
+          rol_id: string
+        }
+        Update: {
+          accion?: string
+          detalle?: Json
+          hecho_at?: string
+          hecho_por?: string
+          id?: never
+          rol_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "roles_acceso_historial_hecho_por_fkey"
+            columns: ["hecho_por"]
+            isOneToOne: false
+            referencedRelation: "personas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "roles_acceso_historial_hecho_por_fkey"
+            columns: ["hecho_por"]
+            isOneToOne: false
+            referencedRelation: "terminal_roster"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "roles_acceso_historial_rol_id_fkey"
+            columns: ["rol_id"]
+            isOneToOne: false
+            referencedRelation: "roles_acceso"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      roles_acceso_personas: {
+        Row: {
+          asignado_at: string
+          asignado_por: string | null
+          persona_id: string
+          rol_id: string
+        }
+        Insert: {
+          asignado_at?: string
+          asignado_por?: string | null
+          persona_id: string
+          rol_id: string
+        }
+        Update: {
+          asignado_at?: string
+          asignado_por?: string | null
+          persona_id?: string
+          rol_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "roles_acceso_personas_asignado_por_fkey"
+            columns: ["asignado_por"]
+            isOneToOne: false
+            referencedRelation: "personas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "roles_acceso_personas_asignado_por_fkey"
+            columns: ["asignado_por"]
+            isOneToOne: false
+            referencedRelation: "terminal_roster"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "roles_acceso_personas_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: true
+            referencedRelation: "personas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "roles_acceso_personas_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: true
+            referencedRelation: "terminal_roster"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "roles_acceso_personas_rol_id_fkey"
+            columns: ["rol_id"]
+            isOneToOne: false
+            referencedRelation: "roles_acceso"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      roles_acceso_recursos_apagados: {
+        Row: {
+          recurso: string
+          rol_id: string
+        }
+        Insert: {
+          recurso: string
+          rol_id: string
+        }
+        Update: {
+          recurso?: string
+          rol_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "roles_acceso_recursos_apagados_rol_id_fkey"
+            columns: ["rol_id"]
+            isOneToOne: false
+            referencedRelation: "roles_acceso"
             referencedColumns: ["id"]
           },
         ]
@@ -10601,6 +10865,17 @@ export type Database = {
           sede_id: string
         }[]
       }
+      fn_mi_acceso: {
+        Args: never
+        Returns: {
+          es_sistema: boolean
+          modulos: string[]
+          nivel: Database["public"]["Enums"]["rol_usuario"]
+          pantalla_al_entrar: string
+          rol_id: string
+          rol_nombre: string
+        }[]
+      }
       fn_mi_bono_cumpleanos: {
         Args: never
         Returns: {
@@ -10756,6 +11031,7 @@ export type Database = {
           subvencion_mensual: number
         }[]
       }
+      fn_modulos_de_rol: { Args: { p_rol_id: string | null }; Returns: string[] }
       fn_movilidad_revisiones_pedidas: {
         Args: { p_solo_pendientes?: boolean | null }
         Returns: Json
@@ -11848,9 +12124,103 @@ export type Database = {
         Args: { p_solo_pendientes?: boolean | null }
         Returns: Json
       }
+      fn_rol_acceso_archivar: { Args: { p_rol_id: string | null }; Returns: undefined }
+      fn_rol_acceso_asignar: {
+        Args: { p_persona_id: string | null; p_rol_id: string | null }
+        Returns: undefined
+      }
+      fn_rol_acceso_crear: {
+        Args: {
+          p_copiar_de?: string | null
+          p_descripcion: string | null
+          p_nivel: Database["public"]["Enums"]["rol_usuario"] | null
+          p_nombre: string | null
+        }
+        Returns: string
+      }
+      fn_rol_acceso_de: {
+        Args: {
+          p_nivel: Database["public"]["Enums"]["rol_usuario"] | null
+          p_persona_id: string | null
+        }
+        Returns: string
+      }
+      fn_rol_acceso_exigir_mio: {
+        Args: { p_modulos: string[] | null }
+        Returns: undefined
+      }
+      fn_rol_acceso_exigir_tocar: {
+        Args: { p_rol_id: string | null }
+        Returns: string
+      }
+      fn_rol_acceso_guardar: {
+        Args: {
+          p_modulos: string[] | null
+          p_pantalla: string | null
+          p_rol_id: string | null
+          p_version: number | null
+        }
+        Returns: number
+      }
+      fn_rol_acceso_nombre_libre: {
+        Args: { p_nombre: string | null; p_salvo: string | null }
+        Returns: string
+      }
+      fn_rol_acceso_renombrar: {
+        Args: { p_descripcion: string | null; p_nombre: string | null; p_rol_id: string | null }
+        Returns: undefined
+      }
+      fn_rol_acceso_restaurar: {
+        Args: { p_rol_id: string | null }
+        Returns: undefined
+      }
       fn_rol_actual: {
         Args: never
         Returns: Database["public"]["Enums"]["rol_usuario"]
+      }
+      fn_roles_acceso_actividad: {
+        Args: { p_limite?: number | null }
+        Returns: {
+          accion: string
+          antes: string
+          clave: string
+          despues: string
+          detalle: Json
+          hecho_at: string
+          persona: string
+          quien: string
+          rol: string
+        }[]
+      }
+      fn_roles_acceso_cuentas: {
+        Args: never
+        Returns: {
+          con_cuenta: boolean
+          foto_url: string
+          nivel: Database["public"]["Enums"]["rol_usuario"]
+          nombre: string
+          persona_id: string
+          rol_id: string
+          sede: string
+        }[]
+      }
+      fn_roles_acceso_listar: {
+        Args: never
+        Returns: {
+          archivado: boolean
+          descripcion: string
+          es_sistema: boolean
+          id: string
+          modulos: string[]
+          nivel: Database["public"]["Enums"]["rol_usuario"]
+          nombre: string
+          pantalla_al_entrar: string
+          version: number
+        }[]
+      }
+      fn_roles_acceso_recalcular: {
+        Args: { p_rol_id?: string | null }
+        Returns: undefined
       }
       fn_ruta_por_renovar: {
         Args: {

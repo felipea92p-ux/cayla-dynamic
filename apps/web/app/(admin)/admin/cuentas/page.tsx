@@ -5,6 +5,7 @@ import { interruptoresVidrio } from "@/lib/vidrio";
 import { useRouter } from "next/navigation";
 import { createAdminSupabaseClient } from "@cayla-dynamic/database";
 import { usePersonaActual } from "@/lib/admin/use-rol";
+import { useAcceso } from "@/lib/admin/acceso";
 import { CargandoFila, SinDatos } from "@/components/cargando";
 import { Boton } from "@/components/ui/boton";
 import { Modal } from "@/components/ui/modal";
@@ -111,7 +112,9 @@ export default function CuentasPage() {
   const router = useRouter();
   const yo = usePersonaActual();
   const rol = yo?.rol ?? null;
-  const esAdmin = puedeGestionarCatalogos(rol);
+  // Sin el módulo Cuentas (0651) queda lo de cualquiera: cambiar la propia contraseña.
+  const acceso = useAcceso();
+  const esAdmin = puedeGestionarCatalogos(rol) && acceso.ve("cuentas");
 
   const { avisar } = useToast();
 
@@ -387,7 +390,7 @@ export default function CuentasPage() {
     if (tipo === "crear") void listar();
   }
 
-  if (rol !== null && !esAdmin) {
+  if (rol !== null && acceso.listo && !esAdmin) {
     return (
       <div className="flex flex-1 flex-col">
         <main className="flex-1 p-6">

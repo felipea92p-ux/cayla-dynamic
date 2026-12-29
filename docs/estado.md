@@ -6,6 +6,23 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
+## 2026-12-28 — Roles: cada rol enciende y apaga sus módulos, como en Retail · migraciones **0651 y 0652 PEGADAS Y VERIFICADAS (2026-12-28)** · pruebas 535 y 536 · rama `claude/bold-cerf-u9ayrv` · **PR abierto el 2026-12-28 por pedido de Felipe, tras ver las capturas**
+
+**Qué cambia.** Pantalla nueva en Configuración, «Roles»: un interruptor por módulo, el menú como quedaría, la pantalla al entrar, y crear,
+duplicar, renombrar, archivar y dar un rol. La ven Admin y Líder DO; cada quien toca solo lo que está por debajo de su nivel. Con todo
+encendido, que es como nace, nadie nota nada. Qué se decidió y qué no cierra: [ADR 0012](adr/0012-roles-con-interruptores.md).
+
+**Pegadas el 2026-12-28 por pedido de Felipe** («Pégalas tú, Claude»), la 0651 a las 18:57 y la 0652 a las 19:03 (hora de Lima), cada una en una
+transacción que se deshacía si algo no quedaba idéntico al repositorio. En producción: 35 módulos, 4 roles, nada apagado, 470 recursos, y
+`fn_rol_actual` contestando lo mismo que `personas.rol` en las 175 combinaciones probadas (35 cuentas activas por 5 direcciones). **Falta fusionar:** la
+pantalla «Roles» sale con el PR. Mientras tanto nadie puede apagar nada.
+
+**Si algo sale mal con un permiso:** `delete from roles_acceso_recursos_apagados;` reabre la base en el acto, sin perder lo configurado.
+
+**Verificado en local, con datos inventados:** la suite pgTAP entera desde una base vacía, con la 0650 de Horarios puesta (438 archivos), la de vitest, typecheck y linter; la 536 con su control (sin la puerta
+nueva fallan 14); los cuatro niveles contra los 470 recursos, sin una diferencia con todo encendido; la API de verdad negando un módulo apagado; el
+costo en once consultas pesadas (de nada a 4 ms). **No verificado:** la pantalla contra producción, ni un teléfono de verdad.
+
 ## 2026-12-28 — Horarios se filtra por mañana, día largo o tarde · sin SQL · rama `claude/relaxed-hamilton-ea5he9` · **PR abierto el 2026-12-28 tras verlo en capturas, sin fusionar**
 
 **De dónde sale.** Pedido en el chat: «realizar un filtraje de las chicas q trabajen en la mañana y en la tarde en los horarios».

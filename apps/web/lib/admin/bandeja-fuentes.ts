@@ -4,7 +4,7 @@ import {
   puedeGestionarSeguros, puedeOperarEquipo, puedeVerCasos, puedeVerPlanilla, puedeVerSaludDeAlertas, recibeAvisoDeConductaRegistrada,
   recibeAvisoDeLecturaPendiente,
   esTipoDocumento, TIPO_DOCUMENTO_LABEL,
-  sumarDias,
+  sumarDias, veModulo, type ClaveModulo, type ModulosEncendidos,
 } from "@cayla-dynamic/shared";
 import { etiquetaDeVia } from "../reportes";
 import { nombreDe, resumenDeCierre, textoDelDia, type CierrePrueba, type FilaPrueba } from "./pruebas";
@@ -58,33 +58,38 @@ export type ModuloBandeja =
  * Los módulos que la Bandeja revisa, en el orden de sus tarjetas, y quién puede
  * ver cada uno. El permiso es el MISMO que usa la pantalla de ese módulo.
  */
-export const MODULOS_BANDEJA: readonly { clave: ModuloBandeja; etiqueta: string; puedeVer: (rol: string | null | undefined) => boolean }[] = [
-  { clave: "contratos", etiqueta: "Contratos", puedeVer: puedeGestionarContratos },
+export const MODULOS_BANDEJA: readonly {
+  clave: ModuloBandeja; etiqueta: string; puedeVer: (rol: string | null | undefined) => boolean;
+  /** De qué módulo del panel sale (0651): apagado allá, tampoco se pide ni se muestra aquí. Con varios, basta uno encendido. */
+  panel: readonly ClaveModulo[];
+}[] = [
+  { clave: "contratos", etiqueta: "Contratos", puedeVer: puedeGestionarContratos, panel: ["contratos"] },
   // La prueba de tres días (0536): DO, administración y la líder de equipo, que no abre
   // Contratos. Cada una ve lo de su alcance (la base lo decide con `fn_prueba_puede_actuar`).
-  { clave: "pruebas", etiqueta: "Preselección", puedeVer: puedeDecidirPrueba },
-  { clave: "correcciones", etiqueta: "Correcciones", puedeVer: puedeOperarEquipo },
-  { clave: "disciplina", etiqueta: "Disciplina", puedeVer: puedeOperarEquipo },
-  { clave: "documentacion", etiqueta: "Documentación", puedeVer: puedeGestionarCatalogos },
+  { clave: "pruebas", etiqueta: "Preselección", puedeVer: puedeDecidirPrueba, panel: ["equipo", "contratos"] },
+  { clave: "correcciones", etiqueta: "Correcciones", puedeVer: puedeOperarEquipo, panel: ["correcciones", "incidencias"] },
+  { clave: "disciplina", etiqueta: "Disciplina", puedeVer: puedeOperarEquipo, panel: ["disciplina"] },
+  { clave: "documentacion", etiqueta: "Documentación", puedeVer: puedeGestionarCatalogos, panel: ["documentacion"] },
   // Los seguros del equipo (0528): quién no tiene póliza hoy, cuál está por vencer,
   // qué papeleo falta y qué cambios de seguro siguen pendientes. Solo DO, como la pantalla.
-  { clave: "seguros", etiqueta: "Seguros", puedeVer: puedeGestionarSeguros },
-  { clave: "feriados", etiqueta: "Feriados", puedeVer: puedeGestionarCatalogos },
-  { clave: "educacion", etiqueta: "Educación", puedeVer: puedeVerPlanilla },
-  { clave: "ausencias", etiqueta: "Ausencias", puedeVer: puedeOperarEquipo },
-  { clave: "horarios", etiqueta: "Horarios", puedeVer: puedeOperarEquipo },
-  { clave: "datos_personales", etiqueta: "Datos personales", puedeVer: puedeOperarEquipo },
-  { clave: "liquidaciones", etiqueta: "Liquidaciones", puedeVer: puedeVerPlanilla },
+  { clave: "seguros", etiqueta: "Seguros", puedeVer: puedeGestionarSeguros, panel: ["seguros"] },
+  { clave: "feriados", etiqueta: "Feriados", puedeVer: puedeGestionarCatalogos, panel: ["feriados"] },
+  { clave: "educacion", etiqueta: "Educación", puedeVer: puedeVerPlanilla, panel: ["educacion"] },
+  { clave: "ausencias", etiqueta: "Ausencias", puedeVer: puedeOperarEquipo, panel: ["ausencias"] },
+  { clave: "horarios", etiqueta: "Horarios", puedeVer: puedeOperarEquipo, panel: ["horarios"] },
+  { clave: "datos_personales", etiqueta: "Datos personales", puedeVer: puedeOperarEquipo, panel: ["datos_personales"] },
+  { clave: "liquidaciones", etiqueta: "Liquidaciones", puedeVer: puedeVerPlanilla, panel: ["liquidaciones"] },
   // Reportes (0483/0488). `puedeVerCasos` abre la puerta por rol; la base
   // decide qué casos ve cada quien, y a un admin sin la marca de Gerencia
   // General no le devuelve ninguno: su tarjeta sale «Al día», que es cierto.
-  { clave: "casos", etiqueta: "Casos", puedeVer: puedeVerCasos },
+  { clave: "casos", etiqueta: "Casos", puedeVer: puedeVerCasos, panel: ["casos"] },
 ];
 
 export const ETIQUETA_MODULO = Object.fromEntries(MODULOS_BANDEJA.map((m) => [m.clave, m.etiqueta])) as Record<ModuloBandeja, string>;
 
-export function modulosDeLaBandeja(rol: string | null | undefined): ModuloBandeja[] {
-  return MODULOS_BANDEJA.filter((m) => m.puedeVer(rol)).map((m) => m.clave);
+/** `encendidos`: los módulos que su rol tiene (0651). Sin decirlos, vale solo el nivel. */
+export function modulosDeLaBandeja(rol: string | null | undefined, encendidos?: ModulosEncendidos): ModuloBandeja[] {
+  return MODULOS_BANDEJA.filter((m) => m.puedeVer(rol) && m.panel.some((c) => veModulo(encendidos, rol, c))).map((m) => m.clave);
 }
 
 // ── Lo que devuelve cada fuente ─────────────────────────────────────────────
@@ -452,7 +457,7 @@ export interface LecturaParcial {
 }
 
 /**
- * Pide todas las fuentes que este rol puede ver, en paralelo. Con `parcial`, solo las que ahí se nombran —y las
+ * Pide todas las fuentes que este rol puede ver y tiene encendidas, en paralelo. Con `parcial`, solo las que ahí se nombran —y las
  * que fallaron la vez anterior—; el resto conserva lo que ya traía.
  *
  * Falla por sección, nunca entera: una consulta que falla deja su lista vacía,
@@ -469,12 +474,15 @@ export async function traerFuentesBandeja(
   alFallar: (que: string, error: unknown) => void = () => {},
   hoy: string = hoyLima(),
   parcial?: LecturaParcial,
+  encendidos?: ModulosEncendidos,
 ): Promise<FuentesBandeja> {
   const f: FuentesBandeja = parcial
     ? { ...parcial.anterior, fallidas: [], porReintentar: [] }
     : { ...FUENTES_VACIAS, fallidas: [], porReintentar: [] };
   const toca = (clave: ClaveFuente) =>
     !parcial || parcial.solo.has(clave) || parcial.anterior.porReintentar.includes(clave);
+  // La Bandeja junta lo de los demás módulos: lo que su rol tiene apagado no se pide (la base lo negaría igual, 0652).
+  const suyos = new Set(modulosDeLaBandeja(rol, encendidos));
   const tareas: PromiseLike<void>[] = [];
   /** Esta fuente no contestó: la lectura siguiente la vuelve a pedir, sea del tema que sea. */
   const reintentar = (clave: ClaveFuente) => {
@@ -490,7 +498,7 @@ export async function traerFuentesBandeja(
     clave: ClaveFuente, llamada: () => PromiseLike<{ data: unknown; error: unknown }>, modulo: ModuloBandeja, que: string,
     guardar: (xs: T[]) => void, callado = false,
   ) => {
-    if (!toca(clave)) return;
+    if (!toca(clave) || !suyos.has(modulo)) return;
     tareas.push(llamada().then(({ data, error }) => {
       // Vacía, y no lo que tenía: una lista vieja pintada sobre un error diría que se pudo mirar.
       if (error) { fallo(clave, modulo, que, error, callado); guardar([]); return; }
@@ -549,6 +557,9 @@ export async function traerFuentesBandeja(
           }),
       );
     }
+  }
+
+  if (puedeOperarEquipo(rol) && suyos.has("disciplina")) {
     armar("disciplina", (falla) => traerDisciplina(supabase, falla), (xs) => { f.disciplina = xs; });
     if (recibeAvisoDeConductaRegistrada(rol)) {
       armar("conductaRegistrada", (falla) => traerConductaRegistrada(supabase, falla), (xs) => { f.conductaRegistrada = xs; });
