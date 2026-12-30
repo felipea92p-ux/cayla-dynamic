@@ -137,6 +137,26 @@ label flex flex-col gap-1
   span text-sm text-taupe
   input bg-hueso border border-rojo duration-150 focus-visible:outline-offset-0 placeholder:text-taupe/60 px-3 py-1.5 rounded-control sm:text-xs text-base text-tinta transition-colors
   span text-rojo-profundo text-xs
+## CampoHora texto= error=undefined
+label flex flex-col gap-1
+  span text-sm text-taupe
+  input bg-hueso border border-borde-control duration-150 focus-visible:outline-offset-0 font-medium h-11 placeholder:font-normal placeholder:text-taupe/60 px-3 rounded-control tabular-nums text-center text-lg text-tinta tracking-wide transition-colors w-full
+  span min-h-4 text-center text-taupe text-xs
+## CampoHora texto= error=x
+label flex flex-col gap-1
+  span text-sm text-taupe
+  input bg-hueso border border-rojo duration-150 focus-visible:outline-offset-0 font-medium h-11 placeholder:font-normal placeholder:text-taupe/60 px-3 rounded-control tabular-nums text-center text-lg text-tinta tracking-wide transition-colors w-full
+  span min-h-4 text-center text-rojo-profundo text-xs
+## CampoHora texto=18:32 error=undefined
+label flex flex-col gap-1
+  span text-sm text-taupe
+  input bg-hueso border border-borde-control duration-150 focus-visible:outline-offset-0 font-medium h-11 placeholder:font-normal placeholder:text-taupe/60 px-3 rounded-control tabular-nums text-center text-lg text-tinta tracking-wide transition-colors w-full
+  span min-h-4 text-center text-taupe text-xs
+## CampoHora texto=18:32 error=x
+label flex flex-col gap-1
+  span text-sm text-taupe
+  input bg-hueso border border-rojo duration-150 focus-visible:outline-offset-0 font-medium h-11 placeholder:font-normal placeholder:text-taupe/60 px-3 rounded-control tabular-nums text-center text-lg text-tinta tracking-wide transition-colors w-full
+  span min-h-4 text-center text-rojo-profundo text-xs
 ## CampoCasilla etiqueta=undefined error=undefined
 label flex gap-2 items-center
   input accent-tinta disabled:opacity-50 size-4

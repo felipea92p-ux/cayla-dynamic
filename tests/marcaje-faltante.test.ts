@@ -10,7 +10,7 @@
 import { describe, expect, it } from "vitest";
 import type { MarcajeDelDia } from "@cayla-dynamic/shared";
 import type { Esperado } from "@/lib/admin/jornada-esperada";
-import { horaDelHorario, tipoQueFalta, type Momento } from "@/lib/admin/marcaje-faltante";
+import { entradaYaMarcada, horaDelHorario, tipoQueFalta, type Momento } from "@/lib/admin/marcaje-faltante";
 
 // Un día de tienda AQP: 09:00 a 19:00.
 const AQP: Esperado = { trabaja: true, entrada: "09:00", salida: "19:00", horas: 9, origen: "horario" };
@@ -93,5 +93,21 @@ describe("un día que todavía no llega", () => {
   it("no tiene ni hora ni salida que proponer", () => {
     expect(horaDelHorario("entrada", AQP, MANANA)).toBeNull();
     expect(tipoQueFalta([marca("entrada", "09:00", "2026-10-14")], AQP, MANANA)).toBeNull();
+  });
+});
+
+describe("un día lleva una sola entrada", () => {
+  const activa = (tipo: MarcajeDelDia["tipo"], hhmm: string) => ({ tipo, timestamp_marca: `2026-10-12T${hhmm}:00-05:00` });
+
+  it("a un día completo con tardanza no se le puede sumar otra entrada: el cálculo usaría la primera y la tardanza se borraría", () => {
+    const dia = [activa("entrada", "09:25"), activa("salida_final", "18:00")];
+    expect(tipoQueFalta(dia.map((m) => ({ tipo: m.tipo, timestamp: m.timestamp_marca })), AQP, AYER)).toBeNull();
+    expect(entradaYaMarcada("entrada", dia)?.timestamp_marca).toContain("09:25");
+  });
+
+  it("sin entrada, o agregando otra cosa, no estorba", () => {
+    expect(entradaYaMarcada("entrada", [activa("salida_final", "18:00")])).toBeNull();
+    expect(entradaYaMarcada("salida_almuerzo", [activa("entrada", "09:00")])).toBeNull();
+    expect(entradaYaMarcada(null, [activa("entrada", "09:00")])).toBeNull();
   });
 });

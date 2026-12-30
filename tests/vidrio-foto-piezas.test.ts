@@ -12,6 +12,7 @@ import { BotonIcono } from "@/components/ui/boton-icono";
 import { BuscadorPersona } from "@/components/ui/buscador-persona";
 import { CabeceraPagina } from "@/components/ui/cabecera-pagina";
 import { Campo, CampoCasilla, CampoSelect } from "@/components/ui/campo";
+import { CampoHora } from "@/components/ui/campo-hora";
 import { CampoClave } from "@/components/ui/campo-clave";
 import { Cifra } from "@/components/ui/cifra";
 import { Conmutador } from "@/components/ui/conmutador";
@@ -143,6 +144,7 @@ variantes("BotonAyuda", BotonAyuda, {}, { etiqueta: X, onClick: nada }, null);
 variantes("AyudaPantalla", AyudaPantalla, {}, { titulo: X, intro: X, secciones: [{ titulo: X, texto: X, referencia: X }] });
 
 variantes("Campo", Campo, { tamano: ["md", "sm"], etiqueta: [undefined, X], error: [undefined, X] }, {}, null);
+variantes("CampoHora", CampoHora, { texto: ["", "18:32"], error: [undefined, X] }, { etiqueta: X, alEscribir: () => {} }, null);
 variantes("CampoCasilla", CampoCasilla, { etiqueta: [undefined, X], error: [undefined, X] }, {}, null);
 variantes("CampoSelect", CampoSelect, { tamano: ["md", "sm"], etiqueta: [undefined, X], error: [undefined, X] }, {}, h("option", null, X));
 variantes("CampoClave", CampoClave, { etiqueta: [undefined, X], error: [undefined, X] }, {}, null);

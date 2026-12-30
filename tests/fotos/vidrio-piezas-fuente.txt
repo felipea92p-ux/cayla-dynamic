@@ -274,6 +274,34 @@ text-tinta
 text-xs
 transition-colors
 w-full
+## campo-hora.tsx
+bg-hueso
+border
+border-borde-control
+border-rojo
+duration-150
+flex
+flex-col
+focus-visible:outline-offset-0
+font-medium
+gap-1
+h-11
+min-h-4
+placeholder:font-normal
+placeholder:text-taupe/60
+px-3
+rounded-control
+tabular-nums
+text-center
+text-lg
+text-rojo-profundo
+text-sm
+text-taupe
+text-tinta
+text-xs
+tracking-wide
+transition-colors
+w-full
 ## campo.tsx
 -translate-y-1/2
 [-webkit-mask-image:url('data:image/svg+xml;utf8,<svg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2020%2020%22><path%20d=%22M5.5%207.5l4.5%204.5%204.5-4.5%22%20stroke=%22black%22%20stroke-width=%221.5%22%20fill=%22none%22/></svg>')]

@@ -6,7 +6,7 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-12-29 — Un día lleva una sola entrada, y salir pasada la medianoche no rompe el día siguiente · migración **0658 SIN PEGAR** · prueba 542 · rama `claude/una-entrada-por-dia`
+## 2026-12-29 — Un día lleva una sola entrada, y salir pasada la medianoche no rompe el día siguiente · migración **0658 PEGADA (2026-12-29)** · prueba 542 · rama `claude/una-entrada-por-dia`
 
 **De dónde sale.** De probar la pantalla nueva de Correcciones (rama `claude/corrections-interface-analysis-355e6f`, sin publicar) contra una base con
 todas las migraciones. Los dos defectos son de la base y ya existían.
@@ -21,9 +21,9 @@ jornada y no por calendario: quien salía a las 00:20 dejaba el día siguiente �
 sembrados a mano en esa base. La 146 rompía el día con una segunda entrada y ahora lo hace con un regreso suelto. Revertir devuelve las siete funciones a
 su md5. Dos personas agregando la entrada a la vez: entra una.
 
-**Falta.** Felipe la pega (`./scripts/dame-el-sql.sh 658`); no depende de fusionar nada. Antes o después, `entradas_repetidas_y_sellos_de_madrugada.sql` dice
-qué días están afectados hoy: los de dos entradas los decide DO. Los sellos de más los levanta `levantar_sellos_de_madrugada.sql`, que se detiene si alguna
-hora o tardanza cambiaría. **No se midió en producción** cuántos hay.
+**Pegada el 2026-12-29** por una sesión de Claude, a pedido de Felipe, con el conector de Supabase y en una sola transacción. Las siete partían de la versión
+vigente y las nueve quedaron con la huella del repositorio. No cambió ningún día. Medido ese día: una sola jornada con dos entradas, de un periodo ya pagado, y
+ninguna salida de madrugada. `levantar_sellos_de_madrugada.sql` no hizo falta; queda por si aparece alguno.
 
 ---
 
@@ -39,6 +39,19 @@ marca los días que no siguen lo de siempre. En el teléfono la esquina va en el
 **Verificado en local, con datos inventados:** vitest entero y typecheck; en el navegador, DO y líder, escritorio, teléfono y oscuro: no se pasa de
 lado con cambios sin guardar, se vuelve a la misma semana, y una semana con 25 días distintos se sigue leyendo. Guardado en «Siempre» mirando la base: cambia ese día de mañana en adelante y a nadie más.
 **No se probó en Safari** desde aquí.
+
+---
+
+## 2026-12-29 — Correcciones dice qué le falta a cada día · sin SQL · pruebas `tests/problema-del-dia.test.ts`, `tests/cola-correcciones.test.ts` y otras · rama `claude/corrections-interface-analysis-355e6f`
+
+**De dónde sale.** Felipe trajo un prototipo y pidió tomar solo lo que mejora de verdad. Lo que se tomó, lo que no y por qué: [el análisis](pantallas/admin-correcciones.md).
+
+**Qué cambia.** A la izquierda, cada pendiente dice su problema; a la derecha, el día en una línea, con la marca que falta en su sitio y los íconos del
+terminal. La hora se escribe en 24 h. Antes de guardar se ve cómo estaba y cómo queda. El historial y la semana de cada persona se abren a un costado.
+Corrige por las mismas funciones de siempre.
+
+**Verificado en local, con datos inventados:** las correcciones contra las funciones reales, como DO y como líder de dos sedes, mirando después la jornada
+en la base; de 375 a 1920 px, claro y oscuro. **No se probó en Safari.** Ahí aparecieron los dos defectos que arregla la 0658.
 
 ---
 
