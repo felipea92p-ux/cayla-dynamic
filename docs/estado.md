@@ -6,7 +6,19 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-12-30 — «Mis datos» y «Editar datos», y las fichas de todo el sistema · sin migración · **PR abierto, SIN FUSIONAR** · rama `claude/mis-datos-design-audit-48cbdf`
+## 2026-12-30 — Los módulos de la Bandeja, en columna y por área · sin migración · **PR abierto, SIN FUSIONAR** · rama `claude/bandeja-modulos-ordenados`
+
+**De dónde sale.** Felipe vio los catorce chips de la Bandeja «simplemente desparramados». Eligió la columna entre tres dibujos (ADR 0003, decisión 9).
+
+**Qué cambia.** Los módulos van a la izquierda, por área y en el orden del menú, y se quedan a la vista al bajar. La lista empieza más arriba. «Origen» solo se
+muestra con espacio de sobra; si no, el módulo va con su ícono delante del pendiente. De paso, una fila con un botón largo («Registrar entrega →») ya no corre
+sus columnas: la de la acción tiene ancho fijo.
+
+**Lo que sigue:** fusionar el PR es publicarlo, y lo decide Felipe.
+
+---
+
+## 2026-12-30 — «Mis datos» y «Editar datos», y las fichas de todo el sistema · sin migración · **EN PRODUCCIÓN (#821, 2026-12-30)** · rama `claude/mis-datos-design-audit-48cbdf`
 
 **De dónde sale.** Felipe vio «Mis datos» «como si todo estuviera ahí esparramado» y pidió auditar el sistema. La auditoría y las tres propuestas:
 <https://claude.ai/artifact/A3s9gcuj3NVW17bBzG9cdw>. Eligió la A.
@@ -26,8 +38,6 @@ ficha a mano.
 
 **Lo más serio que salió:** al aprobar un cambio de ficha, la Bandeja mostraba las claves de la base («entidad_bancaria: BCP · numero_cuenta: 123»). Ahí se
 aprueba a qué cuenta se le paga a alguien. Ahora dice «N.° de cuenta», el valor nuevo y «Antes: …» (`cambiosDePerfil`, `tests/cambio-de-perfil.test.ts`).
-
-**Lo que sigue:** fusionar el PR es publicarlo, y lo decide Felipe. No lleva migración.
 
 **Visto y no tocado:** entre 1024 y 1440 px la tabla de Planilla se sale de su recuadro (`responsive planilla`, estado `tabla-sin-deslizar`, 3 fallas). Con el
 código de `main` da los mismos píxeles, así que es de antes.

@@ -115,6 +115,16 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-30-bandeja-por-area",
+    fecha: "2026-12-30",
+    titulo: "Los módulos de la Bandeja van en una columna",
+    queMejoro:
+      "En la «Bandeja», los módulos están a la izquierda, por área y en el mismo orden del menú, y no se mueven cuando bajas por la lista. De un vistazo " +
+      "ves cuánto tiene cada uno, qué está vencido y qué está al día.\n\n" +
+      "Toca uno para ver solo lo suyo, y «Todo» para volver. En el teléfono siguen en una fila que se desliza, con lo pendiente primero.",
+    audiencia: "panel",
+  },
+  {
     id: "2026-12-30-bandeja-dice-que-cambia",
     fecha: "2026-12-30",
     titulo: "La Bandeja te dice qué cambia en cada pedido de datos",
