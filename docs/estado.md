@@ -6,7 +6,7 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-12-30 — «Mis datos» y «Editar datos», una placa por tema · sin migración · **EN LOCAL, sin subir** · rama `claude/mis-datos-design-audit-48cbdf`
+## 2026-12-30 — «Mis datos» y «Editar datos», y las fichas de todo el sistema · sin migración · **PR abierto, SIN FUSIONAR** · rama `claude/mis-datos-design-audit-48cbdf`
 
 **De dónde sale.** Felipe vio «Mis datos» «como si todo estuviera ahí esparramado» y pidió auditar el sistema. La auditoría y las tres propuestas:
 <https://claude.ai/artifact/A3s9gcuj3NVW17bBzG9cdw>. Eligió la A.
@@ -27,7 +27,10 @@ ficha a mano.
 **Lo más serio que salió:** al aprobar un cambio de ficha, la Bandeja mostraba las claves de la base («entidad_bancaria: BCP · numero_cuenta: 123»). Ahí se
 aprueba a qué cuenta se le paga a alguien. Ahora dice «N.° de cuenta», el valor nuevo y «Antes: …» (`cambiosDePerfil`, `tests/cambio-de-perfil.test.ts`).
 
-**Lo que sigue:** Felipe lo mira en local. Con su aprobación se sube; no lleva migración.
+**Lo que sigue:** fusionar el PR es publicarlo, y lo decide Felipe. No lleva migración.
+
+**Visto y no tocado:** entre 1024 y 1440 px la tabla de Planilla se sale de su recuadro (`responsive planilla`, estado `tabla-sin-deslizar`, 3 fallas). Con el
+código de `main` da los mismos píxeles, así que es de antes.
 
 ---
 
