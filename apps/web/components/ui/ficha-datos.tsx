@@ -66,7 +66,7 @@ export function FichaDatos({ datos, className }: { datos: readonly RenglonDeFich
   );
 }
 
-const COLUMNAS = { 2: "sm:grid-cols-2", 3: "sm:grid-cols-3", 4: "sm:grid-cols-4" } as const;
+const COLUMNAS = { 2: "sm:grid-cols-2", 3: "sm:grid-cols-3", 4: "sm:grid-cols-4", 5: "sm:grid-cols-3 lg:grid-cols-5" } as const;
 
 /**
  * La misma ficha en columnas: el nombre arriba y el valor abajo. Para una ventana, un cajón o la cabecera de un detalle, donde los datos son

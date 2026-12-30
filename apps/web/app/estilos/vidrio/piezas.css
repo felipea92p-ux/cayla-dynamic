@@ -306,7 +306,7 @@
     border-radius: var(--radius-tarjeta);
   }
   [data-vidrio="panel"] .bg-papel :is(div, section, article, ul, li).bg-papel:not(.sticky, .fixed, .absolute, [data-color-dato], [role="dialog"], [role="menu"], .hoja, .hoja *),
-  [data-vidrio="panel"] .bg-papel :is(div, section, article, ul, li):is(.bg-crema, .bg-hueso):not(.sticky, .fixed, .absolute, .rounded-full, [data-color-dato], [role="dialog"], [role="menu"], :has(> input), .hoja, .hoja *),
+  [data-vidrio="panel"] .bg-papel :is(div, section, article, ul, li):is(.bg-crema, .bg-hueso):not(.sticky, .fixed, .absolute, .rounded-full, .border-dashed, [data-color-dato], [role="dialog"], [role="menu"], :has(> input), .hoja, .hoja *),
   [data-vidrio="panel"] :is(div, section, ul, li)[class*="bg-sand/"]:not(.sticky, .fixed, .absolute, .rounded-full, [role="dialog"], .hoja, .hoja *) {
     border-color: var(--placa-borde);
     background: var(--placa-fondo);
@@ -321,6 +321,11 @@
   }
   /* Lo que era hueso suelto en la pantalla (la pista de una línea de tiempo, un ícono sobre su fondo): el pozo. Una fila de una tabla no: la sombra se le vería por fila. */
   [data-vidrio="panel"] :is(div, section, span, li).bg-hueso:not(.sticky, .fixed, .absolute, .bg-papel *, [data-color-dato], :has(> input), [class*="rounded-pildora"], .hoja, .hoja *) {
+    background: var(--pozo-fondo);
+    box-shadow: var(--pozo-sombra);
+  }
+  /* Un hueco que espera que le suelten algo (la foto del DNI): sigue siendo un pozo también adentro de una placa. */
+  [data-vidrio="panel"] .bg-papel :is(div, li).bg-hueso.border-dashed:not(.hoja *) {
     background: var(--pozo-fondo);
     box-shadow: var(--pozo-sombra);
   }

@@ -37,10 +37,12 @@ import { salirDeLaSesion } from "@/lib/sesion-cerrada";
 import { GRUPOS_MIO, TABS, type Tab } from "@/lib/mio-secciones";
 import { areaNombre, parseAreas } from "@/lib/areas";
 import { Pista } from "@/components/ui/pista";
+import { TarjetaInfo } from "@/components/ui/tarjeta-info";
 import { diaMes, lista } from "@/lib/disponibilidad";
 import { Cargando } from "@/components/cargando";
 import { BannerAviso } from "@/components/ui/banner-aviso";
 import { Boton } from "@/components/ui/boton";
+import { Cifra } from "@/components/ui/cifra";
 import { Insignia } from "@/components/ui/insignia";
 import { Campo } from "@/components/ui/campo";
 import { AreaTexto } from "@/components/ui/area-texto";
@@ -87,9 +89,9 @@ import { useRecorridoGuiado, type PasoRecorrido } from "@/lib/use-recorrido-guia
 import { usePuertaDeModulo } from "@/lib/use-puerta-de-modulo";
 import { PuertaDeModuloVista } from "@/components/mio/puerta-de-modulo";
 import { CLASE_EDITAR, EnlaceEditarTema, LoCorrigeDO, PlacaDeFamiliares, PlacaDeTema, RejillaDeFicha } from "@/components/mio/ficha-propia";
-import { FichaDatos } from "@/components/ui/ficha-datos";
+import { FichaDatos, ResumenDatos } from "@/components/ui/ficha-datos";
 import {
-  avisoDeLoQueFalta, datosDeTema, datosDeTrabajo, loQueFalta, type FamiliarPropio, type FichaPropia,
+  avisoDeLoQueFalta, datosDeTema, datosDeTrabajo, fechaConAnio, loQueFalta, type FamiliarPropio, type FichaPropia,
 } from "@/lib/mi-ficha";
 import { esCuentaDadaDeBaja, MENSAJE_CUENTA_DADA_DE_BAJA } from "@/lib/cuenta-de-servicio";
 
@@ -2070,7 +2072,7 @@ export default function MioPage() {
               accion={<Link href="/mio/boleta" className="text-tinta underline underline-offset-2 hover:text-rojo-profundo">Ver mi boleta →</Link>}
             />
           ) : (
-            <TarjetaClave dataTour="mio-resumen-periodo" titulo="Tu periodo de pago" valor="—" pie="No hay un periodo de pago abierto para hoy." />
+            <TarjetaClave dataTour="mio-resumen-periodo" titulo="Tu periodo de pago" valor="Sin periodo abierto" pie="No hay un periodo de pago abierto para hoy." />
           )}
 
           {yo && <AdelantoDePago personaId={yo.id} pago={pagoEnVivo} />}
@@ -2137,7 +2139,7 @@ export default function MioPage() {
           <TarjetaClave
             dataTour="mio-resumen-turno"
             titulo="Hoy"
-            valor={hoyDeMiSemana ? hoyEnUnaLinea(hoyDeMiSemana.hoy) : "—"}
+            valor={hoyDeMiSemana ? hoyEnUnaLinea(hoyDeMiSemana.hoy) : miSemana.cargando ? "…" : "Sin horario cargado"}
             pie={hoyDeMiSemana
               ? `Esta semana: ${textoHoras(hoyDeMiSemana.total.horas)}${
                   hoyDeMiSemana.total.referencia !== null ? ` de ${textoHoras(hoyDeMiSemana.total.referencia)} ${deQue(hoyDeMiSemana.total)}` : ""}.${
@@ -2155,7 +2157,7 @@ export default function MioPage() {
           <TarjetaClave
             dataTour="mio-resumen-objetivos"
             titulo={`Tus objetivos de ${mesLabel}`}
-            valor={objetivos.length > 0 ? `${objCumplidos} de ${objetivos.length}` : "—"}
+            valor={objetivos.length > 0 ? `${objCumplidos} de ${objetivos.length}` : "Sin objetivos"}
             pie={objetivos.length > 0
               ? "Los marca tu líder de equipo cuando los conversan."
               : `Todavía no tienes objetivos cargados para ${mesLabel}. Los acuerda contigo tu líder de equipo.`}
@@ -2203,7 +2205,7 @@ export default function MioPage() {
               está porque es el tramo con el que se le paga —del 29 al 28, leído
               de la base y nunca calculado— y es contra el que va a querer cuadrar
               su boleta. */}
-          <section data-tour="mio-dias-filtro" className="mb-5 flex flex-wrap items-end gap-3 rounded-2xl border border-sand px-4 py-3">
+          <TarjetaInfo como="section" data-tour="mio-dias-filtro" className="mb-5 flex flex-wrap items-end gap-3 px-4 py-3 sm:px-4 sm:py-3">
             <Campo etiqueta="Desde" type="date" value={desde} max={hasta} onChange={(e) => setDesde(e.target.value)} />
             <Campo etiqueta="Hasta" type="date" value={hasta} min={desde} max={hoyLima()} onChange={(e) => setHasta(e.target.value)} />
             <div className="flex flex-wrap gap-2">
@@ -2214,7 +2216,7 @@ export default function MioPage() {
                 Periodo de pago
               </Boton>
             </div>
-          </section>
+          </TarjetaInfo>
 
           {/* Cada número con su «de cuánto». Sin eso, «6h 54m de promedio» no dice
               si va bien o mal, y ella no tiene a quién preguntarle. Y si `jornadas`,
@@ -2226,15 +2228,15 @@ export default function MioPage() {
             </div>
           ) : (
             <div data-tour="mio-dias-cifras" className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <Tarjeta titulo="Días trabajados" valor={String(resumen.trabajados)}
-                pie={resumen.diasEsperados > 0 ? `de ${resumen.diasEsperados} que te tocaban` : "sin horario cargado"} />
-              <Tarjeta titulo="Total de horas" valor={comoReloj(resumen.total)}
-                pie={resumen.horasEsperadas > 0 ? `de ${comoReloj(resumen.horasEsperadas)}` : undefined} />
-              <Tarjeta titulo="Promedio por día" valor={comoReloj(resumen.promedio)}
-                pie={resumen.jornadaDiaria > 0 ? `tu jornada son ${comoReloj(resumen.jornadaDiaria)}` : undefined} />
+              <Cifra etiqueta="Días trabajados" valor={String(resumen.trabajados)}
+                detalle={resumen.diasEsperados > 0 ? `de ${resumen.diasEsperados} que te tocaban` : "sin horario cargado"} />
+              <Cifra etiqueta="Total de horas" valor={comoReloj(resumen.total)}
+                detalle={resumen.horasEsperadas > 0 ? `de ${comoReloj(resumen.horasEsperadas)}` : undefined} />
+              <Cifra etiqueta="Promedio por día" valor={comoReloj(resumen.promedio)}
+                detalle={resumen.jornadaDiaria > 0 ? `tu jornada son ${comoReloj(resumen.jornadaDiaria)}` : undefined} />
               {/* «de N medidos» y no un número suelto: un cero puede significar
                   «llegaste puntual» o «no había horario que comparar». */}
-              <Tarjeta titulo="Tardanzas" valor={String(resumen.tardanzas)} pie={`de ${resumen.medidos} días con horario que comparar`} />
+              <Cifra etiqueta="Tardanzas" valor={String(resumen.tardanzas)} detalle={`de ${resumen.medidos} días con horario que comparar`} />
             </div>
           )}
 
@@ -2242,7 +2244,7 @@ export default function MioPage() {
               Un cuadrito por día, con los MISMOS colores que ve su encargada. Que
               las dos vean el mismo día del mismo color es lo que les deja hablar
               de él sin traducirse la una a la otra. */}
-          <section data-tour="mio-dias-mes" className="mb-5 rounded-2xl border border-sand p-5">
+          <TarjetaInfo como="section" data-tour="mio-dias-mes" className="mb-5">
             <h2 className="mb-3 font-serif text-lg">Tu mes</h2>
             {cargando ? <p className="text-sm text-taupe">Cargando…</p>
               : noSePudo.length > 0 ? (
@@ -2287,43 +2289,27 @@ export default function MioPage() {
                     return (
                       <div className="mt-4 rounded-2xl border border-tinta/20 bg-papel p-4 text-sm">
                         <div className="mb-2 flex items-start justify-between gap-3">
-                          <h3 className="font-serif text-lg capitalize">{diaYMes(d.fecha)}</h3>
+                          <h3 className="font-serif text-lg">{diaYMes(d.fecha)}</h3>
                           <Boton variante="enlace" className="text-xs text-taupe" onClick={() => setDiaAbierto(null)}>cerrar</Boton>
                         </div>
-                        <dl className="space-y-1">
-                          <div className="flex justify-between gap-4">
-                            <dt className="text-taupe">Te tocaba</dt>
-                            <dd className="text-right">
-                              {d.esperado.trabaja
-                                ? <>{d.esperado.entrada}{d.esperado.salida ? `–${d.esperado.salida}` : ""}</>
-                                : d.estado === "sin_horario" ? "no hay horario cargado" : "descansar"}
-                            </dd>
-                          </div>
-                          <div className="flex justify-between gap-4">
-                            <dt className="text-taupe">Entraste</dt>
-                            <dd className={(d.jornada?.minutos_tarde ?? 0) > 0 && !d.perdonada ? "text-ambar" : ""}>
-                              {hora(d.jornada?.entrada_ts ?? null)}
-                            </dd>
-                          </div>
-                          <div className="flex justify-between gap-4">
-                            <dt className="text-taupe">Saliste</dt>
-                            <dd>{d.jornada?.salida_final_ts ? hora(d.jornada.salida_final_ts) : <span className="text-ambar">no quedó marcada</span>}</dd>
-                          </div>
-                          {d.jornada?.horas_trabajadas != null && (
-                            <div className="flex justify-between gap-4">
-                              <dt className="text-taupe">Trabajaste</dt>
-                              <dd>{comoReloj(d.jornada.horas_trabajadas)}</dd>
-                            </div>
-                          )}
-                          {(d.jornada?.minutos_tarde ?? 0) > 0 && (
-                            <div className="flex justify-between gap-4">
-                              <dt className="text-taupe">Llegaste tarde</dt>
-                              <dd className={d.perdonada ? "text-taupe" : "text-ambar"}>
-                                {formatoMinutos(d.jornada!.minutos_tarde!)}{d.perdonada && " · justificada"}
-                              </dd>
-                            </div>
-                          )}
-                        </dl>
+                        <ResumenDatos columnas={4} datos={[
+                          {
+                            rotulo: "Te tocaba", siVacio: d.estado === "sin_horario" ? "No hay horario cargado" : "Descansar",
+                            valor: d.esperado.trabaja ? `${d.esperado.entrada}${d.esperado.salida ? `–${d.esperado.salida}` : ""}` : null,
+                          },
+                          {
+                            rotulo: "Entraste", siVacio: "Sin marca",
+                            valor: d.jornada?.entrada_ts && (
+                              <span className={(d.jornada.minutos_tarde ?? 0) > 0 && !d.perdonada ? "text-ambar" : undefined}>{hora(d.jornada.entrada_ts)}</span>
+                            ),
+                          },
+                          { rotulo: "Saliste", valor: d.jornada?.salida_final_ts ? hora(d.jornada.salida_final_ts) : <span className="text-ambar">No quedó marcada</span> },
+                          ...(d.jornada?.horas_trabajadas != null ? [{ rotulo: "Trabajaste", valor: comoReloj(d.jornada.horas_trabajadas) }] : []),
+                          ...((d.jornada?.minutos_tarde ?? 0) > 0 ? [{
+                            rotulo: "Llegaste tarde", nota: d.perdonada ? "Justificada" : undefined,
+                            valor: <span className={d.perdonada ? "text-taupe" : "text-ambar"}>{formatoMinutos(d.jornada!.minutos_tarde!)}</span>,
+                          }] : []),
+                        ]} />
 
                         {d.estado === "falta" && (
                           <p className="mt-3 rounded-lg bg-rojo/10 px-3 py-2 text-rojo">
@@ -2392,13 +2378,13 @@ export default function MioPage() {
                   </p>
                 </>
               )}
-          </section>
+          </TarjetaInfo>
 
           {/* ── El desglose ──────────────────────────────────────────────────
               Solo los días con marcaje. Un día de descanso o un feriado no tienen
               por qué ocupar una fila vacía en una pantalla que se mira en el
               teléfono. */}
-          <section className="rounded-2xl border border-sand p-5">
+          <TarjetaInfo como="section">
             <h2 className="mb-4 font-serif text-lg">Día por día</h2>
             {jornadas.length === 0 ? (
               <p className="text-sm text-taupe">No hay días marcados en este rango.</p>
@@ -2455,19 +2441,19 @@ export default function MioPage() {
                 )}
               </ListaPaginada>
             )}
-          </section>
+          </TarjetaInfo>
         </>
       )}
 
       {/* ── MIS TURNOS ───────────────────────────────────────────────────── */}
       {tab === "disponibilidad" && yo && (
-        <section data-tour="mio-disponibilidad-seccion" className="rounded-2xl border border-sand p-4 sm:p-5">
+        <TarjetaInfo como="section" data-tour="mio-disponibilidad-seccion">
           <MiDisponibilidad supabase={supabase} personaId={yo.id} />
-        </section>
+        </TarjetaInfo>
       )}
 
       {tab === "turnos" && (
-        <section data-tour="mio-turnos-seccion" className="rounded-2xl border border-sand p-5">
+        <TarjetaInfo como="section" data-tour="mio-turnos-seccion">
           <h2 className="mb-1 font-serif text-lg">Tu semana</h2>
           <p className="mb-3 text-sm text-taupe">
             Lo que te toca trabajar. Lo que de verdad marcaste está en «Mis días».
@@ -2485,7 +2471,7 @@ export default function MioPage() {
               ))}
             </ul>
           )}
-        </section>
+        </TarjetaInfo>
       )}
 
       {/* ── MI DNI (0401) ─────────────────────────────────────────────────────
@@ -2499,7 +2485,7 @@ export default function MioPage() {
           pestaña promete—, y nadie entendería por qué su encargada sigue viendo
           la anterior. */}
       {tab === "dni" && hayCampoDni && (
-        <section data-tour="mio-dni-seccion" className="rounded-2xl border border-sand p-5">
+        <TarjetaInfo como="section" data-tour="mio-dni-seccion">
           <h2 className="mb-1 font-serif text-lg">Tu DNI</h2>
           {/* Quién las ve NO es una frase de relleno: es una promesa sobre un
               documento de identidad, y tiene que decir la verdad. Decía «solo
@@ -2633,7 +2619,7 @@ export default function MioPage() {
                 className="mx-auto w-auto max-w-full rounded-lg" />
             )}
           </Modal>
-        </section>
+        </TarjetaInfo>
       )}
 
       {/* ── TUS DATOS ────────────────────────────────────────────────────────
@@ -2706,7 +2692,7 @@ export default function MioPage() {
               empresa debe una indemnización (art. 23 del D. Leg. 713) y la persona
               se quedó sin su descanso — que es lo que de verdad importa acá. */}
           {vacas ? (
-            <section data-tour="mio-ausencias-pedir" className="mb-5 rounded-2xl border border-sand p-5 text-sm">
+            <TarjetaInfo como="section" data-tour="mio-ausencias-pedir" className="mb-5 text-sm">
               <h2 className="mb-3 font-serif text-lg">Pedir vacaciones</h2>
               <p className="mb-3 text-taupe">
                 Tienes <strong className="text-tinta">{vacas.dias_pendientes} días</strong> pendientes. Elige el rango y avisa —tu
@@ -2740,43 +2726,41 @@ export default function MioPage() {
               )}
 
               {solicitudesVacas.length > 0 && (
-                <ul className="mt-4 space-y-2 border-t border-sand pt-3 text-xs">
+                <ul className="mt-4 border-t border-sand">
                   {solicitudesVacas.map((s) => (
-                    <li key={s.id} className="flex flex-wrap items-center justify-between gap-2">
-                      <span>
-                        {diaYMes(s.fecha_inicio)}{s.fecha_fin !== s.fecha_inicio ? ` – ${diaYMes(s.fecha_fin)}` : ""}
-                        {" · "}
-                        <span className={
-                          s.estado === "aprobada" ? "text-verde"
-                          : s.estado === "rechazada" ? "text-rojo"
-                          : s.estado === "cancelada" ? "text-taupe"
-                          : "text-pizarra"
-                        }>
-                          {s.estado === "pendiente" ? "por resolver" : s.estado}
+                    <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-sand py-2.5 last:border-b-0 last:pb-0">
+                      <span className="min-w-0">
+                        <span className="block font-medium">
+                          {s.fecha_fin !== s.fecha_inicio ? `Del ${diaYMes(s.fecha_inicio)} al ${diaYMes(s.fecha_fin)}` : `El ${diaYMes(s.fecha_inicio)}`}
                         </span>
-                        {s.respuesta && <span className="text-taupe"> — «{s.respuesta}»</span>}
+                        {s.respuesta && <span className="block text-xs text-taupe">«{s.respuesta}»</span>}
                       </span>
-                      {s.estado === "pendiente" && (
-                        <button onClick={() => void retirarSolicitudVacas(s.id)} disabled={enviandoSolicitud}
-                          className="text-taupe underline disabled:opacity-50">retirar</button>
-                      )}
+                      <span className="flex items-center gap-3">
+                        <Insignia tamano="sm" atenuada={s.estado === "cancelada"}
+                          variante={s.estado === "aprobada" ? "positivo" : s.estado === "rechazada" ? "alerta" : s.estado === "cancelada" ? "neutral" : "informativo"}>
+                          {s.estado === "pendiente" ? "Por resolver" : s.estado.charAt(0).toUpperCase() + s.estado.slice(1)}
+                        </Insignia>
+                        {s.estado === "pendiente" && (
+                          <Boton variante="enlace" className="text-xs" onClick={() => void retirarSolicitudVacas(s.id)} disabled={enviandoSolicitud}>Retirar</Boton>
+                        )}
+                      </span>
                     </li>
                   ))}
                 </ul>
               )}
-            </section>
+            </TarjetaInfo>
           ) : (
-            <section data-tour="mio-ausencias-pedir" className="mb-5 rounded-2xl border border-sand p-5 text-sm text-taupe">
+            <TarjetaInfo como="section" data-tour="mio-ausencias-pedir" className="mb-5 text-sm text-taupe">
               Todavía no te corresponden vacaciones. Se acumulan por año trabajado; si crees que ya te tocan,
               avísale a Desarrollo Organizacional.
-            </section>
+            </TarjetaInfo>
           )}
 
           {/* ── Sus ausencias ────────────────────────────────────────────────
               «El descanso médico que presenté, ¿quedó registrado?» es una pregunta
               que hoy se responde preguntando. Y el aviso del documento que falta la
               protege a ella: sin documento, ese permiso no cuenta igual. */}
-          <section data-tour="mio-ausencias-lista" className="rounded-2xl border border-sand p-5">
+          <TarjetaInfo como="section" data-tour="mio-ausencias-lista">
             {/* Incluye las vacaciones: la vista `vacaciones` no es otra tabla,
                 es un SELECT sobre `ausencias` con tipo='vacaciones'. Consultarla
                 aparte traería las mismas filas dos veces. */}
@@ -2784,11 +2768,11 @@ export default function MioPage() {
             {ausencias.length === 0 ? (
               <p className="text-sm text-taupe">No tienes ausencias registradas en este rango de fechas.</p>
             ) : (
-              <ul className="space-y-2 text-sm">
+              <ul className="text-sm">
                 {ausenciasAgrupadas.map((a) => {
                   const faltaDoc = exigeDoc(a.tipo) && !a.doc_profesional;
                   return (
-                    <li key={`${a.tipo}-${a.fecha_inicio}`} className="flex flex-wrap items-baseline gap-x-2">
+                    <li key={`${a.tipo}-${a.fecha_inicio}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-sand py-2.5 first:border-t-0 first:pt-0 last:pb-0">
                       <span className="font-medium">{nombreTipo(a.tipo)}</span>
                       <span className="text-taupe">
                         {a.fecha_inicio === a.hasta ? diaYMes(a.fecha_inicio) : `del ${diaYMes(a.fecha_inicio)} al ${diaYMes(a.hasta)}`}
@@ -2797,8 +2781,8 @@ export default function MioPage() {
                           algo que debería haber sabido al pedirlo, y callarlo deja
                           la sorpresa para el día de la boleta. Ningún monto: en esta
                           pantalla no hay dinero. */}
-                      {noPaga(a.tipo) && <Insignia tamano="sm" atenuada>no remunerado</Insignia>}
-                      {faltaDoc && <Insignia tamano="sm" variante="advertencia">falta el documento</Insignia>}
+                      {noPaga(a.tipo) && <Insignia tamano="sm" atenuada>No remunerado</Insignia>}
+                      {faltaDoc && <Insignia tamano="sm" variante="advertencia">Falta el documento</Insignia>}
                     </li>
                   );
                 })}
@@ -2808,7 +2792,7 @@ export default function MioPage() {
               Si presentaste algo que no aparece acá, todavía se puede registrar — avísale a tu líder de equipo.
               {hayCumpleanos && " Y recuerda que tienes permiso por tu cumpleaños: se pide, no se descuenta solo."}
             </p>
-          </section>
+          </TarjetaInfo>
         </>
       )}
 
@@ -2816,7 +2800,7 @@ export default function MioPage() {
           Solo dice si tiene uno y lleva a verlo. El documento en sí —que se
           imprime— vive en /mio/contrato, mismo criterio que la boleta. */}
       {tab === "contrato" && (
-        <section data-tour="mio-contrato-seccion" className="rounded-2xl border border-sand p-5 text-sm">
+        <TarjetaInfo como="section" data-tour="mio-contrato-seccion" className="text-sm">
           <h2 className="mb-1 font-serif text-lg">Tu contrato</h2>
           {/* Sin contrato de trabajo, se espera también la respuesta de la locación: si no, decía un instante «no
               tienes contrato» a quien sí lo tiene. */}
@@ -2834,10 +2818,12 @@ export default function MioPage() {
             </div>
           ) : !contrato && miLocacion ? (
             <div>
-              <p className="text-verde">
-                Contrato de locación de servicios, del {diaYMes(miLocacion.fecha_inicio)} al{" "}
-                {diaYMes(miLocacion.terminado_el ?? miLocacion.fecha_fin)}. Firmado el {diaYMes(miLocacion.fecha_firma)}.
-              </p>
+              <ResumenDatos columnas={4} datos={[
+                { rotulo: "Tipo", valor: "Locación de servicios" },
+                { rotulo: "Desde", valor: fechaConAnio(miLocacion.fecha_inicio) },
+                { rotulo: "Hasta", valor: fechaConAnio(miLocacion.terminado_el ?? miLocacion.fecha_fin) },
+                { rotulo: "Firmado", valor: miLocacion.fecha_firma && fechaConAnio(miLocacion.fecha_firma), siVacio: "Pendiente de firma" },
+              ]} />
               <Link
                 href="/mio/contrato"
                 className="mt-3 inline-block text-tinta underline underline-offset-2 hover:text-rojo-profundo"
@@ -2858,14 +2844,11 @@ export default function MioPage() {
                   al registrar un escaneo físico. Desde la 0430 confirmar tu
                   firma ahí YA fija `fecha_firma` (como Movilidad), así que
                   este texto vuelve a ser el único que hace falta. */}
-              <p className={contrato.fecha_firma ? "text-verde" : "text-taupe"}>
-                {!contrato.fecha_fin
-                  ? `Desde el ${diaYMes(contrato.fecha_inicio)}, sin fecha de término.`
-                  : `Del ${diaYMes(contrato.fecha_inicio)} al ${diaYMes(contrato.fecha_fin)}.`}{" "}
-                {contrato.fecha_firma
-                  ? `Firmado el ${diaYMes(contrato.fecha_firma)}.`
-                  : "Pendiente de firma."}
-              </p>
+              <ResumenDatos columnas={4} datos={[
+                { rotulo: "Desde", valor: fechaConAnio(contrato.fecha_inicio) },
+                { rotulo: "Hasta", valor: contrato.fecha_fin && fechaConAnio(contrato.fecha_fin), siVacio: "Sin fecha de término" },
+                { rotulo: "Firmado", valor: contrato.fecha_firma ? fechaConAnio(contrato.fecha_firma) : <span className="text-ambar">Pendiente de firma</span> },
+              ]} />
               <Link
                 href="/mio/contrato" data-tour="mio-contrato-ver"
                 className="mt-3 inline-block text-tinta underline underline-offset-2 hover:text-rojo-profundo"
@@ -2874,7 +2857,7 @@ export default function MioPage() {
               </Link>
             </div>
           )}
-        </section>
+        </TarjetaInfo>
       )}
 
       {/* ── MI SEGURO (0530) ─────────────────────────────────────────────────
@@ -2904,7 +2887,7 @@ export default function MioPage() {
           El formulario en sí vive en /mio/movilidad, mismo criterio que el
           contrato de arriba. */}
       {tab === "movilidad" && (
-        <section data-tour="mio-movilidad-seccion" className="rounded-2xl border border-sand p-5 text-sm">
+        <TarjetaInfo como="section" data-tour="mio-movilidad-seccion" className="text-sm">
           <h2 className="mb-1 font-serif text-lg">Tu declaración de ruta</h2>
           {!miMovilidadCargada ? (
             <p className="text-taupe">Cargando…</p>
@@ -2936,7 +2919,7 @@ export default function MioPage() {
               </Link>
             </div>
           )}
-        </section>
+        </TarjetaInfo>
       )}
 
       {/* ── EDUCACIÓN (0450) ─────────────────────────────────────────────────
@@ -2956,7 +2939,7 @@ export default function MioPage() {
           anticipación — en cuanto DO genere el contrato, la firma ya está
           lista sin que haga falta volver a hacer nada. */}
       {tab === "firma" && (
-        <section data-tour="mio-firma-seccion" className="rounded-2xl border border-sand p-5">
+        <TarjetaInfo como="section" data-tour="mio-firma-seccion">
           <h2 className="mb-1 font-serif text-lg">Mi firma</h2>
           <p className="mb-3 text-sm text-taupe">
             {/* Con el vidrio, una línea: lo que se necesita saber es dónde aparece. Apagado, el texto de hoy, entero y en una sola pieza. */}
@@ -2971,7 +2954,7 @@ export default function MioPage() {
           ) : (
             <p className="text-sm text-taupe">Cargando…</p>
           )}
-        </section>
+        </TarjetaInfo>
       )}
 
       {/* ── OBJETIVOS ────────────────────────────────────────────────────────
@@ -2979,7 +2962,7 @@ export default function MioPage() {
           razón por la que valen. Sin lenguaje de premio — desde la 0171 los
           objetivos NO pagan, así que nada de «plus» ni de verde de recompensa. */}
       {tab === "objetivos" && (
-        <section data-tour="mio-objetivos-seccion" className="rounded-2xl border border-sand p-5">
+        <TarjetaInfo como="section" data-tour="mio-objetivos-seccion">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-serif text-lg">Tus objetivos de {mesLabel}</h2>
             {objetivos.length > 0 && (
@@ -3014,7 +2997,7 @@ export default function MioPage() {
               </p>
             </>
           )}
-        </section>
+        </TarjetaInfo>
       )}
 
       {/* ── HISTORIAL ────────────────────────────────────────────────────────
@@ -3326,7 +3309,7 @@ function TusUltimosPeriodos({ personaId, pago }: { personaId: string; pago: Pago
   if (!periodos || periodos.length < 2) return null;   // una tendencia necesita al menos dos puntos
 
   return (
-    <section data-tour="mio-historial-periodos" className="mt-5 rounded-2xl border border-sand p-5 text-sm">
+    <TarjetaInfo como="section" data-tour="mio-historial-periodos" className="mt-5 text-sm">
       <h2 className="mb-1 font-serif text-lg">Tus últimos periodos</h2>
       <p className="mb-3 text-taupe">
         {interruptoresVidrio().panel
@@ -3355,17 +3338,7 @@ function TusUltimosPeriodos({ personaId, pago }: { personaId: string; pago: Pago
           </Tabla>
         )}
       </ListaPaginada>
-    </section>
-  );
-}
-
-function Tarjeta({ titulo, valor, pie }: { titulo: string; valor: string; pie?: string }) {
-  return (
-    <div className="rounded-2xl border border-sand px-4 py-3">
-      <Rotulo como="div">{titulo}</Rotulo>
-      <div className="mt-1 font-serif text-2xl leading-none">{valor}</div>
-      {pie && <div className="mt-1 text-[11px] text-taupe">{pie}</div>}
-    </div>
+    </TarjetaInfo>
   );
 }
 

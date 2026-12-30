@@ -8,6 +8,8 @@ import { EnlaceVolver } from "@/components/enlace-volver";
 import { Cargando } from "@/components/cargando";
 import { PapelBono } from "@/components/papel-bono";
 import { BannerAviso } from "@/components/ui/banner-aviso";
+import { ResumenDatos } from "@/components/ui/ficha-datos";
+import { TarjetaInfo } from "@/components/ui/tarjeta-info";
 import { Boton } from "@/components/ui/boton";
 import { CabeceraPagina } from "@/components/ui/cabecera-pagina";
 import { mensajeDeError } from "@/lib/admin/mensaje-error";
@@ -279,11 +281,14 @@ function MiCumpleanosContenido() {
 
       {/* Ya lo pidió (en su boleta, o esperando a DO), o ya se entregó. */}
       {(bono?.estado === "pedido" || bono?.estado === "en_boleta" || bono?.estado === "entregado") && (
-        <section className="rounded-2xl border border-sand p-5 text-sm">
+        <TarjetaInfo como="section" className="text-sm">
+          <ResumenDatos className="mb-2" datos={[
+            { rotulo: "Monto", valor: bono.monto != null ? formatSoles(bono.monto) : null, siVacio: "Sin registrar", destacado: true },
+            { rotulo: "Lo pediste el", valor: bono.pedido_el && fechaLarga(bono.pedido_el), siVacio: "Sin registrar" },
+          ]} />
           {bono.estado === "en_boleta" ? (
             <p className="text-tinta">
-              Lo pediste el {bono.pedido_el ? fechaLarga(bono.pedido_el) : "—"}
-              {bono.monto != null && <> por {formatSoles(bono.monto)}</>}. Ya está en tu boleta
+              Ya está en tu boleta
               {bono.periodo_fin ? <> del periodo que cierra el {fechaLarga(bono.periodo_fin)}</> : null} y se
               paga junto con {yo?.practicante ? "tu subvención" : "tu planilla"}.{" "}
               <Link href="/mio/boleta" className="underline underline-offset-2 hover:text-rojo-profundo">
@@ -292,8 +297,6 @@ function MiCumpleanosContenido() {
             </p>
           ) : bono.estado === "pedido" ? (
             <p className="text-tinta">
-              Lo pediste el {bono.pedido_el ? fechaLarga(bono.pedido_el) : "—"}
-              {bono.monto != null && <> por {formatSoles(bono.monto)}</>}.{" "}
               Todavía no está en ninguna boleta, así que Desarrollo Organizacional te lo transfiere:
               cuando lo confirme, aquí verás la fecha.
             </p>
@@ -301,13 +304,11 @@ function MiCumpleanosContenido() {
             // No hay «día en que se transfirió»: la planilla no lo guarda por
             // persona. Se dice el periodo, que es un hecho.
             <p className="text-verde">
-              Pagado con {yo?.practicante ? "tu subvención" : "tu planilla"}{bono.periodo_fin ? <> del periodo que cerró el {fechaLarga(bono.periodo_fin)}</> : null}
-              {bono.monto != null && <>: {formatSoles(bono.monto)}</>}.
+              Pagado con {yo?.practicante ? "tu subvención" : "tu planilla"}{bono.periodo_fin ? <> del periodo que cerró el {fechaLarga(bono.periodo_fin)}</> : null}.
             </p>
           ) : (
             <p className="text-verde">
-              {bono.pedido_el ? "Transferido" : "Recibido"} el {bono.entregado_el ? fechaLarga(bono.entregado_el) : "—"}
-              {bono.monto != null && <>: {formatSoles(bono.monto)}</>}.
+              {bono.pedido_el ? "Transferido" : "Recibido"} el {bono.entregado_el ? fechaLarga(bono.entregado_el) : "—"}.
             </p>
           )}
           {miDocumento?.firma && !verDocumento && (
@@ -315,11 +316,11 @@ function MiCumpleanosContenido() {
               Ver mi constancia firmada
             </Boton>
           )}
-        </section>
+        </TarjetaInfo>
       )}
 
       {miDocumento?.firma && verDocumento && (bono?.estado === "pedido" || bono?.estado === "en_boleta" || bono?.estado === "entregado") && (
-        <div className="mt-4 rounded-2xl border border-sand p-5">
+        <TarjetaInfo className="mt-4">
           <div className="mb-3 flex items-center justify-between print:hidden">
             <h2 className="font-serif text-lg">Tu constancia firmada</h2>
             <div className="flex items-center gap-3">
@@ -344,13 +345,13 @@ function MiCumpleanosContenido() {
             firmanteNombre={miDocumento.firmanteNombre ?? firmanteNombre}
             firmanteCargo={miDocumento.firmanteCargo ?? firmanteCargo}
           />
-        </div>
+        </TarjetaInfo>
       )}
 
       {/* Pedirlo: en su mes, hasta su plazo (0630). La fecha va antes que la
           constancia: es lo único de esta pantalla que caduca. */}
       {bono && puedePedirBono(bono) && (
-        <div className="rounded-2xl border border-sand p-5">
+        <TarjetaInfo>
           {(bono.plazo_hasta || bono.estado === "vencido") && (
             <BannerAviso variante="informativo" enLinea className="mb-4">{invitacionAPedirBono(bono)}</BannerAviso>
           )}
@@ -396,7 +397,7 @@ function MiCumpleanosContenido() {
           {!miFirma && (
             <p className="mt-2 text-xs text-taupe">Configura tu firma arriba antes de poder pedirlo.</p>
           )}
-        </div>
+        </TarjetaInfo>
       )}
     </main>
   );

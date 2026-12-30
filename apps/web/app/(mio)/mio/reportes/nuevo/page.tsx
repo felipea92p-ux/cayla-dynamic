@@ -6,6 +6,7 @@ import { Eye, Paperclip, X } from "lucide-react";
 import { hoyLima } from "@cayla-dynamic/shared";
 import { EnlaceVolver } from "@/components/enlace-volver";
 import { Boton } from "@/components/ui/boton";
+import { TarjetaInfo } from "@/components/ui/tarjeta-info";
 import { CabeceraPagina } from "@/components/ui/cabecera-pagina";
 import { Campo, CampoCasilla, CampoSelect } from "@/components/ui/campo";
 import { AreaTexto } from "@/components/ui/area-texto";
@@ -224,13 +225,13 @@ export default function NuevoReporte() {
             ))}
           </div>
           {tipo === "persona" && !tituloX && (
-            <div className="mt-3.5 rounded-superficie border border-sand p-3.5">
+            <TarjetaInfo className="mt-3.5 p-3.5 sm:p-3.5">
               <CampoCasilla etiqueta="Es maltrato o acoso (gritos, humillaciones, exclusión, amenazas)"
                 checked={maltrato} onChange={(e) => setMaltrato(e.target.checked)} />
               <p className="mt-1 pl-6 text-xs text-taupe">
                 Va por el artículo 43-A: Desarrollo Organizacional te responde por escrito en 15 días hábiles.
               </p>
-            </div>
+            </TarjetaInfo>
           )}
         </section>
       )}
@@ -367,7 +368,7 @@ export default function NuevoReporte() {
       )}
 
       {tituloX && (
-        <div className="mt-4 rounded-superficie border border-sand p-4">
+        <TarjetaInfo className="mt-4 p-4 sm:p-4">
           <h2 className="mb-1.5 font-serif text-lg">Tu queja va por el Título X</h2>
           <ul className="ml-4 list-disc space-y-1 text-taupe">
             <li>La leen <strong className="font-medium text-tinta">Desarrollo Organizacional</strong> y <strong className="font-medium text-tinta">quien investiga en tu sede</strong>. Tu líder no la ve.</li>
@@ -375,7 +376,7 @@ export default function NuevoReporte() {
             <li>También puedes entregarla en sobre cerrado, o acudir directo a SUNAFIL, al MTPE, a la Policía o al Ministerio Público (48.9).</li>
           </ul>
           <p className="mt-2 text-xs text-taupe">Solo es obligatorio contar qué pasó (48.8). Todo lo demás es opcional.</p>
-        </div>
+        </TarjetaInfo>
       )}
 
       {(falta || errorEnvio) && (

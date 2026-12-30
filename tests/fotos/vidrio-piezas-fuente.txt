@@ -488,6 +488,7 @@ items-baseline
 justify-between
 justify-end
 last:pb-0
+lg:grid-cols-5
 max-w-[58%]
 min-w-0
 ml-2

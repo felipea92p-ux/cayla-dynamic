@@ -7,6 +7,8 @@ import type { createAdminSupabaseClient } from "@cayla-dynamic/database";
 import { hoyLima } from "@cayla-dynamic/shared";
 import type { PasoRecorrido } from "@/lib/use-recorrido-guiado";
 import { Boton } from "@/components/ui/boton";
+import { BannerAviso } from "@/components/ui/banner-aviso";
+import { ResumenDatos } from "@/components/ui/ficha-datos";
 import { Insignia } from "@/components/ui/insignia";
 import { Rotulo } from "@/components/ui/rotulo";
 import { TarjetaInfo } from "@/components/ui/tarjeta-info";
@@ -156,10 +158,10 @@ export function DisciplinaMia({
       </header>
 
       {error ? (
-        <p className="rounded-2xl border border-sand p-5 text-rojo">
+        <BannerAviso variante="alerta" role="alert">
           No se pudo cargar tu disciplina. Vuelve a intentarlo en un rato; si sigue, avisa a tu líder de equipo.
           No significa que no tengas nada: significa que no se pudo mirar.
-        </p>
+        </BannerAviso>
       ) : docs === null ? (
         <p className="text-taupe">Cargando…</p>
       ) : (
@@ -239,13 +241,16 @@ function TarjetaCargos({ c }: { c: CargoMio }) {
           ? <Insignia variante="advertencia" punto={false}>Por recibir</Insignia>
           : <Insignia variante="neutral" punto={false}>Recibida</Insignia>}
       </div>
-      <p className="text-xs text-taupe">
-        Te la comunicaron el {fechaLarga(c.cargos_comunicados_at)}.{" "}
-        {c.descargo_vence_at && (c.plazo_vigente
-          ? `Puedes presentar tu descargo hasta el ${fechaLarga(c.descargo_vence_at)}, a las ${horaLima(c.descargo_vence_at)} h.`
-          : `El plazo para tu descargo venció el ${fechaLarga(c.descargo_vence_at)}.`)}
-        {c.descargos > 0 && ` Presentaste ${c.descargos === 1 ? "un descargo" : `${c.descargos} descargos`}.`}
-      </p>
+      {/* El plazo es lo único que apura, y estaba a mitad de una frase gris de 12 px. */}
+      <ResumenDatos columnas={4} datos={[
+        ...(c.descargo_vence_at ? [{
+          rotulo: c.plazo_vigente ? "Puedes responder hasta el" : "Tu plazo para responder venció el",
+          valor: <span className={c.plazo_vigente ? "text-ambar" : undefined}>{fechaLarga(c.descargo_vence_at)}</span>,
+          nota: c.plazo_vigente ? `A las ${horaLima(c.descargo_vence_at)} h` : undefined,
+        }] : []),
+        { rotulo: "Te la comunicaron el", valor: fechaLarga(c.cargos_comunicados_at) },
+        ...(c.descargos > 0 ? [{ rotulo: "Descargos que presentaste", valor: String(c.descargos) }] : []),
+      ]} />
       <p className="text-xs text-taupe">
         Todavía no se decidió nada: esto no es una sanción. Te cuenta qué se te atribuye para que puedas responder.
       </p>
@@ -283,13 +288,13 @@ function TarjetaDoc({
   // Ya no pesa: una sola línea, atenuada. Es lo que el Reglamento ya canceló (56.7).
   if (d.cancelado) {
     return (
-      <div className="grid gap-1 rounded-2xl border border-sand p-4 opacity-75">
+      <TarjetaInfo className="grid gap-1 p-4 opacity-75 sm:p-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <strong className="font-serif text-base font-semibold">{titulo}</strong>
           <Insignia variante="neutral" punto={false}>Ya no pesa</Insignia>
         </div>
         <p className="text-taupe">{fecha}. Cumplió sus doce meses: ya no se cuenta como antecedente (RIT 56.7).</p>
-      </div>
+      </TarjetaInfo>
     );
   }
 
@@ -307,12 +312,12 @@ function TarjetaDoc({
           : null}
       </div>
 
-      <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-taupe">
-        <span>{fecha}</span>
-        {faltaCorta && <span>{faltaCorta}</span>}
-        {d.correlativo && <span>{d.correlativo}</span>}
-        {d.vigente_hasta && <span>Cuenta como antecedente hasta el {fechaLarga(d.vigente_hasta)}</span>}
-      </div>
+      <ResumenDatos columnas={4} datos={[
+        { rotulo: "Cuándo", valor: fecha },
+        ...(faltaCorta ? [{ rotulo: "Por qué", valor: faltaCorta }] : []),
+        ...(d.correlativo ? [{ rotulo: "Número", valor: d.correlativo }] : []),
+        ...(d.vigente_hasta ? [{ rotulo: "Cuenta como antecedente hasta el", valor: fechaLarga(d.vigente_hasta) }] : []),
+      ]} />
 
       {/* Lo recibido por Info: recibir ya fue la constancia, y se lee en su pantalla. */}
       {d.estado === "por_recibir" && (
@@ -416,17 +421,17 @@ function DetalleDelDoc({ d, det }: { d: DocMio; det: Detalle }) {
       )}
       {relato?.relato && (
         <div className="border-l-[3px] border-sand pl-3">
-          <span className="block text-[11px] font-semibold uppercase tracking-wide text-taupe">Lo que pasó · {fechaLarga(relato.fecha)}</span>
+          <span className="block text-[11px] font-semibold uppercase tracking-wide text-taupe">Lo que pasó el {fechaLarga(relato.fecha)}</span>
           <p className="whitespace-pre-line">{relato.relato}</p>
         </div>
       )}
-      {fechas.length > 0 && (
-        <p><span className="text-taupe">Fechas que cita:</span> {fechas.map((f) => fechaLarga(f)).join(" · ")}</p>
+      {(fechas.length > 0 || det.conocido_el || det.firmante) && (
+        <ResumenDatos columnas={4} datos={[
+          ...(fechas.length > 0 ? [{ rotulo: "Fechas que cita", valor: fechas.map((f) => fechaLarga(f)).join(", ") }] : []),
+          ...(det.conocido_el ? [{ rotulo: "La empresa lo supo el", valor: fechaLarga(det.conocido_el) }] : []),
+          ...(det.firmante ? [{ rotulo: "Lo firma", valor: det.firmante.nombre, nota: det.firmante.cargo ?? undefined }] : []),
+        ]} />
       )}
-      <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-taupe">
-        {det.conocido_el && <span>La empresa supo el {fechaLarga(det.conocido_el)}</span>}
-        {det.firmante && <span>Firma: {det.firmante.nombre}{det.firmante.cargo ? ` · ${det.firmante.cargo}` : ""}</span>}
-      </div>
       <p className="text-xs">
         {d.nivel === "verbal"
           ? "Es un acta de una llamada de atención: no es una sanción y no cuenta como antecedente (RIT 54.2)."
