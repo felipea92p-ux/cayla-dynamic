@@ -19,7 +19,7 @@ import { cuentaEnPalabras, ejeDe, enElEje, estadoEnPalabras, horaCorta, puntos, 
 import { CLASE_DEL_TURNO, tipoDeTurno, type TipoDeTurno } from "@/lib/turno-color";
 import type { BarraDelDia } from "./barras-del-dia";
 import { NOMBRE_DE_QUIEN_SE_SUMA, type SeSuma } from "@/lib/admin/quienes-se-suman";
-import { Grande, IconoDeQuienSeSuma, SelloDeAlmuerzo } from "./piezas";
+import { Grande, IconoDeQuienSeSuma, MarcaDeDistinto, MuestraDeDistinto, SelloDeAlmuerzo } from "./piezas";
 import { BarraAcostada } from "./semana-persona";
 
 const BLOQUE: Record<Punto, string> = {
@@ -45,11 +45,15 @@ export interface PersonaDeLaSemana {
   seSuma?: SeSuma | null;
   /** Los días cuyo turno lleva almuerzo. */
   almuerza?: boolean[];
+  /** Los días que no siguen su horario de siempre. */
+  distintos?: boolean[];
   /** Los días por honorarios de quien pasa a planilla a mitad de semana. */
   porDia?: (SeSuma | null)[];
   horas: string;
   pasa48: boolean;
 }
+
+const distintosDe = (p: PersonaDeLaSemana) => p.distintos?.filter(Boolean).length ?? 0;
 
 export function VistaTelefono({ modo, dias, horas, ahora, elegida, alElegir, faltas, navegacion, filtro, tipo, vacio, barras, descansan, equipo, alTocarPersona }: {
   modo: "hora" | "persona";
@@ -102,6 +106,7 @@ export function VistaTelefono({ modo, dias, horas, ahora, elegida, alElegir, fal
   };
 
   if (modo === "persona") {
+    const distintos = equipo.reduce((n, p) => n + distintosDe(p), 0);
     return (
       <TarjetaInfo como="section" aria-label="El equipo en la semana" className="!px-3 !pb-1.5 !pt-2">
         {navegacion}
@@ -111,13 +116,16 @@ export function VistaTelefono({ modo, dias, horas, ahora, elegida, alElegir, fal
           <SieteDias dias={dias} marcado={dias.findIndex((d) => d.hoy)} />
         </div>
         {equipo.map((p) => (
-          <button key={p.id} type="button" onClick={() => alTocarPersona(p.id)} aria-label={`${p.nombre}, ${p.horas} esta semana`} className="grid min-h-12 w-full grid-cols-[minmax(0,5.5rem)_minmax(0,1fr)_3.1rem] items-center gap-2 text-left text-[15px]">
+          <button key={p.id} type="button" onClick={() => alTocarPersona(p.id)} aria-label={`${p.nombre}, ${p.horas} esta semana${distintosDe(p) > 0 ? `, ${distintosDe(p) === 1 ? "un día distinto" : `${distintosDe(p)} días distintos`} a lo de siempre` : ""}`} className="grid min-h-12 w-full grid-cols-[minmax(0,5.5rem)_minmax(0,1fr)_3.1rem] items-center gap-2 text-left text-[15px]">
             <span className="min-w-0"><span className="flex items-center gap-1"><span className="truncate">{p.nombre}</span>{p.seSuma && <IconoDeQuienSeSuma quien={p.seSuma} className="h-3.5 w-3.5 text-pizarra" />}</span>{p.fechas && <span className="block text-[11px] leading-tight text-taupe">{p.fechas}</span>}</span>
-            <BloquesDeLaSemana turnos={p.turnos} fuera={p.fuera} almuerza={p.almuerza} porDia={p.porDia} tipo={tipo} />
+            <BloquesDeLaSemana turnos={p.turnos} fuera={p.fuera} almuerza={p.almuerza} porDia={p.porDia} distintos={p.distintos} tipo={tipo} />
             <span className={cx("text-right text-sm font-semibold tabular-nums", p.pasa48 ? "text-rojo-profundo" : "text-taupe")}>{p.horas}</span>
           </button>
         ))}
         {equipo.length === 0 && vacio}
+        {distintos > 0 && (
+          <p className="border-t border-sand py-2.5 text-[13px] text-taupe"><MuestraDeDistinto />{distintos === 1 ? "Un día no sigue" : `${distintos} días no siguen`} su horario de siempre. Toca a alguien para ver cuál es.</p>
+        )}
       </TarjetaInfo>
     );
   }
@@ -223,13 +231,15 @@ export function SieteDias({ dias, marcado = null }: { dias: readonly { abr: stri
 
 /** El día entero como un bloque de pie: lleno donde trabaja. De 7 a 21, el rango en que abren las tiendas. */
 const DIA = { desde: 7, hasta: 21 };
-export function BloquesDeLaSemana({ turnos, fuera, almuerza, porDia, clase, tipo = null }: {
+export function BloquesDeLaSemana({ turnos, fuera, almuerza, porDia, distintos, clase, tipo = null }: {
   turnos: readonly ({ entrada: number; salida: number } | null)[];
   /** Días en que no está en la sede: van punteados, no como descanso. */
   fuera?: readonly boolean[];
   /** Días cuyo turno lleva almuerzo: el sello se asoma por la esquina del día. */
   almuerza?: readonly boolean[];
   porDia?: readonly (SeSuma | null)[];
+  /** Días que no siguen su horario de siempre: la esquina va en el turno, con el color de su letra, y en un descanso, en la casilla. */
+  distintos?: readonly boolean[];
   clase?: string;
   /** El elegido en el filtro: los otros se quedan, sin color. */
   tipo?: TipoDeTurno | null;
@@ -242,10 +252,12 @@ export function BloquesDeLaSemana({ turnos, fuera, almuerza, porDia, clase, tipo
         return (
           <span key={i} className="relative h-8">
             <span className={cx("absolute inset-0 overflow-hidden rounded-md", fuera?.[i] ? "border border-dashed border-sand" : "bg-sand/70")}>
-            {suyo && pos && <span className={cx("absolute inset-x-0 rounded-md", clase ?? (tipo === null || tipo === suyo ? CLASE_DEL_TURNO[suyo] : "bg-taupe/30"))} style={{ top: pos.left, height: pos.width }}>
+            {suyo && pos && <span className={cx("absolute inset-x-0 overflow-hidden rounded-md", clase ?? (tipo === null || tipo === suyo ? CLASE_DEL_TURNO[suyo] : "bg-taupe/30"))} style={{ top: pos.left, height: pos.width }}>
+              {distintos?.[i] && <MarcaDeDistinto className="absolute left-0 top-0 h-2 w-2" />}
               {/* Un turno muy corto no tiene alto para el ícono. */}
               {porDia?.[i] && t.salida - t.entrada >= 5 && <span className="flex h-full items-center justify-center"><IconoDeQuienSeSuma quien={porDia[i]} escrito className="h-2.5 w-2.5" /></span>}
             </span>}
+            {!suyo && distintos?.[i] && <MarcaDeDistinto className="absolute left-0 top-0 h-2 w-2 text-taupe" />}
             </span>
             {suyo && almuerza?.[i] && <SelloDeAlmuerzo tam="chico" esquina apagado={tipo !== null && tipo !== suyo} />}
           </span>

@@ -87,6 +87,15 @@ export function Grande({ children, tam = "dia", className }: { children: ReactNo
   return <span className={cx("block font-serif font-semibold leading-none tabular-nums", TAMANO[tam], className)}>{children}</span>;
 }
 
+/** Ese día no sigue su horario de siempre (lo-de-siempre.ts). Con el color de la letra de donde va; quien la usa le dice el tamaño y el lugar. */
+export const MarcaDeDistinto = ({ className = "h-2.5 w-2.5" }: { className?: string }) => (
+  <span aria-hidden className={cx("inline-block bg-current [clip-path:polygon(0_0,100%_0,0_100%)]", className)} />
+);
+/** Para la leyenda: un turno en miniatura con su esquina. El triángulo solo no se parecía a lo que se ve en la tabla, sobre todo en oscuro. */
+export const MuestraDeDistinto = () => (
+  <span aria-hidden className="relative mr-2 inline-block h-4 w-5 overflow-hidden rounded-[4px] bg-turno-largo align-[-3px] text-tinta-fija"><MarcaDeDistinto className="absolute left-0 top-0 h-2 w-2" /></span>
+);
+
 /** Una casilla de turno en una fila de siete días: la usan Semana y Horario base. */
 export const CASILLA = "flex h-10 w-full min-w-0 flex-col items-center justify-center rounded-[9px] px-1 text-[13px] font-semibold leading-tight tabular-nums transition-[filter]";
 

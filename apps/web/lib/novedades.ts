@@ -132,7 +132,8 @@ export const NOVEDADES: readonly Novedad[] = [
     queMejoro:
       "En «Horarios» ya no hay una pestaña «Horario base». Al lado de las pestañas eliges «Esta semana» o «Siempre». «Siempre» es lo que se repite todas " +
       "las semanas: lleva un marco rojo para que no se confunda.\n\n" +
-      "En «Esta semana», por persona, una esquina oscura marca los días que no siguen lo de siempre. Elige uno y abajo dice cuál es su horario de siempre.",
+      "En «Esta semana», por persona, una esquina oscura marca los días que no siguen lo de siempre. Elige uno y abajo dice cuál es su horario de siempre. " +
+      "En el teléfono, toca a la persona y lo lees en su semana.",
     audiencia: "panel",
   },
   {
