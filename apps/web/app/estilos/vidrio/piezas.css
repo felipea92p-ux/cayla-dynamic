@@ -312,6 +312,13 @@
     background: var(--placa-fondo);
     box-shadow: var(--placa-luz);
   }
+  /* El recuadro chico con borde y sin relleno (una parte de un cajón, un grupo de campos): la placa liviana, como lo que va adentro de otra tarjeta. Sin esto era un
+     contorno vacío, y había 45 (2026-12-30). El punteado se queda: dice «aquí se suelta algo». El de una tarjeta entera (`rounded-2xl`) se arregla con <TarjetaInfo>. */
+  [data-vidrio="panel"] :is(div, section, article, ul, li, details).border.border-sand:is(.rounded-lg, .rounded-xl, .rounded-control):not([class*="bg-"], .border-dashed, .sticky, .fixed, .absolute, .hoja, .hoja *) {
+    border-color: var(--placa-borde);
+    background: var(--placa-fondo);
+    box-shadow: var(--placa-luz);
+  }
   /* Lo que era hueso suelto en la pantalla (la pista de una línea de tiempo, un ícono sobre su fondo): el pozo. Una fila de una tabla no: la sombra se le vería por fila. */
   [data-vidrio="panel"] :is(div, section, span, li).bg-hueso:not(.sticky, .fixed, .absolute, .bg-papel *, [data-color-dato], :has(> input), [class*="rounded-pildora"], .hoja, .hoja *) {
     background: var(--pozo-fondo);

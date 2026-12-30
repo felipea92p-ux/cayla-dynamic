@@ -27,6 +27,7 @@ import { AreaTexto } from "@/components/ui/area-texto";
 import { Campo, CampoSelect } from "@/components/ui/campo";
 import { Drawer } from "@/components/ui/drawer";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
+import { ResumenDatos } from "@/components/ui/ficha-datos";
 import { Insignia } from "@/components/ui/insignia";
 import { ParaAtender } from "@/components/ui/para-atender";
 import { TarjetaInfo } from "@/components/ui/tarjeta-info";
@@ -449,20 +450,19 @@ function Historial({
                     <p className={`font-medium text-tinta ${c.estado === "anulado" ? "line-through" : ""}`}>{c.servicio}</p>
                     <Insignia variante={estado.variante} tamano="sm">{estado.texto}</Insignia>
                   </div>
-                  <p className="text-sm text-tinta">
-                    Del {fecha(c.fecha_inicio)} al {fecha(c.terminado_el ?? c.fecha_fin)}
-                    {c.terminado_el && <span className="text-taupe"> (iba hasta el {fecha(c.fecha_fin)})</span>}
-                  </p>
-                  <p className="text-xs text-taupe">
-                    {c.fecha_firma ? `Firmado el ${fecha(c.fecha_firma)}` : "Sin firmar todavía"}
-                    {" · "}{c.es_digital ? "generado en Dynamic" : "escaneo de un papel"} por {c.registrado_por_nombre ?? "—"}
-                  </p>
-                  {c.terminado_el && c.terminado_motivo && (
-                    <p className="text-xs text-taupe">Terminado: {c.terminado_motivo} ({c.terminado_por_nombre ?? "—"})</p>
-                  )}
-                  {c.anulado_at && c.anulado_motivo && (
-                    <p className="text-xs text-taupe">Anulado: {c.anulado_motivo} ({c.anulado_por_nombre ?? "—"})</p>
-                  )}
+                  <ResumenDatos datos={[
+                    { rotulo: "Desde", valor: fecha(c.fecha_inicio) },
+                    { rotulo: "Hasta", valor: fecha(c.terminado_el ?? c.fecha_fin), nota: c.terminado_el ? `Iba hasta el ${fecha(c.fecha_fin)}` : undefined },
+                    { rotulo: "Firmado", valor: c.fecha_firma && fecha(c.fecha_firma), siVacio: "Sin firmar todavía" },
+                    {
+                      rotulo: c.es_digital ? "Generado en Dynamic por" : "Escaneo subido por",
+                      valor: c.registrado_por_nombre, siVacio: "Sin registrar",
+                    },
+                    ...(c.terminado_el && c.terminado_motivo
+                      ? [{ rotulo: "Por qué terminó", valor: c.terminado_motivo, nota: c.terminado_por_nombre ?? undefined, ancho: true }] : []),
+                    ...(c.anulado_at && c.anulado_motivo
+                      ? [{ rotulo: "Por qué se anuló", valor: c.anulado_motivo, nota: c.anulado_por_nombre ?? undefined, ancho: true }] : []),
+                  ]} />
                   <div className="flex flex-wrap gap-x-4 pt-1">
                     <Boton variante="enlace" className="text-xs" onClick={() => (c.es_digital ? setViendo(c) : void ver(c))}>
                       Ver contrato

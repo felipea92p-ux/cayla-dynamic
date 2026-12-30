@@ -20,6 +20,8 @@ import { Tabla, TablaEncabezado, Th, Fila } from "@/components/ui/tabla";
 import { CabeceraPagina } from "@/components/ui/cabecera-pagina";
 import { TarjetaInfo } from "@/components/ui/tarjeta-info";
 import { BannerAviso } from "@/components/ui/banner-aviso";
+import { EstadoVacio } from "@/components/ui/estado-vacio";
+import { ResumenDatos } from "@/components/ui/ficha-datos";
 import { Insignia } from "@/components/ui/insignia";
 import { Menu, MenuItem } from "@/components/ui/menu";
 import { Modal } from "@/components/ui/modal";
@@ -2155,27 +2157,13 @@ export default function DocumentacionPage() {
                 </div>
               }
             >
-              <dl className="grid grid-cols-3 gap-4 text-sm">
-                <div>
-                  <dt className="text-xs text-taupe">Estado</dt>
-                  <dd className="mt-0.5">
-                    <Insignia variante="positivo">Firmada</Insignia>
-                    {(politicaVigente?.firma_persona || politica.storage_path) && (
-                      <span className="mt-1 block text-xs text-taupe">
-                        {politicaVigente?.firma_persona ? "Con la firma del sistema" : "Papel escaneado"}
-                      </span>
-                    )}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-taupe">Vigente desde</dt>
-                  <dd className="mt-0.5 text-tinta">{fechaLarga(politica.fecha_firma!)}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-taupe">Versión</dt>
-                  <dd className="mt-0.5 text-tinta">Actual</dd>
-                </div>
-              </dl>
+              <ResumenDatos datos={[
+                {
+                  rotulo: "Estado", valor: <Insignia variante="positivo">Firmada</Insignia>,
+                  nota: politicaVigente?.firma_persona ? "Con la firma del sistema" : politica.storage_path ? "Papel escaneado" : undefined,
+                },
+                { rotulo: "Vigente desde", valor: fechaLarga(politica.fecha_firma!) },
+              ]} />
             </TarjetaInfo>
           )}
 
@@ -2191,12 +2179,13 @@ export default function DocumentacionPage() {
               </summary>
               <ul className="mt-2 space-y-2">
                 {politicasAnteriores.map((d) => (
-                  <li key={d.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-sand pt-2 text-xs">
-                    <span className="text-tinta">
-                      Firmada el <strong>{d.fecha_firma ? fechaLarga(d.fecha_firma) : "—"}</strong>
+                  <li key={d.id} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t border-sand pt-2">
+                    <span className="min-w-0">
+                      <span className="block font-medium text-tinta">Firmada el {d.fecha_firma ? fechaLarga(d.fecha_firma) : "—"}</span>
+                      <span className="block text-xs text-taupe">
+                        {d.anulado_motivo ?? "Sin motivo anotado"}{d.registrado_por && `. La registró ${d.registrado_por}.`}
+                      </span>
                     </span>
-                    {d.registrado_por && <span className="text-taupe">la registró {d.registrado_por}</span>}
-                    <span className="text-taupe">· {d.anulado_motivo ?? "sin motivo anotado"}</span>
                     {d.storage_path && (
                       <Boton variante="enlace" onClick={() => void verDocumento(d.storage_path!)}>Ver</Boton>
                     )}
@@ -2457,13 +2446,13 @@ export default function DocumentacionPage() {
               </div>
 
               {rutaFiltrada.length === 0 ? (
-                <p className="rounded-control border border-sand bg-sand/20 px-4 py-6 text-center text-sm text-taupe">
+                <EstadoVacio>
                   {tablero.length === 0
                     ? "No hay declaraciones de ruta que gestionar."
                     : filtroEstado === "pendientes"
                       ? "No hay documentos pendientes de firma."
                       : "Esta vista no tiene registros con los filtros seleccionados."}
-                </p>
+                </EstadoVacio>
               ) : (
                 <>
                   {/* Desktop/tablet: tabla compacta con encabezado fijo. */}
@@ -2517,15 +2506,14 @@ export default function DocumentacionPage() {
                           </div>
                           <BadgeEstadoRuta f={f} />
                         </div>
-                        <div className="mt-1 text-xs text-taupe">
-                          {f.estado === "ok" ? (
-                            <>{fechaLarga(f.ruta_firmada_el!)} · <TipoDeFirmaRuta f={f} /></>
-                          ) : "—"}
-                          {f.ruta_desfasada && <span className="ml-1 text-rojo">· tarifa desfasada</span>}
-                          {!f.ruta_desfasada && f.estado === "ok" && f.ruta_por_renovar && (
-                            <span className="ml-1 text-ambar">· {POR_RENOVAR[f.ruta_por_renovar]}</span>
-                          )}
-                        </div>
+                        {f.estado === "ok" && (
+                          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-taupe">
+                            <span>Firmada el {fechaLarga(f.ruta_firmada_el!)}</span>
+                            <TipoDeFirmaRuta f={f} />
+                            {f.ruta_desfasada && <Insignia variante="alerta" tamano="sm">Tarifa desfasada</Insignia>}
+                            {!f.ruta_desfasada && f.ruta_por_renovar && <Insignia variante="advertencia" tamano="sm">{POR_RENOVAR[f.ruta_por_renovar]}</Insignia>}
+                          </div>
+                        )}
                         <div className="mt-2 flex justify-end">
                           <FilaAccionesRuta f={f} />
                         </div>
@@ -2567,11 +2555,11 @@ export default function DocumentacionPage() {
               </div>
 
               {bonoFiltrado.length === 0 ? (
-                <p className="rounded-control border border-sand bg-sand/20 px-4 py-6 text-center text-sm text-taupe">
+                <EstadoVacio>
                   {bonoRelevantes.length === 0
                     ? "Nadie tiene el cargo pendiente. Aquí van apareciendo en el mes de su onomástico."
                     : "Esta sede no tiene registros con los filtros seleccionados."}
-                </p>
+                </EstadoVacio>
               ) : (
                 <div className="hidden sm:block">
                   <Tabla alturaMaxima="40vh">

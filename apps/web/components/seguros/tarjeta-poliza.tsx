@@ -17,6 +17,7 @@
 // ============================================================================
 
 import { Boton } from "@/components/ui/boton";
+import { Falta, ResumenDatos } from "@/components/ui/ficha-datos";
 import { Insignia } from "@/components/ui/insignia";
 import { isoADiaMesAnio } from "@/lib/admin/planilla/formato";
 import { formatSoles } from "@/lib/rangos";
@@ -37,15 +38,8 @@ function InsigniaPrima({ z, hoy }: { z: Poliza; hoy: string }) {
   }
 }
 
-/** Un dato que el papel no dice y el corredor aún no confirmó: se marca «sin confirmar», no se inventa. */
-function SinConfirmar({ etiqueta, valor }: { etiqueta: string; valor: string | null }) {
-  return (
-    <span className="mr-4 inline-block">
-      <span className="text-taupe">{etiqueta}: </span>
-      {valor ? <span className="text-tinta">{valor}</span> : <span className="rounded bg-ambar/15 px-1.5 text-ambar">sin confirmar</span>}
-    </span>
-  );
-}
+/** Un dato que el papel no dice y el corredor aún no confirmó: se marca «Sin confirmar», no se inventa. No es «Falta»: nadie lo tiene que cargar. */
+const sinConfirmar = <Falta>Sin confirmar</Falta>;
 
 export function TarjetaPoliza({
   z, hoy, destacada, onPaso, onArchivos, onHistorial, onCorregir, onAnular,
@@ -66,14 +60,8 @@ export function TarjetaPoliza({
     <div className={`rounded-xl border px-4 py-4 ${destacada ? "border-sand bg-papel" : "border-sand bg-hueso"}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="font-medium text-tinta">
-            {z.producto_nombre} <span className="font-normal text-taupe">· póliza</span> <span className="font-mono">{z.numero_poliza}</span>
-            <span className="font-normal text-taupe"> · {z.aseguradora}</span>
-          </p>
-          <p className="mt-0.5 text-sm text-taupe">
-            Del {fecha(z.vigente_desde)} al {fecha(z.vigente_hasta)} · {plural(dias, "día", "días")}
-            {z.cubre_hoy && <> · deja de cubrir el {fecha(z.vigente_hasta)} a las 12 M ({faltan === 1 ? "falta 1 día" : `faltan ${faltan} días`})</>}
-          </p>
+          <p className="font-serif text-lg leading-tight text-tinta">{z.producto_nombre}</p>
+          <p className="text-sm text-taupe">{z.aseguradora}</p>
         </div>
         <div>
           {z.cubre_hoy ? <Insignia variante="positivo" tamano="sm">Cubre hoy</Insignia>
@@ -82,17 +70,19 @@ export function TarjetaPoliza({
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-        <span className="text-tinta">{formatSoles(z.prima_total)} <span className="text-taupe">con IGV</span></span>
-        <InsigniaPrima z={z} hoy={hoy} />
-      </div>
-
-      <p className="mt-3 text-sm leading-relaxed">
-        <SinConfirmar etiqueta="Plan" valor={z.plan} />
-        <SinConfirmar etiqueta="Beneficio por enfermedad" valor={z.beneficio_enfermedad !== null ? formatSoles(z.beneficio_enfermedad) : null} />
-        <SinConfirmar etiqueta="por accidente" valor={z.beneficio_accidente !== null ? formatSoles(z.beneficio_accidente) : null} />
-        <SinConfirmar etiqueta="Renueva sola" valor={z.renueva_sola === null ? null : z.renueva_sola ? "sí" : "no"} />
-      </p>
+      <ResumenDatos className="mt-2" columnas={3} datos={[
+        { rotulo: "N.º de póliza", valor: <span className="font-mono">{z.numero_poliza}</span> },
+        { rotulo: "Desde", valor: fecha(z.vigente_desde) },
+        {
+          rotulo: "Hasta", valor: fecha(z.vigente_hasta),
+          nota: z.cubre_hoy ? `Deja de cubrir a las 12 M (${faltan === 1 ? "falta 1 día" : `faltan ${faltan} días`})` : plural(dias, "día", "días"),
+        },
+        { rotulo: "Prima con IGV", valor: <span className="flex flex-wrap items-center gap-x-2 gap-y-1">{formatSoles(z.prima_total)} <InsigniaPrima z={z} hoy={hoy} /></span> },
+        { rotulo: "Plan", valor: z.plan || sinConfirmar },
+        { rotulo: "Se renueva sola", valor: z.renueva_sola === null ? sinConfirmar : z.renueva_sola ? "Sí" : "No" },
+        { rotulo: "Beneficio por enfermedad", valor: z.beneficio_enfermedad !== null ? formatSoles(z.beneficio_enfermedad) : sinConfirmar },
+        { rotulo: "Beneficio por accidente", valor: z.beneficio_accidente !== null ? formatSoles(z.beneficio_accidente) : sinConfirmar },
+      ]} />
 
       <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
         {PASOS_SEGURO.map((s) => {

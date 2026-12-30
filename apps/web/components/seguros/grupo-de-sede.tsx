@@ -26,7 +26,8 @@ export function GrupoDeSede({
   const sinRegistrar = faltanPorRegistrar(personas);
   const Chevron = abierto ? ChevronDown : ChevronRight;
   return (
-    <section className="rounded-superficie border border-sand bg-crema/40">
+    // receta-propia: un acordeón con el botón a ras de borde (padding 0); TarjetaInfo trae su propio margen
+    <section className="rounded-superficie border border-sand bg-papel">
       <button
         type="button"
         aria-expanded={abierto}
@@ -36,7 +37,7 @@ export function GrupoDeSede({
         <span className="flex min-w-0 items-center gap-2">
           <Chevron size={16} strokeWidth={1.8} className="shrink-0 text-taupe" aria-hidden />
           <span className="font-serif text-lg text-tinta">{sede}</span>
-          <span className="text-sm text-taupe">· {plural(personas.length, "persona", "personas")}</span>
+          <span className="text-sm text-taupe">{plural(personas.length, "persona", "personas")}</span>
         </span>
         <span className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
           {sinPoliza > 0 && <Insignia variante="alerta" tamano="sm">{plural(sinPoliza, "sin póliza", "sin póliza")}</Insignia>}
