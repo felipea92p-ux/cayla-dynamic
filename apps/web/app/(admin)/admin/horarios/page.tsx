@@ -33,6 +33,8 @@ import { consecuenciaDeUsarBase as consecuenciaDeUsarBaseLib } from "@/lib/admin
 import { useAvisosHorarios } from "@/lib/admin/use-avisos-horarios";
 import { useAlDia } from "@/lib/tiempo-real";
 import { leerAlmuerzosDecididos } from "@/lib/almuerzos-decididos";
+import { loDeSiempre } from "@/lib/admin/lo-de-siempre";
+import { olvidarSemana, recordarSemana, semanaRecordada } from "@/lib/admin/semana-que-se-mira";
 import { RUTA_HORARIOS } from "@/lib/admin/secciones-horarios";
 import { etiquetaSedeSinTurnos } from "@/lib/admin/cobertura-turnos";
 import { celdaConNombres, horasDeLaSemana, type TurnoConNombre } from "@/lib/admin/semana-con-nombres";
@@ -53,7 +55,7 @@ import { LimitesDeLaSemana } from "./limites-de-la-semana";
 import { HacerPermanente, type TurnoParaSiempre } from "./hacer-permanente";
 import { CambiosSinGuardar } from "./cambios-sin-guardar";
 import { EditorSemana, FRANJA } from "./editor-semana";
-import { TablaSemana, type CasillaSemana, type FilaSemana } from "./tabla-semana";
+import { MarcaDeDistinto, TablaSemana, type CasillaSemana, type FilaSemana } from "./tabla-semana";
 import { CambioDelEquipoDetalle } from "./cambio-del-equipo";
 import { HastaCuando } from "./hasta-cuando";
 import { BarrasDelDia, type BarraDelDia } from "@/components/horarios/barras-del-dia";
@@ -575,7 +577,9 @@ export default function TurnosPage() {
   const [atender, setAtender] = useState<"falta" | "lider" | "equipo" | "decidir" | "base" | "tope" | "limites" | null>(null);
   const conteoBase = useCallback((n: number | null, espejos: number) => { setNBase(n); setNEspejos(espejos); }, []);
   const conteoTope = useCallback((n: number | null, grave: boolean) => { setNTope(n); setTopeGrave(grave); }, []);
-  const [lunes, setLunes] = useState<string>(() => lunesDeLaSemana(hoyLima()));
+  // Al volver de «Siempre», la semana que se estaba mirando.
+  const [lunes, setLunes] = useState<string>(() => semanaRecordada() ?? lunesDeLaSemana(hoyLima()));
+  useEffect(olvidarSemana, []);
   // Todo en una página (ADR 0010, 2026-12-26): arriba el mapa de la semana hora por hora y debajo la fila de cada quien.
   // Eran dos pestañas —Integrada y Semana— y quien arma turnos necesita las dos a la vez: cambia uno y mira si alcanza.
   //
@@ -1474,6 +1478,7 @@ export default function TurnosPage() {
       const seSuma = seSumaTodaLaSemana(p.vinculo, ventanas.get(p.id), dias);
       // Con sus días por honorarios a la vista, «desde el 1 ene» a secas diría que esos días no viene: «planilla el 1 ene».
       const fechas = lineaDeFechas(ventanas.get(p.id), lunes);
+      const suyos = horarios.get(p.id) ?? [];
       const casillas = dias.map((iso): CasillaSemana => {
         const cuando = fueraEl(p.id, iso);
         if (cuando) return { tipo: "fuera", cuando };
@@ -1497,6 +1502,11 @@ export default function TurnosPage() {
         return { tipo: "turno", entrada: hhmm(c.entrada), salida: c.salida ? hhmm(c.salida) : null, almacen, almuerza: refrigerioQueQueda(p.id, iso) > 0, almuerzo: alm2 && decimalAHHMM(alm2.desde), enBorrador,
           // Si es así toda la semana lo dice su fila; aquí, solo los días que son distintos de los demás.
           seSuma: seSuma ? null : seSumaEl(p.vinculo, ventanas.get(p.id), iso) };
+      }).map((c, i): CasillaSemana => {
+        // Con la propuesta o el borrador a la vista, lo que importa es qué cambian ellos.
+        if (capa || c.tipo === "fuera") return c;
+        const seVe = pendientes.has(claveDe(p.id, dias[i])) ? pendientes.get(claveDe(p.id, dias[i]))!.turno : turnoActualMin(p.id, dias[i]);
+        return { ...c, siempre: loDeSiempre({ fecha: dias[i], seVe, tramos: suyos, esFeriado: feriadosSemana.has(dias[i]) }) };
       });
       const visible = (f: string) => { const n = enCapa(p.id, f); return n === undefined ? turnoActualMin(p.id, f) : n; };
       const netas = horasNetas(Object.fromEntries(dias.map((f) => [f, visible(f)])), dias, (f) => refrigerioQueQueda(p.id, f));
@@ -2087,18 +2097,25 @@ export default function TurnosPage() {
 
   function tablaDeTurnos(vista: DiaVista[], filas: FilaSemana[], tocarPersona: (id: string) => void): ReactNode {
     // Con una propuesta o un borrador a la vista se mira y se publica eso: las casillas abren su ventana, como antes.
-    if (puedeVer && !capa && dias.some((d) => d > hoyIso)) {
-      return (
+    const distintos = filas.reduce((n, f) => n + f.casillas.filter((c) => c.siempre).length, 0);
+    const seEditan = puedeVer && !capa && dias.some((d) => d > hoyIso);
+    const nota = distintos > 0 && (
+      <p className="mt-3 text-[13px] text-taupe"><MarcaDeDistinto className="mr-1.5" />{distintos === 1 ? "Un día no sigue" : `${distintos} días no siguen`} su horario de siempre.{seEditan && " Elige uno y abajo dice cuál es."}</p>
+    );
+    if (seEditan) {
+      return (<>
         <EditorSemana
           key={`${sedeSel}|${lunes}`} dias={vista} filas={filas} tipo={tipoElegido} alTocarPersona={tocarPersona} alAbrir={abrir} seEdita={seEdita}
           usados={turnosMasUsados(personas.flatMap((p) => dias.map((d) => turnoActualMin(p.id, d))))} queda={(id, f) => { const c = pendientes.get(claveDe(id, f)); return c ? c.turno : turnoActualMin(id, f); }}
           alCambiar={cambiarVarios} alDeshacer={() => { if (!guardandoCambios) deshacer(); }} pie={cambiosPendientes()}
         />
-      );
+        {nota}
+      </>);
     }
     return (
       <section aria-label="Turnos de la semana, por persona">
         <TablaSemana dias={vista} filas={filas} tipo={tipoElegido} alTocarPersona={tocarPersona} alTocarCasilla={puedeVer ? abrir : undefined} />
+        {nota}
       </section>
     );
   }
@@ -2109,12 +2126,14 @@ export default function TurnosPage() {
         <CabeceraHorarios
           seccion="semana"
           porResponder={porResponder}
+          alCambiarDeTiempo={puedeVer ? (pasar) => siNadaPendiente(() => { recordarSemana(lunes); pasar(); }) : undefined}
           descripcion="Quién trabaja y a qué hora, y si alcanza. Toca una hora, un día, una persona o un turno."
           ayuda={
             <AyudaPantalla
               titulo="Cómo se arma la semana"
               intro="Un turno puntual manda sobre el horario base ese día, y de él depende si se cuenta tardanza o falta."
               secciones={[
+                { titulo: "Esta semana o Siempre", texto: "«Esta semana» son días con fecha. «Siempre» es el horario base de cada quien: lo que se repite todas las semanas si nadie pone otra cosa. En «Por persona», una esquina marca los días que no siguen lo de siempre; elige uno y abajo dice cuál es." },
                 { titulo: "Los números", texto: "El número grande es cuántas personas hay en piso a esa hora. Debajo, cómo va contra las que se necesitan, que se deciden en «Metas»: «faltan 2», «justo» o «1 de más». Si alguien entra, sale o almuerza dentro de esa hora, se cuenta el rato con menos gente. En rojo pálido, una hora que ya pasó. La esquina negra: en algún momento no hay líder." },
                 { titulo: "Cambiar varios días a la vez", texto: "En «Por persona», arrastra sobre las casillas, o suma sueltas con Ctrl (⌘ en Mac) y clic. Escribe la hora (14-20:45) o toca uno de los turnos de abajo, y guarda todo junto. También se copia y se pega, aquí o con Excel, y el cuadrito rojo de la esquina repite lo elegido hacia donde lo arrastres. La hora del almuerzo y el almacén están en «Abrir el día», o con doble clic." },
                 { titulo: "Dejarlo fijo", texto: "Al guardar eliges: «Solo esta semana», «Fijo desde» una fecha, que cambia el horario base, o «Entre fechas», que es por un tiempo. Antes de guardar lees qué le queda a cada una y qué cambia en las otras semanas. Se guarda a todas o a ninguna." },

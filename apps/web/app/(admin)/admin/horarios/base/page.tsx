@@ -38,7 +38,8 @@ import { avisosDeLaSemana, HORARIO_DE_PARTIDA, horarioParaEmpezar, semanaDe, tur
 import { RUTA_HORARIOS } from "@/lib/admin/secciones-horarios";
 import { traerTodo } from "@/lib/admin/traer-todo";
 import { useFiltroGuardado } from "@/lib/admin/use-filtro-guardado";
-import { SemanaBase, type SedeDeLaBase } from "./semana-base";
+import { EnSiempre, SemanaBase, type SedeDeLaBase } from "./semana-base";
+import { CabeceraHorarios } from "@/components/horarios/cabecera-horarios";
 import { ROLES_DO, esRolEncargada, hoyLima, puedeOperarEquipo, maximoSemanalPracticante } from "@cayla-dynamic/shared";
 // horasDia() reimplementaba (salida − entrada) − refrigerio a mano, sin el
 // ajuste "si la salida no es posterior a la entrada, el turno cruza
@@ -722,16 +723,20 @@ export default function HorariosPage() {
   return (
     <div className="flex flex-1 flex-col">
       <main className="flex-1 p-4 sm:p-6">
-        {cargando ? <Cargando /> : (
+        {/* La cabecera sale desde el principio: al pasar de «Esta semana», el interruptor no puede desaparecer mientras se lee. */}
+        {cargando ? (<>
+          <CabeceraHorarios seccion="base" alCambiarDeTiempo={(pasar) => pasar()} descripcion="Lo que le toca a cada persona todas las semanas." />
+          <EnSiempre><Cargando /></EnSiempre>
+        </>) : (
           <SemanaBase
             rol={rol} sedes={conGente} personas={editables} tramos={tramos} ventanas={ventanas} jornadas={jornadas} bases={bases} celular={celular}
             enPreseleccion={(id) => pruebas.has(id)} sede={sede} version={version} alElegirSede={setSedeSel} alAbrir={abrir} alGuardar={() => cargar(true)}
             ayuda={
               <AyudaPantalla
-                titulo="Cómo funciona el horario base"
-                intro="Es lo que le toca a cada persona todas las semanas. Un turno puesto en Semana manda sobre él, solo ese día."
+                titulo="Cómo funciona «Siempre»"
+                intro="Es el horario base: lo que le toca a cada persona todas las semanas. Un turno puesto en «Esta semana» manda sobre él, solo ese día."
                 secciones={[
-                  { titulo: "Horario base o Semana", texto: "Si alguien cambia un día, o por unos días, va en Semana. Si cambia para siempre, va aquí." },
+                  { titulo: "Siempre o Esta semana", texto: "Si alguien cambia un día, o por unos días, va en «Esta semana». Si cambia para siempre, va aquí." },
                   { titulo: "Cambiar", texto: "Arrastra sobre los días que cambian, de una persona o de varias. Escribe la hora (14-20:45) o toca uno de los turnos de abajo, y elige desde cuándo queda fijo. Antes de guardar lees qué le queda a cada una. Se guarda a todas o a ninguna." },
                   { titulo: "Cómo queda", texto: "Hoy, o la fecha en que cambia el horario de alguien. Lo punteado es lo que cambia ese día, con lo de antes tachado." },
                   { titulo: "La ventana de cada persona", texto: "Toca su nombre: ahí están su horario completo, los anteriores, su puesto y corregir días que ya trabajó." },
@@ -746,13 +751,13 @@ export default function HorariosPage() {
               <div ref={avisoAtrasados} className="mb-4 scroll-mt-28"><BannerAviso enLinea role="status">
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                   <p className="min-w-0 flex-1 basis-72">
-                    {atrasados === "no_se_sabe" ? "El horario se guardó, pero no se pudo ver si quedaron turnos puestos con la hora de antes. Míralo en Semana." : (<>
+                    {atrasados === "no_se_sabe" ? "El horario se guardó, pero no se pudo ver si quedaron turnos puestos con la hora de antes. Míralo en «Esta semana»." : (<>
                       <b className="font-medium">Quedaron turnos puestos con la hora de antes, y esos días mandan ellos:</b>{" "}
-                      {lista(atrasados.map((x) => `${x.nombre} (${x.cuantos})`))}. En Semana están en «distintos a su horario base».
+                      {lista(atrasados.map((x) => `${x.nombre} (${x.cuantos})`))}. En «Esta semana» están en «distintos a su horario base».
                     </>)}
                   </p>
                   <span className="flex items-center gap-4">
-                    <Link href={RUTA_HORARIOS.semana} className="font-medium underline underline-offset-4">Ir a Semana</Link>
+                    <Link href={RUTA_HORARIOS.semana} className="font-medium underline underline-offset-4">Ver esta semana</Link>
                     <Boton variante="enlace" className="text-taupe" onClick={() => setAtrasados(null)}>Cerrar</Boton>
                   </span>
                 </div>
@@ -885,7 +890,7 @@ export default function HorariosPage() {
             return (
               <div className="mt-5 space-y-2 border-t border-sand pt-4">
                 <Rotulo como="h3" className="flex items-center">Puesto base
-                  <Pista sobre="el puesto base">Dónde trabaja todo su turno, todos los días. Lo de un día suelto se elige en Semana y manda sobre esto. No cambia sus horas ni su pago.</Pista>
+                  <Pista sobre="el puesto base">Dónde trabaja todo su turno, todos los días. Lo de un día suelto se elige en «Esta semana» y manda sobre esto. No cambia sus horas ni su pago.</Pista>
                 </Rotulo>
                 <div role="group" aria-label="Puesto base" className="flex flex-wrap items-center gap-2">
                   <Filtro activo={puestoBaseSel === "piso"} onClick={() => setPuestoBaseSel("piso")}>Piso</Filtro>

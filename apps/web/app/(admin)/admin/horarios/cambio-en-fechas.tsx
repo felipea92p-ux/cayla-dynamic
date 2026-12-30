@@ -23,6 +23,7 @@ import { mensajeDeError } from "@/lib/admin/mensaje-error";
 import { DIAS_SEMANA, hastaPorDefecto, losDias, resumenDelPlan, type Alcance, type FilaDelPlan } from "@/lib/admin/horario-en-fechas";
 import { DIAS_DE_LIMITES, limitesPorDia, resumenDeChoques, type LimitesPorDia } from "@/lib/admin/limites-en-turnos";
 import { aMinutos } from "@/lib/admin/sugerencia-entrada";
+import { conNombresDeHoy } from "@/lib/admin/secciones-horarios";
 import { diaMes } from "@/lib/disponibilidad";
 import { sumarDias } from "@cayla-dynamic/shared";
 
@@ -74,7 +75,7 @@ export function CambioEnFechas({ personaId, sedeId, abierto, hoy, alcance, entra
     let vivo = true;
     const t = window.setTimeout(async () => {
       const { data, error } = await supabase.rpc("fn_horario_en_fechas_plan", JSON.parse(clave));
-      if (vivo) setPlan({ clave, filas: (data as FilaDelPlan[] | null) ?? [], error: error ? mensajeDeError(error) : null });
+      if (vivo) setPlan({ clave, filas: (data as FilaDelPlan[] | null) ?? [], error: error ? conNombresDeHoy(mensajeDeError(error)) : null });
     }, ESPERA_MS);
     return () => { vivo = false; window.clearTimeout(t); };
   }, [clave, supabase]);
@@ -102,7 +103,7 @@ export function CambioEnFechas({ personaId, sedeId, abierto, hoy, alcance, entra
     alGuardando(true);
     const { data, error } = await supabase.rpc("fn_set_horario_en_fechas", JSON.parse(clave));
     alGuardando(false);
-    if (error) { setPlan({ clave, filas: [], error: mensajeDeError(error) }); return; }
+    if (error) { setPlan({ clave, filas: [], error: conNombresDeHoy(mensajeDeError(error)) }); return; }
     const horas = `de ${entrada.slice(0, 5)} a ${salida.slice(0, 5)}`;
     alGuardar(alcance === "adelante"
       ? `Listo: ${losDias(dias)}, ${descansa ? "descansa" : horas}, desde el ${diaMes(desde)}.`

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   avisosDeLaSemana, baseEl, diaTipo, fechasQueCambian, SEMANA_TIPO, semanaDe, turnoDe, HORARIO_DE_PARTIDA, horarioParaEmpezar, horasDeLaSemana, queCambia, turnosQueQuedaronAtras, type PorDia, type TurnoPuesto,
 } from "@/lib/admin/horario-base";
+import { fijoDesde } from "@/lib/admin/ventanas-horario";
 import type { HorarioTramo } from "@/lib/admin/jornada-esperada";
 
 const semana = (dias: number[], e = "10:00", s = "20:00", r = 45): PorDia => Object.fromEntries(dias.map((d) => [d, { e, s, r }]));
@@ -131,5 +132,13 @@ describe("los turnos que se quedaron con la hora de antes", () => {
   });
   it("cada persona se mira contra su propio horario", () => {
     expect(turnosQueQuedaronAtras([turno("eva", "2027-01-04", "10:00", "20:00"), turno("eva", "2027-01-09", null, null)], tramos).size).toBe(0);
+  });
+});
+
+describe("«fijo desde», bajo cada nombre en «Siempre»", () => {
+  it("con el día si es reciente, también al cruzar el año; si es de hace mucho, solo el año", () => {
+    expect(fijoDesde("2026-12-28", "2026-12-29")).toBe("fijo desde 28 dic");
+    expect(fijoDesde("2026-12-28", "2027-01-15")).toBe("fijo desde 28 dic");
+    expect(fijoDesde("2025-08-31", "2026-12-29")).toBe("fijo desde 2025");
   });
 });

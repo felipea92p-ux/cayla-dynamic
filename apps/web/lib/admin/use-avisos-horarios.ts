@@ -12,6 +12,12 @@ const RESPONDIDO = "cayla:horarios-respondido";
 export const avisarRespondido = () => window.dispatchEvent(new Event(RESPONDIDO));
 
 /**
+ * Lo último que se contó, y a quién. Al pasar de una sección a otra la cabecera nace de nuevo: sin esto el número desaparecía medio segundo
+ * y todo lo que tiene al lado se corría.
+ */
+let loUltimo: { de: string; porSede: Record<string, number> } | null = null;
+
+/**
  * Cuántas respuestas esperan en «Disponibilidad», por sede: disponibilidades enviadas, días que no les calzan y cambios entre
  * compañeras. Es el número de la pestaña, y tiene que ser el de lo que esa persona puede resolver al entrar: lo suyo propio y
  * lo que le toca a DO no se le cuenta a una líder, o el número nunca bajaría a cero para ella.
@@ -20,7 +26,8 @@ export const avisarRespondido = () => window.dispatchEvent(new Event(RESPONDIDO)
  */
 export function useAvisosHorarios(activo = true): { total: number; porSede: Record<string, number> } {
   const yo = usePersonaActual();
-  const [porSede, setPorSede] = useState<Record<string, number>>({});
+  const [leido, setLeido] = useState<Record<string, number> | null>(null);
+  const porSede = leido ?? (yo && loUltimo?.de === yo.id ? loUltimo.porSede : {});
   const cliente = useRef<ReturnType<typeof createAdminSupabaseClient> | null>(null);
   const puede = activo && Boolean(yo && puedeVerDisponibilidadEquipo(yo.rol));
 
@@ -45,7 +52,8 @@ export function useAvisosHorarios(activo = true): { total: number; porSede: Reco
     };
     deUna.forEach((id) => sumar(id, true));
     deDos.forEach((id) => sumar(id, false));
-    setPorSede(cuenta);
+    loUltimo = { de: yo.id, porSede: cuenta };
+    setLeido(cuenta);
   }, [yo, puede]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- es una lectura de la base: el estado se pone cuando contesta

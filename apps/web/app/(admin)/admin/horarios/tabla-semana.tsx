@@ -44,6 +44,8 @@ export type CasillaSemana = (
 ) & {
   /** Con la propuesta o el borrador a la vista: lo que esta casilla dice hoy, que lo nuevo reemplaza. */
   antes?: string;
+  /** «7:45–14:15» o «descanso»: lo que dice su horario de siempre, si ese día es otra cosa (lo-de-siempre.ts). */
+  siempre?: string;
   /** Hay un borrador guardado que cambia este día y no se está mirando: publicarlo escribe encima. */
   enBorrador?: boolean;
 };
@@ -144,6 +146,7 @@ export function TablaSemana({ dias, filas, tipo = null, alTocarPersona, alTocarC
             </button>
           </div>
           <Bloques casillas={f.casillas} dias={dias} tipo={tipo} apagada={Boolean(f.aparte)} />
+          {f.casillas.map((c, i) => c.tipo !== "fuera" && c.siempre && <EsquinaDeDistinto key={dias[i].iso} columna={i + 2} color={colorDe(c, tipo)} />)}
           {f.casillas.map((c, i) => {
             const d = dias[i];
             const lugar = { gridColumn: i + 2, gridRow: 1 };
@@ -162,8 +165,8 @@ export function TablaSemana({ dias, filas, tipo = null, alTocarPersona, alTocarC
                   type="button"
                   disabled={!alTocarCasilla}
                   {...propsDe(f.id, d.iso)}
-                  aria-label={`${f.nombre}, ${[d.abr, d.num].filter(Boolean).join(" ")}: ${texto}${aviso}`}
-                  title={c.enBorrador ? "El borrador de la semana cambia este día: si lo cambias aquí y después se publica el borrador, se queda lo del borrador." : texto}
+                  aria-label={`${f.nombre}, ${[d.abr, d.num].filter(Boolean).join(" ")}: ${texto}${aviso}${c.siempre ? `, siempre ${c.siempre}` : ""}`}
+                  title={c.enBorrador ? "El borrador de la semana cambia este día: si lo cambias aquí y después se publica el borrador, se queda lo del borrador." : c.siempre ? `${texto}. Siempre: ${c.siempre}` : texto}
                   className={cx("group flex h-full w-full items-center px-[3px] focus-visible:outline-offset-[-2px] disabled:cursor-default", elegida(fila, i) && "bg-rojo/15")}
                   style={{
                     boxShadow: estira(fila, i) ? marco("pizarra", estira(fila - 1, i), estira(fila, i + 1), estira(fila + 1, i), estira(fila, i - 1))
@@ -198,6 +201,25 @@ export function TablaSemana({ dias, filas, tipo = null, alTocarPersona, alTocarC
 const seUnen = (a: CasillaSemana, b: CasillaSemana) =>
   a.tipo === "turno" && b.tipo === "turno" && a.entrada === b.entrada && a.salida === b.salida && a.almacen === b.almacen
   && (a.seSuma ?? null) === (b.seSuma ?? null);
+
+/** Con el color de la letra de ese turno: se ve igual sobre los tres colores y sobre un descanso. */
+const colorDe = (c: CasillaSemana, elegido: TipoDeTurno | null) =>
+  c.tipo === "turno" ? claseDelTurno(tipoDeTurno(aDecimal(c.entrada), c.salida ? aDecimal(c.salida) : HASTA_EL_CIERRE), elegido) : "text-taupe";
+
+/**
+ * Ese día no sigue su horario de siempre. Sin rojo: en una semana de campaña más de la mitad de los días son distintos a propósito, y en
+ * esta tabla el rojo ya dice «elegido». Arriba a la izquierda, porque a la derecha va el sello del almuerzo.
+ */
+function EsquinaDeDistinto({ columna, color }: { columna: number; color: string }) {
+  return (
+    <span aria-hidden style={{ gridColumn: columna, gridRow: 1 }} className={cx("pointer-events-none relative z-[2] h-10 overflow-hidden rounded-[9px]", color, "!bg-transparent")}>
+      <MarcaDeDistinto className="absolute left-0 top-0" />
+    </span>
+  );
+}
+export const MarcaDeDistinto = ({ className }: { className?: string }) => (
+  <span aria-hidden className={cx("inline-block h-2.5 w-2.5 bg-current [clip-path:polygon(0_0,100%_0,0_100%)]", className)} />
+);
 
 /** Lo que cambia la propuesta, el borrador o lo que está sin guardar. */
 const cambia = (c: CasillaSemana) => c.antes !== undefined || Boolean(c.enBorrador);

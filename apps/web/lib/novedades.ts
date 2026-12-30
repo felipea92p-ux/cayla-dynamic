@@ -115,6 +115,16 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-29-esta-semana-y-siempre-en-una-sola-pantalla",
+    fecha: "2026-12-29",
+    titulo: "Horario base ahora está dentro de Semana, y se llama «Siempre»",
+    queMejoro:
+      "En «Horarios» ya no hay una pestaña «Horario base». Al lado de las pestañas eliges «Esta semana» o «Siempre». «Siempre» es lo que se repite todas " +
+      "las semanas: lleva un marco rojo para que no se confunda.\n\n" +
+      "En «Esta semana», por persona, una esquina oscura marca los días que no siguen lo de siempre. Elige uno y abajo dice cuál es su horario de siempre.",
+    audiencia: "panel",
+  },
+  {
     id: "2026-12-29-horario-base-se-cambia-arrastrando",
     fecha: "2026-12-29",
     titulo: "El horario base se cambia arrastrando y se ve cómo va a quedar",
