@@ -6,6 +6,20 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
+## 2026-12-29 — Correcciones vuelve a poder preguntar si un día cuadra · migración **0659 PEGADA (2026-12-29)** · prueba 543 · rama `claude/correcciones-permiso-secuencia`
+
+**De dónde sale.** Al abrir un día, la pantalla decía «No se pudo consultar todo. Falta: si la secuencia de marcas es posible». Lo vio Felipe. Lo causó la
+0658: `fn_dia_incoherente` pasó a usar `fn_fecha_de_jornada`, que las cuentas del panel no podían ejecutar. Duró desde que se pegó la 0658 (19:18) hasta la 0659.
+
+**A qué alcanzó.** Solo a esa pregunta: un día roto no decía, al abrirlo, qué le faltaba. El terminal, la cola, guardar correcciones y la planilla, no.
+
+**Qué cambia.** La 0659 da ese permiso; esa función no lee ninguna tabla. La 542 no lo vio porque corre como dueña de la base. La 543 entra como entra la
+pantalla, y además falla si cualquier función que la app puede llamar usa por dentro otra que la app no puede ejecutar.
+
+**Pegada** por una sesión de Claude, a pedido de Felipe, y comprobada en producción con el rol de la pantalla.
+
+---
+
 ## 2026-12-29 — Un día lleva una sola entrada, y salir pasada la medianoche no rompe el día siguiente · migración **0658 PEGADA (2026-12-29)** · prueba 542 · rama `claude/una-entrada-por-dia`
 
 **De dónde sale.** De probar la pantalla nueva de Correcciones (rama `claude/corrections-interface-analysis-355e6f`, sin publicar) contra una base con
