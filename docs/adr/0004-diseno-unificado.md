@@ -68,9 +68,13 @@ como «Mi perfil» de Retail (con veinte datos vuelve a llenar la pantalla).
 
 **«— no registrado —» no se usa más:** se leía como un dato. Y un vacío por un error de red nunca dice «Falta»: la pantalla dice que no pudo cargar.
 
-**Falta:** la otra forma, nombre arriba y valor abajo en columnas, para ventanas con pocos datos (la `ParDato` de Retail), y llevar las dos a
-Provisiones, Contratos, Educación, Boletas, Planilla, Costos, Normas, Seguros y Documentación. También las 36 cajas grandes con borde y sin
-relleno que quedan (31 en «Lo mío»), que el vidrio no convierte en placa y que el freno `receta-suelta` no reconoce.
+**Son dos formas de la misma pieza.** `FichaDatos`, en renglones, para una placa angosta o un cajón. `ResumenDatos`, nombre arriba y valor abajo en
+columnas, para una placa ancha o una ventana con pocos datos: ahí el renglón deja el valor a medio metro de su nombre.
+
+**Hecho el mismo día en todos los módulos.** El freno `receta-suelta` cuenta las dos formas de volver atrás: un `<dt>` a mano y la caja con borde y sin
+relleno, que el vidrio no convierte en placa. Quedan a propósito: los glosarios (`disciplina`, `ayuda-de-seguros`: son definiciones, no datos), el día de
+Correcciones y dos totales de Planilla (ya tienen línea y peso), la constancia de la política salarial (es papel) y el selector de sede de Horarios (es un
+control).
 
 **SE ROMPE SI** una pantalla vuelve a escribir su propio `Dato` porque `FichaDatos` «casi sirve»: se corrige la pieza.
 

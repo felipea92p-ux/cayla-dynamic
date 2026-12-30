@@ -951,28 +951,22 @@ export default function LiquidacionesPage() {
       >
         {pagoAccion && (
           <>
+            {/* Lo que se va a dejar fijo, a la vista y con peso; la explicación, debajo. */}
+            <p className="mb-2 font-medium">{pagoAccion.nombre}</p>
+            <ResumenDatos className="mb-3" datos={[
+              { rotulo: "Total de la liquidación", valor: formatSoles(pagoAccion.total), destacado: true, ancho: true },
+              ...(pagoAccion.yaPagada ? [] : [
+                { rotulo: "Cesó el", valor: fechaLarga(pagoAccion.fechaCese) },
+                { rotulo: "Plazo legal para pagar", valor: `Hasta el ${fechaLarga(pagoAccion.venceEl)}` },
+              ]),
+            ]} />
             <p className="mb-3 text-sm text-taupe">
-              {pagoAccion.yaPagada ? (
-                <>
-                  Vas a volver a marcar como pagada la liquidación de{" "}
-                  <strong className="text-tinta">{pagoAccion.nombre}</strong> por{" "}
-                  {formatSoles(pagoAccion.total)}.
-                  <br /><br />
-                  Se guarda una copia NUEVA con el cálculo de hoy; la anterior se conserva entera
-                  como histórico y queda registrado quién lo hizo.
-                </>
-              ) : (
-                <>
-                  Vas a congelar la liquidación de <strong className="text-tinta">{pagoAccion.nombre}</strong>{" "}
-                  en {formatSoles(pagoAccion.total)}.
-                  <br /><br />
-                  Cesó el {fechaLarga(pagoAccion.fechaCese)} · plazo legal hasta el {fechaLarga(pagoAccion.venceEl)}.
-                  <br /><br />
-                  El monto quedará congelado como referencia histórica: si después el cálculo cambia,
-                  el sistema lo dice pero NO mueve la cifra. Si te equivocas, «Anular» deja constancia
-                  y la saca de la cuenta, sin borrar nada.
-                </>
-              )}
+              {pagoAccion.yaPagada
+                ? <>Vas a volver a marcarla como pagada. Se guarda una copia NUEVA con el cálculo de hoy; la anterior se conserva
+                  entera como histórico y queda registrado quién lo hizo.</>
+                : <>Vas a congelar esta liquidación. El monto quedará congelado como referencia histórica: si después el cálculo
+                  cambia, el sistema lo dice pero NO mueve la cifra. Si te equivocas, «Anular» deja constancia y la saca de la
+                  cuenta, sin borrar nada.</>}
             </p>
             <Campo
               etiqueta="Fecha real de pago"

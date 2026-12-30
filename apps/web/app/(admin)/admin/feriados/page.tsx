@@ -581,15 +581,16 @@ export default function FeriadosPage() {
           {/* Detalle del lote: qué entró y qué no, y por qué. */}
           {resultados.length > 0 && (
             <div className="mt-4 overflow-hidden rounded-control border border-sand">
-              <p className="border-b bg-sand/50 px-3 py-1.5 text-xs font-medium">Detalle del último envío</p>
-              <ul className="divide-y text-xs">
+              <p className="border-b border-sand bg-sand/50 px-3 py-2 text-xs font-medium">Detalle del último envío</p>
+              <ul className="divide-y divide-sand text-sm">
                 {resultados.map((r, i) => (
-                  <li key={i} className="px-3 py-1.5">
-                    <span className={r.error ? "text-rojo" : "text-taupe"}>
+                  <li key={i} className="px-3 py-2">
+                    <span className={r.error ? "text-rojo" : "text-verde"}>
                       {r.error ? <X size={14} className="inline-block align-text-bottom" /> : <Check size={14} className="inline-block align-text-bottom" />}{" "}
-                      {r.persona} · {fechaCorta(r.feriado)} → {fechaCorta(r.descanso)}
+                      <span className="font-medium text-tinta">{r.persona}</span>
                     </span>
-                    {r.error && <div className="mt-0.5 text-rojo">{r.error}</div>}
+                    <span className="block pl-[18px] text-xs text-taupe">Feriado del {fechaCorta(r.feriado)}, descansa el {fechaCorta(r.descanso)}</span>
+                    {r.error && <div className="mt-0.5 pl-[18px] text-xs text-rojo">{r.error}</div>}
                   </li>
                 ))}
               </ul>
@@ -653,15 +654,15 @@ export default function FeriadosPage() {
           )}
 
           {actas.length > 0 && (
-            <ul className="mt-4 divide-y overflow-hidden rounded-control border border-sand text-sm">
+            <ul className="mt-4 divide-y divide-sand overflow-hidden rounded-control border border-sand text-sm">
               {actas.map((a) => (
-                <li key={a.referencia} className="flex flex-wrap items-baseline justify-between gap-2 px-3 py-2">
-                  <span>
-                    <strong>{a.referencia}</strong>{" "}
-                    <span className="text-xs text-taupe">
-                      · {a.registros} registro{a.registros === 1 ? "" : "s"}
-                      {a.archivo_nombre && <> · {a.archivo_nombre}</>}
-                      {a.peso_kb > 0 && <> · {a.peso_kb} KB</>}
+                <li key={a.referencia} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                  <span className="min-w-0">
+                    <strong className="block font-medium">{a.referencia}</strong>
+                    <span className="block break-words text-xs text-taupe">
+                      {a.registros} registro{a.registros === 1 ? "" : "s"}
+                      {a.archivo_nombre && <>, {a.archivo_nombre}</>}
+                      {a.peso_kb > 0 && <> ({a.peso_kb} KB)</>}
                     </span>
                   </span>
                   {a.tiene_archivo ? (

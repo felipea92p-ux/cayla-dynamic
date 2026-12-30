@@ -1102,14 +1102,17 @@ después ya había siete archivos nuevos con la tarjeta escrita a mano
 Nadie lo hizo mal a propósito: la pantalla de al lado trae la receta vieja y
 copiarla cuesta menos. Es la historia de `rol === "admin"` otra vez.
 
-Busca nueve recetas y bloquea cuando el push **suma** una: tarjeta
+Busca diez recetas y bloquea cuando el push **suma** una: tarjeta
 (`rounded-superficie border border-sand bg-papel` → `<TarjetaInfo>`, `<EstadoVacio>`
 o `<Tabla>`), cifra (→ `<Cifra>`), filtro (`<button aria-pressed>`, o un botón que
 se enciende con `bg-tinta text-crema` → `<Filtro>`), aviso (borde y fondo del
 mismo color → `<BannerAviso>`), la clase `etiqueta` (→ `<Rotulo>` y compañía),
 `<h1>` de pantalla (→ `<CabeceraPagina>`), encabezado/fila de tabla (→
 `<TablaEncabezado>`, `<Fila>`), «Cargando…» como texto (→ `<Cargando />`) y el
-cajón por la derecha (→ `<Drawer>`). Exentos: `components/ui`, el terminal, y los
+cajón por la derecha (→ `<Drawer>`), y desde el 2026-12-30 la ficha de datos (un
+`<dt>` a mano → `<FichaDatos>` o `<ResumenDatos>`) y la caja con borde y sin
+relleno, que en el vidrio no se vuelve placa y deja los datos «esparramados»
+(→ `<TarjetaInfo>`). Exentos: `components/ui`, el terminal, y los
 papeles que se imprimen (una clase `print:` exime la tarjeta y el aviso; la clase
 `hoja` en el archivo exime cifra, rótulo y tabla). Al 2026-10-17 quedaban **270 recetas en 82
 archivos**: `RECETA_TODO=1 RECETA_RESUMEN=1 python3 scripts/hooks/receta-suelta.py`
@@ -1151,8 +1154,8 @@ las modales de Boletas y el rótulo del saludo de cumpleaños, todos sumando rec
 de verdad); de los últimos 30 commits sueltos, **1**; de los últimos 150 merges
 (15-sep → 17-oct), **36**, y de 175 hallazgos solo 9 eran código movido de sitio.
 La migración de cinco secciones (#552, que quitó 71 recetas) pasa. Su prueba es
-`scripts/hooks/probar-receta-suelta.sh`: 36 casos —18 que **deben bloquear**,
-11 que deben pasar, 5 de hunk y 2 de entorno— con cada intérprete (177
+`scripts/hooks/probar-receta-suelta.sh`: 39 casos —los que **deben bloquear**, los que deben pasar, los de hunk y los de
+entorno— con cada intérprete (192
 comprobaciones). Y se confirmó rompiendo el hook a propósito de ocho maneras
 distintas: la prueba se puso en rojo las ocho veces.
 

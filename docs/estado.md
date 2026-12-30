@@ -20,7 +20,14 @@ siete campos. Qué va en cada tema: `lib/mi-ficha.ts`. La pieza: `components/ui/
 
 **Ojo.** Quien tenga los dos campos en desacuerdo ahora lo ve en su pantalla. Conviene mirar los avisos de Datos personales antes de publicar.
 
-**Lo que sigue,** si Felipe lo aprueba: las otras 31 cajas sin relleno de «Lo mío», las pantallas del panel y el freno (lista en el ADR 0004).
+**El resto del sistema, el mismo día.** Felipe pidió lo mismo para cualquier módulo. Se revisaron todos y se corrigieron «Lo mío» entero, Personas, Pago,
+Publicaciones, Empresa, Inicio y Asistencia: ningún cálculo, monto ni texto legal cambia. El freno `receta-suelta` ahora frena la caja sin relleno y la
+ficha a mano.
+
+**Lo más serio que salió:** al aprobar un cambio de ficha, la Bandeja mostraba las claves de la base («entidad_bancaria: BCP · numero_cuenta: 123»). Ahí se
+aprueba a qué cuenta se le paga a alguien. Ahora dice «N.° de cuenta», el valor nuevo y «Antes: …» (`cambiosDePerfil`, `tests/cambio-de-perfil.test.ts`).
+
+**Lo que sigue:** Felipe lo mira en local. Con su aprobación se sube; no lleva migración.
 
 ---
 
