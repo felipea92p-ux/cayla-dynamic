@@ -6,7 +6,7 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-12-30 — Los módulos de la Bandeja, en columna y por área · sin migración · **EN LOCAL, sin subir** · rama `claude/bandeja-modulos-ordenados`
+## 2026-12-30 — Los módulos de la Bandeja, en columna y por área · sin migración · **PR abierto, SIN FUSIONAR** · rama `claude/bandeja-modulos-ordenados`
 
 **De dónde sale.** Felipe vio los catorce chips de la Bandeja «simplemente desparramados». Eligió la columna entre tres dibujos (ADR 0003, decisión 9).
 
@@ -14,7 +14,7 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 muestra con espacio de sobra; si no, el módulo va con su ícono delante del pendiente. De paso, una fila con un botón largo («Registrar entrega →») ya no corre
 sus columnas: la de la acción tiene ancho fijo.
 
-**Lo que sigue:** Felipe lo mira en local. Con su aprobación se sube.
+**Lo que sigue:** fusionar el PR es publicarlo, y lo decide Felipe.
 
 ---
 
