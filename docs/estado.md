@@ -6,7 +6,7 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-12-29 — Un día lleva una sola entrada, y salir pasada la medianoche no rompe el día siguiente · migración **0658 SIN PEGAR** · prueba 542 · rama `claude/una-entrada-por-dia`
+## 2026-12-29 — Un día lleva una sola entrada, y salir pasada la medianoche no rompe el día siguiente · migración **0658 PEGADA (2026-12-29)** · prueba 542 · rama `claude/una-entrada-por-dia`
 
 **De dónde sale.** De probar la pantalla nueva de Correcciones (rama `claude/corrections-interface-analysis-355e6f`, sin publicar) contra una base con
 todas las migraciones. Los dos defectos son de la base y ya existían.
@@ -21,9 +21,9 @@ jornada y no por calendario: quien salía a las 00:20 dejaba el día siguiente �
 sembrados a mano en esa base. La 146 rompía el día con una segunda entrada y ahora lo hace con un regreso suelto. Revertir devuelve las siete funciones a
 su md5. Dos personas agregando la entrada a la vez: entra una.
 
-**Falta.** Felipe la pega (`./scripts/dame-el-sql.sh 658`); no depende de fusionar nada. Antes o después, `entradas_repetidas_y_sellos_de_madrugada.sql` dice
-qué días están afectados hoy: los de dos entradas los decide DO. Los sellos de más los levanta `levantar_sellos_de_madrugada.sql`, que se detiene si alguna
-hora o tardanza cambiaría. **No se midió en producción** cuántos hay.
+**Pegada el 2026-12-29** por una sesión de Claude, a pedido de Felipe, con el conector de Supabase y en una sola transacción. Las siete partían de la versión
+vigente y las nueve quedaron con la huella del repositorio. No cambió ningún día. Medido ese día: una sola jornada con dos entradas, de un periodo ya pagado, y
+ninguna salida de madrugada. `levantar_sellos_de_madrugada.sql` no hizo falta; queda por si aparece alguno.
 
 ---
 
