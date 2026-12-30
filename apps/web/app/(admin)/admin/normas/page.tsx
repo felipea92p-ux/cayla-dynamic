@@ -19,6 +19,7 @@ import { bloquesDe } from "@/lib/admin/markdown-documento";
 import { Boton } from "@/components/ui/boton";
 import { Campo, CampoSelect } from "@/components/ui/campo";
 import { AreaTexto } from "@/components/ui/area-texto";
+import { ResumenDatos } from "@/components/ui/ficha-datos";
 import { Insignia } from "@/components/ui/insignia";
 import { Modal } from "@/components/ui/modal";
 import { AyudaPantalla } from "@/components/ui/ayuda-pantalla";
@@ -1375,25 +1376,14 @@ function ModalDocumentoContenido({
   return (
     <div>
       <div className={interruptoresVidrio().panel ? "flex items-start justify-between gap-3" : "flex flex-wrap items-start justify-between gap-3"}>
-        <dl className={interruptoresVidrio().panel ? "grid min-w-0 flex-1 grid-cols-2 gap-x-4 gap-y-1 text-xs text-taupe sm:grid-cols-3" : "grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-taupe sm:grid-cols-3"}>
-          <div>
-            <dt className="inline">Tipo: </dt>
-            <dd className="inline text-tinta">{NOMBRE_CATEGORIA[categoriaDe(doc.tipo, doc.requiere_acuse)]} · {doc.tipo_nombre}</dd>
-          </div>
-          <div><dt className="inline">Versión: </dt><dd className="inline text-tinta">{comoSeLlamaLaVersion(doc.etiqueta_version, doc.version)}</dd></div>
-          <div><dt className="inline">Vigente desde: </dt><dd className="inline text-tinta">{fechaCorta(doc.vigente_desde)}</dd></div>
-          <div><dt className="inline">Publicado: </dt><dd className="inline text-tinta">{selloLima(doc.publicado_at)}</dd></div>
-          <div>
-            <dt className="inline">Estado: </dt>
-            <dd className="inline">{doc.esVigente ? <Insignia variante="positivo">Vigente</Insignia> : <Insignia atenuada>Histórica</Insignia>}</dd>
-          </div>
-          {doc.requiere_acuse && (
-            <div>
-              <dt className="inline">Constancias: </dt>
-              <dd className="inline text-tinta">{doc.total_acuses}/{doc.poblacion}</dd>
-            </div>
-          )}
-        </dl>
+        <ResumenDatos className="min-w-0 flex-1" columnas={3} datos={[
+          { rotulo: "Estado", valor: doc.esVigente ? <Insignia variante="positivo">Vigente</Insignia> : <Insignia atenuada>Histórica</Insignia> },
+          { rotulo: "Versión", valor: comoSeLlamaLaVersion(doc.etiqueta_version, doc.version) },
+          { rotulo: "Tipo", valor: NOMBRE_CATEGORIA[categoriaDe(doc.tipo, doc.requiere_acuse)], nota: doc.tipo_nombre },
+          { rotulo: "Vigente desde", valor: fechaCorta(doc.vigente_desde) },
+          { rotulo: "Publicado", valor: selloLima(doc.publicado_at) },
+          ...(doc.requiere_acuse ? [{ rotulo: "Constancias", valor: `${doc.total_acuses} de ${doc.poblacion}` }] : []),
+        ]} />
         <button onClick={onCerrar} aria-label="Cerrar" className="shrink-0 rounded-pildora border border-sand bg-papel p-1.5 text-taupe hover:text-tinta">
           <X size={16} strokeWidth={1.8} aria-hidden />
         </button>

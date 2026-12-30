@@ -27,6 +27,7 @@ import { Drawer } from "@/components/ui/drawer";
 import { Boton } from "@/components/ui/boton";
 import { Campo, CampoSelect } from "@/components/ui/campo";
 import { AreaTexto } from "@/components/ui/area-texto";
+import { FichaDatos, ResumenDatos } from "@/components/ui/ficha-datos";
 import { Insignia } from "@/components/ui/insignia";
 import { fechaCorta, feriadoNoCorresponde, fmtHoras, isoADiaMesAnio } from "@/lib/admin/planilla/formato";
 import {
@@ -52,15 +53,6 @@ function Seccion({ titulo, children }: { titulo: string; children: ReactNode }) 
       <h3 className="etiqueta mb-2 text-taupe">{titulo}</h3>
       {children}
     </section>
-  );
-}
-
-function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
-  return (
-    <div className="flex justify-between gap-4 py-1 text-sm">
-      <dt className="text-taupe">{etiqueta}</dt>
-      <dd className="text-right tabular-nums">{children}</dd>
-    </div>
   );
 }
 
@@ -351,14 +343,14 @@ function Contenido({
     <div className="space-y-5">
       {/* Quién es, en este periodo */}
       <div className="text-sm">
-        <p className="text-taupe">
-          {f.sede} · {TIPO_VINCULO_LABEL[grupoDe(f)]} · {rango}
-          {f.salario_ref !== null ? ` · ${formatSoles(f.salario_ref)}` : ""}
-        </p>
-        <p className="mt-1 text-taupe">
-          Ingresó el {fechaCorta(f.fecha_ingreso)} {f.fecha_ingreso.slice(0, 4)}
-          {textoCese(cese) ? ` · ${textoCese(cese)}` : ""}
-        </p>
+        <ResumenDatos columnas={3} datos={[
+          { rotulo: "Sede", valor: f.sede },
+          { rotulo: "Grupo", valor: TIPO_VINCULO_LABEL[grupoDe(f)] },
+          { rotulo: "Ingresó", valor: `${fechaCorta(f.fecha_ingreso)} ${f.fecha_ingreso.slice(0, 4)}` },
+          { rotulo: "Rango", valor: rango },
+          { rotulo: "Salario mensual", valor: f.salario_ref !== null ? formatSoles(f.salario_ref) : null, siVacio: "Sin salario" },
+          ...(textoCese(cese) ? [{ rotulo: "Salida", valor: textoCese(cese) }] : []),
+        ]} />
         <Link
           href={`/admin/planilla/boleta?periodo=${periodoId}&persona=${f.persona_id}`}
           target="_blank"
@@ -406,11 +398,11 @@ function Contenido({
         <dl>
           {desglose.lineas.map((l) => (
             <div key={l.clave} className="flex justify-between gap-4 border-b border-sand/60 py-1.5 text-sm">
-              <dt>
+              <dt className="text-taupe">
                 {l.etiqueta}
                 {l.origen && <span className="block text-xs text-taupe">{l.origen}</span>}
               </dt>
-              <dd className="shrink-0 text-right tabular-nums">
+              <dd className="shrink-0 text-right font-medium tabular-nums">
                 {l.signo < 0 ? "−" : ""}{formatSoles(l.monto)}
               </dd>
             </div>
@@ -429,29 +421,25 @@ function Contenido({
       </Seccion>
 
       <Seccion titulo="Horas y días">
-        <dl>
-          <Dato etiqueta="Horas registradas">{fmtHoras(f.horas_mes)}</Dato>
-          <Dato etiqueta="Días trabajados / le tocaban">{f.dias_trabajados} / {f.dias_laborables}</Dato>
-          {f.dias_pendientes > 0 && (
-            <Dato etiqueta="Días con salida sin confirmar">
-              <Link href="/admin/correcciones" className="underline underline-offset-2">{f.dias_pendientes} → Correcciones</Link>
-            </Dato>
-          )}
-          {f.dias_vacaciones > 0 && <Dato etiqueta="Días de vacaciones">{f.dias_vacaciones}</Dato>}
-          {(f.dias_descanso_medico_pagados ?? 0) > 0 && (
-            <Dato etiqueta="Descanso médico pagado">
-              {f.dias_descanso_medico_pagados} días · {formatSoles(f.monto_descanso_medico ?? 0)} (dentro del pago base)
-            </Dato>
-          )}
-          {f.horas_sin_salario > 0 && <Dato etiqueta="Horas sin salario">{fmtHoras(f.horas_sin_salario)}</Dato>}
-          {(f.horas_sobretiempo ?? 0) > 0 && (
-            <Dato etiqueta="Sobretiempo">
-              {fmtHoras(f.horas_sobretiempo ?? 0)}
-              {f.horas_sobretiempo_25 != null && ` (25 %: ${f.horas_sobretiempo_25} h · 35 %: ${f.horas_sobretiempo_35 ?? 0} h)`}
-            </Dato>
-          )}
-          {(f.descanso_semanal_dias ?? 0) > 0 && <Dato etiqueta="Descansos semanales trabajados">{f.descanso_semanal_dias}</Dato>}
-        </dl>
+        <FichaDatos datos={[
+          { rotulo: "Horas registradas", valor: fmtHoras(f.horas_mes) },
+          { rotulo: "Días trabajados", valor: `${f.dias_trabajados} de ${f.dias_laborables} que le tocaban` },
+          ...(f.dias_pendientes > 0 ? [{
+            rotulo: "Días con salida sin confirmar",
+            valor: <Link href="/admin/correcciones" className="underline underline-offset-2">{f.dias_pendientes} → Correcciones</Link>,
+          }] : []),
+          ...(f.dias_vacaciones > 0 ? [{ rotulo: "Días de vacaciones", valor: f.dias_vacaciones }] : []),
+          ...((f.dias_descanso_medico_pagados ?? 0) > 0 ? [{
+            rotulo: "Descanso médico pagado", valor: `${f.dias_descanso_medico_pagados} días`,
+            nota: `${formatSoles(f.monto_descanso_medico ?? 0)}, dentro del pago base`,
+          }] : []),
+          ...(f.horas_sin_salario > 0 ? [{ rotulo: "Horas sin salario", valor: fmtHoras(f.horas_sin_salario) }] : []),
+          ...((f.horas_sobretiempo ?? 0) > 0 ? [{
+            rotulo: "Sobretiempo", valor: fmtHoras(f.horas_sobretiempo ?? 0),
+            nota: f.horas_sobretiempo_25 != null ? `${f.horas_sobretiempo_25} h al 25 % y ${f.horas_sobretiempo_35 ?? 0} h al 35 %` : undefined,
+          }] : []),
+          ...((f.descanso_semanal_dias ?? 0) > 0 ? [{ rotulo: "Descansos semanales trabajados", valor: f.descanso_semanal_dias }] : []),
+        ]} />
         {f.feriados_detalle.length > 0 && (
           <ul className="mt-2 space-y-0.5 text-xs text-taupe">
             {f.feriados_detalle.map((d) => (
@@ -633,17 +621,16 @@ function Contenido({
       </Seccion>
 
       <Seccion titulo="No entra en el total">
-        <dl>
-          <Dato etiqueta="Básica legal (PLAME)">{f.sueldo_base_legal != null ? formatSoles(f.sueldo_base_legal) : "—"}</Dato>
-          {(f.aporte_essalud ?? 0) > 0 && (
-            <Dato etiqueta="EsSalud (lo paga CAYLA)">
-              {formatSoles(f.aporte_essalud ?? 0)}{f.essalud_es_piso ? " · sobre el piso de la RMV" : ""}
-            </Dato>
-          )}
-          <Dato etiqueta="Provisión gratificación">{formatSoles(f.provision_gratificacion)}</Dato>
-          <Dato etiqueta="Provisión CTS">{formatSoles(f.provision_cts)}</Dato>
-          <Dato etiqueta="Provisión vacaciones">{formatSoles(f.provision_vacaciones)}</Dato>
-        </dl>
+        <FichaDatos datos={[
+          { rotulo: "Básica legal (PLAME)", valor: f.sueldo_base_legal != null ? formatSoles(f.sueldo_base_legal) : null, siVacio: "Sin básica" },
+          ...((f.aporte_essalud ?? 0) > 0 ? [{
+            rotulo: "EsSalud (lo paga CAYLA)", valor: formatSoles(f.aporte_essalud ?? 0),
+            nota: f.essalud_es_piso ? "Sobre el piso de la RMV" : undefined,
+          }] : []),
+          { rotulo: "Provisión gratificación", valor: formatSoles(f.provision_gratificacion) },
+          { rotulo: "Provisión CTS", valor: formatSoles(f.provision_cts) },
+          { rotulo: "Provisión vacaciones", valor: formatSoles(f.provision_vacaciones) },
+        ]} />
         <div className="mt-3 flex flex-wrap items-end gap-2">
           <Campo
             etiqueta="Cambiar básica legal (S/)" type="number" min={0} step={10} value={basica}

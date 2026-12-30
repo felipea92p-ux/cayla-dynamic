@@ -33,6 +33,7 @@ import {
   validarValorParametro,
   valorConUnidad,
 } from "@cayla-dynamic/shared";
+import { ResumenDatos } from "@/components/ui/ficha-datos";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
 import { AreaTexto } from "@/components/ui/area-texto";
@@ -264,14 +265,17 @@ export function PanelCambio({
             }}
             error={errorValor}
           />
-          <p className="-mt-2 text-xs text-taupe">
-            Hoy vale {valorConUnidad(fila.valor_actual, fila.unidad)}
-            {conFechas && fila.vigente_desde ? ` (desde el ${isoADiaMesAnio(fila.vigente_desde)})` : ""}.{" "}
-            {conFechas && fila.proximo_desde && fila.proximo_valor !== null
-              ? `Ya hay un cambio programado: ${valorConUnidad(fila.proximo_valor, fila.unidad)} desde el ${isoADiaMesAnio(fila.proximo_desde)}. `
-              : ""}
-            {rango}
-          </p>
+          <ResumenDatos datos={[
+            {
+              rotulo: "Hoy vale", valor: valorConUnidad(fila.valor_actual, fila.unidad),
+              nota: conFechas && fila.vigente_desde ? `Desde el ${isoADiaMesAnio(fila.vigente_desde)}` : undefined,
+            },
+            ...(conFechas && fila.proximo_desde && fila.proximo_valor !== null ? [{
+              rotulo: "Cambio ya programado", valor: valorConUnidad(fila.proximo_valor, fila.unidad),
+              nota: `Desde el ${isoADiaMesAnio(fila.proximo_desde)}`,
+            }] : []),
+          ]} />
+          {rango && <p className="-mt-2 text-xs text-taupe">{rango}</p>}
           {conFechas && (
             <div className="flex flex-col gap-2" role="group" aria-label="Rige desde">
               <span className="text-sm text-taupe">Rige desde</span>

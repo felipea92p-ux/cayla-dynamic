@@ -9,6 +9,7 @@ import type { EntregaDeFamilia } from "@/lib/admin/educacion-tipos";
 import { fechaCorta } from "@/lib/educacion";
 import { useSalidaAnimada } from "@/lib/use-salida-animada";
 import { Boton } from "@/components/ui/boton";
+import { FichaDatos } from "@/components/ui/ficha-datos";
 import { Insignia } from "@/components/ui/insignia";
 import { Rotulo } from "@/components/ui/rotulo";
 import { Fila } from "@/components/ui/tabla";
@@ -327,35 +328,35 @@ function Datos({
   meses?: readonly CoberturaMes[] | null; costo?: number | null; children?: React.ReactNode;
 }) {
   const est = ESTADO_ENTREGA[e.estado];
-  const fila = (etiqueta: string, valor: React.ReactNode) => (
-    <div><dt><Rotulo>{etiqueta}</Rotulo></dt><dd className="mt-0.5 text-sm text-tinta">{valor}</dd></div>
-  );
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <Insignia variante={est.tono}>{est.etiqueta}</Insignia>
         {e.reemplaza_a && <span className="text-xs text-taupe">corrige un envío anterior</span>}
       </div>
-      <dl className="flex flex-col gap-3">
-        {fila("Pago", <>{fechaCorta(e.fecha_pago)} · {TIPO_CONSTANCIA_LABELS[e.tipo]}</>)}
-        {fila("Apoyo de este tramo", (
-          <>
-            {soles(tramo.monto)} al mes
-            <span className="block text-xs text-taupe">del {fechaCorta(tramo.vigente_desde)} al {fechaCorta(tramo.vigente_hasta)}</span>
-          </>
-        ))}
-        {fila("Próximo pago declarado", e.proxima_fecha_pago ? fechaCorta(e.proxima_fecha_pago) : "No lo sabe, o fue el último")}
-        {fila("Envío", (
-          e.origen === "colaboradora" ? `La integrante, el ${fechaHora(e.enviada_at)}`
-            : e.origen === "do" ? `${e.enviada_por ?? "Desarrollo Organizacional"}, el ${fechaHora(e.enviada_at)}`
-              : "Cargada antes de la revisión de constancias"
-        ))}
-        {e.estado === "pendiente"
-          ? fila("Revisión", "Espera a Desarrollo Organizacional")
-          : e.revisada_at && fila("Revisión", `${e.estado === "aprobada" ? "Aprobó" : "Rechazó"} ${e.revisada_por ?? "—"}, el ${fechaHora(e.revisada_at)}`)}
-        {e.revertida_at && fila("Aprobación revertida", `La aprobó ${e.aprobada_por ?? "—"} el ${fechaHora(e.aprobada_at)}; la rechazó ${e.revisada_por ?? "—"} el ${fechaHora(e.revertida_at)}`)}
-        {e.retirada_at && fila("Retirada", `La integrante, el ${fechaHora(e.retirada_at)}`)}
-      </dl>
+      <FichaDatos datos={[
+        { rotulo: "Pago", valor: fechaCorta(e.fecha_pago), nota: TIPO_CONSTANCIA_LABELS[e.tipo] },
+        {
+          rotulo: "Apoyo de este tramo", valor: `${soles(tramo.monto)} al mes`,
+          nota: `Del ${fechaCorta(tramo.vigente_desde)} al ${fechaCorta(tramo.vigente_hasta)}`,
+        },
+        { rotulo: "Próximo pago declarado", valor: e.proxima_fecha_pago && fechaCorta(e.proxima_fecha_pago), siVacio: "No lo sabe, o fue el último" },
+        {
+          rotulo: "Envío", siVacio: "Antes de la revisión de constancias",
+          valor: e.origen === "colaboradora" ? "La integrante" : e.origen === "do" ? (e.enviada_por ?? "Desarrollo Organizacional") : null,
+          nota: e.origen === "colaboradora" || e.origen === "do" ? fechaHora(e.enviada_at) : undefined,
+        },
+        ...(e.estado === "pendiente"
+          ? [{ rotulo: "Revisión", valor: null, siVacio: "Espera a Desarrollo Organizacional" }]
+          : e.revisada_at && !e.revertida_at
+            ? [{ rotulo: e.estado === "aprobada" ? "La aprobó" : "La rechazó", valor: e.revisada_por, siVacio: "Sin registrar", nota: fechaHora(e.revisada_at) }]
+            : []),
+        ...(e.revertida_at ? [
+          { rotulo: "La aprobó", valor: e.aprobada_por, siVacio: "Sin registrar", nota: fechaHora(e.aprobada_at) },
+          { rotulo: "Se revirtió: la rechazó", valor: e.revisada_por, siVacio: "Sin registrar", nota: fechaHora(e.revertida_at) },
+        ] : []),
+        ...(e.retirada_at ? [{ rotulo: "La retiró", valor: "La integrante", nota: fechaHora(e.retirada_at) }] : []),
+      ]} />
       {meses && meses.length > 0 && <MesesDelPago meses={meses} costo={costo} tramo={tramo} />}
       {e.estado === "rechazada" && (
         <p className="rounded-control bg-rojo/10 px-3 py-2 text-sm text-rojo-profundo">

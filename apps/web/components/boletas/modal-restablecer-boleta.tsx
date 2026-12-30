@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { ClienteCayla } from "@cayla-dynamic/database";
 import { Modal } from "@/components/ui/modal";
+import { ResumenDatos } from "@/components/ui/ficha-datos";
 import { Boton } from "@/components/ui/boton";
 import { useToast } from "@/components/toast";
 import { PieDeModal, TACTIL } from "@/components/boletas/pie-de-modal";
@@ -52,11 +53,11 @@ export function ModalRestablecerBoleta({
         ¿Restablecer la boleta de <b className="font-medium">{fila.nombre}</b> · {nombreDelPeriodo}?
       </p>
 
-      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-sand bg-hueso p-4 text-sm">
-        <div><dt className="text-xs uppercase tracking-wide text-taupe">Se anuló</dt><dd className="font-medium text-tinta">{fechaHoraLima(fila.anulada_at)}</dd></div>
-        <div><dt className="text-xs uppercase tracking-wide text-taupe">Quedan para restablecer</dt><dd className="font-medium text-tinta">{tiempoParaRestablecer(fila.restablecible_hasta) || "—"}</dd></div>
-        <div className="col-span-2"><dt className="text-xs uppercase tracking-wide text-taupe">Motivo de la anulación</dt><dd className="font-medium text-tinta">{fila.anulada_motivo ?? "—"}</dd></div>
-      </dl>
+      <ResumenDatos className="mt-3" datos={[
+        { rotulo: "Se anuló", valor: fila.anulada_at && fechaHoraLima(fila.anulada_at) },
+        { rotulo: "Quedan para restablecer", valor: tiempoParaRestablecer(fila.restablecible_hasta), siVacio: "Ya venció" },
+        { rotulo: "Motivo de la anulación", valor: fila.anulada_motivo, siVacio: "Sin motivo anotado", ancho: true },
+      ]} />
 
       <p className="mt-3 rounded-xl border border-sand px-4 py-3 text-sm text-tinta">
         Vuelve exactamente como estaba{fila.firmada ? ", con su firma intacta" : ""}. {nombre} la vuelve a ver en «Lo mío».

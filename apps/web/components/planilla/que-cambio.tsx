@@ -13,6 +13,7 @@
 
 import { useState } from "react";
 import { formatSoles } from "@/lib/rangos";
+import { ResumenDatos } from "@/components/ui/ficha-datos";
 import { Boton } from "@/components/ui/boton";
 import { CampoCasilla } from "@/components/ui/campo";
 import { TarjetaInfo } from "@/components/ui/tarjeta-info";
@@ -166,24 +167,13 @@ export function QueCambio({ variacion, avance, fechaFin }: {
     >
       <p className="text-xs text-taupe">
         Contra {contra}
-        {previoAbierto ? " · ese periodo sigue abierto: su cifra todavía se puede mover" : " · ya pagado: se compara con lo que se pagó"}
+        {previoAbierto ? ". Ese periodo sigue abierto: su cifra todavía se puede mover." : ". Ya pagado: se compara con lo que se pagó."}
       </p>
-      <dl className="mt-3 grid grid-cols-3 gap-3 text-sm">
-        <div>
-          <dt className="text-xs text-taupe">Actual</dt>
-          <dd className="font-medium tabular-nums">{formatSoles(r.total_actual ?? 0)}</dd>
-          <dd className="text-xs text-taupe">{r.personas_actual} personas</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-taupe">Anterior</dt>
-          <dd className="tabular-nums text-taupe">{formatSoles(r.total_previo ?? 0)}</dd>
-          <dd className="text-xs text-taupe">{r.personas_previo} personas</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-taupe">Diferencia</dt>
-          <dd className="font-medium tabular-nums">{delta > 0 ? "+" : ""}{formatSoles(delta)}</dd>
-        </div>
-      </dl>
+      <ResumenDatos className="mt-2" columnas={3} datos={[
+        { rotulo: "Actual", valor: formatSoles(r.total_actual ?? 0), nota: `${r.personas_actual} personas` },
+        { rotulo: "Anterior", valor: formatSoles(r.total_previo ?? 0), nota: `${r.personas_previo} personas` },
+        { rotulo: "Diferencia", valor: `${delta > 0 ? "+" : ""}${formatSoles(delta)}` },
+      ]} />
       {variacion.periodos_de_distinto_largo && (
         <p className="mt-3 rounded-control bg-ambar/15 px-3 py-2 text-xs text-ambar">
           Los dos periodos no duran lo mismo ({variacion.periodo_dias} días contra {variacion.previo_dias}): parte de la

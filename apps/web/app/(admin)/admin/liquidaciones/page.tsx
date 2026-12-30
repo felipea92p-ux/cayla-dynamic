@@ -22,6 +22,7 @@ import {
   queDibujarDeLaConstancia, usaNombreDelDni,
   type ApoyoConstancia, type DecisionConstancia, type EstadoRegistroDiferencia, type FilaDiferenciaConstancia,
 } from "@cayla-dynamic/shared";
+import { ResumenDatos } from "@/components/ui/ficha-datos";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
 import { CampoSelect } from "@/components/ui/campo";
@@ -1134,17 +1135,33 @@ interface RegistroDiferencia {
   abrir: (modo: "registrar" | "corregir" | "retirar") => void;
 }
 
-// Las filas de una diferencia, una por línea y sin tabla: «se pagó X, hoy daría Y».
-function LineasDeDiferencia({ filas, className }: { filas: FilaDiferenciaConstancia[]; className?: string }) {
+// Una diferencia, concepto por concepto. En tabla: son tres cifras que se comparan entre sí, y en una frase («se pagó X, hoy daría Y») había que armarlas de cabeza.
+function LineasDeDiferencia({ filas, className }: { filas: readonly Pick<FilaDiferenciaConstancia, "concepto" | "pagado" | "ahora" | "diferencia">[]; className?: string }) {
+  const celda = "py-1.5 pl-3 text-right tabular-nums";
   return (
-    <ul className={className}>
-      {filas.map((x) => (
-        <li key={x.concepto} className="text-sm tabular-nums">
-          <span className="text-taupe">{x.concepto}:</span> se pagó {formatSoles(x.pagado)}, hoy daría{" "}
-          {formatSoles(x.ahora)} ({x.diferencia > 0 ? "+" : ""}{formatSoles(x.diferencia)})
-        </li>
-      ))}
-    </ul>
+    <div className={cx("overflow-x-auto", className)}>
+      <table className="w-full text-sm">
+        <thead className="text-left text-xs text-taupe">
+          <tr>
+            <th className="py-1 font-normal">Concepto</th>
+            <th className="py-1 pl-3 text-right font-normal">Se pagó</th>
+            <th className="py-1 pl-3 text-right font-normal">Hoy daría</th>
+            <th className="py-1 pl-3 text-right font-normal">Diferencia</th>
+          </tr>
+        </thead>
+        <tbody>
+          {filas.map((x) => (
+            // receta-propia: una tabla de comparación dentro de un aviso o una ventana; <Fila> es para las listas de una pantalla
+            <tr key={x.concepto} className="border-t border-sand">
+              <td className="py-1.5 text-taupe">{x.concepto}</td>
+              <td className={celda}>{formatSoles(x.pagado)}</td>
+              <td className={celda}>{formatSoles(x.ahora)}</td>
+              <td className={cx(celda, "font-semibold")}>{x.diferencia > 0 ? "+" : ""}{formatSoles(x.diferencia)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -1264,20 +1281,13 @@ function SeccionTabla({
           <Fragment key={f.persona_id}>
             <TarjetaInfo>
               <strong>{f.persona}</strong>
-              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                <span><span className="text-xs text-taupe">Sede · </span>{f.sede}</span>
-                <span><span className="text-xs text-taupe">Cesó · </span>{fechaCorta(f.fecha_cese)}</span>
-              </div>
-              {/* Sin rótulo en Pagadas: la tabla dice «Plazo» arriba y «plazo vencía…» abajo, y en una sola línea se tartamudea. */}
-              <div className="mt-1">
-                {modo !== "pagada" && <span className="text-xs text-taupe">Vence · </span>}
-                <PlazoDeLaFila f={f} modo={modo} />
-              </div>
-              <div className="mt-3 flex items-center justify-between gap-3">
-                <span className="text-sm">
-                  <span className="text-xs text-taupe">Monto · </span>
-                  <span className="font-medium tabular-nums">{formatSoles(f.total)}</span>
-                </span>
+              <ResumenDatos className="mt-1" datos={[
+                { rotulo: "Monto", valor: formatSoles(f.total), destacado: true },
+                { rotulo: modo === "pagada" ? "Plazo" : "Vence", valor: <PlazoDeLaFila f={f} modo={modo} /> },
+                { rotulo: "Sede", valor: f.sede },
+                { rotulo: "Cesó", valor: fechaCorta(f.fecha_cese) },
+              ]} />
+              <div className="mt-2 flex justify-end">
                 {/* El relleno agranda lo que se puede tocar con el dedo y el margen negativo evita que la tarjeta crezca. */}
                 {botonRevisar(f, "-my-2 shrink-0 py-2")}
               </div>
@@ -1468,19 +1478,7 @@ function Desglose({
               humana: nunca se ajusta sola (Decisión XI). */}
           {reales.length > 0 && que !== "vigente" && (
             <BannerAviso variante="alerta" titulo="Revisar — esto no lo explica el cierre del mes" className="mt-3 p-3">
-              <table className="w-full">
-                <tbody>
-                  {reales.map((x) => (
-                    <tr key={x.concepto}>
-                      <td className="py-0.5 pr-2 text-taupe">{x.concepto}</td>
-                      <td className="py-0.5 text-right tabular-nums">
-                        se pagó {formatSoles(x.pagado)}, hoy daría {formatSoles(x.ahora)}{" "}
-                        ({x.diferencia > 0 ? "+" : ""}{formatSoles(x.diferencia)})
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <LineasDeDiferencia filas={reales} />
               <p className="mt-2 text-xs text-taupe">
                 Qué hacer con la diferencia es una decisión tuya: el sistema la nombra, no la resuelve.
                 Si se le debe, págala con «Volver a marcarla como pagada»; si no, registra qué pasó.
@@ -1513,11 +1511,11 @@ function Desglose({
           {que === "registrar" && (
             <div className="mt-3">
               {anterior && (
-                <p className="mb-2 text-xs text-taupe">
+                <div className="mb-2 text-xs text-taupe">
                   El {fechaLarga(fechaLima(anterior.cuando))} se había registrado «{ETIQUETA_DECISION[anterior.decision]}»
                   con otras cifras. El cálculo cambió desde entonces; las de ahora son las de arriba:
                   <LineasDeDiferencia filas={anterior.diferencias} className="mt-1" />
-                </p>
+                </div>
               )}
               <Boton variante="secundario" tamano="sm" onClick={() => registro.abrir("registrar")} disabled={ocupado}>
                 Registrar qué pasó con la diferencia

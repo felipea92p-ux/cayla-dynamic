@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { ClienteCayla } from "@cayla-dynamic/database";
 import { Modal } from "@/components/ui/modal";
+import { ResumenDatos } from "@/components/ui/ficha-datos";
 import { Boton } from "@/components/ui/boton";
 import { AreaTexto } from "@/components/ui/area-texto";
 import { CampoSelect } from "@/components/ui/campo";
@@ -91,15 +92,15 @@ export function ModalAnularBoleta({
     <Modal abierto onCerrar={onCerrar} titulo="Anular boleta" ancho="xl" bloqueado={enviando}>
       <p className="mb-3 text-sm text-taupe">Revisa que sea la persona y la boleta correctas antes de anular.</p>
 
-      <dl className="mb-4 grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-sand bg-hueso p-4 text-sm">
-        <Dato etiqueta="Persona">{fila.nombre}</Dato>
-        <Dato etiqueta="Sede">{fila.sede_codigo}</Dato>
-        <Dato etiqueta="Periodo">{nombreDelPeriodo}</Dato>
-        <Dato etiqueta="Estado ahora"><InsigniaDeEstado estado={estadoVisible(fila)} /></Dato>
-        <Dato etiqueta="Publicada">{fechaHoraLima(fila.publicada_at)}</Dato>
-        <Dato etiqueta={`Abierta por ${fila.nombre.split(" ")[0]}`}>{fechaHoraLima(fila.vista_at)}</Dato>
-        <Dato etiqueta="Firmada">{firmada || fila.recibida_at ? fechaHoraLima(fila.recibida_at) : "—"}</Dato>
-      </dl>
+      <ResumenDatos className="mb-4" datos={[
+        { rotulo: "Persona", valor: fila.nombre },
+        { rotulo: "Sede", valor: fila.sede_codigo },
+        { rotulo: "Periodo", valor: nombreDelPeriodo },
+        { rotulo: "Estado ahora", valor: <InsigniaDeEstado estado={estadoVisible(fila)} /> },
+        { rotulo: "Publicada", valor: fila.publicada_at && fechaHoraLima(fila.publicada_at), siVacio: "Sin publicar" },
+        { rotulo: `Abierta por ${fila.nombre.split(" ")[0]}`, valor: fila.vista_at && fechaHoraLima(fila.vista_at), siVacio: "Todavía no" },
+        { rotulo: "Firmada", valor: (firmada || fila.recibida_at) && fechaHoraLima(fila.recibida_at), siVacio: "Sin firmar" },
+      ]} />
 
       {fila.version_id && (
         <div className="mb-4">
@@ -175,14 +176,5 @@ export function ModalAnularBoleta({
         </Boton>
       </PieDeModal>
     </Modal>
-  );
-}
-
-function Dato({ etiqueta, children }: { etiqueta: string; children: React.ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs uppercase tracking-wide text-taupe">{etiqueta}</dt>
-      <dd className="break-words font-medium text-tinta">{children}</dd>
-    </div>
   );
 }
