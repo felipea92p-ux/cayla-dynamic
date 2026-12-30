@@ -335,9 +335,10 @@ function Contenido({
       <CajaConfirmar c={confirmacion.c} ocupado={ocupado} onCancelar={() => setConfirmacion(null)} onConfirmar={() => void ejecutar()} />
     ) : null;
 
-  const rango = f.tipo_vinculo === "practicante" ? "Subvención"
-    : f.en_planilla === false ? "Honorarios"
-    : (f.rango && (RANGO_LABEL[f.rango] ?? f.rango)) ?? "Sin rango";
+  // «Salario» y «rango» son solo de quien está en planilla: un practicante recibe subvención y quien va por recibo, honorarios —que además
+  // pueden ser por hora, así que ahí no se dice «mensual»—. Las mismas palabras que la tabla (`rangoYSalario`).
+  const loQueRecibe = f.tipo_vinculo === "practicante" ? "Subvención" : f.en_planilla === false ? "Honorarios" : null;
+  const rango = (f.rango && (RANGO_LABEL[f.rango] ?? f.rango)) ?? "Sin rango";
 
   return (
     <div className="space-y-5">
@@ -347,8 +348,8 @@ function Contenido({
           { rotulo: "Sede", valor: f.sede },
           { rotulo: "Grupo", valor: TIPO_VINCULO_LABEL[grupoDe(f)] },
           { rotulo: "Ingresó", valor: `${fechaCorta(f.fecha_ingreso)} ${f.fecha_ingreso.slice(0, 4)}` },
-          { rotulo: "Rango", valor: rango },
-          { rotulo: "Salario mensual", valor: f.salario_ref !== null ? formatSoles(f.salario_ref) : null, siVacio: "Sin salario" },
+          ...(loQueRecibe ? [] : [{ rotulo: "Rango", valor: rango }]),
+          { rotulo: loQueRecibe ?? "Salario mensual", valor: f.salario_ref !== null ? formatSoles(f.salario_ref) : null, siVacio: "Sin salario" },
           ...(textoCese(cese) ? [{ rotulo: "Salida", valor: textoCese(cese) }] : []),
         ]} />
         <Link

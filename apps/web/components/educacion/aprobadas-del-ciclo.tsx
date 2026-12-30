@@ -146,8 +146,8 @@ export function AprobadasDelCiclo({
                   <li key={f.entrega_id} className="py-3">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="font-medium">{f.persona}</p>
-                        <p>{f.institucion}{f.beneficiario_nombre ? ` (${f.beneficiario_nombre})` : ""} <span className="text-taupe">en {f.sede}</span></p>
+                        <p><span className="font-medium">{f.persona}</span> <span className="text-taupe">en {f.sede}</span></p>
+                        <p>{f.institucion}{f.beneficiario_nombre ? ` (${f.beneficiario_nombre})` : ""}</p>
                         <p className="text-xs text-taupe">
                           Pago del {fechaCorta(f.fecha_pago)}, {TIPO_CONSTANCIA_LABELS[f.tipo]}.{" "}
                           {f.origen === "do" ? `Cargada y aprobada por ${f.aprobada_por ?? "Desarrollo Organizacional"}`
