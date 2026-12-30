@@ -6,7 +6,7 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-12-29 — Horario base pasa a ser «Siempre», dentro de Semana · sin SQL · pruebas `tests/lo-de-siempre.test.ts` y `tests/secciones-horarios.test.ts` · rama `claude/upbeat-mccarthy-ug21ah` · **publicada con el #817 el 2026-12-29** · la esquina en el teléfono, **en local: falta que Felipe la vea**
+## 2026-12-29 — Horario base pasa a ser «Siempre», dentro de Semana · sin SQL · pruebas `tests/lo-de-siempre.test.ts` y `tests/secciones-horarios.test.ts` · rama `claude/upbeat-mccarthy-ug21ah` · **publicada con el #817 el 2026-12-29** · la esquina en el teléfono, **vista por Felipe en capturas el 2026-12-29, que pidió subirla y abrir el PR**
 
 **De dónde sale.** Con la misma tabla en las dos, Felipe vio una copia y preguntó por qué los horarios no coincidían. Probó cuatro ideas en
 [una demo](https://claude.ai/artifact/QUE2jQjXixMAfe9EuujYEb). La primera que eligió, comparar lo fijo con lo que se trabaja, se midió antes de
