@@ -1,14 +1,16 @@
 import type { ClienteCayla } from "@cayla-dynamic/database";
 import {
+  ESTADO_CIVIL_LABELS, GENERO_LABELS, GRADO_INSTRUCCION_LABELS, VINCULO_DERECHOHABIENTE_LABELS,
   esRolEncargada, fechaLima, hoyLima, NIVEL_DISCIPLINARIO_LABELS, puedeDecidirPrueba, puedeGestionarCatalogos, puedeGestionarContratos,
   puedeGestionarSeguros, puedeOperarEquipo, puedeVerCasos, puedeVerPlanilla, puedeVerSaludDeAlertas, recibeAvisoDeConductaRegistrada,
   recibeAvisoDeLecturaPendiente,
-  esTipoDocumento, TIPO_DOCUMENTO_LABEL,
+  TIPO_DOCUMENTO_LABEL,
   sumarDias, veModulo, type ClaveModulo, type ModulosEncendidos,
 } from "@cayla-dynamic/shared";
 import { etiquetaDeVia } from "../reportes";
 import { nombreDe, resumenDeCierre, textoDelDia, type CierrePrueba, type FilaPrueba } from "./pruebas";
 import { diaYMes } from "../bandeja-mia";
+import { fechaConAnio } from "../mi-ficha";
 import { formatSoles } from "../rangos";
 import { pendientesDeSeguros, seguroPorPersona, type CambioSeguro, type FilaEquipoSeguro, type Poliza } from "./seguros";
 import {
@@ -856,18 +858,62 @@ export interface Pendiente {
   cesoEl: string | null;
 }
 
-/** «celular: 987654321 · direccion: Av. Uno 123». Una ruta de archivo se anuncia como imagen (0401). */
+/** Cómo se llama en pantalla cada columna que alguien puede pedir cambiar. */
+export const ROTULO_DE_CAMPO: Record<string, string> = {
+  celular: "Celular", direccion: "Dirección",
+  emergencia_nombre: "Contacto de emergencia", emergencia_vinculo: "Vínculo del contacto", emergencia_telefono: "Teléfono del contacto",
+  estado_civil: "Estado civil", grado_instruccion: "Grado de instrucción", hijos_menores: "Hijos menores a cargo",
+  entidad_bancaria: "Banco", numero_cuenta: "N.° de cuenta",
+  tipo_documento: "Tipo de documento", documento: "Documento",
+  nombres: "Nombres", apellidos: "Apellidos", nombre_dni: "Nombre oficial", fecha_nacimiento: "Fecha de nacimiento", genero: "Género",
+  discapacidad: "Discapacidad", discapacidad_conadis: "N.° de CONADIS", cuspp: "CUSPP",
+  vinculo: "Vínculo", essalud: "EsSalud", vida_ley: "Vida Ley",
+  foto_dni_anverso_ruta: "Anverso del DNI", foto_dni_reverso_ruta: "Reverso del DNI",
+};
+const rotuloDeCampo = (k: string): string => ROTULO_DE_CAMPO[k] ?? k.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
+
+/** La base guarda el pedido en jsonb, que ordena las claves por su largo: «N.° de cuenta» salía antes que «Banco». */
+const ORDEN_DE_CAMPO = Object.keys(ROTULO_DE_CAMPO);
+const clavesEnOrden = (v: Record<string, unknown>): string[] => {
+  const lugar = (k: string) => { const i = ORDEN_DE_CAMPO.indexOf(k); return i === -1 ? ORDEN_DE_CAMPO.length : i; };
+  return Object.keys(v).sort((a, b) => lugar(a) - lugar(b));
+};
+
+const LISTAS: Record<string, Record<string, string>> = {
+  estado_civil: ESTADO_CIVIL_LABELS, grado_instruccion: GRADO_INSTRUCCION_LABELS, genero: GENERO_LABELS, tipo_documento: TIPO_DOCUMENTO_LABEL,
+  vinculo: VINCULO_DERECHOHABIENTE_LABELS,
+};
+
+/** Un valor del pedido, en palabras. `null` si no hay nada escrito. Una ruta de archivo se anuncia como imagen (0401), nunca se muestra. */
+function valorEnPalabras(k: string, val: unknown): string | null {
+  if (val === null || val === undefined || val === "") return null;
+  if (typeof val === "boolean") return val ? "Sí" : "No";
+  if (k.endsWith("_ruta") || (typeof val === "string" && val.startsWith("solicitud/"))) return "Imagen adjunta";
+  if (k === "fecha_nacimiento") return fechaConAnio(String(val));
+  return LISTAS[k]?.[String(val)] ?? String(val);
+}
+
+/** `antes`: `null` es «estaba vacío»; `undefined`, que el pedido no guardó qué había (un familiar nuevo es siempre un alta). */
+export interface CambioDePerfil { rotulo: string; antes: string | null | undefined; ahora: string | null; cambia: boolean }
+
+/** Lo que alguien pide cambiar de su ficha, dato por dato. Con esto se aprueba, entre otras cosas, a qué cuenta se le paga. */
+export function cambiosDePerfil(anterior: Record<string, unknown>, propuesto: Record<string, unknown>): CambioDePerfil[] {
+  return clavesEnOrden(propuesto).map((k) => {
+    const antes = k in anterior ? valorEnPalabras(k, anterior[k]) : undefined;
+    const ahora = valorEnPalabras(k, propuesto[k]);
+    // Se comparan los valores guardados, no lo escrito: dos fotos distintas se leen las dos «Imagen adjunta».
+    const cambia = (anterior[k] ?? "") !== (propuesto[k] ?? "");
+    return { rotulo: rotuloDeCampo(k), antes, ahora, cambia };
+  });
+}
+
+/** Lo mismo en una línea, para la fila de la lista: «Celular: 987654321, Dirección: Av. Uno 123». */
 export function resumenValorPerfil(v: Record<string, unknown>): string {
-  const entradas = Object.entries(v).filter(([, val]) => val !== null && val !== undefined && val !== "");
-  if (entradas.length === 0) return "—";
-  return entradas.map(([k, val]) => {
-    if (typeof val === "string" && val.startsWith("solicitud/")) {
-      return `${k.replace(/^foto_dni_|_ruta$/g, "")}: imagen adjunta`;
-    }
-    // 0513 · «tipo: DNI», no «tipo_documento: dni».
-    if (k === "tipo_documento" && esTipoDocumento(val)) return `tipo: ${TIPO_DOCUMENTO_LABEL[val]}`;
-    return `${k}: ${typeof val === "boolean" ? (val ? "Sí" : "No") : String(val)}`;
-  }).join(" · ");
+  const partes = clavesEnOrden(v).flatMap((k) => {
+    const texto = valorEnPalabras(k, v[k]);
+    return texto === null ? [] : [`${rotuloDeCampo(k)}: ${texto}`];
+  });
+  return partes.length === 0 ? "Sin datos" : partes.join(", ");
 }
 
 /** Un timestamptz → «3 de setiembre», en el día de Lima. */

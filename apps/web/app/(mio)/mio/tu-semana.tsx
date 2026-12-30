@@ -200,23 +200,27 @@ function FilaDia({ dia, esHoy }: { dia: DiaDeMiSemana; esHoy: boolean }) {
 
   const marco = !e.trabaja
     ? "border border-dashed border-sand text-taupe"
-    : esHoy ? "border border-tinta bg-papel" : "bg-hueso";
+    : esHoy ? "bg-hueso outline outline-1 outline-tinta/60" : "bg-hueso";
 
   return (
     <li className={`grid grid-cols-[3.5rem_1fr_auto] items-center gap-3 rounded-control px-3 py-2 ${marco}`}>
       <span className="font-medium">
         {dow}
-        <span className="block text-[11px] font-normal text-taupe">{diaMes(dia.fecha)}{esHoy ? " · hoy" : ""}</span>
+        <span className="block text-[11px] font-normal text-taupe">{esHoy ? "Hoy, " : ""}{diaMes(dia.fecha)}</span>
       </span>
       {e.trabaja ? (
         <span className="tabular-nums">
           {e.entrada}{e.salida ? `–${e.salida}` : ""}
           <span className="block text-xs text-taupe">
             {textoHoras(e.horas)}
-            {(e.refrigerioMin ?? 0) > 0 ? ` · ${e.refrigerioMin} min de refrigerio` : (base.refrigerioMin ?? 0) > 0 ? " · sin refrigerio" : ""}
-            {cambiaDelHorario ? " · cambia de tu horario" : ""}
-            {dia.feriado ? ` · feriado: ${dia.feriado}` : ""}
+            {(e.refrigerioMin ?? 0) > 0 ? `, con ${e.refrigerioMin} min de refrigerio` : (base.refrigerioMin ?? 0) > 0 ? ", sin refrigerio" : ""}
           </span>
+          {(cambiaDelHorario || dia.feriado) && (
+            <span className="mt-1 flex flex-wrap gap-1.5">
+              {cambiaDelHorario && <Insignia tamano="sm" variante="informativo">Cambia de tu horario</Insignia>}
+              {dia.feriado && <Insignia tamano="sm" variante="neutral">Feriado: {dia.feriado}</Insignia>}
+            </span>
+          )}
         </span>
       ) : (
         <span>

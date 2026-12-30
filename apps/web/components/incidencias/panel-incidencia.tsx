@@ -10,10 +10,10 @@ import { useEffect, useState, type ReactNode, type RefObject } from "react";
 import Link from "next/link";
 import { createAdminSupabaseClient } from "@cayla-dynamic/database";
 import { rangoDelDiaLima, diasDelTramo } from "@cayla-dynamic/shared";
+import { FichaDatos, ResumenDatos } from "@/components/ui/ficha-datos";
 import { Drawer } from "@/components/ui/drawer";
 import { Insignia } from "@/components/ui/insignia";
 import { Boton } from "@/components/ui/boton";
-import { Rotulo } from "@/components/ui/rotulo";
 import { Cargando } from "@/components/cargando";
 import { CampoSelect } from "@/components/ui/campo";
 import { AreaTexto } from "@/components/ui/area-texto";
@@ -75,7 +75,7 @@ export function EstadoInsignia({ incidencia }: { incidencia: Incidencia }) {
 function Bloque({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <Rotulo como="h3">{titulo}</Rotulo>
+      <h3 className="text-sm font-semibold text-tinta">{titulo}</h3>
       {children}
     </section>
   );
@@ -248,23 +248,17 @@ export function PanelIncidencia({
         {/* ── Esperado y ocurrido ────────────────────────────────────── */}
         {deUnDia && (
           <Bloque titulo="Qué esperaba y qué ocurrió">
-            <div className="grid grid-cols-2 overflow-hidden rounded-control border border-sand tabular-nums">
-              <div className="flex flex-col gap-0.5 p-3">
-                <span className="text-xs text-taupe">Horario esperado</span>
-                <span className="text-base text-tinta">
-                  {!rastro ? "…"
-                    : !rastro.esperado || rastro.esperado.origen === "sin_horario" ? "Sin horario"
-                    : !rastro.esperado.trabaja ? "Descanso"
-                    : `${rastro.esperado.entrada ?? "—"} — ${rastro.esperado.salida ?? "—"}`}
-                </span>
-              </div>
-              <div className="flex flex-col gap-0.5 border-l border-sand p-3">
-                <span className="text-xs text-taupe">Marcas</span>
-                <span className="text-base text-tinta">
-                  {i.entrada ? `${horaLima(i.entrada)} → ${i.salida ? horaLima(i.salida) : "sin salida"}` : "Sin marcas"}
-                </span>
-              </div>
-            </div>
+            <ResumenDatos datos={[
+              {
+                rotulo: "Horario esperado", siVacio: !rastro ? "Leyendo…" : !rastro.esperado || rastro.esperado.origen === "sin_horario" ? "Sin horario" : "Descanso",
+                valor: rastro?.esperado && rastro.esperado.origen !== "sin_horario" && rastro.esperado.trabaja
+                  ? `${rastro.esperado.entrada ?? "—"} a ${rastro.esperado.salida ?? "—"}` : null,
+              },
+              {
+                rotulo: "Marcas", siVacio: "Sin marcas",
+                valor: i.entrada ? `${horaLima(i.entrada)} a ${i.salida ? horaLima(i.salida) : "sin salida"}` : null,
+              },
+            ]} />
           </Bloque>
         )}
 
@@ -373,15 +367,14 @@ export function PanelIncidencia({
               <Cargando compacto />
             ) : rastro.ausencia ? (
               <div className="flex flex-col gap-3">
-                <p className="text-tinta">
-                  <strong>{etiquetaMotivo(rastro.ausencia.tipo)}</strong>
-                  {diasAusencia > 1 && <>, del {fechaCorta(rastro.ausencia.fecha_inicio)} al {fechaCorta(rastro.ausencia.fecha_fin)} ({diasAusencia} días)</>}
-                  <span className="block text-taupe">
-                    Registrada por {quien(rastro.ausencia.registrada_por)}, {fechaHoraLima(rastro.ausencia.registrada_at)}
-                    {rastro.ausencia.aprobada_at && ", aprobada por Desarrollo Organizacional"}
-                  </span>
-                  {rastro.ausencia.motivo && <span className="block text-taupe">«{rastro.ausencia.motivo}»</span>}
-                </p>
+                <FichaDatos datos={[
+                  { rotulo: "Motivo", valor: etiquetaMotivo(rastro.ausencia.tipo), nota: rastro.ausencia.motivo ? `«${rastro.ausencia.motivo}»` : undefined },
+                  ...(diasAusencia > 1 ? [{
+                    rotulo: "Fechas", valor: `Del ${fechaCorta(rastro.ausencia.fecha_inicio)} al ${fechaCorta(rastro.ausencia.fecha_fin)}`, nota: `${diasAusencia} días`,
+                  }] : []),
+                  { rotulo: "La registró", valor: quien(rastro.ausencia.registrada_por), nota: fechaHoraLima(rastro.ausencia.registrada_at) },
+                  ...(rastro.ausencia.aprobada_at ? [{ rotulo: "La aprobó", valor: "Desarrollo Organizacional" }] : []),
+                ]} />
                 {!ausenciaQuitableAca && (
                   <p className="text-taupe">
                     {ausenciaAprobadaPorDO
@@ -451,7 +444,7 @@ export function PanelIncidencia({
               // No se dice «sin correcciones» si no se pudo comprobar.
               <p className="text-rojo-profundo">No se pudo cargar el rastro de este día: {rastro.error}</p>
             ) : (
-              <ul className="flex flex-col gap-1.5 tabular-nums">
+              <ul className="divide-y divide-sand tabular-nums *:py-2">
                 {rastro.marcas.map((m) => (
                   <li key={m.id} className="flex gap-3">
                     <span className="w-12 shrink-0 text-taupe">{horaLima(m.timestamp_marca)}</span>

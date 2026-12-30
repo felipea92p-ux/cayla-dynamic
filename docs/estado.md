@@ -6,6 +6,34 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
+## 2026-12-30 — «Mis datos» y «Editar datos», y las fichas de todo el sistema · sin migración · **PR abierto, SIN FUSIONAR** · rama `claude/mis-datos-design-audit-48cbdf`
+
+**De dónde sale.** Felipe vio «Mis datos» «como si todo estuviera ahí esparramado» y pidió auditar el sistema. La auditoría y las tres propuestas:
+<https://claude.ai/artifact/A3s9gcuj3NVW17bBzG9cdw>. Eligió la A.
+
+**Qué cambia.** Una placa por tema: a la izquierda lo que cambia la persona, a la derecha lo que corrige DO. Arriba, un aviso solo si le falta algo que
+puede completar y que no está ya en revisión. «Editar» abre ese tema en «Editar datos»; cada placa se envía por separado, antes un solo botón prendía los
+siete campos. Qué va en cada tema: `lib/mi-ficha.ts`. La pieza: `components/ui/ficha-datos.tsx` (decisión 15 del ADR 0004).
+
+**Dos defectos que se fueron con esto.** «¿Con hijos?» mostraba `personas.con_hijos` (el que decide la asignación familiar) con el nombre de
+`datos_personales.hijos_menores`: ahora son dos renglones, y la asignación solo se dice a quien está en planilla. Y elegir «—» en hijos mandaba «No».
+
+**Ojo.** Quien tenga los dos campos en desacuerdo ahora lo ve en su pantalla. Conviene mirar los avisos de Datos personales antes de publicar.
+
+**El resto del sistema, el mismo día.** Felipe pidió lo mismo para cualquier módulo. Se revisaron todos y se corrigieron «Lo mío» entero, Personas, Pago,
+Publicaciones, Empresa, Inicio y Asistencia: ningún cálculo, monto ni texto legal cambia. El freno `receta-suelta` ahora frena la caja sin relleno y la
+ficha a mano.
+
+**Lo más serio que salió:** al aprobar un cambio de ficha, la Bandeja mostraba las claves de la base («entidad_bancaria: BCP · numero_cuenta: 123»). Ahí se
+aprueba a qué cuenta se le paga a alguien. Ahora dice «N.° de cuenta», el valor nuevo y «Antes: …» (`cambiosDePerfil`, `tests/cambio-de-perfil.test.ts`).
+
+**Lo que sigue:** fusionar el PR es publicarlo, y lo decide Felipe. No lleva migración.
+
+**Visto y no tocado:** entre 1024 y 1440 px la tabla de Planilla se sale de su recuadro (`responsive planilla`, estado `tabla-sin-deslizar`, 3 fallas). Con el
+código de `main` da los mismos píxeles, así que es de antes.
+
+---
+
 ## 2026-12-29 — Correcciones vuelve a poder preguntar si un día cuadra · migración **0659 PEGADA (2026-12-29)** · prueba 543 · rama `claude/correcciones-permiso-secuencia`
 
 **De dónde sale.** Al abrir un día, la pantalla decía «No se pudo consultar todo. Falta: si la secuencia de marcas es posible». Lo vio Felipe. Lo causó la

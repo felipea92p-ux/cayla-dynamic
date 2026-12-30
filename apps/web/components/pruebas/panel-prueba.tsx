@@ -25,6 +25,7 @@ import { puedeDecidirPrueba, puedeGestionarContratos } from "@cayla-dynamic/shar
 import { Boton } from "@/components/ui/boton";
 import { BannerAviso } from "@/components/ui/banner-aviso";
 import { AreaTexto } from "@/components/ui/area-texto";
+import { ResumenDatos } from "@/components/ui/ficha-datos";
 import { Insignia } from "@/components/ui/insignia";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/toast";
@@ -86,10 +87,11 @@ export function PanelPrueba({
         <Insignia variante={etiqueta.variante}>{etiqueta.texto}</Insignia>
         <span className="text-sm text-taupe">{textoDelDia(fila)}</span>
       </div>
-      <p className="text-xs text-taupe">
-        Empezó el {diaYMes(fila.inicio)} · lleva {textoDeHoras(fila.horas_marcadas)} marcadas
-        {fila.ultima_jornada ? ` · último día trabajado: ${diaYMes(fila.ultima_jornada)}` : " · todavía no marcó"}
-      </p>
+      <ResumenDatos columnas={3} datos={[
+        { rotulo: "Empezó", valor: diaYMes(fila.inicio) },
+        { rotulo: "Horas marcadas", valor: textoDeHoras(fila.horas_marcadas) },
+        { rotulo: "Último día trabajado", valor: fila.ultima_jornada && diaYMes(fila.ultima_jornada), siVacio: "Todavía no marcó" },
+      ]} />
 
       {!fila.registrada && (
         <BannerAviso enLinea variante="advertencia">

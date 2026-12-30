@@ -31,6 +31,8 @@ import { descargarCsv, generarCsv } from "@/lib/admin/csv";
 import { useToast } from "@/components/toast";
 import { Boton } from "@/components/ui/boton";
 import { Campo, CampoSelect } from "@/components/ui/campo";
+import { FichaDatos } from "@/components/ui/ficha-datos";
+import { fechaConAnio } from "@/lib/mi-ficha";
 import { Insignia } from "@/components/ui/insignia";
 import { Modal } from "@/components/ui/modal";
 import { CabeceraPagina } from "@/components/ui/cabecera-pagina";
@@ -114,6 +116,10 @@ function crearDhVacio() {
   };
 }
 
+const SI_NO: Record<"" | "si" | "no", string | null> = { "": null, si: "Sí", no: "No" };
+/** La etiqueta de una lista cerrada, para leer. Un valor antiguo que ya no está en la lista se muestra como está escrito. */
+const deLista = (valor: string, etiquetas: Record<string, string>): string | null => (valor ? (etiquetas[valor] ?? valor) : null);
+
 /** Iniciales para el avatar de la lista de la izquierda: nunca más de dos
  * letras, y nunca revienta con un nombre de una sola palabra. */
 function iniciales(nombres: string, apellidos: string): string {
@@ -161,22 +167,13 @@ function Seccion({
   children: ReactNode;
 }) {
   return (
-    <section className={`rounded-superficie border border-sand bg-papel p-5 ${ancho === "doble" ? "xl:col-span-2" : ""}`}>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <div className="flex items-center gap-2.5">
-          <span className="grid size-8 shrink-0 place-items-center rounded-control bg-taupe/10 text-taupe">
-            <Icono className="size-4" />
-          </span>
-          <p className="font-serif text-base leading-none">
-            {titulo}
-            {subtitulo}
-            {ayuda && <Ayuda texto={ayuda} />}
-          </p>
-        </div>
-        {extra}
-      </div>
+    <TarjetaInfo
+      como="section" nivel={3} icono={Icono} accion={extra}
+      titulo={<>{titulo}{subtitulo}{ayuda && <Ayuda texto={ayuda} />}</>}
+      className={ancho === "doble" ? "xl:col-span-2" : undefined}
+    >
       {children}
-    </section>
+    </TarjetaInfo>
   );
 }
 
@@ -196,6 +193,15 @@ function Sensible({ children }: { children: ReactNode }) {
       </p>
       {children}
     </div>
+  );
+}
+
+/** La misma señal de «Dato sensible», en el título de la placa: leyendo no hay casilla que enmarcar. */
+function MarcaSensible() {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-taupe">
+      <Lock size={13} strokeWidth={1.8} aria-hidden /> Dato sensible
+    </span>
   );
 }
 
@@ -1471,8 +1477,23 @@ export default function DatosPersonalesPage() {
                     </div>
                   </div>
                 </div>
-                <div className="grid gap-5 p-5 pb-24 xl:grid-cols-2">
-                  <Seccion titulo="Identidad" icono={BadgeInfo} ancho="doble">
+                {/* LEYENDO, cada dato es un renglón; las casillas aparecen con «Editar perfil» (Felipe, 2026-12-30). Hasta ese día la
+                    ficha se leía en casillas apagadas: diecinueve cajas grises donde lo vacío y lo lleno se veían igual. */}
+                <div className={editMode
+                  ? "grid gap-5 p-5 pb-24 xl:grid-cols-2"
+                  : "gap-5 p-5 *:mb-5 *:break-inside-avoid xl:columns-2"}>
+                  <Seccion titulo="Identidad" icono={BadgeInfo} ancho={editMode ? "doble" : "simple"}>
+                    {!editMode ? (
+                      <FichaDatos datos={[
+                        { rotulo: dni ? TIPO_DOCUMENTO_LABEL[tipoDni] : "Documento de identidad", valor: dni },
+                        { rotulo: "Nombre oficial", valor: form.nombre_dni },
+                        { rotulo: "Fecha de nacimiento", valor: form.fecha_nacimiento && fechaConAnio(form.fecha_nacimiento) },
+                        { rotulo: "Género", valor: deLista(form.genero, GENERO_LABELS) },
+                        { rotulo: "Estado civil", valor: deLista(form.estado_civil, ESTADO_CIVIL_LABELS) },
+                        { rotulo: "Grado de instrucción", valor: deLista(form.grado_instruccion, GRADO_INSTRUCCION_LABELS) },
+                        { rotulo: "Hijos menores a cargo", valor: SI_NO[form.hijos_menores] },
+                      ]} />
+                    ) : (
                     <div className="grid gap-3 lg:grid-cols-2">
                       {/* El DNI vive en `personas` y se guarda con su propia función,
                           porque se imprime en papeles legales y su cambio va a auditoría. */}
@@ -1519,10 +1540,23 @@ export default function DatosPersonalesPage() {
                       {campoLista("Grado de instrucción", "grado_instruccion", GRADOS_INSTRUCCION, GRADO_INSTRUCCION_LABELS)}
                       {campoSiNo("¿Hijos menores a cargo?", "hijos_menores")}
                     </div>
+                    )}
                   </Seccion>
 
                   {/* CAMBIO 0125 — El régimen decide la tasa que se le descuenta. */}
                   <Seccion titulo="Pensión" icono={CircleDollarSign}>
+                    {!editMode ? (
+                      <FichaDatos datos={[
+                        {
+                          rotulo: "Sistema", valor: regimen && ((REGIMEN_PENSION_LABELS as Record<string, string>)[regimen] ?? regimen),
+                          nota: regimen === "" ? "Mientras falte no se le descuenta pensión: ni AFP ni ONP." : undefined,
+                        },
+                        ...(mostrarCuspp ? [{
+                          rotulo: "CUSPP", valor: form.cuspp && <span className="font-mono uppercase">{form.cuspp}</span>,
+                          nota: form.cuspp ? undefined : "Obligatorio en el T-Registro",
+                        }] : []),
+                      ]} />
+                    ) : (
                     <div className="grid gap-3 lg:grid-cols-2">
                       {anclado("regimen_pension", (
                         <label className="flex flex-col gap-1">
@@ -1609,9 +1643,17 @@ export default function DatosPersonalesPage() {
                         </div>
                       ))}
                     </div>
+                    )}
                   </Seccion>
 
                   <Seccion titulo="Contacto" icono={Phone}>
+                    {!editMode ? (
+                      <FichaDatos datos={[
+                        { rotulo: "Celular", valor: form.celular },
+                        { rotulo: "Correo", valor: email, nota: tieneCuenta ? "Es su usuario para entrar" : undefined },
+                        { rotulo: "Dirección", valor: form.direccion },
+                      ]} />
+                    ) : (
                     <div className="grid gap-3 lg:grid-cols-2">
                       {campo("Celular", "celular")}
                       {/* El correo vive en `personas`, no en la ficha, porque es
@@ -1660,23 +1702,32 @@ export default function DatosPersonalesPage() {
                           className="disabled:cursor-default disabled:border-transparent disabled:bg-hueso disabled:text-tinta" />)}
                       </div>
                     </div>
+                    )}
                   </Seccion>
 
                   {/* CAMBIO 0125 — A quién llamar si pasa algo. */}
                   <Seccion titulo="Contacto de emergencia" icono={HeartHandshake}>
+                    {!editMode ? (
+                      <FichaDatos datos={[
+                        { rotulo: "Nombre", valor: form.emergencia_nombre },
+                        { rotulo: "Vínculo", valor: form.emergencia_vinculo },
+                        { rotulo: "Teléfono", valor: form.emergencia_telefono },
+                      ]} />
+                    ) : (
                     <div className="grid gap-3 lg:grid-cols-3">
                       {campo("Nombre", "emergencia_nombre")}
                       {campo("Vínculo", "emergencia_vinculo")}
                       {campo("Teléfono", "emergencia_telefono")}
                     </div>
+                    )}
                   </Seccion>
 
                   {/* CAMBIO 0125 — Familiares: EsSalud y Seguro de Vida Ley. */}
                   <Seccion
                     titulo="Familiares"
                     icono={UsersRound}
-                    ancho="doble"
-                    subtitulo={misDerechos.length > 0 ? <span className="normal-case"> · {misDerechos.filter((d) => !d.vigente_hasta).length} vigentes</span> : null}
+                    ancho={editMode ? "doble" : "simple"}
+                    subtitulo={misDerechos.length > 0 ? <span className="font-sans text-sm font-normal text-taupe"> {misDerechos.filter((d) => !d.vigente_hasta).length} vigentes</span> : null}
                     ayuda="Dos cosas distintas: EsSalud es quien está inscrito ante SUNAT y puede atenderse; Vida Ley es a quién le paga la aseguradora si la persona fallece. Sin esa declaración el pago va a un juzgado."
                     extra={
                       // Solo en modo edición — igual que el resto de la ficha,
@@ -1705,15 +1756,15 @@ export default function DatosPersonalesPage() {
                     {misDerechos.length === 0 ? (
                       <p className="text-sm text-taupe">Sin familiares registrados.</p>
                     ) : (
-                      <ul className="divide-y rounded-control border border-sand">
+                      <ul>
                         {misDerechos.map((d) => (
-                          <li key={d.id} className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm ${d.vigente_hasta ? "text-taupe" : ""}`}>
-                            <span>
-                              {d.nombres} {d.apellidos}
-                              <span className="ml-2 text-xs text-taupe">
+                          <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-sand py-2.5 text-sm first:border-t-0 last:pb-0">
+                            <span className="min-w-0">
+                              <span className={`block font-medium ${d.vigente_hasta ? "text-taupe" : "text-tinta"}`}>{d.nombres} {d.apellidos}</span>
+                              <span className="block text-xs text-taupe">
                                 {VINCULO_DERECHOHABIENTE_LABELS[d.vinculo as keyof typeof VINCULO_DERECHOHABIENTE_LABELS] ?? d.vinculo}
-                                {d.documento && ` · DNI ${d.documento}`}
-                                {d.fecha_nacimiento && ` · ${d.fecha_nacimiento}`}
+                                {d.documento && `, documento ${d.documento}`}
+                                {d.fecha_nacimiento && `, nacimiento el ${fechaConAnio(d.fecha_nacimiento)}`}
                               </span>
                             </span>
                             <span className="flex items-center gap-2 text-xs">
@@ -1723,7 +1774,7 @@ export default function DatosPersonalesPage() {
                               {d.essalud && <Insignia variante="neutral" punto={false}>EsSalud</Insignia>}
                               {d.vida_ley && <Insignia variante="neutral" punto={false}>Vida Ley</Insignia>}
                               {d.vigente_hasta
-                                ? <span className="text-taupe">cerrado el {d.vigente_hasta}</span>
+                                ? <span className="text-taupe">Cerrado el {fechaConAnio(d.vigente_hasta)}</span>
                                 : editMode && <>
                                     {/* Antes solo se podía CERRAR. Un typo en el nombre o el
                                         DNI obligaba a cerrar el registro —dejándolo con los
@@ -1797,24 +1848,39 @@ export default function DatosPersonalesPage() {
                     )}
                   </Seccion>
 
-                  <Seccion titulo="Banco" icono={CreditCard}>
+                  <Seccion titulo="Banco" icono={CreditCard} extra={editMode ? undefined : <MarcaSensible />}>
+                    {!editMode ? (
+                      <FichaDatos datos={[
+                        { rotulo: "Banco", valor: form.entidad_bancaria },
+                        { rotulo: "N.° de cuenta", valor: form.numero_cuenta },
+                      ]} />
+                    ) : (
                     <Sensible>
                     <div className="grid gap-3 lg:grid-cols-2">
                       {campoBanco()}
                       {campo("N.° de cuenta", "numero_cuenta")}
                     </div>
                     </Sensible>
+                    )}
                   </Seccion>
 
                   {/* CAMBIO 0125 — El T-Registro lo pregunta, y la deducción de la
                       Ley 29973 exige el certificado del CONADIS, no la declaración. */}
-                  <Seccion titulo="Discapacidad" icono={Accessibility}>
+                  <Seccion titulo="Discapacidad" icono={Accessibility} extra={editMode ? undefined : <MarcaSensible />}>
+                    {!editMode ? (
+                      <FichaDatos datos={[
+                        // Sin responder no es una falta: no declararla es legítimo.
+                        { rotulo: "Persona con discapacidad", valor: SI_NO[form.discapacidad], siVacio: "Sin responder" },
+                        ...(form.discapacidad === "si" ? [{ rotulo: "N.° de CONADIS", valor: form.discapacidad_conadis }] : []),
+                      ]} />
+                    ) : (
                     <Sensible>
                     <div className="grid gap-3 lg:grid-cols-2">
                       {campoSiNo("¿Persona con discapacidad?", "discapacidad")}
                       {form.discapacidad === "si" && campo("N.° de certificado CONADIS", "discapacidad_conadis")}
                     </div>
                     </Sensible>
+                    )}
                   </Seccion>
                 </div>
                 {/* Barra de guardado: solo existe mientras hay algo que

@@ -13,6 +13,7 @@ import {
 import { EnlaceVolver } from "@/components/enlace-volver";
 import { Cargando } from "@/components/cargando";
 import { Boton } from "@/components/ui/boton";
+import { ResumenDatos } from "@/components/ui/ficha-datos";
 import { Insignia } from "@/components/ui/insignia";
 import { Campo, CampoSelect } from "@/components/ui/campo";
 import { AreaTexto } from "@/components/ui/area-texto";
@@ -302,7 +303,7 @@ function EducacionContenido() {
             />
           )}
           {anteriores.length > 0 && (
-            <details open={anteriorPorCorregir} className="rounded-2xl border border-sand p-5 text-sm">
+            <details open={anteriorPorCorregir} className="rounded-2xl border border-sand bg-papel p-5 text-sm">
               <summary className="cursor-pointer font-medium">Estudios anteriores ({anteriores.length})</summary>
               <div className="mt-4 flex flex-col gap-4">
                 {anteriores.map((s) => (
@@ -324,7 +325,7 @@ function EducacionContenido() {
 
       {/* Su recorrido en Educación (0529): lo que envió, qué se aprobó o rechazó y por qué. Sin nombres
           de quién de DO lo hizo: eso lo decide la base, no esta pantalla. */}
-      <details className="mt-6 rounded-2xl border border-sand p-4">
+      <details className="mt-6 rounded-2xl border border-sand bg-papel p-4">
         <summary className="cursor-pointer font-serif text-base">Tu historial</summary>
         <div className="mt-3"><HistorialEducacion modo="ella" /></div>
       </details>
@@ -371,27 +372,15 @@ function Estudio({
           Apoyo educativo {s.vigencia === "futura" ? "programado" : "activo"}
         </p>
         <h2 className="mt-1 font-serif text-xl">{s.institucion}</h2>
-        <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-          <div>
-            <dt className="text-xs text-taupe">Estudia</dt>
-            <dd>{s.beneficiario === "hijo" ? (s.beneficiario_nombre ?? "Tu hijo o hija") : "Tú"}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-taupe">Apoyo mensual</dt>
-            <dd className="tabular-nums">{soles(s.monto)}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-taupe">Vigencia</dt>
-            <dd>Desde el {fechaCorta(s.vigente_desde)}<span className="block text-xs text-taupe">hasta el {fechaCorta(s.vigente_hasta)}</span></dd>
-          </div>
-          <div>
-            <dt className="text-xs text-taupe">Próximo pago a tu institución</dt>
-            <dd>
-              {s.proxima_fecha_pago ? fechaCorta(s.proxima_fecha_pago) : "Sin registrar"}
-              {s.frecuencia_pago && <span className="block text-xs text-taupe">{FRECUENCIA_PAGO_LABELS[s.frecuencia_pago]}</span>}
-            </dd>
-          </div>
-        </dl>
+        <ResumenDatos className="mt-3" datos={[
+          { rotulo: "Apoyo mensual", valor: soles(s.monto), destacado: true },
+          { rotulo: "Estudia", valor: s.beneficiario === "hijo" ? (s.beneficiario_nombre ?? "Tu hijo o hija") : "Tú" },
+          { rotulo: "Vigencia", valor: `Desde el ${fechaCorta(s.vigente_desde)}`, nota: `Hasta el ${fechaCorta(s.vigente_hasta)}` },
+          {
+            rotulo: "Próximo pago a tu institución", valor: s.proxima_fecha_pago && fechaCorta(s.proxima_fecha_pago),
+            nota: s.frecuencia_pago ? FRECUENCIA_PAGO_LABELS[s.frecuencia_pago] : undefined,
+          },
+        ]} />
       </div>
 
       {/* ── LA CONSTANCIA ────────────────────────────────────────────────── */}
@@ -413,10 +402,10 @@ function Estudio({
 
         {pendiente && (
           <div className="mt-3 rounded-xl border border-sand bg-papel p-3 text-sm">
-            <p>Pago del {fechaCorta(pendiente.fecha_pago)} · {TIPO_CONSTANCIA_LABELS[pendiente.tipo]}</p>
-            <p className="text-xs text-taupe">
-              Enviada el {fechaHora(pendiente.enviada_at)} · {pendiente.archivos.length} archivo{pendiente.archivos.length === 1 ? "" : "s"}
-            </p>
+            <ResumenDatos datos={[
+              { rotulo: "Pago", valor: fechaCorta(pendiente.fecha_pago), nota: TIPO_CONSTANCIA_LABELS[pendiente.tipo] },
+              { rotulo: "Enviada", valor: fechaHora(pendiente.enviada_at), nota: `${pendiente.archivos.length} archivo${pendiente.archivos.length === 1 ? "" : "s"}` },
+            ]} />
             <ListaArchivos archivos={pendiente.archivos} />
           </div>
         )}

@@ -115,6 +115,26 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2026-12-30-bandeja-dice-que-cambia",
+    fecha: "2026-12-30",
+    titulo: "La Bandeja te dice qué cambia en cada pedido de datos",
+    queMejoro:
+      "Cuando alguien pide cambiar algo de su ficha, en la «Bandeja» ves cada dato con su nombre, el valor nuevo y debajo cuál tenía antes. Lo que queda " +
+      "igual dice «No cambia».\n\n" +
+      "También ordenamos las fichas y los detalles de las demás pantallas: cada dato va con su nombre aparte, y lo que no está registrado lo dice.",
+    audiencia: "panel",
+  },
+  {
+    id: "2026-12-30-mis-datos-por-temas",
+    fecha: "2026-12-30",
+    titulo: "«Mis datos» ahora está ordenado por temas",
+    queMejoro:
+      "En «Info», «Mis datos» tiene una tarjeta por tema: contacto, contacto de emergencia, cuenta de banco, familia y estudios, identidad y trabajo. En " +
+      "cada una ves si la puedes cambiar tú o si la corrige Desarrollo Organizacional, y qué te falta completar.\n\n" +
+      "Para cambiar algo, toca «Editar» en ese tema: se abre listo para escribir y se envía por separado. Mientras lo revisan, el dato dice «En revisión».",
+    audiencia: "todos",
+  },
+  {
     id: "2026-12-29-correcciones-dice-que-le-falta-a-cada-dia",
     fecha: "2026-12-29",
     titulo: "Correcciones te dice qué le falta a cada día",

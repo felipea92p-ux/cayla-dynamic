@@ -1,5 +1,6 @@
 "use client";
 
+import { FichaDatos } from "@/components/ui/ficha-datos";
 import { Boton } from "@/components/ui/boton";
 import { Tabla, TablaEncabezado, Th, Fila } from "@/components/ui/tabla";
 import { InsigniaDeEstado } from "@/components/boletas/insignia-de-estado";
@@ -65,15 +66,6 @@ function Persona({ f }: { f: FilaTablero }) {
   );
 }
 
-function Dato({ etiqueta, children }: { etiqueta: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3 border-t border-sand py-2 text-sm">
-      <dt className="shrink-0 text-xs text-taupe">{etiqueta}</dt>
-      <dd className="min-w-0 break-words text-right text-tinta">{children}</dd>
-    </div>
-  );
-}
-
 export function ListaDeBoletas({ filas, onAccion }: { filas: readonly FilaTablero[]; onAccion: (a: AccionDeBoleta, f: FilaTablero) => void }) {
   return (
     <>
@@ -129,17 +121,15 @@ export function ListaDeBoletas({ filas, onAccion }: { filas: readonly FilaTabler
                   {f.actualizada && f.estado === "publicada" && <p className="mt-1 text-xs text-taupe">Actualizada</p>}
                 </div>
               </div>
-              <dl className="mb-3">
-                <Dato etiqueta="Documento">{resumen ? `${resumen} · versión ${f.version_n}` : "—"}</Dato>
-                {s && (
-                  <>
-                    <Dato etiqueta="Publicada">{s.publicada}</Dato>
-                    <Dato etiqueta="Vista">{s.vista}</Dato>
-                    <Dato etiqueta="Firmada">{s.confirmada}</Dato>
-                  </>
-                )}
-                {f.estado === "papel" && <Dato etiqueta="En papel">{fechaHoraLima(f.publicada_at)}</Dato>}
-              </dl>
+              <FichaDatos className="mb-3" datos={[
+                { rotulo: "Documento", valor: resumen && `${resumen}, versión ${f.version_n}`, siVacio: f.estado === "papel" ? "En papel" : "Sin subir" },
+                ...(s ? [
+                  { rotulo: "Publicada", valor: s.publicada },
+                  { rotulo: "Vista", valor: s.vista },
+                  { rotulo: "Firmada", valor: s.confirmada },
+                ] : []),
+                ...(f.estado === "papel" ? [{ rotulo: "Entregada", valor: fechaHoraLima(f.publicada_at) }] : []),
+              ]} />
               <Acciones fila={f} grande onAccion={onAccion} />
             </li>
           );

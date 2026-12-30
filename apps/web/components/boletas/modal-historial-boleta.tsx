@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { ClienteCayla } from "@cayla-dynamic/database";
 import { Modal } from "@/components/ui/modal";
+import { ResumenDatos } from "@/components/ui/ficha-datos";
 import { Boton } from "@/components/ui/boton";
 import { Insignia } from "@/components/ui/insignia";
 import { Cargando } from "@/components/cargando";
@@ -89,14 +90,11 @@ export function ModalHistorialBoleta({
 
   return (
     <Modal abierto={!oculto} onCerrar={onCerrar} titulo="Historial de la boleta" ancho="lg">
-      <dl className="mb-3 grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 text-sm">
-        <dt className="text-taupe">Persona</dt>
-        <dd className="min-w-0 break-words text-tinta">{fila.nombre}</dd>
-        <dt className="text-taupe">Periodo</dt>
-        <dd className="min-w-0 break-words text-tinta">{nombreDelPeriodo}</dd>
-        <dt className="text-taupe">Ahora</dt>
-        <dd><InsigniaDeEstado estado={estado} /></dd>
-      </dl>
+      <ResumenDatos className="mb-3" columnas={3} datos={[
+        { rotulo: "Persona", valor: fila.nombre },
+        { rotulo: "Periodo", valor: nombreDelPeriodo },
+        { rotulo: "Ahora", valor: <InsigniaDeEstado estado={estado} /> },
+      ]} />
 
       {estado === "papel" && (
         <p className="mb-3 text-sm text-tinta">
@@ -126,16 +124,15 @@ export function ModalHistorialBoleta({
                 <div className="min-w-0 space-y-1 text-sm">
                   <p className="flex flex-wrap items-center gap-2 text-tinta">
                     <span className="font-medium">Versión {v.n}</span>
-                    <span>· {etiquetaDeHojas(v.tipo as TipoBoleta, v.n_partes)} · {pesoLegible(v.bytes)}</span>
+                    <span className="text-xs text-taupe">{etiquetaDeHojas(v.tipo as TipoBoleta, v.n_partes)}, {pesoLegible(v.bytes)}</span>
                     {v.vigente && <Insignia variante="positivo" tamano="sm">Vigente</Insignia>}
                     {v.n > 1 && !v.avisar && <Insignia variante="neutral" tamano="sm">Sin avisar</Insignia>}
                   </p>
-                  <p className="text-xs text-taupe">{v.creada_por} · {fechaHoraLima(v.creada_at)}</p>
+                  <p className="text-xs text-taupe">La subió {v.creada_por}, {fechaHoraLima(v.creada_at)}</p>
                   {v.nota && <p className="text-xs text-taupe">Nota: {v.nota}</p>}
                   <p className="text-xs text-taupe">
-                    {v.vista_at ? `La abrió ${fechaHoraLima(v.vista_at)}` : "Sin abrir"}
-                    {" · "}
-                    {v.recibida_at ? `La dio por recibida ${fechaHoraLima(v.recibida_at)}` : "Sin firmar"}
+                    {v.vista_at ? `La abrió ${fechaHoraLima(v.vista_at)}` : "Sin abrir"}.{" "}
+                    {v.recibida_at ? `La dio por recibida ${fechaHoraLima(v.recibida_at)}.` : "Sin firmar."}
                   </p>
                 </div>
                 <Boton tamano="sm" className={`shrink-0 ${TACTIL}`} onClick={() => onVer(v)}>Ver</Boton>

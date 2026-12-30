@@ -8,6 +8,8 @@ import { EnlaceVolver } from "@/components/enlace-volver";
 import { Cargando } from "@/components/cargando";
 import { Marca } from "@/components/marca";
 import { Boton } from "@/components/ui/boton";
+import { ResumenDatos } from "@/components/ui/ficha-datos";
+import { TarjetaInfo } from "@/components/ui/tarjeta-info";
 import { CabeceraPagina } from "@/components/ui/cabecera-pagina";
 import { AreaTexto } from "@/components/ui/area-texto";
 import { mensajeDeError } from "@/lib/admin/mensaje-error";
@@ -428,15 +430,16 @@ function MiMovilidadContenido() {
           )}
 
           {/* ── ESTADO ACTUAL ──────────────────────────────────────────── */}
-          <section className="mb-4 rounded-2xl border border-sand p-5 text-sm">
+          <TarjetaInfo como="section" className="mb-4 text-sm">
             {vigenteYAlDia && (
-              <p className="text-verde">
-                Firmada el {fechaLarga(declaracion!.ruta_firmada_el!)}, declarando S/{" "}
-                {Number(declaracion!.ruta_monto).toFixed(2)} por día efectivamente asistido.
-                {declaracion!.ruta_firma_persona_confirmada_at
-                  ? " Firma digital."
-                  : " Firma escaneada, subida por Desarrollo Organizacional."}
-              </p>
+              <ResumenDatos columnas={3} datos={[
+                { rotulo: "Firmada", valor: fechaLarga(declaracion!.ruta_firmada_el!) },
+                { rotulo: "Monto por día asistido", valor: `S/ ${Number(declaracion!.ruta_monto).toFixed(2)}` },
+                {
+                  rotulo: "Firma", valor: declaracion!.ruta_firma_persona_confirmada_at ? "Digital" : "Escaneada",
+                  nota: declaracion!.ruta_firma_persona_confirmada_at ? undefined : "La subió Desarrollo Organizacional",
+                },
+              ]} />
             )}
             {declaracion!.estado === "ok" && declaracion!.ruta_desfasada && (
               <p className="text-rojo">
@@ -480,14 +483,14 @@ function MiMovilidadContenido() {
                 Ver mi declaración firmada
               </Boton>
             )}
-          </section>
+          </TarjetaInfo>
 
           {/* ── MI DECLARACIÓN YA FIRMADA — para ver y descargar (0430) ─────
               Ya no se puede volver a firmar sola una vez vigente y al día
               (0425): esta es la única forma de verla y bajarla en PDF, igual
               que ya hace /mio/contrato con el contrato propio. */}
           {declaracion!.estado === "ok" && miDocumento && verDocumento && (
-            <div className="mb-4 rounded-2xl border border-sand p-5">
+            <TarjetaInfo className="mb-4">
               <div className="mb-3 flex items-center justify-between print:hidden">
                 <h2 className="font-serif text-lg">Tu declaración firmada</h2>
                 <div className="flex items-center gap-3">
@@ -612,12 +615,12 @@ function MiMovilidadContenido() {
                   {declaracion!.ruta_firmada_el && <> el {fechaLarga(declaracion!.ruta_firmada_el)}</>}.
                 </p>
               </div>
-            </div>
+            </TarjetaInfo>
           )}
 
           {/* ── VIGENTE Y AL DÍA: la única puerta es pedir revisión ───────── */}
           {vigenteYAlDia && (
-            <section className="mb-4 rounded-2xl border border-sand p-5 text-sm">
+            <TarjetaInfo como="section" className="mb-4 text-sm">
               <h2 className="mb-1 font-serif text-lg">¿Algo cambió?</h2>
               <p className="mb-3 text-taupe">
                 Tu declaración ya está firmada y al día, así que no se puede reemplazar sola. Si te mudaste o
@@ -663,12 +666,12 @@ function MiMovilidadContenido() {
                   )}
                 </>
               )}
-            </section>
+            </TarjetaInfo>
           )}
 
           {/* ── LA HOJA ES EL FORMULARIO (0426) ───────────────────────────── */}
           {formAbierto && (
-            <div className="rounded-2xl border border-sand p-5">
+            <TarjetaInfo>
               {/* Mismo criterio visual que /mio/contrato y admin/documentacion:
                   el papel sigue el tema en pantalla, y solo se fuerza a la
                   paleta clara al imprimir (ver @media print de globals.css). */}
@@ -832,7 +835,7 @@ function MiMovilidadContenido() {
               {!miFirma && (
                 <p className="mt-2 text-xs text-taupe">Configura tu firma arriba antes de poder confirmar.</p>
               )}
-            </div>
+            </TarjetaInfo>
           )}
         </>
       )}

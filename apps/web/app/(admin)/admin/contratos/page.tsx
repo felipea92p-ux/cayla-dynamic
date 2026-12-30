@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { createAdminSupabaseClient } from "@cayla-dynamic/database";
 import { useRolActual } from "@/lib/admin/use-rol";
@@ -13,6 +13,7 @@ import { BannerAviso } from "@/components/ui/banner-aviso";
 import { Boton } from "@/components/ui/boton";
 import { CabeceraPagina } from "@/components/ui/cabecera-pagina";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
+import { Falta, FichaDatos, ResumenDatos } from "@/components/ui/ficha-datos";
 import { ParaAtender } from "@/components/ui/para-atender";
 import { Pestanas } from "@/components/ui/pestanas";
 import { TarjetaInfo } from "@/components/ui/tarjeta-info";
@@ -452,6 +453,19 @@ function principalDe(estado: string): { clave: ClavePrincipal; texto: string } |
     default:
       return null;
   }
+}
+
+/** Una parte de lo que se revisa antes de generar. Van separadas por una línea y no cada una en su caja: ya están dentro de una placa. */
+function SeccionRevision({ titulo, onEditar, children }: { titulo: string; onEditar?: () => void; children: ReactNode }) {
+  return (
+    <section className="border-t border-sand py-4 first:border-t-0 first:pt-0 last:pb-0">
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <h3 className="font-serif text-lg">{titulo}</h3>
+        {onEditar && <Boton variante="enlace" className="text-xs" onClick={onEditar}>Editar →</Boton>}
+      </div>
+      {children}
+    </section>
+  );
 }
 
 /** Una fila de la lista por urgencia: quién, qué documento y vigencia, cuánto falta, su estado y su acción. */
@@ -3527,254 +3541,148 @@ export default function ContratosPage() {
                     siempre, misma condición `disabled`). */}
                 {pasoActual === "revision" && persona && (
                   <>
-                    <div className="space-y-3">
-                      <div className="rounded-lg border border-sand p-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <h3 className="font-serif text-base">Documento</h3>
-                          <Boton variante="enlace" className="text-xs" onClick={() => setPaso("persona")}>
-                            Editar →
-                          </Boton>
-                        </div>
-                        <dl className="mt-2 grid grid-cols-2 gap-2 text-sm">
-                          <div>
-                            <dt className="text-xs text-taupe">Persona</dt>
-                            <dd>
-                              {persona.nombres} {persona.apellidos}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="text-xs text-taupe">Tipo</dt>
-                            <dd>{TIPO_CONTRATO[tipoEfectivo] ?? tipoEfectivo}</dd>
-                          </div>
-                        </dl>
-                      </div>
+                    <div>
+                      <SeccionRevision titulo="Documento" onEditar={() => setPaso("persona")}>
+                        <ResumenDatos datos={[
+                          { rotulo: "Persona", valor: `${persona.nombres} ${persona.apellidos}` },
+                          { rotulo: "Tipo", valor: TIPO_CONTRATO[tipoEfectivo] ?? tipoEfectivo },
+                        ]} />
+                      </SeccionRevision>
 
-                      <div className="rounded-lg border border-sand p-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <h3 className="font-serif text-base">Vigencia</h3>
-                          <Boton variante="enlace" className="text-xs" onClick={() => setPaso("vigencia")}>
-                            Editar →
-                          </Boton>
-                        </div>
-                        <dl className="mt-2 grid grid-cols-2 gap-2 text-sm">
-                          <div>
-                            <dt className="text-xs text-taupe">Inicio</dt>
-                            <dd>{fechaInicio ? formatearFecha(fechaInicio) : "—"}</dd>
-                          </div>
-                          <div>
-                            <dt className="text-xs text-taupe">Fin</dt>
-                            <dd>{esIndefinido ? "indeterminado" : fechaFin ? formatearFecha(fechaFin) : "—"}</dd>
-                          </div>
-                          <div>
-                            <dt className="text-xs text-taupe">Cargo</dt>
-                            <dd>{cargoEditado || "—"}</dd>
-                          </div>
-                          <div>
-                            <dt className="text-xs text-taupe">Ciudad</dt>
-                            <dd>{ciudadFinal || "—"}</dd>
-                          </div>
-                        </dl>
-                      </div>
+                      <SeccionRevision titulo="Vigencia" onEditar={() => setPaso("vigencia")}>
+                        <ResumenDatos datos={[
+                          { rotulo: "Inicio", valor: fechaInicio ? formatearFecha(fechaInicio) : null },
+                          { rotulo: "Fin", valor: esIndefinido ? "Indeterminado" : fechaFin ? formatearFecha(fechaFin) : null },
+                          { rotulo: "Cargo", valor: cargoEditado },
+                          { rotulo: "Ciudad", valor: ciudadFinal },
+                        ]} />
+                      </SeccionRevision>
 
                       {esAdendum && (
-                        <div className="rounded-lg border border-sand p-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <h3 className="font-serif text-base">Qué se modifica</h3>
-                            <Boton variante="enlace" className="text-xs" onClick={() => setPaso("contenido")}>
-                              Editar →
-                            </Boton>
-                          </div>
-                          <p className="mt-2 whitespace-pre-line text-sm">{adendumEditado || "—"}</p>
-                        </div>
+                        <SeccionRevision titulo="Qué se modifica" onEditar={() => setPaso("contenido")}>
+                          <p className="whitespace-pre-line text-sm">{adendumEditado || <Falta />}</p>
+                        </SeccionRevision>
                       )}
 
                       {esConvenio && (
                         <>
-                          <div className="rounded-lg border border-sand p-3">
-                            <div className="flex items-center justify-between gap-2">
-                              <h3 className="font-serif text-base">Información académica</h3>
-                              <Boton variante="enlace" className="text-xs" onClick={() => setPaso("academico")}>
-                                Editar →
-                              </Boton>
-                            </div>
+                          <SeccionRevision titulo="Información académica" onEditar={() => setPaso("academico")}>
                             {modalidadEfectiva === "preprofesional" ? (
-                              <dl className="mt-2 grid grid-cols-2 gap-2 text-sm">
-                                <div>
-                                  <dt className="text-xs text-taupe">Centro de formación</dt>
-                                  <dd>{centroFormacionNombreEditado || "—"}</dd>
-                                </div>
-                                <div>
-                                  <dt className="text-xs text-taupe">RUC</dt>
-                                  <dd>{centroFormacionRucEditado || "—"}</dd>
-                                </div>
-                                <div>
-                                  <dt className="text-xs text-taupe">Carrera</dt>
-                                  <dd>{carreraEspecialidadEditada || "—"}</dd>
-                                </div>
-                                <div>
-                                  <dt className="text-xs text-taupe">Ciclo</dt>
-                                  <dd>{cicloAcademicoEditado || "—"}</dd>
-                                </div>
-                                <div>
-                                  <dt className="text-xs text-taupe">Horas semanales pactadas</dt>
-                                  <dd>{horasConvenioEditadas ? `${horasConvenioEditadas}h` : "30h (completas)"}</dd>
-                                </div>
-                              </dl>
+                              <ResumenDatos datos={[
+                                { rotulo: "Centro de formación", valor: centroFormacionNombreEditado },
+                                { rotulo: "RUC", valor: centroFormacionRucEditado },
+                                { rotulo: "Carrera", valor: carreraEspecialidadEditada },
+                                { rotulo: "Ciclo", valor: cicloAcademicoEditado },
+                                {
+                                  rotulo: "Horas semanales pactadas",
+                                  valor: horasConvenioEditadas ? `${horasConvenioEditadas} h` : "30 h (completas)",
+                                },
+                              ]} />
                             ) : (
-                              <p className="mt-2 text-sm">{gradoTituloTextoEditado || "—"}</p>
+                              <p className="text-sm">{gradoTituloTextoEditado || <Falta />}</p>
                             )}
-                          </div>
-                          <div className="rounded-lg border border-sand p-3">
-                            <div className="flex items-center justify-between gap-2">
-                              <h3 className="font-serif text-base">Plan formativo</h3>
-                              <Boton variante="enlace" className="text-xs" onClick={() => setPaso("plan")}>
-                                Editar →
-                              </Boton>
-                            </div>
-                            <dl className="mt-2 space-y-2 text-sm">
-                              <div>
-                                <dt className="text-xs text-taupe">Área / proyecto</dt>
-                                <dd>{areaProyectoEditado || "—"}</dd>
-                              </div>
-                              <div>
-                                <dt className="text-xs text-taupe">Supervisor(a)</dt>
-                                <dd>{supervisorAsignadoEditado || "—"}</dd>
-                              </div>
-                              <div>
-                                <dt className="text-xs text-taupe">Activos</dt>
-                                <dd>{sinActivosAdicionales ? "sin activos adicionales" : activosLibre || "—"}</dd>
-                              </div>
-                            </dl>
-                          </div>
+                          </SeccionRevision>
+                          <SeccionRevision titulo="Plan formativo" onEditar={() => setPaso("plan")}>
+                            <FichaDatos datos={[
+                              { rotulo: "Área o proyecto", valor: areaProyectoEditado },
+                              { rotulo: "Supervisor(a)", valor: supervisorAsignadoEditado },
+                              { rotulo: "Activos", valor: sinActivosAdicionales ? "Sin activos adicionales" : activosLibre },
+                            ]} />
+                          </SeccionRevision>
                         </>
                       )}
 
                       {!esAdendum && !esConvenio && (
-                        <div className="rounded-lg border border-sand p-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <h3 className="font-serif text-base">
-                              {esIndefinido ? "Funciones y activos" : "Causa objetiva y funciones"}
-                            </h3>
-                            <Boton
-                              variante="enlace"
-                              className="text-xs"
-                              onClick={() => setPaso(esIndefinido ? "funciones" : "causa")}
-                            >
-                              Editar →
-                            </Boton>
-                          </div>
-                          <dl className="mt-2 space-y-2 text-sm">
-                            {!esIndefinido && (
-                              <div>
-                                <dt className="text-xs text-taupe">Causa objetiva</dt>
-                                <dd className="line-clamp-2">{causaEditada || "—"}</dd>
-                              </div>
-                            )}
-                            <div>
-                              <dt className="text-xs text-taupe">Funciones</dt>
-                              <dd className="line-clamp-2">{funcionesEditadas || "—"}</dd>
-                            </div>
-                            <div>
-                              <dt className="text-xs text-taupe">Activos</dt>
-                              <dd>{sinActivosAdicionales ? "sin activos adicionales" : activosLibre || "—"}</dd>
-                            </div>
-                          </dl>
-                        </div>
+                        <SeccionRevision
+                          titulo={esIndefinido ? "Funciones y activos" : "Causa objetiva y funciones"}
+                          onEditar={() => setPaso(esIndefinido ? "funciones" : "causa")}
+                        >
+                          {/* Textos de varias líneas: el nombre arriba y el texto debajo, a dos líneas, a todo el ancho. */}
+                          <ResumenDatos datos={[
+                            ...(esIndefinido ? [] : [{
+                              rotulo: "Causa objetiva", ancho: true,
+                              valor: causaEditada && <span className="line-clamp-2 font-normal">{causaEditada}</span>,
+                            }]),
+                            {
+                              rotulo: "Funciones", ancho: true,
+                              valor: funcionesEditadas && <span className="line-clamp-2 font-normal">{funcionesEditadas}</span>,
+                            },
+                            { rotulo: "Activos", ancho: true, valor: sinActivosAdicionales ? "Sin activos adicionales" : activosLibre },
+                          ]} />
+                        </SeccionRevision>
                       )}
 
-                      {/* DATOS AUTOMÁTICOS: exactamente el mismo bloque de
-                          antes, en modo lectura — ninguno se pide dentro del
+                      {/* DATOS AUTOMÁTICOS: ninguno se pide dentro del
                           documento porque ya son datos de otra pantalla
                           (spec §10). "Editar →" no existe acá a propósito: no
                           hay nada que editar EN ESTE formulario, cada uno se
-                          corrige donde vive de verdad. */}
-                      <div className="rounded-lg border border-sand p-3">
-                        <h3 className="font-serif text-base">Datos automáticos del colaborador</h3>
-                        <dl className="mt-2 grid grid-cols-2 gap-2 text-xs text-taupe">
-                          <div>
-                            <dt className="font-semibold">DNI</dt>
-                            <dd>{persona.documento ?? "falta"}</dd>
-                          </div>
-                          <div>
-                            <dt className="font-semibold">Nombre legal</dt>
-                            <dd>{datoPersonal?.nombre_dni ?? "falta en Ficha personal"}</dd>
-                          </div>
-                          <div>
-                            <dt className="font-semibold">Domicilio</dt>
-                            <dd className={datoPersonal?.direccion ? "" : "text-rojo"}>
-                              {datoPersonal?.direccion ?? "falta — cárgalo en Datos personales"}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="font-semibold">Correo (Anexo III)</dt>
-                            <dd className={persona.email ? "" : "text-rojo"}>
-                              {persona.email ?? "falta — cárgalo en Equipo"}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="font-semibold">
-                              {jornada37Vigente ? "Remuneración de la jornada de 37 horas" : "Sueldo al inicio del documento"}
-                            </dt>
-                            <dd className="tabular-nums">
-                              {jornada37Vigente
-                                ? remuneracion37Numero !== null
-                                  ? `S/ ${remuneracion37Numero.toFixed(2)} desde el ${rige37 ? formatearFecha(rige37) : "—"}`
-                                  : "falta el monto"
-                                : salarioVigente !== null
-                                  ? `S/ ${salarioVigente.toFixed(2)}`
-                                  : "sin asignación vigente"}
-                              {!jornada37Vigente &&
-                                sueldos?.cambios.map((c) => `, y S/ ${c.monto.toFixed(2)} desde el ${formatearFecha(c.desde)}`)}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="font-semibold">Jornada del {esConvenio ? "convenio" : "contrato"}</dt>
-                            <dd>
-                              {esConvenio
-                                ? (() => {
-                                    const max = maximoSemanalPracticante("practicante", modalidadEfectiva);
-                                    return max !== null
-                                      ? `hasta ${max} horas semanales (art. 44)`
-                                      : "falta elegir la modalidad";
-                                  })()
-                                : jornada37Vigente
-                                  ? `${HORAS_SEMANALES_JORNADA_37} horas semanales — ${
-                                      DISTRIBUCIONES_JORNADA_37.find((o) => o.valor === distribucion37Editada)?.etiqueta ??
-                                      "falta elegir cómo se reparten"
-                                    } (ver cláusula QUINTA)`
-                                  : "48 horas semanales (el máximo legal — ver cláusula QUINTA)"}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="font-semibold">Movilidad</dt>
-                            <dd className="tabular-nums">
-                              {jornada37Vigente
-                                ? "no cobra — la renuncia consta en la cláusula SEXTA (6.2)"
-                                : movilidadEnResumen({
-                                    esConvenio,
-                                    cobraMovilidad: persona.cobra_movilidad,
-                                    tarifaDiaria: movilidadTarifa,
-                                  })}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="font-semibold">RIT vigente</dt>
-                            <dd>{ritVersion ? `v${ritVersion} · ${ritFecha}` : "no publicado en el sistema"}</dd>
-                          </div>
-                          <div>
-                            <dt className="font-semibold">Firma de la empresa</dt>
-                            <dd className={puedeEstampar ? "" : "text-rojo"}>
-                              {!firmante.nombre
-                                ? "sin firmante configurado — cárgalo en Documentación"
-                                : puedeEstampar
-                                  ? `se estampa la de ${firmante.nombre}`
-                                  : firmaUrl
-                                    ? "tu rol no estampa la firma de la empresa — saldrá la raya en blanco"
-                                    : `${firmante.nombre} todavía no tiene su firma guardada en «Mi firma» — saldrá la raya en blanco`}
-                            </dd>
-                          </div>
-                        </dl>
-                      </div>
+                          corrige donde vive de verdad — por eso, cuando falta,
+                          la nota dice dónde. */}
+                      <SeccionRevision titulo="Datos automáticos del colaborador">
+                        <FichaDatos datos={[
+                          { rotulo: "DNI", valor: persona.documento },
+                          {
+                            rotulo: "Nombre legal", valor: datoPersonal?.nombre_dni,
+                            nota: datoPersonal?.nombre_dni ? undefined : "Cárgalo en Datos personales",
+                          },
+                          {
+                            rotulo: "Domicilio", valor: datoPersonal?.direccion,
+                            nota: datoPersonal?.direccion ? undefined : "Cárgalo en Datos personales",
+                          },
+                          {
+                            rotulo: "Correo (Anexo III)", valor: persona.email,
+                            nota: persona.email ? undefined : "Cárgalo en Equipo",
+                          },
+                          jornada37Vigente
+                            ? {
+                                rotulo: "Remuneración de la jornada de 37 horas",
+                                valor: remuneracion37Numero !== null ? `S/ ${remuneracion37Numero.toFixed(2)}` : null,
+                                nota: remuneracion37Numero !== null ? `Desde el ${rige37 ? formatearFecha(rige37) : "—"}` : undefined,
+                              }
+                            : {
+                                rotulo: "Sueldo al inicio del documento",
+                                valor: salarioVigente !== null ? `S/ ${salarioVigente.toFixed(2)}` : null,
+                                siVacio: "Sin asignación vigente",
+                                nota: sueldos?.cambios.length
+                                  ? sueldos.cambios.map((c) => `S/ ${c.monto.toFixed(2)} desde el ${formatearFecha(c.desde)}`).join(", ")
+                                  : undefined,
+                              },
+                          (() => {
+                            const rotulo = `Jornada del ${esConvenio ? "convenio" : "contrato"}`;
+                            if (esConvenio) {
+                              const max = maximoSemanalPracticante("practicante", modalidadEfectiva);
+                              return max !== null
+                                ? { rotulo, valor: `Hasta ${max} horas semanales`, nota: "art. 44" }
+                                : { rotulo, valor: null, nota: "Falta elegir la modalidad" };
+                            }
+                            if (jornada37Vigente) {
+                              const reparto = DISTRIBUCIONES_JORNADA_37.find((o) => o.valor === distribucion37Editada)?.etiqueta;
+                              return {
+                                rotulo, valor: `${HORAS_SEMANALES_JORNADA_37} horas semanales`,
+                                nota: `${reparto ?? "Falta elegir cómo se reparten"} (cláusula QUINTA)`,
+                              };
+                            }
+                            return { rotulo, valor: "48 horas semanales", nota: "El máximo legal (cláusula QUINTA)" };
+                          })(),
+                          jornada37Vigente
+                            ? { rotulo: "Movilidad", valor: "No cobra", nota: "La renuncia consta en la cláusula SEXTA (6.2)" }
+                            : {
+                                rotulo: "Movilidad",
+                                valor: movilidadEnResumen({ esConvenio, cobraMovilidad: persona.cobra_movilidad, tarifaDiaria: movilidadTarifa }),
+                              },
+                          { rotulo: "RIT vigente", valor: ritVersion ? `v${ritVersion}, ${ritFecha}` : null, siVacio: "No publicado en el sistema" },
+                          !firmante.nombre
+                            ? { rotulo: "Firma de la empresa", valor: null, nota: "Sin firmante configurado: cárgalo en Documentación" }
+                            : puedeEstampar
+                              ? { rotulo: "Firma de la empresa", valor: `La de ${firmante.nombre}`, nota: "Se estampa al generar" }
+                              : {
+                                  rotulo: "Firma de la empresa", valor: null, siVacio: "Raya en blanco",
+                                  nota: firmaUrl
+                                    ? "Tu rol no estampa la firma de la empresa"
+                                    : `${firmante.nombre} todavía no tiene su firma guardada en «Mi firma»`,
+                                },
+                        ]} />
+                      </SeccionRevision>
                     </div>
 
                     {bloqueos.length > 0 && (
@@ -4273,13 +4181,7 @@ export default function ContratosPage() {
                   <div className="mb-4 flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <h2 className="font-serif text-xl">{c.persona}</h2>
-                      <p className="text-sm text-taupe">
-                        {TIPO_CONTRATO[c.tipo] ?? c.tipo}
-                        {c.sede && ` · ${c.sede}`} ·{" "}
-                        {c.fecha_fin
-                          ? `${formatearFecha(c.fecha_inicio)} – ${formatearFecha(c.fecha_fin)}`
-                          : `desde ${formatearFecha(c.fecha_inicio)}, sin fecha de término`}
-                      </p>
+                      <p className="text-sm text-taupe">{TIPO_CONTRATO[c.tipo] ?? c.tipo}</p>
                     </div>
                     <Insignia variante={insignia.variante} className="shrink-0">
                       {insignia.texto}
@@ -4318,28 +4220,20 @@ export default function ContratosPage() {
                       </Boton>
                     </div>
 
-                    <dl className="grid grid-cols-2 gap-x-3 gap-y-1 self-start text-sm">
-                      <dt className="text-taupe">Cargo</dt>
-                      <dd className="text-right">{c.cargo}</dd>
-                      <dt className="text-taupe">Remuneración</dt>
-                      <dd className="text-right tabular-nums">S/ {Number(c.remuneracion_mensual).toFixed(2)}</dd>
-                      <dt className="text-taupe">Copia entregada</dt>
-                      <dd className={`text-right ${c.copia_entregada_at ? "text-verde" : "text-taupe"}`}>
-                        {c.copia_entregada_at ? formatearFecha(c.copia_entregada_at) : "falta"}
-                      </dd>
-                      {/* Ningún tipo se registra ante la Autoridad de Trabajo
-                          (0470, D. Leg. 1246): ese trámite no le corresponde
-                          a nadie desde 2016. Solo se muestra si ya quedó una
-                          fecha anotada de antes — no como algo pendiente. */}
-                      {c.comunicado_mtpe_at && (
-                        <>
-                          <dt className="text-taupe">MTPE</dt>
-                          <dd className="text-right text-taupe">{formatearFecha(c.comunicado_mtpe_at)}</dd>
-                        </>
-                      )}
-                      <dt className="text-taupe">Generado por</dt>
-                      <dd className="text-right">{c.generado_por ?? "—"}</dd>
-                    </dl>
+                    {/* Ningún tipo se registra ante la Autoridad de Trabajo
+                        (0470, D. Leg. 1246): ese trámite no le corresponde
+                        a nadie desde 2016. Solo se muestra si ya quedó una
+                        fecha anotada de antes — no como algo pendiente. */}
+                    <ResumenDatos className="self-start" datos={[
+                      { rotulo: "Desde", valor: formatearFecha(c.fecha_inicio) },
+                      { rotulo: "Hasta", valor: c.fecha_fin && formatearFecha(c.fecha_fin), siVacio: "Sin fecha de término" },
+                      { rotulo: "Cargo", valor: c.cargo },
+                      { rotulo: "Sede", valor: c.sede },
+                      { rotulo: "Remuneración", valor: `S/ ${Number(c.remuneracion_mensual).toFixed(2)}` },
+                      { rotulo: "Copia entregada", valor: c.copia_entregada_at && formatearFecha(c.copia_entregada_at) },
+                      { rotulo: "Generado por", valor: c.generado_por, siVacio: "Sin registrar" },
+                      ...(c.comunicado_mtpe_at ? [{ rotulo: "MTPE", valor: formatearFecha(c.comunicado_mtpe_at) }] : []),
+                    ]} />
                   </div>
 
                   <div className="mb-4 border-t border-sand pt-3">

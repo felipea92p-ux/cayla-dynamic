@@ -6,10 +6,10 @@
 // maqueta suponía otra cosa:
 //   · «Contrato» solo MUESTRA las fechas y si está firmado, y lleva a la hoja
 //     donde se lee, se imprime y se confirma la firma. No se firma aquí mismo.
-//   · «Mis datos» es de SOLO LECTURA: no tiene botón de editar. Cambiar algo se
-//     hace desde «Editar datos», en la cabecera, y solo siete campos son de la
-//     persona; el resto (DNI, nombre, pensión, correo…) lo corrige Desarrollo
-//     Organizacional.
+//   · «Mis datos» es de SOLO LECTURA: el «Editar» de cada placa (2026-12-30)
+//     lleva a «Editar datos» con ese tema ya abierto. Solo siete campos son de la
+//     persona, y lo que manda es un pedido que alguien aprueba; el resto (DNI,
+//     nombre, pensión, correo…) lo corrige Desarrollo Organizacional.
 //   · «Mi DNI» pide la autorización al enviar las fotos, con el texto que se
 //     guarda tal cual: es el consentimiento de la Ley N.° 29733 que ya existe
 //     (migración 0404), no uno nuevo.
@@ -59,9 +59,9 @@ export const PASOS_GUIA_SEGURO: readonly PasoRecorrido[] = [
 
 export const PASOS_GUIA_DATOS: readonly PasoRecorrido[] = [
   { selector: '[data-tour="mio-datos-seccion"]', titulo: "Lo que Desarrollo Organizacional tiene de ti",
-    texto: "Esta pantalla solo se lee: no tiene botón de editar. Revisa que esté todo bien." },
-  { selector: '[data-tour="mio-datos-bloques"]', titulo: "Qué hay registrado",
-    texto: "Tu identidad, lo laboral, tu contacto, tu cuenta bancaria, tu contacto de emergencia y los familiares registrados para el Seguro de Vida Ley y EsSalud." },
+    texto: "Revisa que esté todo bien. Lo que diga «Falta» no está registrado; lo que diga «En revisión» ya lo mandaste y todavía no se resuelve." },
+  { selector: '[data-tour="mio-datos-bloques"]', titulo: "Una tarjeta por tema",
+    texto: "Las que tienen «Editar» las cambias tú: contacto, contacto de emergencia, cuenta de banco, y familia y estudios. Las que dicen «Lo corrige DO» se las pides a Desarrollo Organizacional." },
   { selector: '[data-tour="mio-editar-datos"]', titulo: "Cambiar algo",
-    texto: "Desde «Editar datos» puedes cambiar tu celular, dirección, contacto de emergencia, estado civil, grado de instrucción, hijos a cargo y cuenta bancaria. El resto lo corrige Desarrollo Organizacional." },
+    texto: "«Editar» abre ese tema listo para escribir. También puedes entrar desde aquí y elegir el tema allá. Lo que envías se revisa antes de aplicarse." },
 ];

@@ -32,6 +32,7 @@ import { createAdminSupabaseClient } from "@cayla-dynamic/database";
 import { Cargando } from "@/components/cargando";
 import { AyudaPantalla } from "@/components/ui/ayuda-pantalla";
 import { BannerAviso } from "@/components/ui/banner-aviso";
+import { ResumenDatos } from "@/components/ui/ficha-datos";
 import { Boton } from "@/components/ui/boton";
 import { CabeceraPagina } from "@/components/ui/cabecera-pagina";
 import { CampoSelect } from "@/components/ui/campo";
@@ -394,15 +395,14 @@ export default function CostosPage() {
               <p className="text-xs text-taupe">Costo real {alcance}</p>
               <p className="font-serif text-3xl leading-none tabular-nums text-tinta">{formatSoles(t.costo)}</p>
             </div>
-            <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
-              <div><dt className="text-xs text-taupe">Se transfirió</dt><dd className="font-medium tabular-nums">{formatSoles(t.neto)}</dd></div>
-              <div><dt className="text-xs text-taupe">Provisiones devengadas</dt><dd className="font-medium tabular-nums">{formatSoles(t.provisiones)}</dd></div>
-              {t.salio_del_banco !== undefined && (
-                <div><dt className="text-xs text-taupe">Salió del banco <span className="text-taupe/80">(+ pensión, EsSalud y 4.ª)</span></dt><dd className="font-medium tabular-nums">{formatSoles(t.salio_del_banco)}</dd></div>
-              )}
-              <div><dt className="text-xs text-taupe">Periodos cerrados</dt><dd className="font-medium tabular-nums">{t.periodos}</dd></div>
-              <div><dt className="text-xs text-taupe">Personas en el año</dt><dd className="font-medium tabular-nums">{t.personas}</dd></div>
-            </dl>
+            <ResumenDatos className="min-w-64 flex-1" columnas={t.salio_del_banco !== undefined ? 5 : 4} datos={[
+              { rotulo: "Se transfirió", valor: formatSoles(t.neto) },
+              { rotulo: "Provisiones devengadas", valor: formatSoles(t.provisiones) },
+              ...(t.salio_del_banco !== undefined
+                ? [{ rotulo: "Salió del banco", valor: formatSoles(t.salio_del_banco), nota: "Con pensión, EsSalud y 4.ª" }] : []),
+              { rotulo: "Periodos cerrados", valor: String(t.periodos) },
+              { rotulo: "Personas en el año", valor: String(t.personas) },
+            ]} />
           </TarjetaInfo>
         )}
 
@@ -510,7 +510,7 @@ export default function CostosPage() {
                   {data.por_sede
                     .filter((s) => (s.costo_sin_horas ?? 0) > 0)
                     .map((s) => `${s.nombre} ${formatSoles(s.costo_sin_horas ?? 0)}`)
-                    .join(" · ")}
+                    .join(", ")}
                   .
                 </>
               )}

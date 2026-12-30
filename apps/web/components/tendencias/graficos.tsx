@@ -532,7 +532,7 @@ export function CalorTardanza({ filas, nombreDe }: { filas: { sede: string; celd
   const conVidrio = interruptoresVidrio().panel;
   const max = Math.max(1, ...filas.flatMap((f) => f.celdas.map((c) => c.pctTarde ?? 0)));
   return (
-    <div className="overflow-hidden rounded-superficie border border-sand">
+    <div className="overflow-hidden rounded-superficie border border-sand bg-papel">
       <table className={cx("w-full table-fixed text-center", angosto ? "text-xs" : "text-sm")}>
         <thead>
           <tr className="bg-sand/50 text-xs text-taupe">

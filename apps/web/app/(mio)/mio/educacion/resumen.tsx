@@ -5,6 +5,7 @@ import Link from "next/link";
 import { createAdminSupabaseClient } from "@cayla-dynamic/database";
 import { insigniaDeEstadoConstancia, type EstadoConstancia } from "@cayla-dynamic/shared";
 import { Insignia } from "@/components/ui/insignia";
+import { TarjetaInfo } from "@/components/ui/tarjeta-info";
 import { enDias } from "@/lib/admin/bandeja-urgencia";
 import { fechaCorta } from "@/lib/educacion";
 
@@ -72,7 +73,7 @@ export function ResumenEducacionMia({ personaId }: { personaId: string | null })
   }, [personaId]);
 
   return (
-    <section data-tour="mio-educacion-seccion" className="rounded-2xl border border-sand p-5 text-sm">
+    <TarjetaInfo como="section" data-tour="mio-educacion-seccion" className="text-sm">
       <h2 className="mb-1 font-serif text-lg">Educación</h2>
       {filas === null ? (
         <p className="text-taupe">Cargando…</p>
@@ -120,6 +121,6 @@ export function ResumenEducacionMia({ personaId }: { personaId: string | null })
           </Link>
         </>
       )}
-    </section>
+    </TarjetaInfo>
   );
 }

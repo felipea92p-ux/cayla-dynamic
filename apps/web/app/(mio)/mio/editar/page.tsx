@@ -1,39 +1,51 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Pencil } from "lucide-react";
 import { createAdminSupabaseClient } from "@cayla-dynamic/database";
 import { EnlaceVolver } from "@/components/enlace-volver";
 import { Cargando } from "@/components/cargando";
+import { LoCorrigeDO, PlacaDeFamiliares, PlacaDeTema, RejillaDeFicha } from "@/components/mio/ficha-propia";
+import { BannerAviso } from "@/components/ui/banner-aviso";
 import { Boton } from "@/components/ui/boton";
 import { Campo, CampoSelect } from "@/components/ui/campo";
+import { FichaDatos } from "@/components/ui/ficha-datos";
 import { Insignia } from "@/components/ui/insignia";
 import { CabeceraPagina } from "@/components/ui/cabecera-pagina";
 import { TarjetaInfo } from "@/components/ui/tarjeta-info";
 import { mensajeDeError } from "@/lib/admin/mensaje-error";
+import {
+  CAMPOS_DE_TEMA, datosDeTema, esTemaEditable, TEMAS,
+  type CampoEditable, type FamiliarPropio, type FichaPropia, type TemaEditable,
+} from "@/lib/mi-ficha";
 import { subirArchivoConProgreso } from "@/lib/subir-archivo";
 import {
-  ESTADO_CIVIL_LABELS, ESTADOS_CIVILES, GENERO_LABELS,
+  ESTADO_CIVIL_LABELS, ESTADOS_CIVILES,
   GRADO_INSTRUCCION_LABELS, GRADOS_INSTRUCCION,
-  REGIMEN_PENSION_LABELS, siNoSinDato,
-  VINCULO_DERECHOHABIENTE_LABELS,
+  REGIMEN_PENSION_LABELS,
   TIPOS_DOCUMENTO, TIPO_DOCUMENTO_LABEL, AYUDA_DOCUMENTO, errorDeDocumento, normalizarDocumento,
-  esTipoDocumento, type TipoDocumento,
+  type TipoDocumento,
 } from "@cayla-dynamic/shared";
 
 /**
- * «Editar mis datos» — la ficha completa, en la misma forma que
- * /admin/datos-personales (misma persona que la lee, dos superficies
- * distintas), pero de solo lectura hasta pulsar «Editar». Antes vivía como un
- * selector de un campo a la vez, escondido dentro de la pestaña «Vacaciones y
- * permisos» de /mio.
+ * «Editar mis datos» — la misma ficha de «Mis datos», con las mismas placas, y aquí
+ * cada tema se abre para cambiarlo.
+ *
+ * CADA PLACA SE EDITA Y SE ENVÍA POR SEPARADO (Felipe, 2026-12-30). Hasta ese día un
+ * solo «Editar» arriba prendía los siete campos a la vez, y antes de tocarlo la
+ * pantalla mostraba todo en casillas grises que no se podían usar. Ahora se llega con
+ * el tema ya abierto (`?tema=banco`, desde «Mis datos»), y lo que no se está
+ * cambiando se lee como dato. Dos placas pueden estar abiertas a la vez: cada una
+ * manda lo suyo y cancelar una no toca a la otra.
  *
  * SOLO SIETE CAMPOS SON SUYOS PARA CAMBIAR: celular, dirección, contacto de
  * emergencia, estado civil, grado de instrucción, hijos menores a cargo y
- * cuenta bancaria — decisión de producto, no del catálogo (que tiene 11). El
+ * cuenta bancaria — decisión de producto, no del catálogo (que tiene más). El
  * resto (DNI, nombre, nacimiento, género, sistema de pensiones, correo,
  * discapacidad, familiares) se ve pero no se toca desde acá: para eso sigue
- * existiendo Desarrollo Organizacional en /admin/datos-personales.
+ * existiendo Desarrollo Organizacional en /admin/datos-personales. Qué campo va en
+ * qué tema lo dice `CAMPOS_DE_TEMA` (lib/mi-ficha.ts).
  *
  * Y UN OCTAVO, SOLO SI FALTA (0513): el documento. Quien no tiene ninguno
  * cargado lo propone —tipo y número— y lo aprueba DO; quien ya lo tiene lo ve
@@ -47,23 +59,7 @@ import {
  * encargada de la propia sede.
  */
 
-interface Yo {
-  id: string; nombres: string; apellidos: string; documento: string | null;
-  tipoDocumento: string | null;   // 0513
-  email: string | null; regimenPension: string | null; sede: string | null;
-}
-interface Ficha {
-  nombre_dni: string | null; fecha_nacimiento: string | null; estado_civil: string | null;
-  genero: string | null;
-  direccion: string | null; celular: string | null; entidad_bancaria: string | null; numero_cuenta: string | null;
-  grado_instruccion: string | null; hijos_menores: boolean | null;
-  emergencia_nombre: string | null; emergencia_vinculo: string | null; emergencia_telefono: string | null;
-  discapacidad: boolean | null; discapacidad_conadis: string | null;
-}
-interface Derechohabiente {
-  id: string; nombres: string; apellidos: string; documento: string | null;
-  fecha_nacimiento: string | null; vinculo: string; essalud: boolean; vida_ley: boolean; vigente_hasta: string | null;
-}
+interface Yo { id: string; nombres: string; apellidos: string; regimenPension: string | null; sede: string | null }
 
 /** Una fila del catálogo de campos de perfil (0399) — qué se puede pedir y si
  *  exige documento. Se lee de la tabla, nunca a mano. */
@@ -75,15 +71,6 @@ interface SolicitudPerfil {
   creada_at: string; motivo: string | null;
 }
 
-/** Los siete campos que esta pantalla deja tocar. Cuáles de ellos exigen
- *  documento se pregunta al catálogo (abajo), nunca se repite acá. */
-const CAMPOS_EDITABLES = [
-  "celular", "direccion", "contacto_emergencia",
-  "estado_civil", "grado_instruccion", "hijos_menores", "cuenta_bancaria",
-  "documento",   // 0513 — solo cuenta como cambio si no tiene documento (ver `cambios`)
-] as const;
-type CampoEditable = (typeof CAMPOS_EDITABLES)[number];
-
 interface FormEdit {
   celular: string; direccion: string;
   emergencia_nombre: string; emergencia_vinculo: string; emergencia_telefono: string;
@@ -93,35 +80,77 @@ interface FormEdit {
   tipo_documento: TipoDocumento; documento: string;
 }
 
-function formDeFicha(f: Ficha | null): FormEdit {
+const FORM_VACIO: FormEdit = {
+  celular: "", direccion: "", emergencia_nombre: "", emergencia_vinculo: "", emergencia_telefono: "",
+  estado_civil: "", grado_instruccion: "", hijos_menores: "", entidad_bancaria: "", numero_cuenta: "",
+  tipo_documento: "dni", documento: "",
+};
+
+/** Lo que hoy dice la ficha, para los campos de UN tema: abrir o cancelar una placa no puede borrar lo escrito en otra. */
+function formDeTema(tema: TemaEditable, f: FichaPropia): Partial<FormEdit> {
+  switch (tema) {
+    case "contacto": return { celular: f.celular ?? "", direccion: f.direccion ?? "" };
+    case "emergencia": return {
+      emergencia_nombre: f.emergenciaNombre ?? "", emergencia_vinculo: f.emergenciaVinculo ?? "", emergencia_telefono: f.emergenciaTelefono ?? "",
+    };
+    case "banco": return { entidad_bancaria: f.entidadBancaria ?? "", numero_cuenta: f.numeroCuenta ?? "" };
+    case "familia": return {
+      estado_civil: f.estadoCivil ?? "", grado_instruccion: f.gradoInstruccion ?? "",
+      hijos_menores: f.hijosMenores === null ? "" : f.hijosMenores ? "si" : "no",
+    };
+    case "identidad": return { tipo_documento: "dni", documento: "" };
+  }
+}
+
+/** Qué campo cambió de verdad respecto a la ficha: decide qué se manda, y cuándo se pide el documento de sustento. */
+function cambiosDe(form: FormEdit, f: FichaPropia): Record<CampoEditable, boolean> {
+  const distinto = (escrito: string, hoy: string | null) => escrito.trim() !== (hoy ?? "");
   return {
-    celular: f?.celular ?? "", direccion: f?.direccion ?? "",
-    emergencia_nombre: f?.emergencia_nombre ?? "", emergencia_vinculo: f?.emergencia_vinculo ?? "",
-    emergencia_telefono: f?.emergencia_telefono ?? "",
-    estado_civil: f?.estado_civil ?? "", grado_instruccion: f?.grado_instruccion ?? "",
-    hijos_menores: f?.hijos_menores === true ? "si" : f?.hijos_menores === false ? "no" : "",
-    entidad_bancaria: f?.entidad_bancaria ?? "", numero_cuenta: f?.numero_cuenta ?? "",
-    tipo_documento: "dni", documento: "",
+    celular: distinto(form.celular, f.celular),
+    direccion: distinto(form.direccion, f.direccion),
+    contacto_emergencia:
+      distinto(form.emergencia_nombre, f.emergenciaNombre)
+      || distinto(form.emergencia_vinculo, f.emergenciaVinculo)
+      || distinto(form.emergencia_telefono, f.emergenciaTelefono),
+    estado_civil: distinto(form.estado_civil, f.estadoCivil),
+    grado_instruccion: distinto(form.grado_instruccion, f.gradoInstruccion),
+    // Sin elegir no es «No»: mandarlo como cambio le declararía que no tiene hijos.
+    hijos_menores: form.hijos_menores !== "" && (form.hijos_menores === "si") !== f.hijosMenores,
+    cuenta_bancaria: distinto(form.entidad_bancaria, f.entidadBancaria) || distinto(form.numero_cuenta, f.numeroCuenta),
+    // Solo quien NO tiene documento puede proponerlo; si ya tiene, no cuenta
+    // como cambio aunque el estado del formulario diga otra cosa.
+    documento: !f.documento && form.documento.trim() !== "",
   };
 }
+
+const TONO_PEDIDO: Record<SolicitudPerfil["estado"], { variante: "informativo" | "positivo" | "alerta" | "neutral"; texto: string }> = {
+  pendiente: { variante: "informativo", texto: "En revisión" },
+  aprobado: { variante: "positivo", texto: "Aprobado" },
+  rechazado: { variante: "alerta", texto: "Rechazado" },
+  reemplazada: { variante: "neutral", texto: "Reemplazado por otro" },
+};
 
 function MiEditarContenido() {
   const router = useRouter();
   const supabase = createAdminSupabaseClient();
 
+  const temaPedido = useSearchParams().get("tema");
+
   const [yo, setYo] = useState<Yo | null>(null);
-  const [ficha, setFicha] = useState<Ficha | null>(null);
-  const [derechos, setDerechos] = useState<Derechohabiente[]>([]);
+  const [ficha, setFicha] = useState<FichaPropia | null>(null);
+  /** `null` = no se pudieron leer. No es lo mismo que no tener ninguno. */
+  const [familiares, setFamiliares] = useState<FamiliarPropio[] | null>([]);
   const [catalogoPerfil, setCatalogoPerfil] = useState<CatalogoCampoPerfil[]>([]);
   const [misSolicitudesPerfil, setMisSolicitudesPerfil] = useState<SolicitudPerfil[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [editando, setEditando] = useState(false);
-  const [form, setForm] = useState<FormEdit>(formDeFicha(null));
+  const [abiertos, setAbiertos] = useState<ReadonlySet<TemaEditable>>(new Set());
+  const [form, setForm] = useState<FormEdit>(FORM_VACIO);
   const [archivos, setArchivos] = useState<Partial<Record<CampoEditable, File[]>>>({});
-  const [guardando, setGuardando] = useState(false);
-  const [aviso, setAviso] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
+  /** El tema que se está enviando. Mientras tanto no se envía otro: son subidas y pedidos en serie. */
+  const [enviando, setEnviando] = useState<TemaEditable | null>(null);
+  const [avisos, setAvisos] = useState<Partial<Record<TemaEditable, { tipo: "ok" | "error"; texto: string }>>>({});
 
   const cargarSolicitudesPerfil = useCallback(async (personaId: string) => {
     const { data } = await supabase
@@ -144,10 +173,12 @@ function MiEditarContenido() {
     const uid = sesion.session.user.id;
     if (!uid) { setCargando(false); setError("No se pudo leer tu sesión. Vuelve a entrar."); return; }
 
-    const { data: p } = await supabase
+    const { data: p, error: errPersona } = await supabase
       .from("personas")
       .select("id, nombres, apellidos, documento, tipo_documento, email, regimen_pension, sedes!personas_sede_base_id_fkey(nombre)")
       .eq("auth_user_id", uid).maybeSingle();
+    // Una lectura que falla no es una cuenta sin enlazar: decirle lo segundo la manda a pedir ayuda por un corte de red.
+    if (errPersona) { setCargando(false); setError("No se pudieron cargar tus datos. Revisa tu conexión y vuelve a intentar."); return; }
     if (!p) {
       setCargando(false);
       setError("Tu cuenta todavía no está enlazada con tu ficha. Avisa a Desarrollo Organizacional.");
@@ -155,14 +186,11 @@ function MiEditarContenido() {
     }
     const yoActual: Yo = {
       id: p.id as string, nombres: p.nombres as string, apellidos: p.apellidos as string,
-      documento: (p.documento as string | null) ?? null, email: (p.email as string | null) ?? null,
-      tipoDocumento: (p.tipo_documento as string | null) ?? null,
       regimenPension: (p.regimen_pension as string | null) ?? null,
       sede: ((p.sedes as { nombre: string } | null) ?? null)?.nombre ?? null,
     };
-    setYo(yoActual);
 
-    const [{ data: f }, { data: dh }, { data: cat }] = await Promise.all([
+    const [{ data: f, error: errFicha }, { data: dh, error: errFamilia }, { data: cat, error: errCatalogo }] = await Promise.all([
       supabase.from("datos_personales")
         .select("nombre_dni, fecha_nacimiento, estado_civil, genero, direccion, celular, entidad_bancaria, numero_cuenta, grado_instruccion, hijos_menores, emergencia_nombre, emergencia_vinculo, emergencia_telefono, discapacidad, discapacidad_conadis")
         .eq("persona_id", yoActual.id).maybeSingle(),
@@ -173,10 +201,29 @@ function MiEditarContenido() {
         .select("campo, etiqueta, requiere_documento, documento_sugerido, columnas")
         .order("etiqueta"),
     ]);
-    const fichaActual = (f as Ficha | null) ?? null;
-    setFicha(fichaActual);
-    setForm(formDeFicha(fichaActual));
-    setDerechos((dh as Derechohabiente[]) ?? []);
+    // Sin la ficha, todo diría «Falta» y la persona volvería a escribir lo que ya está; sin el catálogo no se sabe qué
+    // exige documento. En los dos casos es mejor no abrir el formulario.
+    if (errFicha || errCatalogo) {
+      setCargando(false);
+      setError("No se pudieron cargar tus datos. Revisa tu conexión y vuelve a intentar.");
+      return;
+    }
+    setYo(yoActual);
+    setFicha({
+      tipoDocumento: (p.tipo_documento as string | null) ?? null, documento: (p.documento as string | null) ?? null,
+      email: (p.email as string | null) ?? null,
+      nombreDni: f?.nombre_dni ?? null, fechaNacimiento: f?.fecha_nacimiento ?? null, genero: f?.genero ?? null,
+      estadoCivil: f?.estado_civil ?? null, gradoInstruccion: f?.grado_instruccion ?? null, hijosMenores: f?.hijos_menores ?? null,
+      discapacidad: f?.discapacidad ?? null, discapacidadConadis: f?.discapacidad_conadis ?? null,
+      celular: f?.celular ?? null, direccion: f?.direccion ?? null,
+      entidadBancaria: f?.entidad_bancaria ?? null, numeroCuenta: f?.numero_cuenta ?? null,
+      emergenciaNombre: f?.emergencia_nombre ?? null, emergenciaVinculo: f?.emergencia_vinculo ?? null,
+      emergenciaTelefono: f?.emergencia_telefono ?? null,
+    });
+    setFamiliares(errFamilia ? null : (dh ?? []).map((d) => ({
+      id: d.id, nombres: d.nombres, apellidos: d.apellidos, vinculo: d.vinculo, documento: d.documento,
+      fechaNacimiento: d.fecha_nacimiento, essalud: d.essalud, vidaLey: d.vida_ley, vigenteHasta: d.vigente_hasta,
+    })));
     setCatalogoPerfil((cat as CatalogoCampoPerfil[]) ?? []);
     await cargarSolicitudesPerfil(yoActual.id);
     setCargando(false);
@@ -194,30 +241,44 @@ function MiEditarContenido() {
   function documentoSugerido(campo: string): string | null {
     return catalogoPerfil.find((c) => c.campo === campo)?.documento_sugerido ?? null;
   }
-  function hayPendiente(campo: string): boolean {
-    return misSolicitudesPerfil.some((s) => s.campo === campo && s.estado === "pendiente");
+  const enRevision = new Set(misSolicitudesPerfil.filter((s) => s.estado === "pendiente").map((s) => s.campo));
+
+  // El foco va al primer campo de la placa que se abrió, o de vuelta a su «Editar» al cerrarla. En un efecto sobre
+  // `abiertos` y no en un `requestAnimationFrame`: ese cuadro a veces llegaba antes que el formulario, y el foco se perdía.
+  const porEnfocar = useRef<{ tema: TemaEditable; donde: "campo" | "editar"; arriba?: boolean } | null>(null);
+  useEffect(() => {
+    const pedido = porEnfocar.current;
+    if (!pedido) return;
+    porEnfocar.current = null;
+    const placa = document.getElementById(`tema-${pedido.tema}`);
+    placa?.querySelector<HTMLElement>(pedido.donde === "campo" ? "input, select" : "[data-editar]")?.focus({ preventScroll: true });
+    if (pedido.donde === "campo") placa?.scrollIntoView({ block: pedido.arriba ? "start" : "nearest" });
+  }, [abiertos]);
+  function abrir(tema: TemaEditable, arriba = false) {
+    if (!ficha) return;
+    porEnfocar.current = { tema, donde: "campo", arriba };
+    setForm((f) => ({ ...f, ...formDeTema(tema, ficha) }));
+    setAvisos((a) => ({ ...a, [tema]: undefined }));
+    setAbiertos((s) => new Set(s).add(tema));
+  }
+  function cerrar(tema: TemaEditable) {
+    if (!ficha) return;
+    porEnfocar.current = { tema, donde: "editar" };
+    setForm((f) => ({ ...f, ...formDeTema(tema, ficha) }));
+    setArchivos((a) => ({ ...a, ...Object.fromEntries(CAMPOS_DE_TEMA[tema].map((c) => [c, undefined])) }));
+    setAbiertos((s) => { const n = new Set(s); n.delete(tema); return n; });
   }
 
-  // Qué campo cambió de verdad respecto a la ficha — decide qué se manda al
-  // guardar, y cuándo aparece el botón de adjuntar documento junto al campo.
-  const cambios: Record<CampoEditable, boolean> = {
-    celular: form.celular.trim() !== (ficha?.celular ?? ""),
-    direccion: form.direccion.trim() !== (ficha?.direccion ?? ""),
-    contacto_emergencia:
-      form.emergencia_nombre.trim() !== (ficha?.emergencia_nombre ?? "")
-      || form.emergencia_vinculo.trim() !== (ficha?.emergencia_vinculo ?? "")
-      || form.emergencia_telefono.trim() !== (ficha?.emergencia_telefono ?? ""),
-    estado_civil: form.estado_civil !== (ficha?.estado_civil ?? ""),
-    grado_instruccion: form.grado_instruccion !== (ficha?.grado_instruccion ?? ""),
-    hijos_menores: form.hijos_menores !== (ficha?.hijos_menores === true ? "si" : ficha?.hijos_menores === false ? "no" : ""),
-    cuenta_bancaria:
-      form.entidad_bancaria.trim() !== (ficha?.entidad_bancaria ?? "")
-      || form.numero_cuenta.trim() !== (ficha?.numero_cuenta ?? ""),
-    // Solo quien NO tiene documento puede proponerlo; si ya tiene, no cuenta
-    // como cambio aunque el estado del formulario diga otra cosa.
-    documento: !yo?.documento && form.documento.trim() !== "",
-  };
-  const hayAlgunCambio = CAMPOS_EDITABLES.some((c) => cambios[c]);
+  // Desde «Mis datos» se llega con el tema ya elegido. Una sola vez: si lo cancela, no se le vuelve a abrir.
+  const temaAbierto = useRef(false);
+  useEffect(() => {
+    if (cargando || !ficha || temaAbierto.current) return;
+    temaAbierto.current = true;
+    if (!esTemaEditable(temaPedido) || (temaPedido === "identidad" && ficha.documento)) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    abrir(temaPedido, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `abrir` cambia en cada render y esto corre una vez, al terminar de cargar
+  }, [cargando, ficha, temaPedido]);
 
   function valorPropuesto(campo: CampoEditable): Record<string, string | boolean> {
     switch (campo) {
@@ -240,79 +301,56 @@ function MiEditarContenido() {
     }
   }
 
-  function entrarAEditar() {
-    setForm(formDeFicha(ficha));
-    setArchivos({});
-    setAviso(null);
-    setEditando(true);
-  }
-  function cancelarEdicion() {
-    setForm(formDeFicha(ficha));
-    setArchivos({});
-    setAviso(null);
-    setEditando(false);
-  }
-
-  async function guardarCambios() {
-    if (!yo?.id) return;
-    const porEnviar = CAMPOS_EDITABLES.filter((c) => cambios[c]);
-    if (porEnviar.length === 0) {
-      setAviso({ tipo: "error", texto: "No cambiaste ningún dato." });
-      return;
-    }
+  async function enviar(tema: TemaEditable) {
+    if (!yo || !ficha || enviando) return;
+    const avisar = (tipo: "ok" | "error", texto: string) => setAvisos((a) => ({ ...a, [tema]: { tipo, texto } }));
+    const cambios = cambiosDe(form, ficha);
+    const porEnviar = CAMPOS_DE_TEMA[tema].filter((c) => cambios[c]);
+    if (porEnviar.length === 0) { avisar("error", "No cambiaste ningún dato."); return; }
     // 0513 · el número, con la misma regla que la base, antes de mandar nada.
-    if (cambios.documento) {
+    if (cambios.documento && tema === "identidad") {
       const errorDoc = errorDeDocumento(form.tipo_documento, form.documento);
-      if (errorDoc) { setAviso({ tipo: "error", texto: errorDoc }); return; }
+      if (errorDoc) { avisar("error", errorDoc); return; }
     }
     // Se valida el documento de TODOS antes de mandar el primero: mejor
     // avisar antes que dejar la mitad de los pedidos enviados por culpa del
     // segundo campo.
     for (const c of porEnviar) {
       if (requiereDocumento(c) && (archivos[c]?.length ?? 0) === 0) {
-        setAviso({ tipo: "error", texto: `Adjunta un documento para «${etiquetaDe(c)}» antes de guardar.` });
+        avisar("error", `Adjunta un documento para «${etiquetaDe(c)}» antes de enviar.`);
         return;
       }
     }
 
-    setGuardando(true);
-    setAviso(null);
+    setEnviando(tema);
+    setAvisos((a) => ({ ...a, [tema]: undefined }));
     const enviados: string[] = [];
+    /** Lo que alcanzó a salir antes del fallo ya está pedido: se dice, para que no lo mande dos veces. */
+    const falla = async (texto: string) => {
+      setEnviando(null);
+      avisar("error", enviados.length > 0 ? `${texto} Sí se envió: ${enviados.join(", ")}.` : texto);
+      await cargarSolicitudesPerfil(yo.id);
+    };
     for (const c of porEnviar) {
       const rutas: string[] = [];
       for (const archivo of archivos[c] ?? []) {
         const ext = archivo.name.split(".").pop()?.toLowerCase() || "jpg";
         const ruta = `solicitud/${yo.id}/${Date.now()}-${Math.round(Math.random() * 1e6)}.${ext}`;
         const fallo = await subirArchivoConProgreso(supabase, "solicitudes-perfil", ruta, archivo, () => {});
-        if (fallo) {
-          setGuardando(false);
-          setAviso({ tipo: "error", texto: `No se pudo subir el documento de «${etiquetaDe(c)}»: ${fallo}` });
-          await cargarSolicitudesPerfil(yo.id);
-          return;
-        }
+        if (fallo) { await falla(`No se pudo subir el documento de «${etiquetaDe(c)}»: ${fallo}`); return; }
         rutas.push(ruta);
       }
       const { error: errRpc } = await supabase.rpc("fn_crear_solicitud_perfil", {
         p_campo: c, p_valor_propuesto: valorPropuesto(c), p_rutas_adjuntas: rutas,
       });
-      if (errRpc) {
-        setGuardando(false);
-        setAviso({ tipo: "error", texto: mensajeDeError(errRpc, `pedir el cambio de «${etiquetaDe(c)}»`) });
-        await cargarSolicitudesPerfil(yo.id);
-        return;
-      }
+      if (errRpc) { await falla(mensajeDeError(errRpc, `pedir el cambio de «${etiquetaDe(c)}»`)); return; }
       enviados.push(etiquetaDe(c));
     }
 
-    setGuardando(false);
-    setArchivos({});
-    setEditando(false);
     await cargarSolicitudesPerfil(yo.id);
-    setAviso({
-      tipo: "ok",
-      texto: `Pedido${enviados.length > 1 ? "s" : ""} enviado${enviados.length > 1 ? "s" : ""}: ${enviados.join(", ")}. `
-        + "Te avisamos cuando se resuelvan.",
-    });
+    setEnviando(null);
+    cerrar(tema);
+    avisar("ok", "Enviado. Te avisamos en tu Bandeja cuando se resuelva.");
   }
 
   if (cargando) {
@@ -326,112 +364,158 @@ function MiEditarContenido() {
   if (error) {
     return (
       <main className="p-6">
-        <p className="max-w-md rounded-lg bg-rojo/10 px-4 py-3 text-sm text-rojo">{error}</p>
+        <BannerAviso enLinea variante="alerta" role="alert" className="max-w-md">
+          {error} <Boton variante="enlace" onClick={() => void cargar()}>Volver a intentar</Boton>
+        </BannerAviso>
         <EnlaceVolver href="/mio" className="mt-3 inline-block text-sm text-taupe hover:text-tinta hover:underline">
           ← Volver a Info
         </EnlaceVolver>
       </main>
     );
   }
-  if (!yo) return null;
+  if (!yo || !ficha) return null;
 
-  /** Un id de aria-labelledby estable a partir del label — hace falta porque
-   *  Campo no acepta una etiqueta con JSX adentro (acá el label a veces trae
-   *  una nota en un <span> propio), así que la asociación se hace por
-   *  aria-labelledby en vez de anidar un <label> dentro del que ya trae Campo
-   *  — el mismo patrón que ya usa /admin/datos-personales para el correo. */
-  function slugCampo(label: string): string {
-    return `campo-fijo-${label
-      .toLowerCase()
-      .normalize("NFD").replace(/[̀-ͯ]/g, "")
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "")}`;
-  }
+  const cambios = cambiosDe(form, ficha);
 
-  /** Un campo de solo lectura: DNI, nacimiento, género, pensión, correo,
-   *  discapacidad — nunca se activa, pase lo que pase con `editando`. */
-  function campoFijo(label: string, valor: string, nota?: string) {
-    if (!nota) {
-      return <Campo etiqueta={label} value={valor} disabled className="disabled:bg-sand/30 disabled:text-taupe" />;
-    }
-    const idLabel = slugCampo(label);
+  /** El papel que respalda un cambio: aparece cuando el catálogo lo exige Y el valor de verdad cambió. */
+  function sustento(campo: CampoEditable): ReactNode {
+    if (!cambios[campo] || !requiereDocumento(campo)) return null;
+    const sugerido = documentoSugerido(campo);
     return (
-      <div className="flex flex-col gap-1">
-        <span id={idLabel} className="text-sm text-taupe">
-          {label}<span className="ml-1 text-[11px]">· {nota}</span>
+      <label className="flex flex-col gap-1.5 rounded-control border border-ambar/40 bg-ambar/[0.07] p-3 text-sm">
+        <span>
+          <b className="font-medium">Adjunta un sustento.</b>
+          {sugerido && <span className="text-taupe"> {sugerido}.</span>}
         </span>
-        <Campo aria-labelledby={idLabel} value={valor} disabled className="disabled:bg-sand/30 disabled:text-taupe" />
-      </div>
+        {/* <input type="file"> nativo a propósito: `Campo` es para texto, y el explorador de archivos lo pone el aparato. */}
+        <input type="file" multiple accept="image/jpeg,image/png,application/pdf" disabled={enviando !== null}
+          onChange={(e) => setArchivos((a) => ({ ...a, [campo]: Array.from(e.target.files ?? []) }))}
+          className="w-full min-w-0 text-xs text-taupe file:mr-3 file:rounded-pildora file:border file:border-solid file:border-borde-control file:bg-papel file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-tinta pointer-coarse:file:py-3" />
+      </label>
     );
   }
 
-  /** 0513 · quien no tiene documento lo propone aquí; lo aprueba DO. Con uno
-   *  pendiente se dice que está en revisión, y no se vuelve a pedir. */
-  function campoDocumentoNuevo() {
-    const pendiente = hayPendiente("documento");
-    if (pendiente || !editando) {
-      return campoFijo("Documento de identidad",
-        pendiente ? "Enviado: lo está revisando Desarrollo Organizacional" : "Sin cargar",
-        pendiente ? "pendiente de aprobación" : "puedes cargarlo con «Editar»");
+  const escribir = (clave: keyof FormEdit) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [clave]: e.target.value }));
+
+  function camposDe(tema: TemaEditable, f: FichaPropia): ReactNode {
+    switch (tema) {
+      case "contacto":
+        return (
+          <>
+            <Campo etiqueta="Celular" type="tel" autoComplete="tel" value={form.celular} onChange={escribir("celular")} />
+            {sustento("celular")}
+            <Campo etiqueta="Dirección" autoComplete="street-address" value={form.direccion} onChange={escribir("direccion")} />
+            {sustento("direccion")}
+            <p className="text-xs text-taupe">Tu correo ({f.email ?? "sin registrar"}) es tu usuario para entrar: lo cambia DO.</p>
+          </>
+        );
+      case "emergencia":
+        return (
+          <>
+            <Campo etiqueta="Nombre" value={form.emergencia_nombre} onChange={escribir("emergencia_nombre")} />
+            <Campo etiqueta="Vínculo" placeholder="Hermana, pareja, madre…" value={form.emergencia_vinculo} onChange={escribir("emergencia_vinculo")} />
+            <Campo etiqueta="Teléfono" type="tel" value={form.emergencia_telefono} onChange={escribir("emergencia_telefono")} />
+            {sustento("contacto_emergencia")}
+          </>
+        );
+      case "banco":
+        return (
+          <>
+            <Campo etiqueta="Banco" value={form.entidad_bancaria} onChange={escribir("entidad_bancaria")} />
+            <Campo etiqueta="N.° de cuenta" inputMode="numeric" autoComplete="off" value={form.numero_cuenta} onChange={escribir("numero_cuenta")} />
+            {sustento("cuenta_bancaria")}
+          </>
+        );
+      case "familia":
+        // El «—» solo se ofrece a quien todavía no tiene el dato: un dato registrado se cambia por otro, no se borra desde aquí.
+        return (
+          <>
+            <CampoSelect etiqueta="Estado civil" value={form.estado_civil} onChange={escribir("estado_civil")}>
+              {!f.estadoCivil && <option value="">—</option>}
+              {f.estadoCivil && !(f.estadoCivil in ESTADO_CIVIL_LABELS) && <option value={f.estadoCivil}>{f.estadoCivil}</option>}
+              {ESTADOS_CIVILES.map((e) => <option key={e} value={e}>{ESTADO_CIVIL_LABELS[e]}</option>)}
+            </CampoSelect>
+            {sustento("estado_civil")}
+            <CampoSelect etiqueta="¿Tienes hijos menores a cargo?" value={form.hijos_menores} onChange={escribir("hijos_menores")}>
+              {f.hijosMenores === null && <option value="">—</option>}
+              <option value="si">Sí</option>
+              <option value="no">No</option>
+            </CampoSelect>
+            {sustento("hijos_menores")}
+            <CampoSelect etiqueta="Grado de instrucción" value={form.grado_instruccion} onChange={escribir("grado_instruccion")}>
+              {!f.gradoInstruccion && <option value="">—</option>}
+              {f.gradoInstruccion && !(f.gradoInstruccion in GRADO_INSTRUCCION_LABELS) && <option value={f.gradoInstruccion}>{f.gradoInstruccion}</option>}
+              {GRADOS_INSTRUCCION.map((g) => <option key={g} value={g}>{GRADO_INSTRUCCION_LABELS[g]}</option>)}
+            </CampoSelect>
+            {sustento("grado_instruccion")}
+          </>
+        );
+      case "identidad":
+        return (
+          <>
+            <CampoSelect etiqueta="Tipo de documento" value={form.tipo_documento}
+              onChange={(e) => setForm((x) => ({ ...x, tipo_documento: e.target.value as TipoDocumento }))}>
+              {TIPOS_DOCUMENTO.map((t) => <option key={t} value={t}>{TIPO_DOCUMENTO_LABEL[t]}</option>)}
+            </CampoSelect>
+            <Campo etiqueta="Número" autoComplete="off" inputMode={form.tipo_documento === "dni" ? "numeric" : "text"}
+              value={form.documento} onChange={escribir("documento")} />
+            <p className="text-xs text-taupe">
+              {AYUDA_DOCUMENTO[form.tipo_documento]} Es el número que va en tu contrato. Una vez cargado, solo DO lo puede corregir.
+            </p>
+          </>
+        );
     }
-    return (
-      <div className="flex flex-col gap-1 sm:col-span-2">
-        <span id="campo-documento-nuevo" className="text-sm text-taupe">
-          Documento de identidad<span className="ml-1 text-[11px]">· todavía no está cargado</span>
-        </span>
-        <div className="flex gap-2">
-          <CampoSelect aria-label="Tipo de documento" value={form.tipo_documento}
-            onChange={(e) => setForm({ ...form, tipo_documento: e.target.value as TipoDocumento })}>
-            {TIPOS_DOCUMENTO.map((t) => <option key={t} value={t}>{TIPO_DOCUMENTO_LABEL[t]}</option>)}
-          </CampoSelect>
-          <Campo aria-labelledby="campo-documento-nuevo" value={form.documento} autoComplete="off"
-            inputMode={form.tipo_documento === "dni" ? "numeric" : "text"}
-            onChange={(e) => setForm({ ...form, documento: e.target.value })} className="min-w-0 flex-1" />
-        </div>
-        <span className="text-[11px] text-taupe">
-          {AYUDA_DOCUMENTO[form.tipo_documento]} Lo revisa Desarrollo Organizacional antes de guardarse:
-          es el número que va en tu contrato. Una vez cargado, solo DO lo puede corregir.
-        </span>
-      </div>
-    );
   }
 
-  /** Uno de los siete campos que sí se pueden pedir cambiar. Deshabilitado
-   *  fuera de modo edición; dentro, muestra el botón de documento si el
-   *  catálogo lo exige Y el valor de verdad cambió. */
-  function campoEditable(
-    label: string, campo: CampoEditable, valor: string,
-    onChange: (v: string) => void, tipo: "text" | "tel" = "text",
-  ) {
-    const pendiente = hayPendiente(campo);
-    const idLabel = `campo-editable-${campo}`;
+  function placa(tema: TemaEditable, f: FichaPropia) {
+    const abierta = abiertos.has(tema);
+    const aviso = avisos[tema];
+    const yaPedido = CAMPOS_DE_TEMA[tema].filter((c) => enRevision.has(c));
+    const nombre = TEMAS[tema].titulo.toLowerCase();
+    // El documento se propone una sola vez: con uno cargado, o con uno en revisión, lo que sigue es de DO.
+    const editable = tema !== "identidad" || (!f.documento && yaPedido.length === 0);
     return (
-      <div className="flex flex-col gap-1">
-        <span id={idLabel} className="text-sm text-taupe">
-          {label}
-          {pendiente && <span className="ml-1 text-[11px] text-pizarra">· cambio pendiente de aprobación</span>}
-        </span>
-        <Campo aria-labelledby={idLabel} type={tipo} value={valor} disabled={!editando}
-          onChange={(e) => onChange(e.target.value)}
-          className="disabled:bg-sand/30 disabled:text-taupe" />
-        {editando && cambios[campo] && requiereDocumento(campo) && (
-          // <input type="file"> nativo a propósito: acá el disparador vive
-          // dentro de un aviso ambar, no es un campo con su propia etiqueta —
-          // igual que ya documenta /admin/educacion para el mismo caso.
-          <span className="flex flex-col gap-1 rounded-lg border border-ambar/40 bg-ambar/5 p-2 text-xs text-taupe">
-            Este cambio exige un documento de sustento
-            {documentoSugerido(campo) && ` (${documentoSugerido(campo)})`}.
-            <input type="file" multiple accept="image/jpeg,image/png,application/pdf"
-              onChange={(e) => setArchivos((a) => ({ ...a, [campo]: Array.from(e.target.files ?? []) }))}
-              className="rounded-lg border border-sand bg-hueso px-2 py-1 text-xs" />
-          </span>
+      <PlacaDeTema key={tema} tema={tema} accion={
+        abierta ? undefined
+        : editable ? (
+          <Boton data-editar tamano="sm" className="inline-flex shrink-0 items-center gap-1.5 pointer-coarse:min-h-11"
+            aria-label={`Editar ${nombre}`} onClick={() => abrir(tema)}>
+            <Pencil className="size-3" aria-hidden />
+            Editar
+          </Boton>
+        ) : <LoCorrigeDO />
+      }>
+        {abierta ? (
+          <form className="grid gap-3 pointer-coarse:[&_:is(input,select)]:min-h-11!" onSubmit={(e) => { e.preventDefault(); void enviar(tema); }}>
+            {yaPedido.length > 0 && (
+              <p className="text-xs text-taupe">
+                Ya tienes un cambio en revisión ({yaPedido.map(etiquetaDe).join(", ")}). Si envías otro del mismo dato, lo reemplaza.
+              </p>
+            )}
+            {camposDe(tema, f)}
+            {aviso && <BannerAviso enLinea variante="alerta" role="alert">{aviso.texto}</BannerAviso>}
+            <div className="mt-1 flex flex-wrap justify-end gap-2">
+              <Boton className="pointer-coarse:min-h-11!" onClick={() => { setAvisos((a) => ({ ...a, [tema]: undefined })); cerrar(tema); }} disabled={enviando !== null}>
+                Cancelar
+              </Boton>
+              <Boton type="submit" variante="primario" className="pointer-coarse:min-h-11!" cargando={enviando === tema}
+                disabled={enviando !== null || !CAMPOS_DE_TEMA[tema].some((c) => cambios[c])}>
+                Enviar a revisión
+              </Boton>
+            </div>
+          </form>
+        ) : (
+          <>
+            <FichaDatos datos={datosDeTema(tema, f, enRevision)} />
+            {aviso && <BannerAviso enLinea variante={aviso.tipo === "ok" ? "positivo" : "alerta"} role="status" className="mt-3">{aviso.texto}</BannerAviso>}
+          </>
         )}
-      </div>
+      </PlacaDeTema>
     );
   }
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-3xl bg-crema px-5 py-8 text-tinta">
+    <main className="mx-auto min-h-screen w-full max-w-5xl bg-crema px-5 py-8 text-tinta">
       <EnlaceVolver href="/mio" className="mb-2 inline-block text-sm text-taupe hover:text-tinta hover:underline">
         ← Volver a Info
       </EnlaceVolver>
@@ -441,242 +525,42 @@ function MiEditarContenido() {
           <>
             {yo.sede && <p className="text-xs">{yo.sede}</p>}
             <p className="mt-1 max-w-lg">
-              Los cambios se piden, no se aplican solos: los revisa {yo.sede ? "tu líder de equipo o " : ""}Desarrollo Organizacional
+              Los cambios se piden, no se aplican solos: los revisa {yo.sede ? "tu líder de equipo o " : ""}Desarrollo Organizacional (DO)
               antes de que se apliquen.
             </p>
           </>
         }
-        accion={
-          editando ? (
-            <div className="flex items-center gap-3">
-              <Boton variante="secundario" onClick={cancelarEdicion} disabled={guardando}>
-                Cancelar
-              </Boton>
-              <Boton variante="primario" onClick={() => void guardarCambios()} disabled={guardando || !hayAlgunCambio}>
-                {guardando ? "Guardando…" : "Guardar cambios"}
-              </Boton>
-            </div>
-          ) : (
-            <Boton variante="secundario" tamano="sm" onClick={entrarAEditar}>
-              Editar
-            </Boton>
-          )
+      />
+
+      <RejillaDeFicha
+        tuyas={(["contacto", "emergencia", "banco", "familia"] as const).map((tema) => placa(tema, ficha))}
+        deDO={
+          <>
+            {placa("identidad", ficha)}
+            <PlacaDeTema tema="pension" accion={<LoCorrigeDO />}>
+              <FichaDatos datos={[{
+                rotulo: "Sistema",
+                valor: yo.regimenPension ? (REGIMEN_PENSION_LABELS[yo.regimenPension as keyof typeof REGIMEN_PENSION_LABELS] ?? yo.regimenPension) : null,
+              }]} />
+              <p className="mt-2.5 text-xs text-taupe">
+                Se descuenta de tu remuneración asegurable y va a tu fondo de pensión: no se queda en CAYLA.
+              </p>
+            </PlacaDeTema>
+            <PlacaDeFamiliares familiares={familiares} />
+          </>
         }
       />
 
-      {aviso && (
-        <p className={`mb-4 rounded-lg px-4 py-3 text-sm ${aviso.tipo === "ok" ? "bg-verde/10 text-verde" : "bg-rojo/10 text-rojo"}`}>
-          {aviso.texto}
-        </p>
-      )}
-
-      <TarjetaInfo className="space-y-4">
-        <section>
-          <p className="mb-2 text-[11px] uppercase tracking-wider text-taupe">Identidad</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {yo.documento
-              ? campoFijo(
-                  esTipoDocumento(yo.tipoDocumento) ? TIPO_DOCUMENTO_LABEL[yo.tipoDocumento] : "Documento",
-                  yo.documento, "solo Desarrollo Organizacional")
-              : campoDocumentoNuevo()}
-            {campoFijo("Nombre completo (como en el DNI)", ficha?.nombre_dni ?? "—")}
-            {campoFijo("Fecha de nacimiento", ficha?.fecha_nacimiento ?? "—")}
-            {campoFijo("Género", ficha?.genero ? (GENERO_LABELS[ficha.genero as keyof typeof GENERO_LABELS] ?? ficha.genero) : "—")}
-            {editando
-              ? (
-                <div className="flex flex-col gap-1">
-                  <span id="campo-estado-civil-editable" className="text-sm text-taupe">
-                    Estado civil
-                    {hayPendiente("estado_civil") && <span className="ml-1 text-[11px] text-pizarra">· cambio pendiente de aprobación</span>}
-                  </span>
-                  <CampoSelect aria-labelledby="campo-estado-civil-editable" value={form.estado_civil}
-                    onChange={(e) => setForm((f) => ({ ...f, estado_civil: e.target.value }))}>
-                    <option value="">—</option>
-                    {ESTADOS_CIVILES.map((ec) => <option key={ec} value={ec}>{ESTADO_CIVIL_LABELS[ec]}</option>)}
-                  </CampoSelect>
-                  {cambios.estado_civil && requiereDocumento("estado_civil") && (
-                    // <input type="file"> nativo — ver el comentario de campoEditable.
-                    <span className="flex flex-col gap-1 rounded-lg border border-ambar/40 bg-ambar/5 p-2 text-xs text-taupe">
-                      Este cambio exige un documento de sustento ({documentoSugerido("estado_civil")}).
-                      <input type="file" multiple accept="image/jpeg,image/png,application/pdf"
-                        onChange={(e) => setArchivos((a) => ({ ...a, estado_civil: Array.from(e.target.files ?? []) }))}
-                        className="rounded-lg border border-sand bg-hueso px-2 py-1 text-xs" />
-                    </span>
-                  )}
-                </div>
-              )
-              : campoFijo("Estado civil", ficha?.estado_civil ? (ESTADO_CIVIL_LABELS[ficha.estado_civil as keyof typeof ESTADO_CIVIL_LABELS] ?? ficha.estado_civil) : "—",
-                  hayPendiente("estado_civil") ? "cambio pendiente de aprobación" : undefined)}
-            {editando
-              ? (
-                <div className="flex flex-col gap-1">
-                  <span id="campo-grado-instruccion-editable" className="text-sm text-taupe">
-                    Grado de instrucción
-                    {hayPendiente("grado_instruccion") && <span className="ml-1 text-[11px] text-pizarra">· cambio pendiente de aprobación</span>}
-                  </span>
-                  <CampoSelect aria-labelledby="campo-grado-instruccion-editable" value={form.grado_instruccion}
-                    onChange={(e) => setForm((f) => ({ ...f, grado_instruccion: e.target.value }))}>
-                    <option value="">—</option>
-                    {GRADOS_INSTRUCCION.map((g) => <option key={g} value={g}>{GRADO_INSTRUCCION_LABELS[g]}</option>)}
-                  </CampoSelect>
-                  {cambios.grado_instruccion && requiereDocumento("grado_instruccion") && (
-                    // <input type="file"> nativo — ver el comentario de campoEditable.
-                    <span className="flex flex-col gap-1 rounded-lg border border-ambar/40 bg-ambar/5 p-2 text-xs text-taupe">
-                      Este cambio exige un documento de sustento ({documentoSugerido("grado_instruccion")}).
-                      <input type="file" multiple accept="image/jpeg,image/png,application/pdf"
-                        onChange={(e) => setArchivos((a) => ({ ...a, grado_instruccion: Array.from(e.target.files ?? []) }))}
-                        className="rounded-lg border border-sand bg-hueso px-2 py-1 text-xs" />
-                    </span>
-                  )}
-                </div>
-              )
-              : campoFijo("Grado de instrucción", ficha?.grado_instruccion ? (GRADO_INSTRUCCION_LABELS[ficha.grado_instruccion as keyof typeof GRADO_INSTRUCCION_LABELS] ?? ficha.grado_instruccion) : "—",
-                  hayPendiente("grado_instruccion") ? "cambio pendiente de aprobación" : undefined)}
-            {editando
-              ? (
-                <div className="flex flex-col gap-1">
-                  <span id="campo-hijos-menores-editable" className="text-sm text-taupe">
-                    ¿Hijos menores a cargo?
-                    {hayPendiente("hijos_menores") && <span className="ml-1 text-[11px] text-pizarra">· cambio pendiente de aprobación</span>}
-                  </span>
-                  <CampoSelect aria-labelledby="campo-hijos-menores-editable" value={form.hijos_menores}
-                    onChange={(e) => setForm((f) => ({ ...f, hijos_menores: e.target.value as "" | "si" | "no" }))}>
-                    <option value="">—</option>
-                    <option value="si">Sí</option>
-                    <option value="no">No</option>
-                  </CampoSelect>
-                  {cambios.hijos_menores && requiereDocumento("hijos_menores") && (
-                    // <input type="file"> nativo — ver el comentario de campoEditable.
-                    <span className="flex flex-col gap-1 rounded-lg border border-ambar/40 bg-ambar/5 p-2 text-xs text-taupe">
-                      Este cambio exige un documento de sustento ({documentoSugerido("hijos_menores")}).
-                      <input type="file" multiple accept="image/jpeg,image/png,application/pdf"
-                        onChange={(e) => setArchivos((a) => ({ ...a, hijos_menores: Array.from(e.target.files ?? []) }))}
-                        className="rounded-lg border border-sand bg-hueso px-2 py-1 text-xs" />
-                    </span>
-                  )}
-                </div>
-              )
-              : campoFijo("¿Hijos menores a cargo?", siNoSinDato(ficha?.hijos_menores),
-                  hayPendiente("hijos_menores") ? "cambio pendiente de aprobación" : undefined)}
-          </div>
-        </section>
-
-        <section>
-          <p className="mb-2 text-[11px] uppercase tracking-wider text-taupe">Pensión</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {campoFijo(
-              "Sistema de pensiones",
-              yo.regimenPension ? (REGIMEN_PENSION_LABELS[yo.regimenPension as keyof typeof REGIMEN_PENSION_LABELS] ?? yo.regimenPension) : "— todavía no se sabe",
-            )}
-            <p className="self-end text-[11px] text-taupe">
-              Se descuenta de tu remuneración asegurable y va a tu fondo de pensión — no se queda en CAYLA.
-            </p>
-          </div>
-        </section>
-
-        <section>
-          <p className="mb-2 text-[11px] uppercase tracking-wider text-taupe">Contacto</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {campoEditable("Celular", "celular", editando ? form.celular : (ficha?.celular ?? ""),
-              (v) => setForm((f) => ({ ...f, celular: v })), "tel")}
-            {campoFijo("Correo", yo.email ?? "—", "es tu usuario para entrar")}
-            <div className="sm:col-span-2">
-              {campoEditable("Dirección", "direccion", editando ? form.direccion : (ficha?.direccion ?? ""),
-                (v) => setForm((f) => ({ ...f, direccion: v })))}
-            </div>
-          </div>
-        </section>
-
-        <section>
-          <p className="mb-2 text-[11px] uppercase tracking-wider text-taupe">
-            Contacto de emergencia
-            {hayPendiente("contacto_emergencia") && <span className="ml-1 normal-case text-pizarra">· cambio pendiente de aprobación</span>}
-          </p>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Campo etiqueta="Nombre" value={editando ? form.emergencia_nombre : (ficha?.emergencia_nombre ?? "")} disabled={!editando}
-              onChange={(e) => setForm((f) => ({ ...f, emergencia_nombre: e.target.value }))}
-              className="disabled:bg-sand/30 disabled:text-taupe" />
-            <Campo etiqueta="Vínculo" value={editando ? form.emergencia_vinculo : (ficha?.emergencia_vinculo ?? "")} disabled={!editando}
-              onChange={(e) => setForm((f) => ({ ...f, emergencia_vinculo: e.target.value }))}
-              className="disabled:bg-sand/30 disabled:text-taupe" />
-            <Campo etiqueta="Teléfono" value={editando ? form.emergencia_telefono : (ficha?.emergencia_telefono ?? "")} disabled={!editando}
-              onChange={(e) => setForm((f) => ({ ...f, emergencia_telefono: e.target.value }))}
-              className="disabled:bg-sand/30 disabled:text-taupe" />
-          </div>
-        </section>
-
-        <section>
-          <p className="mb-2 text-[11px] uppercase tracking-wider text-taupe">
-            Familiares {derechos.length > 0 && <span className="normal-case">· {derechos.filter((d) => !d.vigente_hasta).length} vigentes</span>}
-          </p>
-          <p className="mb-2 text-[11px] text-taupe">
-            Esto se ve, pero se agrega o corrige avisando a Desarrollo Organizacional.
-          </p>
-          {derechos.length === 0 ? (
-            <p className="text-sm text-taupe">Sin familiares registrados.</p>
-          ) : (
-            <ul className="divide-y rounded-lg border border-sand">
-              {derechos.map((d) => (
-                <li key={d.id} className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm ${d.vigente_hasta ? "text-taupe" : ""}`}>
-                  <span>
-                    {d.nombres} {d.apellidos}
-                    <span className="ml-2 text-xs text-taupe">
-                      {VINCULO_DERECHOHABIENTE_LABELS[d.vinculo as keyof typeof VINCULO_DERECHOHABIENTE_LABELS] ?? d.vinculo}
-                      {d.documento && ` · DNI ${d.documento}`}
-                      {d.fecha_nacimiento && ` · ${d.fecha_nacimiento}`}
-                    </span>
-                  </span>
-                  <span className="flex items-center gap-2 text-xs">
-                    {/* punto={false}: son atributos, no un estado — igual que
-                        "sueldo fijo" o "dirección" en /admin/personas/[id]. */}
-                    {d.essalud && <Insignia variante="neutral" punto={false}>EsSalud</Insignia>}
-                    {d.vida_ley && <Insignia variante="neutral" punto={false}>Vida Ley</Insignia>}
-                    {d.vigente_hasta && <span className="text-taupe">cerrado el {d.vigente_hasta}</span>}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section>
-          <p className="mb-2 text-[11px] uppercase tracking-wider text-taupe">Banco</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {campoEditable("Entidad bancaria", "cuenta_bancaria", editando ? form.entidad_bancaria : (ficha?.entidad_bancaria ?? ""),
-              (v) => setForm((f) => ({ ...f, entidad_bancaria: v })))}
-            <Campo etiqueta="N.° de cuenta" value={editando ? form.numero_cuenta : (ficha?.numero_cuenta ?? "")} disabled={!editando}
-              onChange={(e) => setForm((f) => ({ ...f, numero_cuenta: e.target.value }))}
-              className="disabled:bg-sand/30 disabled:text-taupe" />
-          </div>
-        </section>
-
-        <section>
-          <p className="mb-2 text-[11px] uppercase tracking-wider text-taupe">Discapacidad</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {campoFijo("¿Persona con discapacidad?", siNoSinDato(ficha?.discapacidad))}
-            {ficha?.discapacidad && campoFijo("N.° de certificado CONADIS", ficha.discapacidad_conadis ?? "—")}
-          </div>
-        </section>
-      </TarjetaInfo>
-
       {misSolicitudesPerfil.length > 0 && (
-        <TarjetaInfo como="section" titulo="Tus pedidos de cambio" className="mt-5 text-sm">
-          <ul className="space-y-2 text-xs">
+        <TarjetaInfo como="section" titulo="Tus pedidos de cambio" className="mt-4">
+          <ul className="text-sm">
             {misSolicitudesPerfil.map((s) => (
-              <li key={s.id} className="flex flex-wrap items-baseline justify-between gap-2 border-t border-sand pt-2 first:border-t-0 first:pt-0">
-                <span>
-                  <strong>{etiquetaDe(s.campo)}</strong>
-                  {" · "}
-                  <span className={
-                    s.estado === "aprobado" ? "text-verde"
-                    : s.estado === "rechazado" ? "text-rojo"
-                    : s.estado === "reemplazada" ? "text-taupe"
-                    : "text-pizarra"
-                  }>
-                    {s.estado === "pendiente" ? "por resolver" : s.estado === "reemplazada" ? "reemplazada por otra" : s.estado}
-                  </span>
-                  {s.motivo && <span className="text-taupe"> — «{s.motivo}»</span>}
-                </span>
+              <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-t border-sand py-2.5 first:border-t-0 last:pb-0">
+                <div className="min-w-0">
+                  <p className="font-medium text-tinta">{etiquetaDe(s.campo)}</p>
+                  {s.motivo && <p className="text-xs text-taupe">«{s.motivo}»</p>}
+                </div>
+                <Insignia variante={TONO_PEDIDO[s.estado].variante} atenuada={s.estado === "reemplazada"}>{TONO_PEDIDO[s.estado].texto}</Insignia>
               </li>
             ))}
           </ul>
@@ -687,5 +571,10 @@ function MiEditarContenido() {
 }
 
 export default function MiEditarPage() {
-  return <MiEditarContenido />;
+  // `useSearchParams` obliga a un <Suspense> para poder prerenderizar la página.
+  return (
+    <Suspense fallback={<main className="p-6"><Cargando /></main>}>
+      <MiEditarContenido />
+    </Suspense>
+  );
 }

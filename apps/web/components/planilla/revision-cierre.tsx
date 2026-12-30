@@ -25,6 +25,7 @@ import { useState } from "react";
 import { TIPO_VINCULO_LABEL, type TipoVinculo } from "@cayla-dynamic/shared";
 import { formatSoles } from "@/lib/rangos";
 import { Modal } from "@/components/ui/modal";
+import { ResumenDatos } from "@/components/ui/ficha-datos";
 import { Boton } from "@/components/ui/boton";
 import { BannerAviso } from "@/components/ui/banner-aviso";
 import { Campo, CampoCasilla } from "@/components/ui/campo";
@@ -77,38 +78,14 @@ function Contenido({
 
   return (
     <div className="space-y-4 text-sm">
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-control bg-hueso p-4">
-        <div className="col-span-2">
-          <dt className="text-xs text-taupe">Periodo</dt>
-          <dd className="font-medium">
-            {mesTitulo(periodo)} · {fechaCorta(periodo.fecha_ini)} → {fechaCorta(periodo.fecha_fin)}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-xs text-taupe">Grupo</dt>
-          <dd className="font-medium">{etiqueta}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-taupe">Personas</dt>
-          <dd className="font-medium">
-            {totales.personas}
-            {cesaron > 0 && <span className="font-normal text-taupe"> · {cesaron} cesaron o están inactivas</span>}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-xs text-taupe">Total a transferir</dt>
-          <dd className="font-serif text-xl tabular-nums">{formatSoles(totales.total)}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-taupe">Sale de la cuenta</dt>
-          <dd className="tabular-nums">{formatSoles(totales.sale_del_banco)}</dd>
-          <dd className="text-xs text-taupe">con pensión, EsSalud y 4ta</dd>
-        </div>
-        <div className="col-span-2">
-          <dt className="text-xs text-taupe">Se registra</dt>
-          <dd>{fechaLargaLima(new Date().toISOString())}, a tu nombre</dd>
-        </div>
-      </dl>
+      <ResumenDatos datos={[
+        { rotulo: "Total a transferir", valor: formatSoles(totales.total), destacado: true },
+        { rotulo: "Sale de la cuenta", valor: formatSoles(totales.sale_del_banco), destacado: true, nota: "Con pensión, EsSalud y 4ta" },
+        { rotulo: "Periodo", valor: mesTitulo(periodo), nota: `Del ${fechaCorta(periodo.fecha_ini)} al ${fechaCorta(periodo.fecha_fin)}` },
+        { rotulo: "Grupo", valor: etiqueta },
+        { rotulo: "Personas", valor: String(totales.personas), nota: cesaron > 0 ? `${cesaron} cesaron o están inactivas` : undefined },
+        { rotulo: "Se registra", valor: fechaLargaLima(new Date().toISOString()), nota: "A tu nombre" },
+      ]} />
 
       {frenan.length > 0 && (
         <div className="rounded-control border border-rojo/30 bg-rojo/[0.05] p-3">

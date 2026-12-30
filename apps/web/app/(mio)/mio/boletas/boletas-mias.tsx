@@ -179,7 +179,7 @@ export function BoletasMias({
   const puedeFirmarEnModal = enModal !== null && esBoletaPorFirmar(enModal);
 
   return (
-    <section data-tour="mio-boletas-seccion" className="rounded-2xl border border-sand p-5 text-sm">
+    <TarjetaInfo como="section" data-tour="mio-boletas-seccion" className="text-sm">
       <h2 className="mb-1 font-serif text-lg">Boletas emitidas</h2>
       <p className="mb-4 text-taupe">
         {interruptoresVidrio().panel
@@ -250,7 +250,7 @@ export function BoletasMias({
                       {publicada && f.actualizada && <Insignia variante="advertencia" tamano="sm">Actualizada</Insignia>}
                       {f.estado === "papel" && (
                         <Insignia variante="positivo" tamano="sm">
-                          Entregada en papel{f.publicada_at ? ` · ${fechaLargaLima(f.publicada_at)}` : ""}
+                          Entregada en papel{f.publicada_at ? ` el ${fechaLargaLima(f.publicada_at)}` : ""}
                         </Insignia>
                       )}
                     </div>
@@ -258,7 +258,7 @@ export function BoletasMias({
                     <p className="mt-1 text-xs text-taupe">
                       Del {fechaCorta(f.fecha_ini)} al {fechaCorta(f.fecha_fin)}
                       {publicada && tipo && f.n_partes > 0
-                        ? ` · ${etiquetaDeHojas(tipo, f.n_partes)} · ${pesoLegible(f.bytes)}`
+                        ? `. ${etiquetaDeHojas(tipo, f.n_partes)}, ${pesoLegible(f.bytes)}.`
                         : ""}
                     </p>
 
@@ -392,6 +392,6 @@ export function BoletasMias({
           onFirmada={() => { setFirmando(null); void onRecargar(); }}
         />
       )}
-    </section>
+    </TarjetaInfo>
   );
 }

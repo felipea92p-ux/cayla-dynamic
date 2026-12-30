@@ -18,6 +18,7 @@ import { MESES, lecturaObjetivos, type ObjetivoItem } from "@/lib/objetivos";
 import { RANGO_LABEL, formatSoles } from "@/lib/rangos";
 import { useToast } from "@/components/toast";
 import { Boton } from "@/components/ui/boton";
+import { Falta, FichaDatos, ResumenDatos } from "@/components/ui/ficha-datos";
 import { Campo } from "@/components/ui/campo";
 import { Cifra } from "@/components/ui/cifra";
 import { Insignia } from "@/components/ui/insignia";
@@ -56,15 +57,6 @@ function fmtHoras(h: number): string {
   return `${hh}h ${String(mm).padStart(2, "0")}m`;
 }
 const soles = (n: number) => `S/ ${n.toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
-function Dato({ label, valor }: { label: string; valor: React.ReactNode }) {
-  return (
-    <div className="flex justify-between gap-3 border-b border-sand/50 py-1.5 text-sm last:border-0">
-      <span className="text-taupe">{label}</span>
-      <span className="text-right">{valor ?? "—"}</span>
-    </div>
-  );
-}
 
 const NIVEL: Record<string, string> = { verbal: "Llamada verbal", amonestacion: "Amonestación escrita", suspension: "Suspensión", imputacion: "Imputación", despido: "Despido" };
 const CAUSAL: Record<string, string> = { tardanza: "Tardanzas", falta: "Faltas", conducta: "Conducta" };
@@ -619,26 +611,33 @@ export default function PerfilPersonaPage() {
       <AvisoNoSeCargo que="la ficha" motivo={errFicha} noSignifica="esté sin llenar" reintentar={reintentar} />
     ) : ficha ? (
       <div>
-        <Dato label="Celular" valor={ficha.celular} />
-        <Dato label="Correo" valor={persona?.email} />
-        <details className="mt-2">
+        <FichaDatos datos={[
+          { rotulo: "Celular", valor: ficha.celular },
+          { rotulo: "Correo", valor: persona?.email },
+        ]} />
+        <details className="mt-3 border-t border-sand pt-2.5">
           <summary className="cursor-pointer text-sm text-tinta hover:underline">Ver información completa</summary>
-          <div className="mt-1">
-            <Dato label="Dirección" valor={ficha.direccion} />
-            <Dato label="Nacimiento" valor={ficha.fecha_nacimiento ? fechaCorta(ficha.fecha_nacimiento) : "—"} />
-            <Dato label="Género" valor={etiquetaDeCatalogo(ficha.genero, GENERO_LABELS)} />
-            <Dato label="Estado civil" valor={etiquetaDeCatalogo(ficha.estado_civil, ESTADO_CIVIL_LABELS)} />
-            <Dato label="Grado de instrucción" valor={etiquetaDeCatalogo(ficha.grado_instruccion, GRADO_INSTRUCCION_LABELS)} />
-            <Dato label="Hijos menores" valor={ficha.hijos_menores == null ? "—" : ficha.hijos_menores ? "Sí" : "No"} />
-            <Dato label="Banco" valor={ficha.entidad_bancaria} />
-            <Dato label="N.° de cuenta" valor={ficha.numero_cuenta} />
-            {ficha.foto_personal_url && <Dato label="Foto" valor={<a href={ficha.foto_personal_url} target="_blank" rel="noreferrer" className="text-tinta underline">ver</a>} />}
-          </div>
+          <FichaDatos className="mt-1" datos={[
+            { rotulo: "Dirección", valor: ficha.direccion },
+            { rotulo: "Nacimiento", valor: ficha.fecha_nacimiento && fechaCorta(ficha.fecha_nacimiento) },
+            { rotulo: "Género", valor: ficha.genero && etiquetaDeCatalogo(ficha.genero, GENERO_LABELS) },
+            { rotulo: "Estado civil", valor: ficha.estado_civil && etiquetaDeCatalogo(ficha.estado_civil, ESTADO_CIVIL_LABELS) },
+            { rotulo: "Grado de instrucción", valor: ficha.grado_instruccion && etiquetaDeCatalogo(ficha.grado_instruccion, GRADO_INSTRUCCION_LABELS) },
+            { rotulo: "Hijos menores a cargo", valor: ficha.hijos_menores == null ? null : ficha.hijos_menores ? "Sí" : "No" },
+            { rotulo: "Banco", valor: ficha.entidad_bancaria },
+            { rotulo: "N.° de cuenta", valor: ficha.numero_cuenta },
+            ...(ficha.foto_personal_url
+              ? [{ rotulo: "Foto", valor: <a href={ficha.foto_personal_url} target="_blank" rel="noreferrer" className="text-tinta underline">ver</a> }]
+              : []),
+          ]} />
         </details>
         {puedeIdentidad && (
           <div className={conAcciones ? "no-print mt-3 rounded-xl border border-sand bg-hueso p-3" : "mt-3 rounded-xl border border-sand bg-hueso p-3"}>
             <div className="flex items-center justify-between gap-3">
-              <Dato label="Fotos del DNI" valor={tieneFotosDni ? "Cargadas y aprobadas" : "—"} />
+              <p className="flex flex-wrap items-baseline gap-x-3 text-sm">
+                <span className="text-taupe">Fotos del DNI</span>
+                {tieneFotosDni ? <span className="font-medium">Cargadas y aprobadas</span> : <Falta>Faltan</Falta>}
+              </p>
               {conAcciones && tieneFotosDni && (
                 <div className="flex flex-wrap items-center justify-end gap-2">
                   {/* Ver va a la vista y cancelar queda dentro del «•••»: lo
@@ -672,11 +671,11 @@ export default function PerfilPersonaPage() {
     return errSalario ? (
       <AvisoNoSeCargo que="el historial de salario" motivo={errSalario} noSignifica="no tenga sueldo asignado" reintentar={reintentar} />
     ) : salario ? (
-      <div>
-        <Dato label="Sueldo vigente" valor={<strong>{soles(salario.salario_mensual_soles)}</strong>} />
-        <Dato label="Rango" valor={RANGO_LABEL[salario.rango] ?? salario.rango} />
-        <Dato label="Desde" valor={selloLima(salario.vigente_desde)} />
-      </div>
+      <FichaDatos datos={[
+        { rotulo: "Sueldo vigente", valor: soles(salario.salario_mensual_soles) },
+        { rotulo: "Rango", valor: RANGO_LABEL[salario.rango] ?? salario.rango },
+        { rotulo: "Desde", valor: selloLima(salario.vigente_desde) },
+      ]} />
     ) : (
       <p className="text-sm text-taupe">Sin salario asignado.</p>
     );
@@ -688,23 +687,19 @@ export default function PerfilPersonaPage() {
         {errVacas ? (
           <AvisoNoSeCargo que="el saldo de vacaciones" motivo={errVacas} noSignifica="no tenga días pendientes" reintentar={reintentar} />
         ) : vacas ? (
-          <div>
-            <Dato label="Días pendientes" valor={<strong>{vacas.dias_pendientes} días</strong>} />
-            {vacas.vence_el && (
-              <Dato
-                label="Récord más antiguo vence"
-                valor={
-                  <span className={(vacas.dias_para_vencer ?? 999) <= 60 ? "font-medium text-ambar" : undefined}>
-                    {fechaCorta(vacas.vence_el)}
-                    {typeof vacas.dias_para_vencer === "number" && ` (${vacas.dias_para_vencer >= 0 ? `faltan ${vacas.dias_para_vencer} días` : "vencido"})`}
-                  </span>
-                }
-              />
-            )}
-            {vacas.records_vencidos > 0 && (
-              <Dato label="Récords ya vencidos" valor={<span className="text-rojo">{vacas.records_vencidos}</span>} />
-            )}
-          </div>
+          <FichaDatos datos={[
+            { rotulo: "Días pendientes", valor: `${vacas.dias_pendientes} días` },
+            ...(vacas.vence_el ? [{
+              rotulo: "Récord más antiguo vence",
+              valor: <span className={(vacas.dias_para_vencer ?? 999) <= 60 ? "text-ambar" : undefined}>{fechaCorta(vacas.vence_el)}</span>,
+              nota: typeof vacas.dias_para_vencer === "number"
+                ? (vacas.dias_para_vencer >= 0 ? `Faltan ${vacas.dias_para_vencer} días` : "Vencido")
+                : undefined,
+            }] : []),
+            ...(vacas.records_vencidos > 0
+              ? [{ rotulo: "Récords ya vencidos", valor: <span className="text-rojo-profundo">{vacas.records_vencidos}</span> }]
+              : []),
+          ]} />
         ) : (
           <p className="text-sm text-taupe">Sin días de vacaciones pendientes.</p>
         )}
@@ -714,15 +709,11 @@ export default function PerfilPersonaPage() {
           </div>
         ) : contrato && (
           <div className={vacas ? "mt-3 border-t border-sand/60 pt-3" : ""}>
-            <Dato
-              label={contrato.ya_vencio ? "Contrato vencido el" : "Contrato a plazo fijo vence el"}
-              valor={
-                <span className={contrato.ya_vencio ? "font-medium text-rojo" : "font-medium text-ambar"}>
-                  {fechaCorta(contrato.fecha_fin_contrato)}
-                  {!contrato.ya_vencio && ` (${contrato.dias_restantes} días)`}
-                </span>
-              }
-            />
+            <FichaDatos datos={[{
+              rotulo: contrato.ya_vencio ? "Contrato vencido el" : "Contrato a plazo fijo vence el",
+              valor: <span className={contrato.ya_vencio ? "text-rojo-profundo" : "text-ambar"}>{fechaCorta(contrato.fecha_fin_contrato)}</span>,
+              nota: contrato.ya_vencio ? undefined : `Faltan ${contrato.dias_restantes} días`,
+            }]} />
           </div>
         )}
       </>
@@ -828,7 +819,7 @@ export default function PerfilPersonaPage() {
                 <div className="min-w-0">
                   <h1 className={interruptoresVidrio().panel ? "vidrio-ficha-nombre font-serif text-2xl leading-tight" : "font-serif text-2xl leading-tight"}>{ficha?.nombre_dni || nombre}</h1>
                   <p className="text-sm text-taupe">
-                    {persona.cargo?.trim() ? `${persona.cargo.trim()} · ` : ""}{areaNombre(areas, persona.funcion)} · Sede {errSede ? <span className="text-rojo">no se pudo cargar</span> : sede || "—"}
+                    {persona.cargo?.trim() || areaNombre(areas, persona.funcion)}
                     {persona.estado !== "activo" && <Insignia atenuada punto={false} className="ml-2">{persona.estado}</Insignia>}
                     {persona.sueldo_fijo && <Insignia punto={false} className="ml-2">sueldo fijo</Insignia>}
                     {/* Estar marcada como dirección le quita un derecho —no genera
@@ -858,7 +849,11 @@ export default function PerfilPersonaPage() {
                       <Boton variante="enlace" className="no-print" onClick={reintentar}>Reintentar</Boton>
                     </p>
                   )}
-                  <p className="mt-0.5 text-xs text-taupe">DNI {persona.documento ?? "—"} · Ingresó {fechaCorta(persona.fecha_ingreso)}</p>
+                  <p className="mt-0.5 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-taupe">
+                    <span>DNI <b className="font-medium text-tinta">{persona.documento ?? "sin registrar"}</b></span>
+                    <span>Sede <b className="font-medium text-tinta">{errSede ? "no se pudo cargar" : sede || "sin sede"}</b></span>
+                    <span>Ingresó el <b className="font-medium text-tinta">{fechaCorta(persona.fecha_ingreso)}</b></span>
+                  </p>
                 </div>
               </div>
               <div className="no-print flex items-center gap-2">
@@ -902,12 +897,14 @@ export default function PerfilPersonaPage() {
               <div className="no-print grid gap-5 lg:grid-cols-2">
                 <TarjetaInfo como="section" titulo="Situación laboral">
                   {/* Decía «Rol / cargo» y mostraba el código del área. Son dos datos: lo que la persona es (como en Equipo) y dónde está. */}
-                  <Dato label="Cargo" valor={persona.cargo?.trim() || "Sin cargo"} />
-                  <Dato label="Área" valor={areaNombre(areas, persona.funcion)} />
-                  <Dato label="Sede" valor={errSede ? <span className="text-rojo">no se pudo cargar</span> : sede || "—"} />
-                  <Dato label="Tipo de vínculo" valor={TIPO_VINCULO_LABEL[persona.tipo_vinculo as keyof typeof TIPO_VINCULO_LABEL] ?? persona.tipo_vinculo} />
-                  <Dato label="Ingreso" valor={fechaCorta(persona.fecha_ingreso)} />
-                  <Dato label="En planilla" valor={persona.en_planilla ? "Sí" : "No"} />
+                  <FichaDatos datos={[
+                    { rotulo: "Cargo", valor: persona.cargo?.trim() },
+                    { rotulo: "Área", valor: areaNombre(areas, persona.funcion) },
+                    { rotulo: "Sede", valor: errSede ? <span className="text-rojo-profundo">no se pudo cargar</span> : sede },
+                    { rotulo: "Tipo de vínculo", valor: TIPO_VINCULO_LABEL[persona.tipo_vinculo as keyof typeof TIPO_VINCULO_LABEL] ?? persona.tipo_vinculo },
+                    { rotulo: "Ingreso", valor: fechaCorta(persona.fecha_ingreso) },
+                    { rotulo: "En planilla", valor: persona.en_planilla ? "Sí" : "No" },
+                  ]} />
                 </TarjetaInfo>
 
                 <TarjetaInfo como="section" titulo="Contacto" accion={<Link href="/admin/datos-personales" className="text-xs text-tinta hover:underline">Editar →</Link>}>
@@ -925,8 +922,14 @@ export default function PerfilPersonaPage() {
                 )}
 
                 <TarjetaInfo como="section" titulo="Documentación" accion={<Boton variante="enlace" onClick={() => setTab("documentos")}>Ver más →</Boton>}>
-                  <Dato label="Legajo disciplinario" valor={errDocs ? <span className="text-rojo">no se pudo cargar</span> : docs.length === 0 ? "Sin antecedentes" : `${docs.length} registro${docs.length === 1 ? "" : "s"}`} />
-                  {puedeIdentidad && <Dato label="Fotos del DNI" valor={tieneFotosDni ? "Cargadas y aprobadas" : "—"} />}
+                  <FichaDatos datos={[
+                    {
+                      rotulo: "Legajo disciplinario",
+                      valor: errDocs ? <span className="text-rojo-profundo">no se pudo cargar</span>
+                        : docs.length === 0 ? "Sin antecedentes" : `${docs.length} registro${docs.length === 1 ? "" : "s"}`,
+                    },
+                    ...(puedeIdentidad ? [{ rotulo: "Fotos del DNI", valor: tieneFotosDni ? "Cargadas y aprobadas" : null }] : []),
+                  ]} />
                 </TarjetaInfo>
 
                 <TarjetaInfo como="section" titulo="Alertas" className="lg:col-span-2">
@@ -984,11 +987,16 @@ export default function PerfilPersonaPage() {
                         <Cifra key={c.label} etiqueta={c.label} valor={c.valor} />
                       ))}
                     </div>
-                    <div className="mb-6 flex flex-wrap gap-x-6 gap-y-1 text-sm text-taupe">
-                      <span>Puntualidad <strong className="text-tinta">{stats.puntualidadPct == null ? "—" : `${stats.puntualidadPct}%`}</strong></span>
-                      <span>Salidas anticipadas <strong className="text-tinta">{stats.salidasTempranas} de {stats.diasSalidaMedidos} medidos</strong></span>
-                      <span>Promedio por día <strong className="text-tinta">{stats.diasTrabajados ? fmtHoras(stats.horasReales / stats.diasTrabajados) : "—"}</strong></span>
-                    </div>
+                    <TarjetaInfo className="mb-6 py-2 sm:py-2.5">
+                      <ResumenDatos columnas={3} datos={[
+                        { rotulo: "Puntualidad", valor: stats.puntualidadPct == null ? null : `${stats.puntualidadPct}%`, siVacio: "Sin días medidos" },
+                        { rotulo: "Salidas anticipadas", valor: `${stats.salidasTempranas} de ${stats.diasSalidaMedidos} medidos` },
+                        {
+                          rotulo: "Promedio por día", siVacio: "Sin días trabajados",
+                          valor: stats.diasTrabajados ? fmtHoras(stats.horasReales / stats.diasTrabajados) : null,
+                        },
+                      ]} />
+                    </TarjetaInfo>
 
                     {stats.agregados.length > 0 && (
                       <p className="mb-6 max-w-3xl text-xs text-taupe">

@@ -34,6 +34,7 @@ import { Boton } from "@/components/ui/boton";
 import { AyudaPantalla } from "@/components/ui/ayuda-pantalla";
 import { CabeceraPagina } from "@/components/ui/cabecera-pagina";
 import { Campo, CampoSelect } from "@/components/ui/campo";
+import { ResumenDatos } from "@/components/ui/ficha-datos";
 import { Insignia } from "@/components/ui/insignia";
 import { Modal } from "@/components/ui/modal";
 import { abrirArchivoFirmado } from "@/lib/abrir-archivo-firmado";
@@ -330,15 +331,15 @@ export default function ArchivoPage() {
                             <div className="flex flex-wrap items-start justify-between gap-3">
                               <div className="min-w-0 flex-1">
                                 <p className="font-medium text-tinta">{f.titulo}</p>
-                                <p className="mt-0.5 text-sm text-taupe">
-                                  {f.numero && <><span className="font-mono text-tinta">{f.numero}</span> · </>}
-                                  del {fechaPapel(f.fecha_documento)}
-                                  {f.vence_el && <> · vence el {fechaPapel(f.vence_el)}</>}
-                                  {" · "}{f.sede_nombre ?? "Toda la empresa"}
-                                </p>
+                                <ResumenDatos columnas={4} datos={[
+                                  { rotulo: "Número", valor: f.numero && <span className="font-mono">{f.numero}</span>, siVacio: "Sin número" },
+                                  { rotulo: "Fecha", valor: fechaPapel(f.fecha_documento) },
+                                  { rotulo: "Vence", valor: f.vence_el && fechaPapel(f.vence_el), siVacio: "No vence" },
+                                  { rotulo: "Para", valor: f.sede_nombre ?? "Toda la empresa" },
+                                ]} />
                                 {f.nota && <p className="mt-1 text-sm text-taupe">{f.nota}</p>}
                                 <p className="mt-1 text-xs text-taupe">
-                                  {f.nombre_archivo} · {pesoLegible(f.bytes)} · subido el {fechaSubida(f.subido_at)}
+                                  {f.nombre_archivo} ({pesoLegible(f.bytes)}), subido el {fechaSubida(f.subido_at)}
                                   {f.subido_por_nombre && ` por ${f.subido_por_nombre}`}
                                 </p>
                               </div>
@@ -361,13 +362,10 @@ export default function ArchivoPage() {
                                   <ul className="mt-2 space-y-2 border-l-2 border-sand pl-4">
                                     {anteriores.map((a) => (
                                       <li key={a.id} className="text-sm text-taupe">
-                                        <span className="text-tinta">{a.titulo}</span>
-                                        {a.numero && <> · <span className="font-mono">{a.numero}</span></>}
-                                        {" · "}del {fechaPapel(a.fecha_documento)}
-                                        {a.vence_el && <> · vence el {fechaPapel(a.vence_el)}</>}
-                                        {" · "}{a.sede_nombre ?? "Toda la empresa"}
+                                        <span className="block font-medium text-tinta">{a.titulo}{a.numero && <span className="font-mono font-normal"> {a.numero}</span>}</span>
+                                        Del {fechaPapel(a.fecha_documento)}{a.vence_el && `, vencía el ${fechaPapel(a.vence_el)}`}, para {a.sede_nombre ?? "toda la empresa"}
                                         <span className="block text-xs">
-                                          subido el {fechaSubida(a.subido_at)}{a.subido_por_nombre && ` por ${a.subido_por_nombre}`} ·{" "}
+                                          Subido el {fechaSubida(a.subido_at)}{a.subido_por_nombre && ` por ${a.subido_por_nombre}`}.{" "}
                                           <Boton variante="enlace" onClick={() => void abrir(a)}>abrir su archivo</Boton>
                                         </span>
                                       </li>

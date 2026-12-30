@@ -42,6 +42,7 @@ import {
   ShieldCheck, TreePalm, type LucideIcon,
 } from "lucide-react";
 import { Cargando } from "@/components/cargando";
+import { ResumenDatos } from "@/components/ui/ficha-datos";
 import { Boton } from "@/components/ui/boton";
 import { AyudaPantalla } from "@/components/ui/ayuda-pantalla";
 import { CabeceraPagina } from "@/components/ui/cabecera-pagina";
@@ -60,7 +61,7 @@ import {
 } from "@/lib/admin/bandeja-urgencia";
 import {
   alertasConProblema, armarPendientes, diaLima, ETIQUETA_MODULO, FUENTES_VACIAS, modulosDeLaBandeja,
-  resumenValorPerfil, type FuentesBandeja, type ModuloBandeja, type Pendiente, type TipoItemVisto,
+  cambiosDePerfil, type FuentesBandeja, type ModuloBandeja, type Pendiente, type TipoItemVisto,
 } from "@/lib/admin/bandeja-fuentes";
 import { hoyLima, puedeOperarEquipo, puedeVerIdentidad, puedeVerPlanilla, puedeVerSaludDeAlertas, puedeVerTodasLasSedes } from "@cayla-dynamic/shared";
 import { TarjetaSistema } from "@/components/bandeja/tarjeta-sistema";
@@ -510,14 +511,13 @@ export default function BandejaPage() {
       if (!cierre) return null;
       return (
         <div className="flex flex-col gap-1 text-sm">
-          <p>
-            «{cierre.motivo}» · {cierre.decidida_por ? `decidió ${cierre.decidida_por}` : "decidió una persona que ya no figura"}
-            {" "}el {diaLima(cierre.cerrada_at)}
-          </p>
-          <p className="text-taupe">
-            Último día trabajado: {diaYMes(cierre.cerrada_fecha)} · {cierre.dias_trabajados} {cierre.dias_trabajados === 1 ? "día" : "días"} ·
-            {" "}{textoDeHoras(cierre.horas_marcadas)} marcadas, que se pagan.
-          </p>
+          <p className="mb-1">«{cierre.motivo}»</p>
+          <ResumenDatos columnas={4} datos={[
+            { rotulo: "Lo decidió", valor: cierre.decidida_por, siVacio: "Una persona que ya no figura", nota: `El ${diaLima(cierre.cerrada_at)}` },
+            { rotulo: "Último día trabajado", valor: diaYMes(cierre.cerrada_fecha) },
+            { rotulo: "Días que se pagan", valor: String(cierre.dias_trabajados) },
+            { rotulo: "Horas que se pagan", valor: textoDeHoras(cierre.horas_marcadas) },
+          ]} />
           <p className="text-xs text-taupe">
             Si fue un error, se corrige reactivando a la persona desde Equipo: queda rastro de quién y cuándo.
           </p>
@@ -573,8 +573,12 @@ export default function BandejaPage() {
         {p.tipo === "solicitud_vacacion" && p.detalle?.startsWith("«") && <p className="text-sm">{p.detalle}</p>}
         {solicitudPerfil && (
           <div className="text-sm">
-            <p className="text-taupe">de: {resumenValorPerfil(solicitudPerfil.valor_anterior)}</p>
-            <p>a: {resumenValorPerfil(solicitudPerfil.valor_propuesto)}</p>
+            {/* Lo de ahora con peso y lo de antes debajo: es lo que se compara antes de aprobar, y aquí se aprueba también a qué cuenta se paga. */}
+            <ResumenDatos columnas={3} datos={cambiosDePerfil(solicitudPerfil.valor_anterior, solicitudPerfil.valor_propuesto).map((c) => ({
+              rotulo: c.rotulo, valor: c.ahora, siVacio: "Lo borra",
+              nota: !c.cambia ? "No cambia" : c.antes === undefined ? undefined : c.antes === null ? "Antes no estaba registrado"
+                : c.antes === c.ahora ? "Reemplaza a la que tenía" : `Antes: ${c.antes}`,
+            }))} />
             {solicitudPerfil.rutas_adjuntas.length > 0 && (
               <div className="mt-1 flex flex-wrap gap-3">
                 {solicitudPerfil.rutas_adjuntas.map((ruta, i) => (

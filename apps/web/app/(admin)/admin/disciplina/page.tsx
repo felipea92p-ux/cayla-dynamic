@@ -928,8 +928,14 @@ export default function DisciplinaPage() {
     ...faltas.filter((f) => pasa(f.nombre, f.sede)).map((f): FilaDeteccion => ({
       clave: `falta-${f.persona_id}`, tipo: "falta", personaId: f.persona_id, nombre: f.nombre, sede: f.sede,
       situacion: situacionFalta(f, pendientePorCausal.has(`${f.persona_id}:falta`)),
-      motivo: "Faltas · 180 días",
-      progreso: <span className="tabular-nums text-xs">{f.consecutivas} seguidas · {f.en_30} en 30 d · {f.en_180} en 180 d</span>,
+      motivo: "Faltas en 180 días",
+      progreso: (
+        <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-taupe">
+          <span className="whitespace-nowrap"><b className="font-semibold tabular-nums text-tinta">{f.consecutivas}</b> seguidas</span>
+          <span className="whitespace-nowrap"><b className="font-semibold tabular-nums text-tinta">{f.en_30}</b> en 30 días</span>
+          <span className="whitespace-nowrap"><b className="font-semibold tabular-nums text-tinta">{f.en_180}</b> en 180 días</span>
+        </span>
+      ),
     })),
   ];
   const alcanzaron = detecciones.filter((x) => x.situacion.grupo === "alcanzo");

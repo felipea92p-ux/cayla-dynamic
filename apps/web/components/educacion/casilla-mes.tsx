@@ -160,19 +160,19 @@ export function CasillaMes({
       </button>
       {ancla && (
         <Globo id={idGlobo} ancla={ancla} onEntrar={seguir} onSalir={soltar}>
-          <p className="font-serif text-base text-tinta">{persona.split(" ")[0]} · {nombreMes(casilla.mes)} {casilla.mes.slice(0, 4)}</p>
+          <p className="font-serif text-base text-tinta">{persona.split(" ")[0]}, {nombreMes(casilla.mes)} {casilla.mes.slice(0, 4)}</p>
           <dl className="grid grid-cols-[5.5rem_1fr] gap-x-2 gap-y-1.5 text-xs">
-            <dt className="text-[10px] uppercase tracking-wide text-taupe">Constancia</dt>
-            <dd className="text-tinta">
+            <dt className="text-taupe">Constancia</dt>
+            <dd className="font-medium text-tinta">
               {textoConstancia(casilla)}
               {e && !vacia && (casilla.cobertura ? (
-                <span className="block text-taupe">
+                <span className="block font-normal text-taupe">
                   Pago adelantado, {nombreMes(casilla.cobertura.desde)} a {nombreMes(casilla.cobertura.hasta)} {casilla.cobertura.hasta.slice(0, 4)}
                   {" "}· pagado el {fechaCorta(e.fecha_pago)}. Este mes: {soles(casilla.cobertura.monto)} de {soles(casilla.cobertura.total)}
                   {casilla.cobertura.origen === "manual" && casilla.cobertura.motivo ? ` (lo corrigió ella: «${casilla.cobertura.motivo}»)` : ""}.
                 </span>
               ) : (
-                <span className="block text-taupe">{TIPO_CONSTANCIA_LABELS[e.tipo]} · pagado el {fechaCorta(e.fecha_pago)}</span>
+                <span className="block font-normal text-taupe">{TIPO_CONSTANCIA_LABELS[e.tipo]} · pagado el {fechaCorta(e.fecha_pago)}</span>
               ))}
               {e && casilla.estado === "rechazada" && (
                 <span className="block text-rojo-profundo">
@@ -180,7 +180,7 @@ export function CasillaMes({
                 </span>
               )}
             </dd>
-            {apoyo && (<><dt className="text-[10px] uppercase tracking-wide text-taupe">Apoyo</dt><dd className="text-tinta">{apoyo}</dd></>)}
+            {apoyo && (<><dt className="text-taupe">Apoyo</dt><dd className="font-medium text-tinta">{apoyo}</dd></>)}
           </dl>
           {e && !vacia && (
             <div className="flex items-center gap-3 border-t border-sand pt-2">

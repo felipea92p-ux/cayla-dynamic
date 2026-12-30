@@ -12,7 +12,7 @@
 # debe pasar.
 #
 # Tres grupos de casos:
-#   · BLOQUEA  — la receta suelta de cada una de las nueve familias, más las
+#   · BLOQUEA  — la receta suelta de cada una de las diez familias, más las
 #                formas en que llega (cadena en varias líneas, plantilla con
 #                ${…}, en un archivo que ya existía, tras un apóstrofo suelto
 #                que confunde al escáner).
@@ -403,9 +403,59 @@ EOF
 confirmar
 con_cada_interprete "una tarjeta más en un archivo viejo" 1 "+viejo/page.tsx:9" "-viejo/page.tsx:3  →"
 
+# 18b · La caja vacía: el borde de la tarjeta sin su relleno. El vidrio no la vuelve placa (2026-12-30, «Mis datos»).
+montar
+escribir "apps/web/app/(mio)/mio/caja.tsx" <<'EOF'
+export function Caja() {
+  return (
+    <section data-tour="x" className="mb-5 rounded-2xl border border-sand p-5 text-sm">
+      <h2>Tus datos</h2>
+    </section>
+  );
+}
+EOF
+confirmar
+con_cada_interprete "caja con borde y sin relleno" 1 "+caja.tsx:3" "+Tarjeta, vacío o tabla" "+sin relleno"
+
+# 18c · Una ficha a mano: <dt>/<dd> sueltos, o su propio componente «Dato».
+montar
+escribir "$ADMIN/ficha/page.tsx" <<'EOF'
+export default function F() {
+  return (
+    <dl className="grid gap-2">
+      <div><dt className="text-xs">Cargo</dt><dd>Asesora</dd></div>
+    </dl>
+  );
+}
+EOF
+confirmar
+con_cada_interprete "ficha de datos a mano" 1 "+ficha/page.tsx:4" "+Ficha de datos escrita a mano" "+<FichaDatos>"
+
 # ═════════════════════════════════════════════════════════════════════════════
 echo
 echo "── PASA ──"
+
+# 18d · Lo que NO es una caja vacía ni una ficha a mano.
+montar
+escribir "$ADMIN/bien/page.tsx" <<'EOF'
+import { FichaDatos } from "@/components/ui/ficha-datos";
+export default function B() {
+  return (
+    <>
+      <TarjetaInfo titulo="Trabajo"><FichaDatos datos={[]} /></TarjetaInfo>
+      <button className="rounded-2xl border border-sand p-3">Elegir</button>
+      <div className="rounded-2xl border border-dashed border-sand p-3">Suelta aquí</div>
+      <div className="rounded-superficie border border-sand bg-hueso p-3">hueso</div>
+      <div className="rounded-lg border border-sand p-3">recuadro chico dentro de una tarjeta</div>
+    </>
+  );
+}
+EOF
+escribir "apps/web/components/papel-x.tsx" <<'EOF'
+export const Papel = () => <article className="hoja p-6"><dl><dt>DNI</dt><dd>1</dd></dl></article>;
+EOF
+confirmar
+con_cada_interprete "FichaDatos, borde punteado, recuadro chico y papel" 0 "-receta suelta"
 
 # 19 · El mismo código usando los componentes.
 montar

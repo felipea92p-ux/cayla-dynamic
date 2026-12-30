@@ -310,17 +310,18 @@ function TablaPersonas({ filas, linkCorregir, ahoraDecimal, conSede = false }: {
                 <EstadoCelda f={f} linkCorregir={linkCorregir} ahoraDecimal={ahoraDecimal} />
               </span>
             </div>
-            <div className="grid grid-cols-3 gap-x-2 gap-y-1 border-t border-sand pt-2 text-xs">
+            <div className="grid grid-cols-3 gap-x-2 border-t border-sand pt-2 text-sm font-medium tabular-nums [&>span:nth-child(-n+3)]:text-xs [&>span:nth-child(-n+3)]:font-normal">
               <span className="text-taupe">Entrada</span>
               <span className="text-taupe">Tardanza</span>
               <span className="text-taupe">Salida final</span>
               <span>{horaLima(f.entrada)}</span>
               <span>
                 {f.minutosTarde === null || f.minutosTarde === 0 ? (
-                  <span className="text-taupe/40">—</span>
+                  // «No» solo si ya entró: de quien todavía no marca no se sabe si llegó tarde.
+                  <span className="font-normal text-taupe">{f.entrada ? "No" : "—"}</span>
                 ) : f.tardanzaLevantada ? (
                   <Link href={linkCorregir(f.personaId)} className="text-taupe underline decoration-sand underline-offset-2">
-                    <s>{formatoMinutos(f.minutosTarde)}</s> · levantada
+                    <s>{formatoMinutos(f.minutosTarde)}</s> levantada
                   </Link>
                 ) : (
                   <Link href={linkCorregir(f.personaId)} className="font-semibold text-rojo-profundo underline decoration-rojo/30 underline-offset-2">

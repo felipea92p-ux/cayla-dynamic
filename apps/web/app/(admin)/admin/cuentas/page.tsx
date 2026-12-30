@@ -632,9 +632,9 @@ export default function CuentasPage() {
               </Boton>
             )}
             {invitables.map((p) => (
-              <div key={p.id} className="flex items-center gap-3 rounded-control border border-sand bg-sand/25 px-3 py-2">
+              <div key={p.id} className="flex min-w-80 flex-1 items-center justify-between gap-3 rounded-xl border border-sand bg-papel px-4 py-3">
                 <span className="text-sm text-tinta">
-                  {p.nombre} <span className="text-taupe">· {p.sede}</span>
+                  <span className="font-medium">{p.nombre}</span> <span className="text-taupe">{p.sede}</span>
                   {p.email ? (
                     <span className="block text-xs text-taupe">{p.email}</span>
                   ) : (
@@ -647,6 +647,7 @@ export default function CuentasPage() {
                 </span>
                 <Boton
                   variante="secundario"
+                  className="shrink-0 whitespace-nowrap"
                   onClick={() => invitar(p)}
                   disabled={procesando === p.id || tanda || !listaParaEnviar(p)}
                 >
@@ -690,9 +691,9 @@ export default function CuentasPage() {
               </Boton>
             )}
             {pendientes.map((p) => (
-              <div key={p.id} className="flex items-center gap-3 rounded-control border border-sand bg-sand/25 px-3 py-2">
+              <div key={p.id} className="flex min-w-80 flex-1 items-center justify-between gap-3 rounded-xl border border-sand bg-papel px-4 py-3">
                 <span className="text-sm text-tinta">
-                  {p.nombre} <span className="text-taupe">· {p.sede} · {ROL_LABELS[p.rol] ?? p.rol}</span>
+                  <span className="font-medium">{p.nombre}</span> <span className="text-taupe">{ROL_LABELS[p.rol] ?? p.rol} en {p.sede}</span>
                   {p.email ? (
                     <span className="block text-xs text-taupe">
                       {p.email} · {p.manualAt
@@ -706,6 +707,7 @@ export default function CuentasPage() {
                 </span>
                 <Boton
                   variante="secundario"
+                  className="shrink-0 whitespace-nowrap"
                   onClick={() => reinvitar(p)}
                   disabled={procesando === p.id || tanda || !listaParaEnviar(p)}
                 >
@@ -734,12 +736,13 @@ export default function CuentasPage() {
         ) : (
           <div className="flex flex-wrap gap-2">
             {promovibles.map((p) => (
-              <div key={p.id} className="flex items-center gap-3 rounded-control border border-sand bg-sand/25 px-3 py-2">
+              <div key={p.id} className="flex min-w-80 flex-1 items-center justify-between gap-3 rounded-xl border border-sand bg-papel px-4 py-3">
                 <span className="text-sm text-tinta">
-                  {p.nombre} <span className="text-taupe">· {p.sede}</span>
+                  <span className="font-medium">{p.nombre}</span> <span className="text-taupe">{p.sede}</span>
                 </span>
                 <Boton
                   variante="secundario"
+                  className="shrink-0 whitespace-nowrap"
                   onClick={() => promover(p)}
                   disabled={procesando === p.id}
                 >
