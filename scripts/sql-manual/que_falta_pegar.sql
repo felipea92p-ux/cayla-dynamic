@@ -512,7 +512,8 @@ with repo(numero, nombre, nunca) as (values
     (655, 'los_cambios_de_la_semana_se_dejan_fijos_a_varias_personas', false),
     (656, 'la_disponibilidad_es_solo_limites_con_sustento', false),
     (657, 'el_horario_base_se_guarda_con_su_porque', false),
-    (658, 'un_dia_lleva_una_sola_entrada', false)
+    (658, 'un_dia_lleva_una_sola_entrada', false),
+    (659, 'correcciones_puede_preguntar_si_el_dia_cuadra', false)
 ),
 diff as (
   -- `falta` NO incluye las que nunca se van a aplicar: esas se explican aparte
