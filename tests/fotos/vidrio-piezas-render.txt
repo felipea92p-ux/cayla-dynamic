@@ -1065,6 +1065,10 @@ button bg-papel border border-sand duration-150 font-medium hover:border-taupe p
 button bg-tinta border border-tinta duration-150 font-medium px-3 py-1.5 rounded-control shrink-0 text-crema text-sm transition-colors whitespace-nowrap
 ## Filtro activo=true tamano=sm
 button bg-tinta border border-tinta duration-150 font-medium px-3 py-1 rounded-control shrink-0 text-crema text-xs transition-colors whitespace-nowrap
+## Filtro activo=false forma=renglon
+button duration-150 flex font-medium gap-2 hover:bg-sand/50 items-center min-h-9 pointer-coarse:min-h-11 px-2.5 py-1 rounded-lg text-left text-sm text-tinta transition-colors w-full
+## Filtro activo=true forma=renglon
+button bg-tinta duration-150 flex font-medium gap-2 items-center min-h-9 pointer-coarse:min-h-11 px-2.5 py-1 rounded-lg text-crema text-left text-sm transition-colors w-full
 ## Interruptor activo=false disabled=false
 button disabled:opacity-50 flex focus-visible:outline-offset-0 gap-3 items-center justify-between min-h-11 rounded-control text-left text-sm text-tinta w-full
   span bg-hueso border border-borde-control duration-150 h-6 inline-block relative rounded-full shrink-0 transition-colors w-10

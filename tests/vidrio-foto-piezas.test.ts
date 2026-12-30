@@ -186,6 +186,7 @@ variantes("RotuloEstado", RotuloEstado, { tono: [undefined, ...TONOS_PUNTO] });
 variantes("ItemObjetivo", ItemObjetivo, { cumplido: BOOLEANO, indicaciones: [undefined, X] }, { descripcion: X }, null);
 
 variantes("Filtro", Filtro, { activo: BOOLEANO, tamano: ["md", "sm"] });
+variantes("Filtro", Filtro, { activo: BOOLEANO, forma: ["renglon"] });
 variantes("Interruptor", Interruptor, { activo: BOOLEANO, disabled: BOOLEANO }, { alCambiar: nada });
 variantes("Conmutador", Conmutador, {}, { etiqueta: X, valor: "a", alCambiar: nada, opciones: [{ valor: "a", texto: X }, { valor: "b", texto: X }] }, null);
 variantes("Pista", Pista, {}, { sobre: X });

@@ -537,6 +537,13 @@
     box-shadow: none;
   }
 
+  /* El filtro en renglón (los módulos de la Bandeja): el elegido, el mismo ahumado de la píldora puesta. */
+  [data-vidrio="panel"] .vidrio-filtro-renglon[aria-pressed="true"] {
+    color: var(--color-crema);
+    background: var(--ahumado-denso-fondo);
+    box-shadow: var(--ahumado-denso-luz);
+  }
+
   /* ---------- Las pestañas: la fila es un pozo y la elegida una gota clara ----------
      Dos formas de escribirlas: la pieza `Pestanas` y las que traen `role="tablist"`. La gota que fluye de una a otra está en movimiento.css.
      Fuera quedan solo las del papel: en Constancias de la política, la pantalla entera lleva la clase `hoja` y sus pestañas no son parte del documento. */

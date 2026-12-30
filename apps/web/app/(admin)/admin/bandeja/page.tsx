@@ -22,9 +22,10 @@
 // Con los datos de un día normal la Bandeja solo mostraba Educación, y no se
 // distinguía «Contratos está al día» de «Contratos no se revisa aquí». Ahora:
 //
-//   · Arriba, una tarjeta por cada módulo que esta persona puede ver, TAMBIÉN
-//     las que están en cero («Al día»). Un clic filtra. Si la consulta de un
-//     módulo falló, su tarjeta lo dice: no se pinta «Al día» sobre un hueco.
+//   · Cada módulo que esta persona puede ver, TAMBIÉN los que están en cero
+//     («Al día»). Un clic filtra. Si la consulta de un módulo falló, lo dice: no
+//     se pinta «Al día» sobre un hueco. Desde el 2026-12-30 van por área y a la
+//     izquierda (`components/bandeja/modulos-de-la-bandeja.tsx`).
 //   · Se suman Contratos, Correcciones (días y marcas por revisar), Disciplina,
 //     Documentación (ruta y bono) y Feriados. Ver ADR 0003.
 //   · La lista sigue ordenada por urgencia (Vencido / Hoy / Próximos / Sin
@@ -64,7 +65,9 @@ import {
   cambiosDePerfil, type FuentesBandeja, type ModuloBandeja, type Pendiente, type TipoItemVisto,
 } from "@/lib/admin/bandeja-fuentes";
 import { hoyLima, puedeOperarEquipo, puedeVerIdentidad, puedeVerPlanilla, puedeVerSaludDeAlertas, puedeVerTodasLasSedes } from "@cayla-dynamic/shared";
+import { ModulosDeLaBandeja } from "@/components/bandeja/modulos-de-la-bandeja";
 import { TarjetaSistema } from "@/components/bandeja/tarjeta-sistema";
+import { estadoDeModulo } from "@/lib/admin/bandeja-areas";
 import { PanelPrueba } from "@/components/pruebas/panel-prueba";
 import { textoDeHoras } from "@/lib/admin/pruebas";
 import { resumenDeNormas, type ResumenNormas } from "@/lib/admin/bandeja-equipo";
@@ -73,7 +76,6 @@ import {
   EDAD_PARA_PINTAR_MS, HOLGURA_MISMA_ENTRADA_MS, lectorDeLaBandeja, type LecturaBandeja,
 } from "@/lib/admin/bandeja-compartida";
 import { BannerAviso } from "@/components/ui/banner-aviso";
-import { Filtro } from "@/components/ui/filtro";
 import { interruptoresVidrio } from "@/lib/vidrio";
 
 const CLAVE_SEDE_FILTRO = "bandeja_sede_filtro";
@@ -99,9 +101,10 @@ const ICONO_MODULO: Record<ModuloBandeja, LucideIcon> = {
 
 // Columnas de la fila en ancho completo. Literal, no armado: Tailwind solo ve
 // clases que aparecen enteras en el código.
-const COLUMNAS = "@3xl:grid-cols-[minmax(9rem,1.1fr)_minmax(14rem,2.4fr)_9.5rem_11rem_minmax(8rem,auto)]";
-// Con el vidrio: en el teléfono las 13 casillas corren de lado en vez de comerse una pantalla, y los títulos de la lista se quedan bajo la cabecera, que mide 64 px.
-const RIEL = interruptoresVidrio().panel ? "vidrio-riel" : undefined;
+// La última va con ancho fijo: cada fila es su propia grilla, y con `auto` un «Registrar entrega →» le corría todas las columnas a esa fila.
+// «Origen» solo aparece con espacio de sobra; sin él, el módulo va con su ícono delante del pendiente.
+const COLUMNAS = "@3xl:grid-cols-[minmax(8rem,1fr)_minmax(12rem,2.4fr)_10.5rem_9.5rem] @[62rem]:grid-cols-[minmax(9rem,1.1fr)_minmax(14rem,2.4fr)_9.5rem_11rem_10rem]";
+// Con el vidrio, los títulos de la lista se quedan bajo la cabecera, que mide 64 px.
 const CABEZA_LISTA = interruptoresVidrio().panel ? "vidrio-cabeza-lista top-16" : "top-0";
 
 /** El grupo también se dice con FORMA, no solo con color: cuadro lleno, medio círculo, anillo, raya. */
@@ -133,61 +136,6 @@ function InsigniaPlazo({ urgencia }: { urgencia: Urgencia }) {
 /** Insignia "Nuevo desde tu última visita" (bandeja_vistos, 0436). */
 function InsigniaNuevo() {
   return <span className="rounded-full bg-rojo/15 px-2 py-0.5 text-xs font-medium text-rojo">Nuevo</span>;
-}
-
-/** Una tarjeta de categoría: un módulo (o «Todo»), su conteo y qué tan urgente está. */
-function TarjetaCategoria({
-  id, etiqueta, Icon, n, vencidos, hoy, fallo, activa, onClick,
-}: {
-  id: string; etiqueta: string; Icon: LucideIcon; n: number; vencidos: number; hoy: number;
-  fallo: boolean; activa: boolean; onClick: () => void;
-}) {
-  const alDia = n === 0 && !fallo;
-  const sub = fallo ? "No se pudo cargar"
-    : alDia ? "Al día"
-    : vencidos > 0 ? `${vencidos} vencido${vencidos === 1 ? "" : "s"}`
-    : hoy > 0 ? `${hoy} para hoy`
-    : "sin urgencia";
-  const titulo = alDia ? `${etiqueta}: nada pendiente` : activa ? "Ver todo" : `Ver solo ${etiqueta}`;
-  const adentro = (
-    <>
-      <Icon className="size-4 shrink-0 text-taupe" aria-hidden />
-      <span className="text-sm font-medium text-tinta">{etiqueta}</span>
-      <span className={cx("text-base font-medium tabular-nums", alDia ? "text-taupe" : "text-tinta")}>{fallo ? "—" : n}</span>
-      <span className={cx("text-xs",
-        fallo ? "font-medium text-rojo-profundo"
-          : alDia ? "text-verde"
-          : vencidos > 0 ? "font-medium text-rojo-profundo"
-          : "text-taupe")}
-      >
-        {sub}
-      </span>
-    </>
-  );
-  if (interruptoresVidrio().panel) {
-    return (
-      <Filtro id={id} title={titulo} activo={activa} onClick={onClick} className={cx("flex items-center gap-2 text-left", alDia && !activa && "border-dashed")}>
-        {adentro}
-      </Filtro>
-    );
-  }
-  return (
-    <button
-      id={id}
-      type="button"
-      aria-pressed={activa}
-      title={titulo}
-      onClick={onClick}
-      className={cx(
-        "flex items-center gap-2 rounded-control border px-3 py-1.5 text-left transition-colors duration-150",
-        activa ? "border-tinta bg-papel ring-1 ring-tinta"
-          : alDia ? "border-dashed border-sand hover:border-taupe/60"
-          : "border-sand bg-papel hover:border-taupe/60",
-      )}
-    >
-      {adentro}
-    </button>
-  );
 }
 
 export default function BandejaPage() {
@@ -400,7 +348,6 @@ export default function BandejaPage() {
 
   const problemasCorreo = alertasConProblema(fuentes.resumenAlertas);
   const resumenAlertas = fuentes.resumenAlertas;
-  const alDia = modulos.filter((m) => !fuentes.fallidas.includes(m) && !paraTarjetas.some((p) => p.modulo === m)).length;
 
   // ── Resolver ──────────────────────────────────────────────────────────────
   /** La fila se desvanece, sale de la lista y el menú vuelve a contar. */
@@ -660,7 +607,12 @@ export default function BandejaPage() {
           </div>
           {/* Qué */}
           <div className="col-span-2 min-w-0 @3xl:col-span-1">
-            <div className="text-sm text-tinta">{p.titulo}</div>
+            <div className="text-sm text-tinta">
+              <span title={ETIQUETA_MODULO[p.modulo]} className="mr-1.5 hidden align-text-bottom text-taupe @3xl:inline-block @[62rem]:hidden">
+                <Icon className="size-4" aria-hidden /><span className="sr-only">{ETIQUETA_MODULO[p.modulo]}: </span>
+              </span>
+              {p.titulo}
+            </div>
             <div className="line-clamp-2 text-xs text-taupe">
               {p.detalle}
               {p.resolucion === "aqui" && (
@@ -669,7 +621,7 @@ export default function BandejaPage() {
             </div>
           </div>
           {/* De qué módulo */}
-          <div className="flex items-center gap-1.5 text-xs text-taupe">
+          <div className="flex items-center gap-1.5 text-xs text-taupe @3xl:hidden @[62rem]:flex">
             <Icon className="size-3.5 shrink-0" aria-hidden />
             {ETIQUETA_MODULO[p.modulo]}
           </div>
@@ -706,7 +658,6 @@ export default function BandejaPage() {
     );
   }
 
-  const vencidosTotal = paraTarjetas.filter((p) => p.urgencia.grupo === "vencido").length;
   const moduloActivo = moduloFiltro ? ETIQUETA_MODULO[moduloFiltro] : null;
 
   return (
@@ -721,11 +672,11 @@ export default function BandejaPage() {
               titulo="Cómo funciona la Bandeja"
               intro="Junta lo que cada módulo ya sabe que necesita a una persona. No inventa un criterio nuevo de «pendiente»: si algo se arregla en su módulo, a la próxima carga ya no está."
               secciones={[
-                { titulo: "Las casillas de arriba", texto: "Una por módulo, también las que están en cero («Al día»): así se distingue «Contratos está al día» de «Contratos no se revisa aquí». Tocar una filtra la lista." },
-                { titulo: "Si un módulo no cargó", texto: "Su casilla dice «No se pudo cargar» en rojo. No se pinta «Al día» sobre un hueco: que no se pudiera mirar no significa que no haya nada." },
+                { titulo: "Los módulos", texto: "Van por área, en el orden del menú, también los que están en cero («Al día»): así se distingue «Contratos está al día» de «Contratos no se revisa aquí». Toca uno para ver solo lo suyo; tócalo otra vez, o toca «Todo», para verlo completo." },
+                { titulo: "Si un módulo no cargó", texto: "Lo dice en rojo: «No se pudo cargar». No se pinta «Al día» sobre un hueco: que no se pudiera mirar no significa que no haya nada." },
                 { titulo: "La lista", texto: "Va por urgencia: Vencido (ya pasó el plazo o el riesgo corre), Hoy, Próximos y Sin plazo. Cada fila dice si se resuelve aquí mismo o en su módulo." },
                 { titulo: "Qué ves", texto: "Los líderes de equipo ven solo lo de su sede; Desarrollo Organizacional y dirección, todas." },
-                { titulo: "El número del menú", texto: "Suma las filas de la lista (la casilla «Todo»), más 1 si hay correos de aviso que no salieron (la tarjeta «Sistema») y 1 si hay constancias de Normas por recoger (el enlace de arriba). Por eso puede ser 2 más que «Todo»: la tarjeta y el enlace cuentan una vez cada uno, aunque dentro haya decenas de avisos." },
+                { titulo: "El número del menú", texto: "Suma las filas de la lista («Todo»), más 1 si hay correos de aviso que no salieron (la tarjeta «Sistema») y 1 si hay constancias de Normas por recoger (el enlace de arriba). Por eso puede ser 2 más que «Todo»: la tarjeta y el enlace cuentan una vez cada uno, aunque dentro haya decenas de avisos." },
               ]}
             />
           }
@@ -752,153 +703,137 @@ export default function BandejaPage() {
           </div>
         ) : (
           <>
-            {/* ── Qué revisa la Bandeja: una tarjeta por módulo, también en cero ── */}
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-[11px] font-semibold uppercase tracking-wider text-taupe">Lo que revisa la Bandeja</h2>
-              <span className="text-xs text-taupe">
-                {modulos.length} módulo{modulos.length === 1 ? "" : "s"} · {alDia} al día
-              </span>
-            </div>
-            <div className={cx("mt-2 flex flex-wrap gap-2", RIEL)}>
-              <TarjetaCategoria
-                id="categoria-todo" etiqueta="Todo" Icon={Inbox}
-                n={paraTarjetas.length} vencidos={vencidosTotal}
-                hoy={paraTarjetas.filter((p) => p.urgencia.grupo === "hoy").length}
-                fallo={false} activa={moduloFiltro === null}
-                onClick={() => { setModuloFiltro(null); setAbierta(null); }}
-              />
-              {modulos.map((m) => {
-                const delModulo = paraTarjetas.filter((p) => p.modulo === m);
-                return (
-                  <TarjetaCategoria
-                    key={m} id={`categoria-${m}`} etiqueta={ETIQUETA_MODULO[m]} Icon={ICONO_MODULO[m]}
-                    n={delModulo.length}
-                    vencidos={delModulo.filter((p) => p.urgencia.grupo === "vencido").length}
-                    hoy={delModulo.filter((p) => p.urgencia.grupo === "hoy").length}
-                    fallo={fuentes.fallidas.includes(m)}
-                    activa={moduloFiltro === m}
-                    onClick={() => { setModuloFiltro(moduloFiltro === m ? null : m); setAbierta(null); }}
-                  />
-                );
-              })}
-            </div>
-
-            {/* ── Buscar y filtrar ─────────────────────────────────────── */}
-            <div className="mt-4 flex flex-wrap items-center gap-2 border-b border-sand pb-3">
-              <div className="relative min-w-48 flex-1">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-taupe" aria-hidden />
-                <Campo
-                  id="bandeja-buscar"
-                  tamano="sm"
-                  type="search"
-                  value={busca}
-                  onChange={(e) => setBusca(e.target.value)}
-                  placeholder="Buscar persona o pendiente…"
-                  aria-label="Buscar persona o pendiente"
-                  className="pl-8"
+            {/* ── Qué revisa la Bandeja: sus módulos por área, también los que están en cero ── */}
+            <div className="@container/bandeja">
+              <div className="grid items-start gap-4 @[55rem]/bandeja:grid-cols-[16.5rem_minmax(0,1fr)]">
+                <ModulosDeLaBandeja
+                  modulos={modulos} iconos={ICONO_MODULO} iconoTodo={Inbox}
+                  todo={estadoDeModulo(paraTarjetas, false)}
+                  cuentaDe={(m) => estadoDeModulo(paraTarjetas.filter((p) => p.modulo === m), fuentes.fallidas.includes(m))}
+                  elegido={moduloFiltro}
+                  onElegir={(m) => { setModuloFiltro(m); setAbierta(null); }}
                 />
-              </div>
-              {puedeTodasLasSedes && (
-                <div className="w-full sm:w-56">
-                  <CampoSelect
-                    id="bandeja-sede"
-                    tamano="sm"
-                    aria-label="Sede"
-                    value={sedeEfectiva ?? ""}
-                    onChange={(e) => elegirSedeFiltro(e.target.value || null)}
-                  >
-                    <option value="">Todas las sedes · {porSedeSinSede.length}</option>
-                    {opcionesSede.map((s) => (
-                      <option key={s.codigo} value={s.codigo}>
-                        {s.codigo}{s.nombre ? ` — ${s.nombre}` : ""} · {porSedeSinSede.filter((p) => esDeLaSede(p, s.codigo)).length}
-                      </option>
-                    ))}
-                  </CampoSelect>
-                </div>
-              )}
-              <div className="w-full sm:w-44">
-                <CampoSelect
-                  id="bandeja-urgencia"
-                  tamano="sm"
-                  aria-label="Urgencia"
-                  value={grupoFiltro ?? ""}
-                  onChange={(e) => setGrupoFiltro((e.target.value || null) as GrupoUrgencia | null)}
-                >
-                  <option value="">Toda urgencia</option>
-                  {GRUPOS_URGENCIA.map((g) => <option key={g.clave} value={g.clave}>{g.etiqueta}</option>)}
-                </CampoSelect>
-              </div>
-              {!puedeTodasLasSedes && <span className="text-xs text-taupe">Ves solo lo de tu sede.</span>}
-              {hayFiltros && <Boton variante="enlace" onClick={limpiarFiltros} className="text-sm text-rojo">Limpiar filtros</Boton>}
-            </div>
+                <div className="min-w-0">
 
-            {/* ── Sistema: salud del despacho de correos, no una tarea ─── */}
-            {resumenAlertas && problemasCorreo > 0 && (
-              <TarjetaSistema
-                resumen={resumenAlertas}
-                total={problemasCorreo}
-                puedeResolver={puedeVerSaludDeAlertas(rol)}
-                onResuelto={async () => {
-                  // Recargar la lista no basta: el número del menú se calcula aparte y solo
-                  // vuelve a contar al oír este aviso (el mismo que da `retirar`).
-                  await cargar();
-                  avisarCambioEnBandeja();
-                }}
-              />
-            )}
-
-            {/* ── La lista, por urgencia ───────────────────────────────── */}
-            <div id="bandeja-lista" className="@container mt-2">
-              {filtrados.length === 0 ? (
-                <div className="mt-4 flex flex-col items-center gap-3 rounded-control border border-dashed border-sand py-10 text-center">
-                  {pendientes.length === 0 ? (
-                    <>
-                      <p className="font-serif text-lg text-tinta">Todo al día.</p>
-                      <p className="max-w-md text-sm text-taupe">
-                        {fuentes.fallidas.length > 0
-                          ? "No hay pendientes en lo que se pudo cargar. Los módulos marcados «No se pudo cargar» hay que revisarlos de nuevo."
-                          : "No tienes pendientes que requieran atención. Cuando algo lo necesite, va a aparecer aquí."}
-                      </p>
-                    </>
-                  ) : moduloActivo && q === "" && !sedeEfectiva && !grupoFiltro ? (
-                    <>
-                      <p className="font-serif text-lg text-tinta">
-                        {fuentes.fallidas.includes(moduloFiltro!) ? `No se pudo cargar ${moduloActivo}.` : `${moduloActivo} está al día.`}
-                      </p>
-                      <p className="text-sm text-taupe">
-                        {fuentes.fallidas.includes(moduloFiltro!) ? "Vuelve a abrir la Bandeja en un momento." : "La Bandeja lo revisa y hoy no tiene nada pendiente."}
-                      </p>
-                      <Boton variante="secundario" tamano="sm" onClick={() => setModuloFiltro(null)}>Ver todo</Boton>
-                    </>
-                  ) : (
-                    <>
-                      <p className="font-serif text-lg text-tinta">No encontramos pendientes con estos filtros.</p>
-                      <Boton variante="secundario" tamano="sm" onClick={limpiarFiltros}>Limpiar filtros</Boton>
-                    </>
-                  )}
-                </div>
-              ) : (
-                <>
-                  <div className={cx(CABEZA_LISTA, "sticky z-10 hidden gap-x-4 border-b border-sand bg-crema px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-taupe @3xl:grid", COLUMNAS)}>
-                    <span>Persona</span><span>Pendiente</span><span>Origen</span><span>Plazo</span><span className="text-right">Acción</span>
+                  {/* ── Buscar y filtrar ─────────────────────────────────────── */}
+                  <div className="flex flex-wrap items-center gap-2 border-b border-sand pb-3">
+                    <div className="relative min-w-48 flex-1">
+                      <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-taupe" aria-hidden />
+                      <Campo
+                        id="bandeja-buscar"
+                        tamano="sm"
+                        type="search"
+                        value={busca}
+                        onChange={(e) => setBusca(e.target.value)}
+                        placeholder="Buscar persona o pendiente…"
+                        aria-label="Buscar persona o pendiente"
+                        className="pl-8"
+                      />
+                    </div>
+                    {puedeTodasLasSedes && (
+                      <div className="w-full sm:w-56">
+                        <CampoSelect
+                          id="bandeja-sede"
+                          tamano="sm"
+                          aria-label="Sede"
+                          value={sedeEfectiva ?? ""}
+                          onChange={(e) => elegirSedeFiltro(e.target.value || null)}
+                        >
+                          <option value="">Todas las sedes · {porSedeSinSede.length}</option>
+                          {opcionesSede.map((s) => (
+                            <option key={s.codigo} value={s.codigo}>
+                              {s.codigo}{s.nombre ? ` — ${s.nombre}` : ""} · {porSedeSinSede.filter((p) => esDeLaSede(p, s.codigo)).length}
+                            </option>
+                          ))}
+                        </CampoSelect>
+                      </div>
+                    )}
+                    <div className="w-full sm:w-44">
+                      <CampoSelect
+                        id="bandeja-urgencia"
+                        tamano="sm"
+                        aria-label="Urgencia"
+                        value={grupoFiltro ?? ""}
+                        onChange={(e) => setGrupoFiltro((e.target.value || null) as GrupoUrgencia | null)}
+                      >
+                        <option value="">Toda urgencia</option>
+                        {GRUPOS_URGENCIA.map((g) => <option key={g.clave} value={g.clave}>{g.etiqueta}</option>)}
+                      </CampoSelect>
+                    </div>
+                    {!puedeTodasLasSedes && <span className="text-xs text-taupe">Ves solo lo de tu sede.</span>}
+                    {hayFiltros && <Boton variante="enlace" onClick={limpiarFiltros} className="text-sm text-rojo">Limpiar filtros</Boton>}
                   </div>
-                  {GRUPOS_URGENCIA.map((g) => {
-                    const delGrupo = filtrados.filter((p) => p.urgencia.grupo === g.clave);
-                    if (delGrupo.length === 0) return null;
-                    return (
-                      <section key={g.clave} aria-labelledby={`grupo-${g.clave}`} className="mt-3">
-                        <h3 id={`grupo-${g.clave}`} className="flex flex-wrap items-center gap-2 px-1 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-tinta">
-                          <MarcaGrupo grupo={g.clave} />
-                          {g.etiqueta}
-                          <span className="font-normal tabular-nums text-taupe">· {delGrupo.length}</span>
-                          <span className="font-normal normal-case tracking-normal text-taupe">— {g.descripcion}</span>
-                        </h3>
-                        <ul className="flex flex-col gap-1.5">{delGrupo.map(fila)}</ul>
-                      </section>
-                    );
-                  })}
-                </>
-              )}
+
+                  {/* ── Sistema: salud del despacho de correos, no una tarea ─── */}
+                  {resumenAlertas && problemasCorreo > 0 && (
+                    <TarjetaSistema
+                      resumen={resumenAlertas}
+                      total={problemasCorreo}
+                      puedeResolver={puedeVerSaludDeAlertas(rol)}
+                      onResuelto={async () => {
+                        // Recargar la lista no basta: el número del menú se calcula aparte y solo
+                        // vuelve a contar al oír este aviso (el mismo que da `retirar`).
+                        await cargar();
+                        avisarCambioEnBandeja();
+                      }}
+                    />
+                  )}
+
+                  {/* ── La lista, por urgencia ───────────────────────────────── */}
+                  <div id="bandeja-lista" className="@container mt-2">
+                    {filtrados.length === 0 ? (
+                      <div className="mt-4 flex flex-col items-center gap-3 rounded-control border border-dashed border-sand py-10 text-center">
+                        {pendientes.length === 0 ? (
+                          <>
+                            <p className="font-serif text-lg text-tinta">Todo al día.</p>
+                            <p className="max-w-md text-sm text-taupe">
+                              {fuentes.fallidas.length > 0
+                                ? "No hay pendientes en lo que se pudo cargar. Los módulos marcados «No se pudo cargar» hay que revisarlos de nuevo."
+                                : "No tienes pendientes que requieran atención. Cuando algo lo necesite, va a aparecer aquí."}
+                            </p>
+                          </>
+                        ) : moduloActivo && q === "" && !sedeEfectiva && !grupoFiltro ? (
+                          <>
+                            <p className="font-serif text-lg text-tinta">
+                              {fuentes.fallidas.includes(moduloFiltro!) ? `No se pudo cargar ${moduloActivo}.` : `${moduloActivo} está al día.`}
+                            </p>
+                            <p className="text-sm text-taupe">
+                              {fuentes.fallidas.includes(moduloFiltro!) ? "Vuelve a abrir la Bandeja en un momento." : "La Bandeja lo revisa y hoy no tiene nada pendiente."}
+                            </p>
+                            <Boton variante="secundario" tamano="sm" onClick={() => setModuloFiltro(null)}>Ver todo</Boton>
+                          </>
+                        ) : (
+                          <>
+                            <p className="font-serif text-lg text-tinta">No encontramos pendientes con estos filtros.</p>
+                            <Boton variante="secundario" tamano="sm" onClick={limpiarFiltros}>Limpiar filtros</Boton>
+                          </>
+                        )}
+                      </div>
+                    ) : (
+                      <>
+                        <div className={cx(CABEZA_LISTA, "sticky z-10 hidden gap-x-4 border-b border-sand bg-crema px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-taupe @3xl:grid", COLUMNAS)}>
+                          <span>Persona</span><span>Pendiente</span><span className="hidden @[62rem]:block">Origen</span><span>Plazo</span><span className="text-right">Acción</span>
+                        </div>
+                        {GRUPOS_URGENCIA.map((g) => {
+                          const delGrupo = filtrados.filter((p) => p.urgencia.grupo === g.clave);
+                          if (delGrupo.length === 0) return null;
+                          return (
+                            <section key={g.clave} aria-labelledby={`grupo-${g.clave}`} className="mt-3">
+                              <h3 id={`grupo-${g.clave}`} className="flex flex-wrap items-center gap-2 px-1 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-tinta">
+                                <MarcaGrupo grupo={g.clave} />
+                                {g.etiqueta}
+                                <span className="font-normal tabular-nums text-taupe">· {delGrupo.length}</span>
+                                <span className="font-normal normal-case tracking-normal text-taupe">— {g.descripcion}</span>
+                              </h3>
+                              <ul className="flex flex-col gap-1.5">{delGrupo.map(fila)}</ul>
+                            </section>
+                          );
+                        })}
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
             </div>
           </>
         )}

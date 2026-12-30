@@ -53,6 +53,9 @@ alarma en «Necesita atención», que ya no es texto rojo.
 compartido puede tocarlo. `.etiqueta` sigue existiendo como clase para el sobretítulo y para
 `RotuloEstado`.
 
+**`<Filtro forma="renglon">` (2026-12-30).** Una lista de filtros en columna, como los módulos de la Bandeja, va sin borde y solo el elegido se pinta:
+trece botones uno debajo del otro eran trece cajas. Es el mismo filtro (`aria-pressed`, tinta sólida), no una pieza nueva.
+
 ### La ficha: nombre y valor (decisión 15, 2026-12-30)
 
 El inventario de octubre no vio esta familia: «un dato con su nombre». Medido el 2026-12-30: 8 archivos con su propio `Dato`, y 11 lugares

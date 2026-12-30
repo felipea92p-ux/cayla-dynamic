@@ -142,6 +142,13 @@ debajo de lo que no urge de otro.
 **SE ROMPE SI:** una fuente nueva se agrega a la lista sin su entrada en
 `MODULOS_BANDEJA`: sus filas se pintan, pero no tiene tarjeta ni «Al día».
 
+**CAMBIÓ LA FORMA (2026-12-30), no la regla.** Las trece tarjetas eran una fila de chips de anchos distintos, en un orden propio y con lo que está al
+día mezclado: Felipe las vio «simplemente desparramadas». Ahora son una columna a la izquierda de la lista, por área y en el orden del menú (se lee de
+`GRUPOS`, no es otra lista). «Sin urgencia» ya no se escribe: solo se dice lo que urge, lo que está al día y lo que no cargó. Donde no entran las dos
+(menos de 55 rem de contenido), una fila que se desliza con lo que está al día al final. Se descartaron, dibujadas sobre la pantalla: una placa
+con las tres áreas y cuadros iguales arriba, porque las dos bajaban la lista, que es a lo que se entra.
+**SE ROMPE SI** un módulo pierde su entrada del menú: cae en un área «Otros», no desaparece (`tests/bandeja-areas.test.ts`).
+
 ### 10. Una sola lista para la pantalla, el menú y Equipo
 
 **DECIDÍ:** `lib/admin/bandeja-fuentes.ts` (`traerFuentesBandeja` +
