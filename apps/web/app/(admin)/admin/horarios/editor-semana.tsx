@@ -141,6 +141,7 @@ export function EditorSemana({ dias, filas, tipo, alTocarPersona, alAbrir, seEdi
   }, []);
 
   const una = vigentes.size === 1 ? partesDe([...vigentes][0]) : null;
+  const siempre = una && filas.find((f) => f.id === una.personaId)?.casillas[dias.findIndex((d) => d.iso === una.fecha)]?.siempre;
   return (
     <section ref={tabla} aria-label={textos.tabla} onKeyDown={alTeclear} onPaste={alPegar} onPointerDownCapture={(e) => { apretado.current = !franja.current?.contains(e.target as Node); }}>
       <TablaSemana
@@ -155,7 +156,7 @@ export function EditorSemana({ dias, filas, tipo, alTocarPersona, alAbrir, seEdi
         <div ref={franja} className={FRANJA}>
           {vigentes.size > 0 && (
             <div role="group" aria-label="Cambiar lo elegido" className="relative flex flex-wrap items-center gap-x-3 gap-y-2 pr-10">
-              <p className="min-w-36 text-sm"><strong className="font-medium">{cuenta(vigentes.size, "casilla", "casillas")}</strong>, {cuenta(personas, "persona", "personas")}</p>
+              <p className="min-w-36 text-sm"><strong className="font-medium">{cuenta(vigentes.size, "casilla", "casillas")}</strong>, {cuenta(personas, "persona", "personas")}{siempre && <span className="block text-[13px] text-taupe">Siempre: {siempre}</span>}</p>
               <form className="flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); ponerLoEscrito(); }}>
                 <div className="w-36">
                   <Campo ref={campo} tamano="sm" value={texto} aria-label="Horas para lo elegido" placeholder="14:00-20:45" autoComplete="off" aria-invalid={mal} aria-describedby="horarios-dicho"

@@ -25,7 +25,7 @@ import { avisosDeLosCambios, claveDe, filasDeCambios, porGuardar, turnosMasUsado
 import { baseEl, diaTipo, fechasQueCambian, queCambia, SEMANA_TIPO, turnoDe, type Dia, type PorDia } from "@/lib/admin/horario-base";
 import { DIAS_SEMANA } from "@/lib/admin/horario-en-fechas";
 import { horasEntre, horarioVigente, type HorarioTramo } from "@/lib/admin/jornada-esperada";
-import { diaCorto, fueraDeSusFechas, type Ventanas } from "@/lib/admin/ventanas-horario";
+import { diaCorto, fijoDesde, fueraDeSusFechas, type Ventanas } from "@/lib/admin/ventanas-horario";
 import { baseEsAlmacen, type PeriodoBase } from "@/lib/puestos-resueltos";
 import type { TipoDeTurno } from "@/lib/turno-color";
 import { diaMes, lista } from "@/lib/disponibilidad";
@@ -136,8 +136,8 @@ export function SemanaBase({ rol, sedes, personas, tramos, ventanas, jornadas, b
   // Un cambio fijo empieza mañana o después (0655), en la fecha que se está mirando, y nunca antes de que la persona entre.
   const nace = [manana, mira, ...sinGuardar.map((c) => ventanas.get(c.personaId)?.desde ?? "")].reduce((a, b) => (b > a ? b : a));
   const elPlan = useAlcanceDeCambios(sinGuardar, nombre, version, { desde: nace });
-  // La base manda a «Horario base» a quien se queda sin ningún día: aquí ya se está en él.
-  const alcance = { ...elPlan, malo: elPlan.malo?.replace("Cambia su horario completo en «Horario base».", "Déjale al menos uno.") ?? null };
+  // La base manda a «Siempre» a quien se queda sin ningún día: aquí ya se está en él.
+  const alcance = { ...elPlan, malo: elPlan.malo?.replace("Cambia su horario completo en «Siempre».", "Déjale al menos uno.") ?? null };
   // Lo que alguien no puede, ya aprobado (0656), desde el día en que empezaría. null = no se pudo leer, y se dice.
   const [limites, setLimites] = useState<{ de: string; por: LimitesPorDia | null } | null>(null);
   const limitesDe = sinGuardar.length > 0 ? `${sede}|${alcance.desde}` : null;
@@ -184,7 +184,7 @@ export function SemanaBase({ rol, sedes, personas, tramos, ventanas, jornadas, b
       id: p.id, nombre: `${p.nombres} ${p.apellidos}`.trim(), corto: corto(p), lider: esRolEncargada(p.rol) || p.es_encargada_piso,
       aparte: enPreseleccion(p.id) ? "preselección" : undefined, casillas, horas: horasDe(p, semana, jornadas),
       fechas: tarde ? "" : porEntrar ? `entra el ${diaCorto(v!.desde!, hoy)}` : v?.hasta && v.hasta <= sumarDias(hoy, AVISAR_ANTES) ? `hasta el ${diaCorto(v.hasta, hoy)}`
-        : rige ? `desde el ${diaCorto(rige.vigente_desde, hoy)}` : "",
+        : rige ? fijoDesde(rige.vigente_desde, hoy) : "",
       pendiente: tarde ? `Termina el ${diaCorto(v!.hasta!, hoy)}` : falta ? "Falta su horario" : undefined,
       cambia: base && casillas.some((c) => c.antes !== undefined) ? queCambia(previa, base) : "",
       semana: SEMANA_TIPO.map((iso) => { const d: Dia | undefined = semana[diaTipo(iso)]; return d ? { entrada: aDecimal(d.e), salida: aDecimal(d.s) } : null; }),
@@ -310,7 +310,8 @@ export function SemanaBase({ rol, sedes, personas, tramos, ventanas, jornadas, b
     <>
       <CabeceraHorarios
         seccion="base"
-        descripcion="Lo que le toca a cada persona todas las semanas. Los cambios de un día van en Semana."
+        alCambiarDeTiempo={siNadaPendiente}
+        descripcion="Lo que le toca a cada persona todas las semanas. Los cambios de un día van en «Esta semana»."
         ayuda={ayuda}
         controles={
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3 max-sm:w-full">
@@ -319,47 +320,62 @@ export function SemanaBase({ rol, sedes, personas, tramos, ventanas, jornadas, b
           </div>
         }
       />
-      {avisos.length > 0 && (
-        <div className="mb-3">
-          {celular ? <ParaAtender items={avisos} activa={atendiendo?.clave ?? null} alTocar={tocarAviso} /> : <PendientesDeLaSemana items={avisos} activa={atendiendo?.clave ?? null} alTocar={tocarAviso} />}
-        </div>
-      )}
-      <FiltroDeTurnos elegido={tipo} cuantas={cuantasHacen(filas.map((f) => f.semana))} alElegir={setTipo} className="mb-4" />
-      {children}
-      {enFuturo && (
-        <p className="mb-3 text-sm">
-          <strong className="font-medium">Así queda desde el {fechaLarga(mira)}. {cambian(fechas.find((f) => f.desde === mira)!.quienes, conHorario)}</strong>{" "}
-          <span className="text-taupe">{celular ? "Bajo cada nombre dice qué cambia." : "Lo punteado es lo que cambia ese día."}</span>
-        </p>
-      )}
-      {conHorario.length === 0 ? <p className="text-sm text-taupe">Aquí nadie lleva horario base.</p>
-        : aLaVista.length === 0 ? <p className="text-sm text-taupe">Nadie hace ese turno en esta sede.</p>
-        : celular ? <ListaTelefono filas={aLaVista} tipo={tipo} alAbrir={(id, boton) => { quienAbrio.current = boton; setEnHoja(id); }} /> : (
-          <EditorSemana
-            key={`${sede}|${mira}`} dias={DIAS_SIN_FECHA} filas={aLaVista} tipo={tipo} alTocarPersona={abrir} alAbrir={abrir} seEdita={seEdita}
-            usados={usados}
-            queda={(id, dia) => { const c = pendientes.get(claveDe(id, dia)); return c ? c.turno : tiene(id, dia); }}
-            alCambiar={cambiarVarios} alDeshacer={() => { if (!guardando) deshacer(); }} pie={porGuardarse()}
-            textos={{ tabla: "Horario base, por persona", abrir: "Abrir su horario" }}
-          />
+      <EnSiempre>
+        {avisos.length > 0 && (
+          <div className="mb-3">
+            {celular ? <ParaAtender items={avisos} activa={atendiendo?.clave ?? null} alTocar={tocarAviso} /> : <PendientesDeLaSemana items={avisos} activa={atendiendo?.clave ?? null} alTocar={tocarAviso} />}
+          </div>
         )}
-      {celular && (
-        <Drawer abierto={suFila !== undefined} volverElFocoA={quienAbrio} bloqueado={guardando} titulo={suFila && `${suFila.corto}, ${horasTexto(suFila.horas.horas)}`} onCerrar={() => siNadaPendiente(() => setEnHoja(null))}>
-          {suFila && (
-            <HojaDePersona
-              key={`${suFila.id}|${mira}`} semana={suFila.semana} usados={usados} seEdita={seEdita(suFila.id)}
-              alPoner={(dias, turno) => cambiarVarios(dias.map((fecha) => ({ personaId: suFila.id, fecha, turno })))}
-              alAbrir={() => siNadaPendiente(() => { setEnHoja(null); alAbrir(suFila.id); })} pie={porGuardarse()}
+        <FiltroDeTurnos elegido={tipo} cuantas={cuantasHacen(filas.map((f) => f.semana))} alElegir={setTipo} className="mb-4" />
+        {children}
+        {enFuturo && (
+          <p className="mb-3 text-sm">
+            <strong className="font-medium">Así queda desde el {fechaLarga(mira)}. {cambian(fechas.find((f) => f.desde === mira)!.quienes, conHorario)}</strong>{" "}
+            <span className="text-taupe">{celular ? "Bajo cada nombre dice qué cambia." : "Lo punteado es lo que cambia ese día."}</span>
+          </p>
+        )}
+        {conHorario.length === 0 ? <p className="text-sm text-taupe">Aquí nadie lleva horario base.</p>
+          : aLaVista.length === 0 ? <p className="text-sm text-taupe">Nadie hace ese turno en esta sede.</p>
+          : celular ? <ListaTelefono filas={aLaVista} tipo={tipo} alAbrir={(id, boton) => { quienAbrio.current = boton; setEnHoja(id); }} /> : (
+            <EditorSemana
+              key={`${sede}|${mira}`} dias={DIAS_SIN_FECHA} filas={aLaVista} tipo={tipo} alTocarPersona={abrir} alAbrir={abrir} seEdita={seEdita}
+              usados={usados}
+              queda={(id, dia) => { const c = pendientes.get(claveDe(id, dia)); return c ? c.turno : tiene(id, dia); }}
+              alCambiar={cambiarVarios} alDeshacer={() => { if (!guardando) deshacer(); }} pie={porGuardarse()}
+              textos={{ tabla: "Horario base, por persona", abrir: "Abrir su horario" }}
             />
           )}
-        </Drawer>
-      )}
-      {sinHorarioFijo.length > 0 && (
-        <p className="mt-4 text-[13px] text-taupe">
-          Sin horario fijo: {lista(sinHorarioFijo.map((p) => `${corto(p)} (${p.personal_direccion ? "dirección" : "por honorarios"})`))}.
-        </p>
-      )}
+        {celular && (
+          <Drawer abierto={suFila !== undefined} volverElFocoA={quienAbrio} bloqueado={guardando} titulo={suFila && `${suFila.corto}, ${horasTexto(suFila.horas.horas)}`} onCerrar={() => siNadaPendiente(() => setEnHoja(null))}>
+            {suFila && (
+              <HojaDePersona
+                key={`${suFila.id}|${mira}`} semana={suFila.semana} usados={usados} seEdita={seEdita(suFila.id)}
+                alPoner={(dias, turno) => cambiarVarios(dias.map((fecha) => ({ personaId: suFila.id, fecha, turno })))}
+                alAbrir={() => siNadaPendiente(() => { setEnHoja(null); alAbrir(suFila.id); })} pie={porGuardarse()}
+              />
+            )}
+          </Drawer>
+        )}
+        {sinHorarioFijo.length > 0 && (
+          <p className="mt-4 text-[13px] text-taupe">
+            Sin horario fijo: {lista(sinHorarioFijo.map((p) => `${corto(p)} (${p.personal_direccion ? "dirección" : "por honorarios"})`))}.
+          </p>
+        )}
+      </EnSiempre>
     </>
+  );
+}
+
+/**
+ * El marco de «Siempre». La tabla es la misma que en «Esta semana» y lo que se cambia aquí se repite todas las semanas: confundirlas mueve
+ * las tardanzas de todos los días que siguen. Por eso el marco, la franja y un botón que dice desde cuándo queda fijo.
+ */
+export function EnSiempre({ children }: { children: ReactNode }) {
+  return (
+    <div className="rounded-superficie border-2 border-rojo p-3 sm:p-5">
+      <p className="mb-4 rounded-control bg-rojo px-4 py-2 text-sm font-medium text-crema">Estás en «Siempre»: lo que cambies aquí se repite todas las semanas.</p>
+      {children}
+    </div>
   );
 }
 
