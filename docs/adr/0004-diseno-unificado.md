@@ -53,6 +53,27 @@ alarma en «Necesita atención», que ya no es texto rojo.
 compartido puede tocarlo. `.etiqueta` sigue existiendo como clase para el sobretítulo y para
 `RotuloEstado`.
 
+### La ficha: nombre y valor (decisión 15, 2026-12-30)
+
+El inventario de octubre no vio esta familia: «un dato con su nombre». Medido el 2026-12-30: 8 archivos con su propio `Dato`, y 11 lugares
+donde nombre y valor pesaban igual y nada separaba un renglón del siguiente. El peor era «Mis datos»: veinte datos de siete temas en una sola
+caja sin relleno. Felipe eligió entre tres versiones, dibujadas sobre la pantalla real.
+
+| # | Familia | Se eligió | Componente |
+|---|---|---|---|
+| 15 | Ficha de datos | Una placa por tema, con su ícono. Adentro, renglones con línea: nombre en taupe, valor en tinta y más pesado. Lo que no está dice «Falta», con punto | `FichaDatos` (nuevo) dentro de `TarjetaInfo` (`icono`, `nivel`) |
+
+**Se descartó:** una sola hoja con los temas a la izquierda (parte los datos largos en tres columnas angostas) y una casilla con ícono por dato,
+como «Mi perfil» de Retail (con veinte datos vuelve a llenar la pantalla).
+
+**«— no registrado —» no se usa más:** se leía como un dato. Y un vacío por un error de red nunca dice «Falta»: la pantalla dice que no pudo cargar.
+
+**Falta:** la otra forma, nombre arriba y valor abajo en columnas, para ventanas con pocos datos (la `ParDato` de Retail), y llevar las dos a
+Provisiones, Contratos, Educación, Boletas, Planilla, Costos, Normas, Seguros y Documentación. También las 36 cajas grandes con borde y sin
+relleno que quedan (31 en «Lo mío»), que el vidrio no convierte en placa y que el freno `receta-suelta` no reconoce.
+
+**SE ROMPE SI** una pantalla vuelve a escribir su propio `Dato` porque `FichaDatos` «casi sirve»: se corrige la pieza.
+
 ### Lo que se descartó y por qué
 
 - **#1 y #2:** el número gigante de Dashboard e Incidencias (30 y 36 px) pasa a 24 px; se acepta.

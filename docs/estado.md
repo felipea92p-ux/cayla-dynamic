@@ -6,6 +6,24 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
+## 2026-12-30 — «Mis datos» y «Editar datos», una placa por tema · sin migración · **EN LOCAL, sin subir** · rama `claude/mis-datos-design-audit-48cbdf`
+
+**De dónde sale.** Felipe vio «Mis datos» «como si todo estuviera ahí esparramado» y pidió auditar el sistema. La auditoría y las tres propuestas:
+<https://claude.ai/artifact/A3s9gcuj3NVW17bBzG9cdw>. Eligió la A.
+
+**Qué cambia.** Una placa por tema: a la izquierda lo que cambia la persona, a la derecha lo que corrige DO. Arriba, un aviso solo si le falta algo que
+puede completar y que no está ya en revisión. «Editar» abre ese tema en «Editar datos»; cada placa se envía por separado, antes un solo botón prendía los
+siete campos. Qué va en cada tema: `lib/mi-ficha.ts`. La pieza: `components/ui/ficha-datos.tsx` (decisión 15 del ADR 0004).
+
+**Dos defectos que se fueron con esto.** «¿Con hijos?» mostraba `personas.con_hijos` (el que decide la asignación familiar) con el nombre de
+`datos_personales.hijos_menores`: ahora son dos renglones, y la asignación solo se dice a quien está en planilla. Y elegir «—» en hijos mandaba «No».
+
+**Ojo.** Quien tenga los dos campos en desacuerdo ahora lo ve en su pantalla. Conviene mirar los avisos de Datos personales antes de publicar.
+
+**Lo que sigue,** si Felipe lo aprueba: las otras 31 cajas sin relleno de «Lo mío», las pantallas del panel y el freno (lista en el ADR 0004).
+
+---
+
 ## 2026-12-29 — Correcciones vuelve a poder preguntar si un día cuadra · migración **0659 PEGADA (2026-12-29)** · prueba 543 · rama `claude/correcciones-permiso-secuencia`
 
 **De dónde sale.** Al abrir un día, la pantalla decía «No se pudo consultar todo. Falta: si la secuencia de marcas es posible». Lo vio Felipe. Lo causó la

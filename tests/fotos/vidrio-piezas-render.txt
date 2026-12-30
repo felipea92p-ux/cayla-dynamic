@@ -370,6 +370,34 @@ article bg-papel border border-sand p-4 rounded-superficie sm:p-5
 aside bg-papel border border-sand p-4 rounded-superficie sm:p-5
 ## TarjetaInfo como=header
 header bg-papel border border-sand p-4 rounded-superficie sm:p-5
+## TarjetaInfo icono={} nivel=undefined accion=undefined
+div bg-papel border border-sand p-4 rounded-superficie sm:p-5
+  div flex gap-2 items-center justify-between mb-2 min-h-9
+    div flex gap-3 items-center min-w-0
+      span bg-hueso grid place-items-center rounded-control shrink-0 size-9 text-taupe
+        svg size-4
+      h2 font-serif leading-tight text-lg
+## TarjetaInfo icono={} nivel=undefined accion=x
+div bg-papel border border-sand p-4 rounded-superficie sm:p-5
+  div flex gap-2 items-center justify-between mb-2 min-h-9
+    div flex gap-3 items-center min-w-0
+      span bg-hueso grid place-items-center rounded-control shrink-0 size-9 text-taupe
+        svg size-4
+      h2 font-serif leading-tight text-lg
+## TarjetaInfo icono={} nivel=3 accion=undefined
+div bg-papel border border-sand p-4 rounded-superficie sm:p-5
+  div flex gap-2 items-center justify-between mb-2 min-h-9
+    div flex gap-3 items-center min-w-0
+      span bg-hueso grid place-items-center rounded-control shrink-0 size-9 text-taupe
+        svg size-4
+      h3 font-serif leading-tight text-lg
+## TarjetaInfo icono={} nivel=3 accion=x
+div bg-papel border border-sand p-4 rounded-superficie sm:p-5
+  div flex gap-2 items-center justify-between mb-2 min-h-9
+    div flex gap-3 items-center min-w-0
+      span bg-hueso grid place-items-center rounded-control shrink-0 size-9 text-taupe
+        svg size-4
+      h3 font-serif leading-tight text-lg
 ## EstadoVacio accion=undefined
 div bg-papel border border-sand flex flex-col gap-3 items-center px-4 py-6 rounded-superficie text-center text-sm text-taupe
   p
@@ -877,6 +905,35 @@ span bg-ambar rounded-pildora shrink-0 size-2
 span bg-verde rounded-pildora shrink-0 size-2
 ## Punto tono=informativo
 span bg-pizarra rounded-pildora shrink-0 size-2
+## FichaDatos datos=[{"rotulo":"x","valor":"x"},{"rotulo":"falta","valor":null}]
+dl text-sm
+  div border-sand border-t first:border-t-0 flex gap-4 items-baseline justify-between last:pb-0 py-2.5
+    dt max-w-[58%] shrink-0 text-taupe
+    dd [overflow-wrap:anywhere] flex flex-wrap font-medium gap-x-2 gap-y-1 items-baseline justify-end min-w-0 text-right text-tinta
+      span min-w-0
+  div border-sand border-t first:border-t-0 flex gap-4 items-baseline justify-between last:pb-0 py-2.5
+    dt max-w-[58%] shrink-0 text-taupe
+    dd [overflow-wrap:anywhere] flex flex-wrap font-medium gap-x-2 gap-y-1 items-baseline justify-end min-w-0 text-right text-tinta
+      span font-medium text-ambar whitespace-nowrap
+        span align-[2px] bg-current inline-block mr-1.5 rounded-full size-1.5
+## FichaDatos datos=[{"rotulo":"x","valor":"x","enRevision":true}]
+dl text-sm
+  div border-sand border-t first:border-t-0 flex gap-4 items-baseline justify-between last:pb-0 py-2.5
+    dt max-w-[58%] shrink-0 text-taupe
+    dd [overflow-wrap:anywhere] flex flex-wrap font-medium gap-x-2 gap-y-1 items-baseline justify-end min-w-0 text-right text-tinta
+      span min-w-0
+      span bg-pizarra/15 gap-1.5 inline-flex items-center leading-4 px-1.5 rounded-pildora text-[10px] text-pizarra whitespace-nowrap
+        span bg-current rounded-full size-1.5
+## FichaDatos datos=[{"rotulo":"x","valor":null,"enRevision":true}]
+dl text-sm
+  div border-sand border-t first:border-t-0 flex gap-4 items-baseline justify-between last:pb-0 py-2.5
+    dt max-w-[58%] shrink-0 text-taupe
+    dd [overflow-wrap:anywhere] flex flex-wrap font-medium gap-x-2 gap-y-1 items-baseline justify-end min-w-0 text-right text-tinta
+      span bg-pizarra/15 gap-1.5 inline-flex items-center leading-4 px-1.5 rounded-pildora text-[10px] text-pizarra whitespace-nowrap
+        span bg-current rounded-full size-1.5
+## Falta
+span font-medium text-ambar whitespace-nowrap
+  span align-[2px] bg-current inline-block mr-1.5 rounded-full size-1.5
 ## LineaDeDatos datos=[{"icono":{},"rotulo":"x","valor":"x"}]
 span flex flex-wrap gap-x-3.5 gap-y-0.5 items-center text-taupe text-xs
   span gap-1 inline-flex items-center whitespace-nowrap

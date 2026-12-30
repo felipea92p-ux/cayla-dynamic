@@ -38,6 +38,8 @@ import { GRUPOS_MIO, TABS, type Tab } from "@/lib/mio-secciones";
 import { areaNombre, parseAreas } from "@/lib/areas";
 import { Pista } from "@/components/ui/pista";
 import { diaMes, lista } from "@/lib/disponibilidad";
+import { Cargando } from "@/components/cargando";
+import { BannerAviso } from "@/components/ui/banner-aviso";
 import { Boton } from "@/components/ui/boton";
 import { Insignia } from "@/components/ui/insignia";
 import { Campo } from "@/components/ui/campo";
@@ -58,8 +60,6 @@ import {
 } from "@/lib/foto-dni";
 import {
   EMPRESA, ROLES_CON_PANEL, TZ_LIMA, hoyLima, formatoMinutos,
-  ESTADO_CIVIL_LABELS, GENERO_LABELS, GRADO_INSTRUCCION_LABELS, VINCULO_DERECHOHABIENTE_LABELS,
-  TIPO_VINCULO_LABEL,
   ROL_LABELS,
   ROLES_DO,
 } from "@cayla-dynamic/shared";
@@ -86,6 +86,11 @@ import { direccionDeSeccion, seccionAlLlegar, seccionDeLaDireccion } from "@/lib
 import { useRecorridoGuiado, type PasoRecorrido } from "@/lib/use-recorrido-guiado";
 import { usePuertaDeModulo } from "@/lib/use-puerta-de-modulo";
 import { PuertaDeModuloVista } from "@/components/mio/puerta-de-modulo";
+import { CLASE_EDITAR, EnlaceEditarTema, LoCorrigeDO, PlacaDeFamiliares, PlacaDeTema, RejillaDeFicha } from "@/components/mio/ficha-propia";
+import { FichaDatos } from "@/components/ui/ficha-datos";
+import {
+  avisoDeLoQueFalta, datosDeTema, datosDeTrabajo, loQueFalta, type FamiliarPropio, type FichaPropia,
+} from "@/lib/mi-ficha";
 import { esCuentaDadaDeBaja, MENSAJE_CUENTA_DADA_DE_BAJA } from "@/lib/cuenta-de-servicio";
 
 /**
@@ -231,47 +236,16 @@ interface SolicitudDni {
   motivo: string | null;
 }
 
-/** Su ficha completa, de solo lectura — corregir un dato sigue yendo por
- *  Desarrollo Organizacional, no desde acá. Junta lo que ya vive repartido en
- *  `personas` (identidad y laboral) y en `datos_personales` (contacto, banco,
- *  salud): las dos filas de la misma persona, nunca mezcladas con la de nadie
- *  más — ver la cabecera del archivo sobre por qué se filtra siempre por
- *  `persona_id` explícito. */
-interface MisDatos {
-  /** `datos_personales.nombre_dni`: el nombre tal como aparece en el DNI. Ver `nombreOficial`. */
-  nombreDni: string | null;
-  documento: string | null;
+/** Su ficha completa, de solo lectura. Junta lo que vive repartido en `personas` y en
+ *  `datos_personales`: las dos filas de la misma persona, nunca mezcladas con la de nadie
+ *  más — ver la cabecera del archivo sobre por qué se filtra siempre por `persona_id`
+ *  explícito. Qué renglones salen de aquí lo decide `lib/mi-ficha.ts`. */
+interface MisDatos extends FichaPropia {
   tipoVinculo: string;
+  /** El que decide si se le paga la asignación familiar; NO es `hijosMenores` (ver `lib/mi-ficha.ts`). */
   conHijos: boolean;
-  email: string | null;
   /** El NOMBRE de su área («Calidad & servicio al cliente»), no el código que guarda `personas.funcion`. */
   area: string;
-  fechaNacimiento: string | null;
-  estadoCivil: string | null;
-  genero: string | null;
-  gradoInstruccion: string | null;
-  celular: string | null;
-  direccion: string | null;
-  entidadBancaria: string | null;
-  numeroCuenta: string | null;
-  discapacidad: boolean | null;
-  discapacidadConadis: string | null;
-  emergenciaNombre: string | null;
-  emergenciaTelefono: string | null;
-  emergenciaVinculo: string | null;
-}
-
-/** Una fila de `derechohabientes` — a quién cubre su Seguro de Vida Ley y/o su
- *  EsSalud. La registra Desarrollo Organizacional; acá solo se ve. */
-interface Derechohabiente {
-  id: string;
-  nombres: string;
-  apellidos: string;
-  vinculo: string;
-  documento: string | null;
-  fechaNacimiento: string | null;
-  essalud: boolean;
-  vidaLey: boolean;
 }
 
 // Las secciones de la pantalla —cuáles son, en qué grupo va cada una, con qué
@@ -388,21 +362,6 @@ const TEXTO_CONSENTIMIENTO_DNI =
 function diaYMes(iso: string): string {
   const [, m, d] = iso.split("-");
   return `${Number(d)} de ${MESES[Number(m) - 1]}`;
-}
-
-/** «2026-07-29» → «29 de julio de 2026». Para fechas donde el año sí importa
- *  (nacimiento, vigencia) — a diferencia de `diaYMes`, pensada para marcas del
- *  mismo periodo, donde repetir el año de hoy sería ruido. */
-function diaMesYAnio(iso: string): string {
-  const [a, m, d] = iso.split("-");
-  return `${Number(d)} de ${MESES[Number(m) - 1]} de ${a}`;
-}
-
-/** Una etiqueta legible, o el valor crudo si no está en el catálogo — nunca
- *  «undefined» en pantalla por un valor que el catálogo todavía no conoce. */
-function etiquetaDe(valor: string | null, mapa: Record<string, string>): string {
-  if (!valor) return "— no registrado —";
-  return mapa[valor] ?? valor;
 }
 
 /** 7.53 → «7h 32m». La gente cuenta en horas y minutos, no en decimales. */
@@ -636,7 +595,13 @@ export default function MioPage() {
   }, [supabase, yo?.id]);
 
   const [misDatos, setMisDatos] = useState<MisDatos | null>(null);
-  const [derechohabientes, setDerechohabientes] = useState<Derechohabiente[]>([]);
+  /** `null` = no se pudieron leer. No es lo mismo que no tener ninguno. */
+  const [familiares, setFamiliares] = useState<FamiliarPropio[] | null>([]);
+  /** Los campos con un cambio pedido y sin resolver. `null` = no se sabe, y entonces no se avisa que falte nada. */
+  const [camposEnRevision, setCamposEnRevision] = useState<ReadonlySet<string> | null>(null);
+  /** Una lectura que falla deja los datos en blanco, y aquí un blanco se lee «Falta»: sin esto, un corte de red
+   *  le diría a todo el equipo que le falta su cuenta de banco. */
+  const [falloMisDatos, setFalloMisDatos] = useState(false);
 
   /** Su ficha completa, de solo lectura. Con `persona_id`/`id` explícito, como
    *  todo lo de esta pantalla — la RLS (`personas_select_propia`,
@@ -645,22 +610,26 @@ export default function MioPage() {
    *  RLS dejara leer la fila entera, `personas` lleva columnas que esta
    *  pantalla no tiene por qué pedir (`pin_hash` entre ellas). */
   const cargarMisDatos = useCallback(async () => {
-    if (!yo?.id) { setMisDatos(null); setDerechohabientes([]); return; }
-    const [persona, ficha, familia, areas] = await Promise.all([
+    if (!yo?.id) { setMisDatos(null); setFamiliares([]); setCamposEnRevision(null); setFalloMisDatos(false); return; }
+    const [persona, ficha, familia, areas, pedidos] = await Promise.all([
       supabase.from("personas")
-        .select("documento, tipo_vinculo, con_hijos, email, funcion")
+        .select("tipo_documento, documento, tipo_vinculo, con_hijos, email, funcion")
         .eq("id", yo.id).maybeSingle(),
       supabase.from("datos_personales")
-        .select("nombre_dni, fecha_nacimiento, estado_civil, genero, grado_instruccion, celular, direccion, entidad_bancaria, numero_cuenta, discapacidad, discapacidad_conadis, emergencia_nombre, emergencia_telefono, emergencia_vinculo")
+        .select("nombre_dni, fecha_nacimiento, estado_civil, genero, grado_instruccion, hijos_menores, celular, direccion, entidad_bancaria, numero_cuenta, discapacidad, discapacidad_conadis, emergencia_nombre, emergencia_telefono, emergencia_vinculo")
         .eq("persona_id", yo.id).maybeSingle(),
       supabase.from("derechohabientes")
-        .select("id, nombres, apellidos, vinculo, documento, fecha_nacimiento, essalud, vida_ley")
+        .select("id, nombres, apellidos, vinculo, documento, fecha_nacimiento, essalud, vida_ley, vigente_hasta")
         .eq("persona_id", yo.id).order("created_at", { ascending: true }),
       // Las áreas, para mostrar el nombre y no el código: si fallan, `parseAreas` cae al respaldo del seed.
       supabase.rpc("fn_areas"),
+      supabase.from("solicitudes_cambio_perfil").select("campo")
+        .eq("persona_id", yo.id).eq("estado", "pendiente"),
     ]);
+    setFalloMisDatos(Boolean(persona.error || ficha.error));
     setMisDatos({
       nombreDni: (ficha.data?.nombre_dni as string | null | undefined) ?? null,
+      tipoDocumento: persona.data?.tipo_documento ?? null,
       documento: persona.data?.documento ?? null,
       tipoVinculo: persona.data?.tipo_vinculo ?? "",
       conHijos: persona.data?.con_hijos ?? false,
@@ -670,6 +639,7 @@ export default function MioPage() {
       estadoCivil: ficha.data?.estado_civil ?? null,
       genero: ficha.data?.genero ?? null,
       gradoInstruccion: ficha.data?.grado_instruccion ?? null,
+      hijosMenores: ficha.data?.hijos_menores ?? null,
       celular: ficha.data?.celular ?? null,
       direccion: ficha.data?.direccion ?? null,
       entidadBancaria: ficha.data?.entidad_bancaria ?? null,
@@ -680,18 +650,18 @@ export default function MioPage() {
       emergenciaTelefono: ficha.data?.emergencia_telefono ?? null,
       emergenciaVinculo: ficha.data?.emergencia_vinculo ?? null,
     });
-    setDerechohabientes(
-      (familia.data ?? []).map((d) => ({
-        id: d.id,
-        nombres: d.nombres,
-        apellidos: d.apellidos,
-        vinculo: d.vinculo,
-        documento: d.documento,
-        fechaNacimiento: d.fecha_nacimiento,
-        essalud: d.essalud,
-        vidaLey: d.vida_ley,
-      })),
-    );
+    setFamiliares(familia.error ? null : (familia.data ?? []).map((d) => ({
+      id: d.id,
+      nombres: d.nombres,
+      apellidos: d.apellidos,
+      vinculo: d.vinculo,
+      documento: d.documento,
+      fechaNacimiento: d.fecha_nacimiento,
+      essalud: d.essalud,
+      vidaLey: d.vida_ley,
+      vigenteHasta: d.vigente_hasta,
+    })));
+    setCamposEnRevision(pedidos.error ? null : new Set((pedidos.data ?? []).map((s) => s.campo)));
   }, [supabase, yo]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -2667,135 +2637,58 @@ export default function MioPage() {
       )}
 
       {/* ── TUS DATOS ────────────────────────────────────────────────────────
-          De solo lectura: corregir un dato sigue yendo por Desarrollo
-          Organizacional, igual que en el panel. No hay ningún formulario acá
-          a propósito — desde la 0399 la propia persona ya NO puede escribir
-          su ficha directo (`fn_set_datos_personales` le quitó la rama
-          `persona_id = fn_persona_actual_id()`): el camino de autoedición es
-          `fn_crear_solicitud_perfil` + aprobación de DO, con su propia
-          pantalla (docs/adr/0001-solicitudes-cambio-perfil-colaborador.md).
-          Esta nota corrige la del PR #331, escrita antes de conocer la
-          0399 — no se construye el formulario de propuesta acá sin que
-          Felipe lo pida. */}
+          Una placa por tema (Felipe, 2026-12-30). De solo lectura: «Editar»
+          lleva a /mio/editar con ese tema ya abierto, y lo que se manda ahí es
+          un pedido que aprueba DO —desde la 0399 la propia persona no escribe
+          su ficha directo (docs/adr/0001-solicitudes-cambio-perfil-colaborador.md)—. */}
       {tab === "datos" && (
-        <section data-tour="mio-datos-seccion" className="rounded-2xl border border-sand p-5 text-sm">
-          <h2 className="mb-1 font-serif text-lg">Tus datos</h2>
-          <p className="mb-4 text-taupe">
-            {/* «No tiene botón de editar» sobra con el vidrio: arriba, en la cabecera, está «Editar datos», y la frase parecía negarlo. */}
-            {interruptoresVidrio().panel
-              ? "Lo que Desarrollo Organizacional tiene registrado de ti. Si algo está mal o falta, avísales."
-              : "Lo que Desarrollo Organizacional tiene registrado de ti. Si algo está mal o falta, avísales — esta pantalla no tiene botón de editar."}
-          </p>
-          {!misDatos ? (
-            <p className="text-taupe">Cargando…</p>
+        <section data-tour="mio-datos-seccion">
+          <h2 className="font-serif text-xl">Tus datos</h2>
+          <p className="mb-4 mt-1 text-sm text-taupe">Lo que Desarrollo Organizacional (DO) tiene registrado de ti.</p>
+          {falloMisDatos ? (
+            <BannerAviso enLinea variante="alerta" role="alert">
+              No se pudieron cargar tus datos.{" "}
+              <Boton variante="enlace" onClick={() => void cargarMisDatos()}>Volver a intentar</Boton>
+            </BannerAviso>
+          ) : !misDatos ? (
+            <Cargando />
           ) : (
-            <div data-tour="mio-datos-bloques" className="space-y-5">
-              <div>
-                <h3 className="mb-2 text-xs font-medium tracking-wide text-taupe uppercase">Identidad</h3>
-                <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-3">
-                  <div><dt className="text-xs text-taupe">DNI</dt><dd>{misDatos.documento ?? "— no registrado —"}</dd></div>
-                  <div>
-                    <dt className="text-xs text-taupe">Fecha de nacimiento</dt>
-                    <dd>{misDatos.fechaNacimiento ? diaMesYAnio(misDatos.fechaNacimiento) : "— no registrado —"}</dd>
-                  </div>
-                  <div><dt className="text-xs text-taupe">Género</dt><dd>{etiquetaDe(misDatos.genero, GENERO_LABELS)}</dd></div>
-                  <div>
-                    <dt className="text-xs text-taupe">Estado civil</dt>
-                    <dd>{etiquetaDe(misDatos.estadoCivil, ESTADO_CIVIL_LABELS)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-taupe">Grado de instrucción</dt>
-                    <dd>{etiquetaDe(misDatos.gradoInstruccion, GRADO_INSTRUCCION_LABELS)}</dd>
-                  </div>
-                </dl>
-              </div>
-
-              <div>
-                <h3 className="mb-2 text-xs font-medium tracking-wide text-taupe uppercase">Laboral</h3>
-                <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-3">
-                  <div><dt className="text-xs text-taupe">Cargo</dt><dd>{yo?.cargo ?? "— no registrado —"}</dd></div>
-                  <div><dt className="text-xs text-taupe">Sede</dt><dd>{yo?.sede ?? "— no registrado —"}</dd></div>
-                  <div><dt className="text-xs text-taupe">Área</dt><dd>{misDatos.area || "— no registrado —"}</dd></div>
-                  <div>
-                    <dt className="text-xs text-taupe">Tipo de vínculo</dt>
-                    <dd>{etiquetaDe(misDatos.tipoVinculo, TIPO_VINCULO_LABEL)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-taupe">Fecha de ingreso</dt>
-                    <dd>{yo?.fechaIngreso ? diaMesYAnio(yo.fechaIngreso) : "— no registrado —"}</dd>
-                  </div>
-                  <div><dt className="text-xs text-taupe">¿Con hijos?</dt><dd>{misDatos.conHijos ? "Sí" : "No"}</dd></div>
-                </dl>
-              </div>
-
-              <div>
-                <h3 className="mb-2 text-xs font-medium tracking-wide text-taupe uppercase">Contacto</h3>
-                <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-3">
-                  <div><dt className="text-xs text-taupe">Celular</dt><dd>{misDatos.celular ?? "— no registrado —"}</dd></div>
-                  <div><dt className="text-xs text-taupe">Correo</dt><dd>{misDatos.email ?? "— no registrado —"}</dd></div>
-                  <div className="sm:col-span-3">
-                    <dt className="text-xs text-taupe">Dirección</dt>
-                    <dd>{misDatos.direccion ?? "— no registrado —"}</dd>
-                  </div>
-                </dl>
-              </div>
-
-              <div>
-                <h3 className="mb-2 text-xs font-medium tracking-wide text-taupe uppercase">Banco</h3>
-                <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-3">
-                  <div><dt className="text-xs text-taupe">Entidad</dt><dd>{misDatos.entidadBancaria ?? "— no registrado —"}</dd></div>
-                  <div><dt className="text-xs text-taupe">Cuenta</dt><dd>{misDatos.numeroCuenta ?? "— no registrado —"}</dd></div>
-                </dl>
-              </div>
-
-              <div>
-                <h3 className="mb-2 text-xs font-medium tracking-wide text-taupe uppercase">Contacto de emergencia</h3>
-                <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-3">
-                  <div><dt className="text-xs text-taupe">Nombre</dt><dd>{misDatos.emergenciaNombre ?? "— no registrado —"}</dd></div>
-                  <div><dt className="text-xs text-taupe">Teléfono</dt><dd>{misDatos.emergenciaTelefono ?? "— no registrado —"}</dd></div>
-                  <div><dt className="text-xs text-taupe">Vínculo</dt><dd>{misDatos.emergenciaVinculo ?? "— no registrado —"}</dd></div>
-                </dl>
-              </div>
-
-              {/* Solo si hay algo que decir: silencio es distinto de «No». Es la
-                  única diferencia con las secciones de arriba, porque acá SÍ hay
-                  un motivo legítimo y frecuente para no marcarlo (no aplica). */}
-              {misDatos.discapacidad !== null && (
-                <div>
-                  <h3 className="mb-2 text-xs font-medium tracking-wide text-taupe uppercase">Discapacidad</h3>
-                  <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-3">
-                    <div><dt className="text-xs text-taupe">Registrada</dt><dd>{misDatos.discapacidad ? "Sí" : "No"}</dd></div>
-                    {misDatos.discapacidad && (
-                      <div>
-                        <dt className="text-xs text-taupe">CONADIS</dt>
-                        <dd>{misDatos.discapacidadConadis ?? "— no registrado —"}</dd>
-                      </div>
-                    )}
-                  </dl>
-                </div>
-              )}
-
-              <div>
-                <h3 className="mb-2 text-xs font-medium tracking-wide text-taupe uppercase">
-                  Familiares registrados (Seguro de Vida Ley / EsSalud)
-                </h3>
-                {derechohabientes.length === 0 ? (
-                  <p className="text-xs text-taupe">Ninguno registrado.</p>
-                ) : (
-                  <ul className="space-y-1.5">
-                    {derechohabientes.map((d) => (
-                      <li key={d.id} className="rounded-lg border border-sand p-2 text-xs">
-                        <span className="font-medium text-tinta">{d.nombres} {d.apellidos}</span>
-                        {" — "}{etiquetaDe(d.vinculo, VINCULO_DERECHOHABIENTE_LABELS)}
-                        {d.fechaNacimiento && ` · nacido el ${diaMesYAnio(d.fechaNacimiento)}`}
-                        {" · "}
-                        {[d.essalud && "EsSalud", d.vidaLey && "Vida Ley"].filter(Boolean).join(" y ") || "sin cobertura marcada"}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </div>
+            <>
+              {(() => {
+                const aviso = avisoDeLoQueFalta(loQueFalta(misDatos, camposEnRevision));
+                return aviso && (
+                  <BannerAviso enLinea variante="advertencia" className="mb-4">
+                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                      <p className="min-w-0 flex-1 basis-60"><b className="font-semibold">{aviso.titulo}</b> {aviso.detalle}</p>
+                      <Link href={`/mio/editar?tema=${aviso.tema}`} className={CLASE_EDITAR}>Completar</Link>
+                    </div>
+                  </BannerAviso>
+                );
+              })()}
+              <RejillaDeFicha
+                data-tour="mio-datos-bloques"
+                tuyas={(["contacto", "emergencia", "banco", "familia"] as const).map((tema) => (
+                  <PlacaDeTema key={tema} tema={tema} accion={<EnlaceEditarTema tema={tema} />}>
+                    <FichaDatos datos={datosDeTema(tema, misDatos, camposEnRevision)} />
+                  </PlacaDeTema>
+                ))}
+                deDO={
+                  <>
+                    <PlacaDeTema tema="identidad"
+                      accion={misDatos.documento ? <LoCorrigeDO /> : <EnlaceEditarTema tema="identidad" />}>
+                      <FichaDatos datos={datosDeTema("identidad", misDatos, camposEnRevision)} />
+                    </PlacaDeTema>
+                    <PlacaDeTema tema="trabajo" accion={<LoCorrigeDO />}>
+                      <FichaDatos datos={datosDeTrabajo({
+                        cargo: yo?.cargo ?? null, area: misDatos.area, sede: yo?.sede ?? null,
+                        tipoVinculo: misDatos.tipoVinculo, fechaIngreso: yo?.fechaIngreso ?? null, conHijos: misDatos.conHijos,
+                      })} />
+                    </PlacaDeTema>
+                    <PlacaDeFamiliares familiares={familiares} />
+                  </>
+                }
+              />
+            </>
           )}
         </section>
       )}

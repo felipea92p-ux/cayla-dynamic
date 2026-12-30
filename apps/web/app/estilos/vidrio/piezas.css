@@ -634,6 +634,13 @@
     color: var(--color-taupe);
   }
 
+  /* ---------- El ícono de una placa con tema (<TarjetaInfo icono>): un pozo chico, como el hueco del vacío ---------- */
+  [data-vidrio="panel"] .vidrio-lente-tema:not(.hoja *) {
+    background: var(--pozo-fondo);
+    box-shadow: var(--pozo-sombra);
+    color: var(--vidrio-letra-secundaria);
+  }
+
   /* ---------- La lista que flota (el menú «⋯»): la placa de vidrio; la opción donde estás, la gota ---------- */
   [data-vidrio="panel"] [role="menu"].bg-papel {
     border: 1px solid var(--placa-borde);
