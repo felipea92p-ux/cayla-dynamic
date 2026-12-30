@@ -18,11 +18,8 @@
 // LAS REGLAS (decididas con Felipe, 2026-11-02 y 2026-11-03)
 //   · Mueve la entrada, la salida y el día libre. Cada día es UN turno corrido:
 //     nunca un turno partido.
-//   · «No puedo» nunca se pisa. «Prefiero no» se respeta si alcanza la gente; si
-//     no, se usa y se avisa. «Prefiero trabajar» (0591) cuenta un poco a favor de
-//     poner a esa persona ahí —BONO_PREFIERE_TRABAJAR—, mucho menos que cubrir un
-//     hueco de la venta o que respetar un «prefiero no»: desempata, no manda.
-//     «Horario fijo» deja ese día como estaba.
+//   · Un límite («no puedo», aprobado) nunca se pisa. «Horario fijo» deja ese día
+//     como estaba. Las preferencias ya no entran (0656, Felipe 2026-12-29).
 //   · Cada persona mantiene sus días de trabajo por semana y las horas de su
 //     jornada (la que fijó DO; si no hay, las de su horario de siempre).
 //   · Primero los picos: faltar gente en piso pesa más que sobrar, y sobrar
@@ -41,7 +38,8 @@ export type Min = number; // minutos desde la medianoche
 
 export interface Turno { entrada: Min; salida: Min }
 
-export interface Bloque { desde: Min; hasta: Min; estado: "no_puede" | "prefiere_no" | "prefiere_trabajar" }
+/** Unas horas en que esa persona no puede: un límite aprobado o una ausencia. */
+export interface Bloque { desde: Min; hasta: Min }
 
 export interface DiaSugerencia {
   fecha: string;
@@ -71,7 +69,7 @@ export interface PersonaSugerencia {
   actual: Record<string, Turno | null>;
   /** Fechas con «horario fijo»: no se mueven. */
   fijos: ReadonlySet<string>;
-  /** Restricciones aprobadas por fecha. */
+  /** Lo que no puede, por fecha. */
   bloques: Record<string, readonly Bloque[]>;
   /** Su turno del mismo día de la semana anterior, por índice de día (0 = lunes). */
   anterior?: readonly (Turno | null)[];
@@ -89,14 +87,6 @@ export interface Propuesta {
 
 const PASO: Min = 15;
 const MAX_SEMANA_MIN: Min = 48 * 60;
-/**
- * Cuánto baja el costo de un día en que la persona trabaja justo en horas que
- * prefiere trabajar (proporcional a cuánto de su turno cae ahí). Para dimensionarlo:
- * un «prefiero no» pisado cuesta 150, una hora de diferencia con su jornada 300 y
- * repetir el turno de la semana pasada 6. 30 alcanza para desempatar entre dos
- * propuestas igual de buenas, y no para dejar un hueco de cobertura.
- */
-export const BONO_PREFIERE_TRABAJAR = 30;
 const MIN_NETO: Min = 4 * 60;
 const MAX_NETO: Min = 9 * 60;
 const nombreDia = (fecha: string) =>
@@ -123,17 +113,13 @@ export function semillaDe(texto: string): number {
 
 const cruza = (t: Turno, b: { desde: Min; hasta: Min }) => t.entrada < b.hasta && b.desde < t.salida;
 
-/** Qué parte del turno (0 a 1) cae dentro de un bloque. */
-const fraccionDentro = (t: Turno, b: { desde: Min; hasta: Min }) =>
-  Math.max(0, Math.min(t.salida, b.hasta) - Math.max(t.entrada, b.desde)) / Math.max(1, t.salida - t.entrada);
-
 /** Los turnos posibles de una persona un día: dentro de la ventana, de 15 en 15, del largo que le cabe, sin pisar un «no puedo». */
 function opcionesDelDia(p: PersonaSugerencia, d: DiaSugerencia): Turno[] {
   if (d.abre === null || d.cierra === null) return [];
   const promedio = p.diasTrabajo > 0 ? (p.objetivoHoras * 60) / p.diasTrabajo : 7 * 60;
   const netoMin = Math.max(MIN_NETO, Math.round((promedio - 90) / 30) * 30);
   const netoMax = Math.min(MAX_NETO, Math.round((promedio + 90) / 30) * 30);
-  const prohibidos = (p.bloques[d.fecha] ?? []).filter((b) => b.estado === "no_puede");
+  const prohibidos = p.bloques[d.fecha] ?? [];
   const out: Turno[] = [];
   for (let neto = netoMin; neto <= netoMax; neto += 30) {
     const largo = neto + p.refrigerioMin;
@@ -204,12 +190,6 @@ export function sugerirSemana(args: {
     for (let i = 0; i < personas.length; i++) {
       const t = G[i][j];
       if (!t) continue;
-      const bloques = personas[i].bloques[dias[j].fecha] ?? [];
-      for (const b of bloques) if (b.estado === "prefiere_no" && cruza(t, b)) c += 150;
-      // Con varios bloques que prefiere trabajar el mismo día, cuenta el que más de su turno cubre (no se suman).
-      let gusto = 0;
-      for (const b of bloques) if (b.estado === "prefiere_trabajar") gusto = Math.max(gusto, fraccionDentro(t, b));
-      c -= BONO_PREFIERE_TRABAJAR * gusto;
       const ant = personas[i].anterior?.[j];
       if (ant && ant.entrada === t.entrada && ant.salida === t.salida) c += 6;
     }
@@ -306,13 +286,7 @@ export function sugerirSemana(args: {
     }
     cerrar((cobertura[d.fecha].at(-1)?.hora ?? 0) + 1);
   });
-  personas.forEach((p, i) => {
-    dias.forEach((d, j) => {
-      const t = mejorG[i][j];
-      if (t && (p.bloques[d.fecha] ?? []).some((b) => b.estado === "prefiere_no" && cruza(t, b))) {
-        avisos.push(`${p.nombre} trabaja el ${nombreDia(d.fecha)} en horas que prefiere no: no alcanzaba la gente.`);
-      }
-    });
+  personas.forEach((p) => {
     const r = resumen[p.id];
     if (Math.abs(r.horas - p.objetivoHoras) > 0.25) {
       avisos.push(`${p.nombre} queda con ${String(r.horas).replace(".", ",")} h de ${String(p.objetivoHoras).replace(".", ",")} h: con su disponibilidad no le caben todas.`);

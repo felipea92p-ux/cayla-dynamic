@@ -110,12 +110,12 @@ export const TERMINOS: readonly TerminosModulo[] = [
   {
     modulo: "disponibilidad", titulo: "Mi disponibilidad", peso: "aviso", version: 1, estado: "borrador",
     puntos: [
-      "Aquí dices qué días u horas no puedes trabajar, por qué y desde cuándo.",
+      "Aquí van solo límites: días u horas que no puedes por estudios, salud, carga familiar u otro trabajo.",
       "Tu motivo lo ven solo tu líder de equipo y Desarrollo Organizacional.",
-      "Hasta que tu líder la aprueba, tus turnos siguen como están.",
+      "Hasta que tu líder los aprueba, tus turnos siguen como están.",
     ],
     texto:
-      "Tu disponibilidad ayuda a armar los turnos; no cambia tu jornada, que fija Desarrollo Organizacional en tu " +
+      "Un límite aprobado ayuda a armar los turnos; no cambia tu jornada, que fija Desarrollo Organizacional en tu " +
       "contrato. Si con lo que marcas no alcanzan las horas de tu jornada, tu líder de equipo lo conversará contigo.",
   },
   {

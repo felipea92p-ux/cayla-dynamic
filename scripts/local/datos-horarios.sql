@@ -56,19 +56,20 @@ insert into metas_cobertura_rangos (periodo_id, dia_semana, desde_min, hasta_min
 select p.id, d.dia, r.desde, r.hasta, r.n + (case when d.dia = 6 then 1 else 0 end), 1
   from p, generate_series(0, 6) d(dia), (values (465, 720, 2), (720, 900, 3), (900, 1245, 3)) r(desde, hasta, n);
 
--- Disponibilidad: una aprobada, una por aprobar y un día que no le calza a alguien. Y tres cambios para el Historial.
+-- Límites de horario (0656): uno aprobado, uno por aprobar y un día que no le calza a alguien. Y tres cambios para el Historial.
 delete from disponibilidad_bloques where disponibilidad_id in (select id from disponibilidades where nota = 'dato de prueba');
 delete from disponibilidades where nota = 'dato de prueba';
 with d as (
-  insert into disponibilidades (persona_id, tipo, motivo, nota, vigente_desde, estado, registrada_por, resuelta_por, resuelta_at)
-  select q.id, 'parcial', 'estudios', 'dato de prueba', fn_hoy_lima(), v.estado, q.id,
-         case when v.estado = 'aprobada' then (select id from _admin) end, case when v.estado = 'aprobada' then now() end
+  insert into disponibilidades (persona_id, tipo, motivo, nota, vigente_desde, vigente_hasta, estado, registrada_por, resuelta_por, resuelta_at, sustento)
+  select q.id, 'parcial', 'estudios', 'dato de prueba', fn_hoy_lima(), fn_hoy_lima() + 120, v.estado, q.id,
+         case when v.estado = 'aprobada' then (select id from _admin) end, case when v.estado = 'aprobada' then now() end,
+         case when v.estado = 'aprobada' then 'visto' end
     from (values ('Camila', 'aprobada'), ('Elena', 'enviada')) v(nombre, estado) join _quien q using (nombre)
   returning id, estado)
 insert into disponibilidad_bloques (disponibilidad_id, dia_semana, desde, hasta, estado)
 select d.id, b.dia, b.desde::time, b.hasta::time, b.estado
   from d join (values ('aprobada', 1, '16:30', '21:00', 'no_puede'), ('aprobada', 3, '16:30', '21:00', 'no_puede'), ('aprobada', 0, null, null, 'no_puede'),
-                      ('aprobada', 6, null, null, 'prefiere_no'), ('enviada', 2, '08:00', '14:00', 'no_puede'), ('enviada', 4, '08:00', '14:00', 'no_puede')) b(estado_d, dia, desde, hasta, estado)
+                      ('enviada', 2, '08:00', '14:00', 'no_puede'), ('enviada', 4, '08:00', '14:00', 'no_puede')) b(estado_d, dia, desde, hasta, estado)
     on b.estado_d = d.estado;
 delete from turno_pedidos where comentario = 'Tengo un examen en el instituto (dato de prueba)';
 insert into turno_pedidos (persona_id, fecha, motivo, propuesta, comentario)

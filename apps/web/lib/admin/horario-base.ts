@@ -1,7 +1,7 @@
 // ============================================================================
 // horario-base.ts — lo que Horario base dice antes y después de guardar
 // ============================================================================
-// PROMETE: con qué horario se abre un formulario vacío, qué hay que mirar de una semana antes de guardarla, qué cambia
+// PROMETE: qué dice el horario base de una persona en una fecha y en qué fechas cambia el de una sede; con qué horario se abre un formulario vacío, qué hay que mirar de una semana antes de guardarla, qué cambia
 //          el horario que viene respecto del de hoy, y qué turnos ya puestos se quedaron con la hora de antes.
 // ASUME:   que el turno de un día manda sobre el horario base (jornada-esperada.ts, `esperadoDelDia`).
 // NO HACE: leer la base, guardar ni bloquear. Avisa; decide la persona. Sin React ni Supabase, para probarlo con vitest.
@@ -10,10 +10,11 @@
 // «Horario asignado» aunque quedaran turnos puestos con la hora vieja; y «Programado» mostraba las mismas horas de hoy sin
 // decir qué cambiaba. De la hora equivocada salen tardanzas que no fueron.
 // ============================================================================
-import { MAXIMO_LEGAL_SEMANAL } from "@cayla-dynamic/shared";
+import { MAXIMO_LEGAL_SEMANAL, sumarDias } from "@cayla-dynamic/shared";
 import { lista } from "@/lib/disponibilidad";
 import { DIAS_SEMANA } from "./horario-en-fechas";
 import { esperadoDelDia, esTurnoEspejoViejo, horarioVigente, horasEntre, type HorarioTramo, type TurnoDia } from "./jornada-esperada";
+import type { Turno } from "./sugerencia-turnos";
 
 /** Un día de trabajo: entrada, salida y minutos de refrigerio. */
 export type Dia = { e: string; s: string; r: number };
@@ -46,6 +47,55 @@ export function horarioParaEmpezar(elegidas: readonly PorDia[], deSuSede: readon
   const comun = maximo >= 2 ? todas.find((h) => veces.get(huella(h)) === maximo) : undefined;
   return comun ? { horario: comun, deLaSede: true } : { horario: HORARIO_DE_PARTIDA, deLaSede: false };
 }
+
+/**
+ * La semana de un tramo del horario base, leída como la lee la base: un día sin hora de entrada es descanso, y un día que no dice su
+ * refrigerio lleva el del tramo (`refrigerioDelDia`). Hasta el 2026-12-29 esta pantalla le ponía 60 minutos a ese día: mostraba una hora
+ * menos de las que le tocan y, al guardar, se la quitaba de verdad.
+ */
+export function semanaDe(h: Pick<HorarioTramo, "horario_por_dia" | "dias_laborables" | "hora_entrada" | "hora_salida" | "almuerzo_min_minutos">): PorDia {
+  const r = h.almuerzo_min_minutos ?? 0;
+  if (h.horario_por_dia) {
+    return Object.fromEntries(Object.entries(h.horario_por_dia).flatMap(([d, v]) =>
+      (v?.e ? [[d, { e: v.e.slice(0, 5), s: (v.s || v.e).slice(0, 5), r: Number(v.r ?? r) }]] : [])));
+  }
+  const e = h.hora_entrada?.slice(0, 5);
+  return e ? Object.fromEntries((h.dias_laborables ?? []).map((d) => [d, { e, s: h.hora_salida?.slice(0, 5) ?? e, r }])) : {};
+}
+
+/** El horario base de una persona en una fecha; null = ese día no tiene ninguno. */
+export function baseEl(tramos: readonly HorarioTramo[], fecha: string): PorDia | null {
+  const t = horarioVigente([...tramos], fecha);
+  return t && semanaDe(t);
+}
+
+/**
+ * Las fechas en que cambia el horario base de alguien, de la más cercana a la más lejana, y a quiénes. Un tramo nuevo que dice lo mismo que
+ * el anterior no es un cambio: se guardó otra vez y a nadie le toca otra cosa.
+ */
+export function fechasQueCambian(equipo: ReadonlyMap<string, readonly HorarioTramo[]>, hoy: string): { desde: string; quienes: string[] }[] {
+  const porFecha = new Map<string, string[]>();
+  for (const [id, tramos] of equipo) {
+    for (const { vigente_desde: desde } of tramos) {
+      if (desde <= hoy) continue;
+      const antes = baseEl(tramos, sumarDias(desde, -1));
+      if (antes === null || huella(antes) !== huella(baseEl(tramos, desde)!)) porFecha.set(desde, [...(porFecha.get(desde) ?? []), id]);
+    }
+  }
+  return [...porFecha].sort(([a], [b]) => a.localeCompare(b)).map(([desde, quienes]) => ({ desde, quienes }));
+}
+
+// ── Una semana sin fechas ────────────────────────────────────────────────────
+//
+// La tabla de Semana trabaja con fechas y el horario base no tiene: se repite. Sus columnas son siete días de una semana de 2001, que
+// empezó en lunes. Es una fecha pasada a propósito: a la función que guarda (0655) solo le importa qué día de la semana es, y una fecha
+// que todavía no llega le pondría un turno a ese feriado en particular.
+
+export const SEMANA_TIPO: readonly string[] = DIAS_SEMANA.map((_, i) => sumarDias("2001-01-01", i));
+export const diaTipo = (fecha: string): number => new Date(`${fecha}T12:00:00Z`).getUTCDay();
+
+const minutos = (hm: string) => { const [h, m] = hm.split(":").map(Number); return h * 60 + m; };
+export const turnoDe = (d: Dia | undefined): Turno | null => (d ? { entrada: minutos(d.e), salida: minutos(d.s) } : null);
 
 /** Lo que conviene mirar de una semana antes de guardarla. Vacío si no hay nada. */
 export function avisosDeLaSemana(horas: number, diasQueTrabaja: number): string[] {

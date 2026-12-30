@@ -10,28 +10,26 @@
 // avisar de un examen para pasado mañana no encontraba la fecha ni sabía por qué. Ahora la toca y ahí mismo se le explica y se resuelve.
 // Los días de antes y los de después del fin se dibujan con lo que YA tiene aprobado, que es lo que vale en ellos: vacíos, parecía que podía.
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { nombreDelMesLimaTitulo, sumarMeses } from "@cayla-dynamic/shared";
 import { Boton } from "@/components/ui/boton";
 import { BotonIcono } from "@/components/ui/boton-icono";
 import { cx } from "@/components/ui/cx";
 import {
-  NOMBRE_DIA, PLURAL_DIA, conFecha, diaDeFecha, diaEnPalabras, diaMes, diaSemanaDe, fechasDe, fechasQueCuentan, laQueSigue, loMasEstricto, loQueVale,
-  resumenEnPalabras, semanaVacia, tramosDe, type DiaTipo, type DisponibilidadInicial, type EstadoBloque, type Excepcion, type Rango, type SemanaTipo,
+  NOMBRE_DIA, PLURAL_DIA, conFecha, diaDeFecha, diaEnPalabras, diaMes, diaSemanaDe, fechasDe, laQueSigue, loMasEstricto, loQueVale,
+  resumenEnPalabras, semanaVacia, tramosDe, type DiaTipo, type DisponibilidadInicial, type Excepcion, type Rango, type SemanaTipo,
 } from "@/lib/disponibilidad";
 import { BarraDelDia, CapasDelDia, type Quien } from "./barra-del-dia";
 
 const PUEDE: DiaTipo = { modo: "puede", tramos: [] };
 
 export function CalendarioFechas({
-  semana, excepciones, aprobadas, hoy, desde, hasta, rango, pincel, quien, pinceles, alCambiar, alEmpezar, alCambiarOtra, cambiando,
+  semana, excepciones, aprobadas, hoy, desde, hasta, rango, quien, alCambiar, alEmpezar, alCambiarOtra, cambiando,
 }: {
-  semana: SemanaTipo; excepciones: Excepcion[]; hoy: string; desde: string; hasta: string | null; rango: Rango; pincel: EstadoBloque; quien: Quien;
+  semana: SemanaTipo; excepciones: Excepcion[]; hoy: string; desde: string; hasta: string | null; rango: Rango; quien: Quien;
   /** Lo que ya tiene aprobado: es lo que vale en los días de antes de `desde` y de después de `hasta`. */
   aprobadas: readonly DisponibilidadInicial[];
-  /** El selector de qué se marca: se repite dentro de la fecha, que es donde se usa. */
-  pinceles: ReactNode;
   alCambiar: (xs: Excepcion[], fecha: string) => void;
   /** Que lo que se envía empiece a regir en esa fecha. */
   alEmpezar: (fecha: string) => void;
@@ -128,11 +126,8 @@ export function CalendarioFechas({
                 </p>
               )}
               {deSemana.modo !== "no_puede" && (
-                <>
-                  {pinceles}
-                  <BarraDelDia key={abre} nombre={diaMes(abre)} corto={diaMes(abre)} dia={diaDeFecha(excepciones, abre)} fijo={deSemana} rango={rango} pincel={pincel} quien={quien}
-                    alCambiar={(d) => alCambiar(conFecha(excepciones, abre, d), abre)} />
-                </>
+                <BarraDelDia key={abre} nombre={diaMes(abre)} corto={diaMes(abre)} dia={diaDeFecha(excepciones, abre)} fijo={deSemana} rango={rango} quien={quien}
+                  alCambiar={(d) => alCambiar(conFecha(excepciones, abre, d), abre)} />
               )}
             </>
           )}
@@ -146,16 +141,14 @@ export function CalendarioFechas({
             const propio = diaDeFecha(excepciones, f);
             // Lo que ya está aprobado para un día de antes o de después del fin sigue valiendo: ni se envía de nuevo ni se quita desde aquí.
             const yaVale = fuera(f) && sigue(f) !== null && tramosDe(loMasEstricto(propio, valeEl(f))).length === 0;
-            const sinEfecto = !antes && fechasQueCuentan(excepciones.filter((x) => x.fecha === f), semana).length === 0;
             return (
               <li key={f} className="flex min-h-11 items-center justify-between gap-2 rounded-control bg-hueso py-1 pl-3 pr-1">
-                <span className={cx((antes || cerrada(f) || sinEfecto) && "text-taupe")}>
+                <span className={cx((antes || cerrada(f)) && "text-taupe")}>
                   {/* La misma frase del resumen, sin el «Además:» con que empieza allá. */}
                   {resumenEnPalabras(semanaVacia(), excepciones.filter((x) => x.fecha === f), quien)[0].replace(/^Además: e/, "E")}
                   {yaVale ? " Ya está aprobado."
                     : antes ? ` No se envía: es antes del ${diaMes(desde)}, cuando empieza a regir.`
-                    : cerrada(f) ? " No se envía: es después de la fecha de fin."
-                    : sinEfecto && ` No se envía: por ${tu ? "tu" : "su"} semana, a esas horas ya ${tu ? "dijiste" : "dijo"} otra cosa.`}
+                    : cerrada(f) && " No se envía: es después de la fecha de fin."}
                   {antes && !yaVale && <Boton variante="enlace" className="ml-2 text-sm" onClick={() => alEmpezar(f)}>Empezar {elDia(f)}</Boton>}
                 </span>
                 {!yaVale && (

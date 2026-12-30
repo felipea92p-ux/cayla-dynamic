@@ -98,6 +98,13 @@ export function diaCorto(iso: string, referencia: string): string {
   return `${d} ${MESES[m - 1]}${lejos ? ` ${a}` : ""}`;
 }
 
+/**
+ * «fijo desde 28 dic», y si es de hace mucho, solo el año: «fijo desde 2025». Dice «fijo» porque en «Esta semana» la misma línea habla de su
+ * contrato, y las dos con un «desde» a secas parecían contradecirse (Felipe, 2026-12-29). Corto: la columna del nombre no da para más, y la
+ * fecha completa está en la ventana de cada persona.
+ */
+export const fijoDesde = (iso: string, hoy: string) => `fijo desde ${diaCorto(iso, hoy).replace(/^.* (\d{4})$/, "$1")}`;
+
 /** El pase o el ingreso que ya ocurrió no se anuncia. */
 const porEntrar = (v: Ventana, referencia: string) => v.desde !== null && v.desde > referencia;
 

@@ -16,7 +16,7 @@ piso a quien estaba almorzando: en el horario de diciembre, 47 de las 68 casilla
 
 ## Lo decidido
 
-1. **Una pantalla, cuatro secciones en una sola fila:** Semana, Horario base, Disponibilidad, Historial. Cada una tiene su dirección
+1. **Una pantalla, cuatro secciones en una sola fila:** Semana, Horario base, Disponibilidad, Historial. (Desde el 2026-12-29 son tres pestañas: punto 19.) Cada una tiene su dirección
    (`lib/admin/secciones-horarios.ts`); las viejas redirigen y conservan sus parámetros. No hay un segundo nivel de pestañas.
 2. **Semana se mira por hora o por persona, una a la vez.** Abre por hora, que es donde se ve lo que hay que arreglar, y un interruptor
    (`<Conmutador>`) pasa a la fila de cada persona. Juntas en la misma página cargaban la pantalla (Felipe, 2026-12-26, al ver las
@@ -75,9 +75,47 @@ piso a quien estaba almorzando: en el horario de diciembre, 47 de las 68 casilla
     da la cuenta entera, «5 en piso, se necesitan 6»; decía «8 de 7». Las palabras salen de un solo sitio (`estadoEnPalabras` y
     `cuentaEnPalabras`, en `vista-horarios.ts`). La leyenda de colores sale solo con un día abierto, donde las casillas no tienen ancho para la
     palabra. Precisa el punto 8: el texto mínimo es el que hace falta para entender, y un número sin su unidad no alcanza.
+17. **Lo que se arma en la semana se guarda para esos días, fijo o entre dos fechas, a varias personas a la vez** (2026-12-29, parte 2 de cuatro).
+    - **Nace siempre en «Solo esta semana»**, también la siguiente tanda de cambios. Dejar algo fijo mueve las tardanzas de todos los días que
+      siguen: se elige a propósito, y el botón cambia a «Dejar fijo».
+    - **Antes de guardar se lee qué queda**, una línea por persona, y por tema lo que no se ve en esa semana. Lo contesta la base
+      (`fn_cambios_de_semana_plan`), es lo que recorre la que guarda, y sin esa respuesta no se guarda.
+    - **Lo elegido a mano cambia aunque hoy sea descanso o feriado.** En las otras semanas los descansos y feriados se quedan, y se dice cuáles.
+    - **Todo o nada, y por las puertas de siempre** (0655): son funciones nuevas que llaman a las de la 0586, la 0649 y la 0650. No se reescribió
+      ninguna de las que mueven tardanzas u horas.
+    - **El almuerzo que no cuadra se corrige con un botón, no solo** (decisión de Felipe): cambia las horas que le tocan a alguien, y con eso el
+      pago de quien tiene jornada pactada. Con otra hora se vuelve a preguntar, porque la respuesta era para ese turno.
+    - **A quien cobra por honorarios no se le deja un horario fijo**, salvo con su pase a planilla programado: no tiene jornada que cumplir.
+    - **La franja no puede sacar «Guardar» de la pantalla**: los avisos y lo que cambia se desplazan dentro de un tope. En 1280 × 720 lo sacaban.
+      Y si al crecer tapa a quien se está cambiando, la página se corre lo justo; nunca mientras se arrastra ni al desplazarse a mano.
+18. **Horario base usa la misma tabla que Semana, y se tiene que notar que no es lo mismo** (2026-12-29, parte 3 de cuatro). Felipe vio la
+    maqueta, preguntó «¿de qué se diferencia de Semana?» y, con la versión más simple al lado, eligió la completa.
+    - **Semana son fechas; Horario base se repite.** Aquí las columnas dicen «Lun» y no «Lun 28», no hay «Solo esta semana», y el botón dice
+      desde cuándo: «Dejar fijo desde el 4 ene».
+    - **Los días van sin fecha también al guardar** (0657). Con la fecha de un lunes que todavía no llega, la 0655 trataría ese lunes como elegido a
+      mano: le pondría turno a un feriado y quitaría un descanso que alguien ya dio. La función lo comprueba.
+    - **«Cómo queda»** muestra hoy y cada fecha en que cambia el horario de alguien. Reemplaza a «12 programados», que decía cuántos y no qué.
+    - **El motivo es opcional** al cambiar arrastrando, y va delante de lo que cambió. En la ventana de cada persona sigue siendo obligatorio.
+    - **Una sede a la vez, la misma que en Semana.** Lo que hay que atender en otra sede sale igual, con su nombre.
+    - **Lo que no es de la tabla se quedó en la ventana de la persona:** empezar hoy mismo, copiar el de otra, los anteriores, el puesto base y
+      corregir días ya trabajados. Asignar a varias desde una ventana se quitó: guardaba persona por persona, y si una fallaba las demás ya
+      habían cambiado.
+19. **Horario base deja de ser una pestaña: es «Siempre», dentro de Semana** (2026-12-29, Felipe eligió entre cuatro ideas que probó en una
+    demo). Con la misma tabla (punto 18) las dos parecían copias, y al compararlas preguntó «¿por qué los horarios no coinciden?».
+    - **Un interruptor, «Esta semana | Siempre».** Cada lado sigue cargando lo suyo y con su dirección: `/admin/horarios/base` abre igual, porque
+      la Bandeja, Desempeño y Planilla mandan ahí. Con cambios sin guardar no se pasa, y al volver se está en la misma semana.
+    - **«Siempre» no se puede confundir:** marco y franja rojos, columnas sin fecha y un botón que dice desde cuándo queda fijo.
+    - **«Esta semana» dice qué días no siguen lo de siempre:** una esquina del color de la letra, y al elegir ese día, cuál era. No es roja: en una
+      campaña más de la mitad de los días son distintos a propósito, y en esta tabla el rojo ya dice «elegido». Un feriado no se marca.
+    - **Bajo cada nombre, «fijo desde 28 dic»**, y no «desde»: en la otra vista esa línea habla de su contrato.
+    - Lo que solo se hace en la ventana de cada persona (puesto base, corregir días ya trabajados) no se movió.
 
 ## Lo que se descartó
 
+- **Comparar lo fijo con lo que se trabaja y proponer «dejar fijo» lo que ya es costumbre** (2026-12-29). Se midió antes de construirla, en
+  producción y solo con conteos: cero costumbres en las cuatro sedes, mirando 4, 6 u 8 semanas. En Tienda TRU más de la mitad de los días eran
+  distintos a lo fijo, pero sin repetirse. Si se retoma, cuentan solo las semanas desde que rige el horario actual: sin esa regla proponía volver
+  a horarios que ya se habían reemplazado. También quedaron fuera los relevos (quien entra recibe el horario de quien termina) y las plantillas.
 - **«5 de 6» en cada casilla.** Se entiende cuando falta gente y deja de entenderse cuando sobra: «8 de 7».
 - **«Faltó 1» en las horas que ya pasaron.** En un sistema de asistencia, «faltó» es que alguien no vino.
 
@@ -97,8 +135,10 @@ piso a quien estaba almorzando: en el horario de diciembre, 47 de las 68 casilla
 ## Se rompe si
 
 - DO no registra en Contratos quién sigue: a 60 días o menos sin decidir, la persona sale del horario al terminar su contrato.
+- Cambia lo que contesta `fn_horario_en_fechas_plan` y no `fn_cambios_de_semana_plan`: lo vigila la prueba 539.
 - La selección deja elegir una casilla que la base rechaza (el turno propio de una líder, alguien de administración, un día que ya llegó): el
   guardado es todo o nada, y una sola hace fallar a las demás. Lo decide `seEdita`, en la página.
+- Horario base manda a guardar la fecha de un día que todavía no llega: lo rechaza la 0657, y lo vigila la prueba 541.
 - Alguien vuelve a contar gente en una de las piezas: dos partes de la misma pantalla se contradicen.
 - Un color de turno se usa para un estado, o al revés.
 - Se agrega un color nuevo al tema oscuro y no al de impresión: lo caza `tests/vidrio-papel.test.ts`.

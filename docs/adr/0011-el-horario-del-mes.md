@@ -2,6 +2,8 @@
 
 **Fecha:** 2026-12-27. **Estado:** la parte 1 está en el PR #797, con la 0648 ya pegada (2026-12-28). Las partes 2 a 6 están propuestas y ninguna empezó.
 **Decide:** Felipe respondió quince preguntas el 2026-12-27. Lo que dice «Decidido» no se reabre.
+**Cambió el 2026-12-29:** la disponibilidad es solo límites con sustento (0656). Reemplaza los puntos 2, 3 y 6 en lo que toca a
+la disponibilidad, y la parte 2 de la tabla. Ver «Solo límites», abajo.
 
 ## El problema
 
@@ -28,12 +30,37 @@ esperando en Tienda TRU, nueve de ellas de hacía tres semanas. Y ninguna sede t
    solo su líder y DO (Ley 29733: la salud es dato sensible).
 10. **Las tres sedes desde el principio:** Trujillo, Arequipa y Lima.
 
+## Solo límites (Felipe, 2026-12-29)
+
+**Por qué.** Al usarla, algunas personas marcaban lo que les convenía y no lo que no podían. Medido ese día en producción, en conteos: de 11
+personas con algo marcado, 5 eligieron «Otro» y ninguna de ellas bloqueaba más de un día; 6 marcaron horas que «prefieren trabajar». De 29
+envíos, 4 tenían respuesta. Y poner un turno encima de un «No
+puedo» aprobado no avisaba a nadie: pasó 20 veces en tres semanas, 11 de ellas por más de dos horas.
+
+**Decidido.**
+
+1. **Lo normal es no llenar nada.** Rige el horario de cada quien. Ya no se pide «sigue igual» cada mes: el punto 3 queda sin esa parte.
+2. **Solo se registra lo que no se puede**, por estudios, salud, carga familiar u otro trabajo. «Otro», «Prefiero no» y «Prefiero trabajar» se
+   van: una preferencia se conversa.
+3. **Todo límite termina**, a los 6 meses como máximo, y se renueva. El número está en Parámetros.
+4. **Quien aprueba dice si vio la constancia o si no hace falta.** Queda con su nombre y la fecha. El papel no se guarda: reemplaza al punto 6 y
+   deja la parte 5 sin urgencia.
+5. **Quien no tiene límites sale en blanco.** Antes salía verde entero aunque nunca hubiera contestado: 13 de las 28 personas activas.
+6. **Un turno encima de un límite aprobado avisa y no se impide**, en el editor del día, al cambiar varias fechas y en la tabla de la semana.
+   «Para atender» lista los que ya están puestos.
+7. **Las que esperaban respuesta sin un motivo de esos se cierran** con una explicación. Las que ya estaban aprobadas no se tocan.
+
+**Descartado.** Quitar la sección: los estudios y la salud volverían a pedirse por mensaje, y en esa pantalla viven además la jornada
+pactada, las horas autorizadas y los pedidos de cambio. Y guardar los papeles: pide un almacén privado para datos de salud.
+
+**Queda para después.** Preguntar los límites en la preselección, antes del contrato, que es donde más sirven.
+
 ## Las partes, en orden
 
 | Parte | Qué entrega | SQL |
 |---|---|---|
 | 1 | El editor que se toca, en «Lo mío» y en el modal de la líder | 0648 |
-| 2 | El mes: «sigue igual», fecha límite, quién falta, y a las 48 h la ve DO | Sí |
+| 2 | A las 48 h sin respuesta la ve DO. (Era también «sigue igual» y la fecha límite de cada mes: se quitó el 2026-12-29) | Sí |
 | 3 | El armado por bloques, con las reglas de cada sede como parámetros | Sí |
 | 4 | Publicar el mes, y el horario del equipo con el motivo general | Sí |
 | 5 | Pedir y guardar el papel de sustento, en un almacén privado | Sí |
@@ -68,8 +95,8 @@ esperando en Tienda TRU, nueve de ellas de hacía tres semanas. Y ninguna sede t
 
 ## Lo que hereda la parte 3
 
-Hoy, al poner un turno a mano sobre un «No puedo» aprobado, nada le avisa a la líder. La sugerencia sí lo respeta; el turno puesto a mano,
-no. Por eso la pantalla le dice a la integrante «revisa siempre tus turnos» y no le promete que nunca la pondrán ahí.
+Un turno puesto a mano sobre un «No puedo» aprobado avisa desde el 2026-12-29 (`lib/admin/limites-en-turnos.ts`), pero no se impide. Por eso
+la pantalla le sigue diciendo a la integrante «revisa siempre tus turnos» y no le promete que nunca la pondrán ahí.
 
 ## Descartado
 

@@ -6438,6 +6438,7 @@ export type Database = {
         Row: {
           id: string
           persona_id: string
+          sustento: string | null
           tipo: string
           motivo: string | null
           nota: string | null
@@ -6456,6 +6457,7 @@ export type Database = {
         Insert: {
           id?: string
           persona_id: string
+          sustento?: string | null
           tipo: string
           motivo?: string | null
           nota?: string | null
@@ -6474,6 +6476,7 @@ export type Database = {
         Update: {
           id?: string
           persona_id?: string
+          sustento?: string | null
           tipo?: string
           motivo?: string | null
           nota?: string | null
@@ -9141,6 +9144,31 @@ export type Database = {
         Args: { p_id: string | null }
         Returns: undefined
       }
+      fn_cambios_de_semana_guardar: {
+        Args: {
+          p_cambios: Json | null
+          p_descansos?: boolean | null
+          p_desde?: string | null
+          p_hasta?: string | null
+          p_lunes: string | null
+          p_sede_id: string | null
+        }
+        Returns: number
+      }
+      fn_cambios_de_semana_plan: {
+        Args: {
+          p_cambios: Json | null
+          p_descansos?: boolean | null
+          p_desde: string | null
+          p_hasta?: string | null
+        }
+        Returns: {
+          antes: string | null
+          dia: string
+          persona_id: string
+          que: string
+        }[]
+      }
       fn_cargo_de_rol: {
         Args: { p_rol: Database["public"]["Enums"]["rol_usuario"] | null }
         Returns: string
@@ -10506,6 +10534,15 @@ export type Database = {
           vigente_hasta: string
         }[]
       }
+      fn_horario_base_guardar: {
+        Args: {
+          p_cambios: Json | null
+          p_descansos?: boolean | null
+          p_desde: string | null
+          p_motivo?: string | null
+        }
+        Returns: number
+      }
       fn_horario_en_fechas_plan: {
         Args: {
           p_desde: string | null
@@ -10580,6 +10617,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      fn_limite_meses_maximo: { Args: never; Returns: number }
       fn_liquidacion: {
         Args: { p_fecha_cese?: string | null; p_persona_id: string | null }
         Returns: Json
@@ -12707,6 +12745,7 @@ export type Database = {
           p_persona_id: string
           p_registro_detalle?: string | null
           p_registro_motivo?: string | null
+          p_sustento?: string | null
           p_tipo: string
         }
         Returns: string
@@ -12717,6 +12756,7 @@ export type Database = {
           p_horario_fijo?: boolean
           p_id: string
           p_respuesta?: string | null
+          p_sustento?: string | null
         }
         Returns: undefined
       }

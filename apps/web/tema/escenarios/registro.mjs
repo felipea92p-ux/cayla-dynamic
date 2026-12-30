@@ -58,7 +58,7 @@ export const ESCENARIOS = [
     },
     abre: ".driver-popover",
   },
-  // El formulario de «Mi disponibilidad», una parte a la vez (así se ve en el celular). Sin nada aprobado ni mandado ya abre solo y no hay «Cambiar».
+  // El formulario de «Mi disponibilidad», una parte a la vez (así se ve en el celular). Sin nada aprobado ni mandado se abre con «Registrar un límite».
   ...["Semana", "Fechas", "Enviar"].map((parte) => ({
     id: `lo-mio.disponibilidad-${parte.toLowerCase()}`,
     ruta: "/mio",
@@ -68,7 +68,7 @@ export const ESCENARIOS = [
     async preparar(pagina) {
       await abrirPantalla(pagina, new URL("/mio?tab=disponibilidad", pagina.url()).href, { esperaMs: 500 });
       const editor = pagina.locator('[data-tour="mio-disponibilidad-editor"]');
-      if (!(await editor.isVisible())) await pagina.locator('[data-tour="mio-disponibilidad-seccion"]').getByRole("button", { name: /^Cambiar/ }).first().click();
+      if (!(await editor.isVisible())) await pagina.locator('[data-tour="mio-disponibilidad-seccion"]').getByRole("button", { name: /^(Cambiar|Registrar un límite)/ }).first().click();
       await editor.getByRole("navigation").getByRole("button", { name: new RegExp(`^${parte}`) }).click();
       await esperar(pagina);
     },
