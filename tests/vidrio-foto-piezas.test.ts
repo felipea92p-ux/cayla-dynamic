@@ -18,7 +18,7 @@ import { Cifra } from "@/components/ui/cifra";
 import { Conmutador } from "@/components/ui/conmutador";
 import { Drawer } from "@/components/ui/drawer";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
-import { Falta, FichaDatos } from "@/components/ui/ficha-datos";
+import { Falta, FichaDatos, ResumenDatos } from "@/components/ui/ficha-datos";
 import { Filtro } from "@/components/ui/filtro";
 import { HojaInferior } from "@/components/ui/hoja-inferior";
 import { ImprimibleAparte } from "@/components/ui/imprimible-aparte";
@@ -177,7 +177,8 @@ variantes("Insignia", Insignia, { variante: ["neutral", "alerta", "advertencia",
 variantes("Insignia", Insignia, { atenuada: [true] });
 variantes("Insignia", Insignia, { punto: BOOLEANO, variante: ["neutral", "contador"] });
 variantes("Punto", Punto, { tono: TONOS_PUNTO }, {}, null);
-variantes("FichaDatos", FichaDatos, { datos: [[{ rotulo: X, valor: X }, { rotulo: "falta", valor: null }], [{ rotulo: X, valor: X, enRevision: true }], [{ rotulo: X, valor: null, enRevision: true }]] }, {}, null);
+variantes("FichaDatos", FichaDatos, { datos: [[{ rotulo: X, valor: X }, { rotulo: "falta", valor: null }], [{ rotulo: X, valor: X, enRevision: true }], [{ rotulo: X, valor: null, enRevision: true }], [{ rotulo: X, valor: null, siVacio: X, nota: X }]] }, {}, null);
+variantes("ResumenDatos", ResumenDatos, { columnas: [undefined, 3, 4], datos: [[{ rotulo: X, valor: X, ancho: true, destacado: true }, { rotulo: "falta", valor: null }], [{ rotulo: X, valor: null, siVacio: X, nota: X, enRevision: true }]] }, {}, null);
 variantes("Falta", Falta, {}, {}, null);
 variantes("LineaDeDatos", LineaDeDatos, { datos: [[{ icono: MapPin, rotulo: X, valor: X }], []] }, {}, null);
 variantes("Rotulo", Rotulo, { como: ["p", "div", "span", "h3"] });
