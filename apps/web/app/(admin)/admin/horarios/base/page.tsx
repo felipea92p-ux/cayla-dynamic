@@ -814,17 +814,19 @@ export default function HorariosPage() {
           {historial.length > 1 && (
             <details className="mt-2 text-sm">
               <summary className="cursor-pointer text-taupe">Sus horarios anteriores ({historial.length - 1})</summary>
-              <ul className="mt-2 flex flex-col gap-1.5">
+              <ul className="mt-2 divide-y divide-sand">
                 {historial.map((t, i) => {
                   const at = analizar(t);
                   const resumen = at.dias.length === 0 ? "sin días"
                     : at.uniforme ? `${at.e}–${at.s}, ${textoDescanso(at.dias)}` : "varía por día";
                   const esActual = i === 0;
                   return (
-                    <li key={`${t.vigente_desde}-${t.vigente_hasta ?? "abierto"}`} className="flex items-center justify-between gap-2 text-xs text-taupe">
-                      <span>
-                        <span className="text-tinta">{fechaCorta(t.vigente_desde)}</span>
-                        {" — "}{esActual ? "actual" : (t.vigente_hasta ? fechaCorta(t.vigente_hasta) : "hoy")}: {resumen}
+                    <li key={`${t.vigente_desde}-${t.vigente_hasta ?? "abierto"}`} className="flex items-center justify-between gap-2 py-2">
+                      <span className="min-w-0">
+                        <span className="block font-medium text-tinta">{resumen}</span>
+                        <span className="block text-xs text-taupe">
+                          Desde el {fechaCorta(t.vigente_desde)}{esActual ? ", el actual" : t.vigente_hasta ? ` hasta el ${fechaCorta(t.vigente_hasta)}` : " hasta hoy"}
+                        </span>
                       </span>
                       {!esActual && (
                         <button type="button" onClick={() => form.aplicarAnalisis(at)} className="shrink-0 text-pizarra underline hover:text-tinta">

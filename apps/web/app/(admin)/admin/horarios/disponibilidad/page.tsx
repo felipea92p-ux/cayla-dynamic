@@ -20,6 +20,7 @@ import { esRolIntegrante, fechaLima, hoyLima, primeroDeMesLima, puedeFijarJornad
 import { usePersonaActual } from "@/lib/admin/use-rol";
 import { Cargando } from "@/components/cargando";
 import { CabeceraHorarios } from "@/components/horarios/cabecera-horarios";
+import { FichaDatos } from "@/components/ui/ficha-datos";
 import { TarjetaInfo } from "@/components/ui/tarjeta-info";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
 import { BannerAviso } from "@/components/ui/banner-aviso";
@@ -505,35 +506,34 @@ function FilaPersona({
             {conversar && <p className="text-taupe">Le pediste conversarlo: «{conversar.respuesta}».</p>}
             {puedeResolver && !elige && <Boton variante="enlace" className="mt-2" onClick={() => onRegistrar()}>Registrar un límite por ella</Boton>}
           </div>
-          <div className="flex flex-col gap-2 text-taupe">
-            <p>
-              Jornada: {jornada !== null ? <strong className="text-tinta">{jornada} h por semana</strong> : "sin registrar"}
-              {esDO && <>{" "}<Boton variante="enlace" className="ml-2" onClick={onJornada}>{jornada !== null ? "Cambiar" : "Fijarla"}</Boton></>}
-            </p>
-            {esDO && (
-              <p>
-                Jornada pactada:{" "}
-                {pacto && pacto.horas !== null
-                  ? <strong className="text-tinta">{pacto.horas} h por semana desde el {diaMes(pacto.desde)}</strong>
-                  : pacto ? `sin pacto desde el ${diaMes(pacto.desde)}` : "sin pacto"}
-                <Boton variante="enlace" className="ml-2" onClick={onPacto}>{pacto ? "Cambiar" : "Pactarla"}</Boton>
-              </p>
-            )}
-            {esDO && pacto && pacto.horas !== null && (
-              <div>
-                <p>
-                  Horas autorizadas:{" "}
-                  {autorizadas.length === 0 && "ninguna"}
-                  <Boton variante="enlace" className="ml-2" onClick={onAutorizar}>Autorizar horas</Boton>
-                </p>
-                {autorizadas.map((a) => (
-                  <p key={a.fecha}>
-                    <strong className="text-tinta">{a.horas} h</strong> el {diaMes(a.fecha)}:{" "}
-                    {a.tipo === "recuperacion" ? "recupera horas" : "día adicional"}
-                  </p>
-                ))}
-              </div>
-            )}
+          {/* La jornada, lo pactado y lo autorizado, cada uno con su botón debajo del valor. */}
+          <div>
+            <FichaDatos datos={[
+              {
+                rotulo: "Jornada", siVacio: "Sin registrar",
+                valor: jornada !== null ? `${jornada} h por semana` : null,
+                nota: esDO && <Boton variante="enlace" onClick={onJornada}>{jornada !== null ? "Cambiar" : "Fijarla"}</Boton>,
+              },
+              ...(esDO ? [{
+                rotulo: "Jornada pactada", siVacio: pacto ? `Sin pacto desde el ${diaMes(pacto.desde)}` : "Sin pacto",
+                valor: pacto && pacto.horas !== null ? `${pacto.horas} h por semana` : null,
+                nota: (
+                  <>
+                    {pacto && pacto.horas !== null && <>Desde el {diaMes(pacto.desde)}. </>}
+                    <Boton variante="enlace" onClick={onPacto}>{pacto ? "Cambiar" : "Pactarla"}</Boton>
+                  </>
+                ),
+              }] : []),
+              ...(esDO && pacto && pacto.horas !== null ? [{
+                rotulo: "Horas autorizadas", siVacio: "Ninguna",
+                valor: autorizadas.length > 0 ? autorizadas.map((a) => (
+                  <span key={a.fecha} className="block">
+                    {a.horas} h el {diaMes(a.fecha)} <span className="font-normal text-taupe">({a.tipo === "recuperacion" ? "recupera horas" : "día adicional"})</span>
+                  </span>
+                )) : null,
+                nota: <Boton variante="enlace" onClick={onAutorizar}>Autorizar horas</Boton>,
+              }] : []),
+            ]} />
           </div>
         </div>
       )}
