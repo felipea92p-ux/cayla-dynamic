@@ -25,7 +25,7 @@
 import { Package } from "lucide-react";
 import { Fragment, useRef, useState, type KeyboardEvent, type PointerEvent as ToqueDePuntero, type ReactNode } from "react";
 import { BarraDeHoras, horasTexto } from "@/components/horarios/semana-persona";
-import { CASILLA, Circulo, HorasDelTurno, IconoDeQuienSeSuma, SelloDeAlmuerzo } from "@/components/horarios/piezas";
+import { CASILLA, Circulo, HorasDelTurno, IconoDeQuienSeSuma, MarcaDeDistinto, SelloDeAlmuerzo } from "@/components/horarios/piezas";
 import { cx } from "@/components/ui/cx";
 import { textoCumple, type Cumple } from "@/lib/admin/borrador-semana";
 import { aDecimal } from "@/lib/admin/almacen";
@@ -213,13 +213,10 @@ const colorDe = (c: CasillaSemana, elegido: TipoDeTurno | null) =>
 function EsquinaDeDistinto({ columna, color }: { columna: number; color: string }) {
   return (
     <span aria-hidden style={{ gridColumn: columna, gridRow: 1 }} className={cx("pointer-events-none relative z-[2] h-10 overflow-hidden rounded-[9px]", color, "!bg-transparent")}>
-      <MarcaDeDistinto className="absolute left-0 top-0" />
+      <MarcaDeDistinto className="absolute left-0 top-0 h-2.5 w-2.5" />
     </span>
   );
 }
-export const MarcaDeDistinto = ({ className }: { className?: string }) => (
-  <span aria-hidden className={cx("inline-block h-2.5 w-2.5 bg-current [clip-path:polygon(0_0,100%_0,0_100%)]", className)} />
-);
 
 /** Lo que cambia la propuesta, el borrador o lo que está sin guardar. */
 const cambia = (c: CasillaSemana) => c.antes !== undefined || Boolean(c.enBorrador);

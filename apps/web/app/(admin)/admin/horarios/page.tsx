@@ -55,7 +55,7 @@ import { LimitesDeLaSemana } from "./limites-de-la-semana";
 import { HacerPermanente, type TurnoParaSiempre } from "./hacer-permanente";
 import { CambiosSinGuardar } from "./cambios-sin-guardar";
 import { EditorSemana, FRANJA } from "./editor-semana";
-import { MarcaDeDistinto, TablaSemana, type CasillaSemana, type FilaSemana } from "./tabla-semana";
+import { TablaSemana, type CasillaSemana, type FilaSemana } from "./tabla-semana";
 import { CambioDelEquipoDetalle } from "./cambio-del-equipo";
 import { HastaCuando } from "./hasta-cuando";
 import { BarrasDelDia, type BarraDelDia } from "@/components/horarios/barras-del-dia";
@@ -63,7 +63,7 @@ import { MapaSemana } from "@/components/horarios/mapa-semana";
 import { PanelHora } from "@/components/horarios/panel-hora";
 import { FiltroDeTurnos } from "@/components/horarios/filtro-de-turnos";
 import { SumarOcultas } from "@/components/horarios/sumar-ocultas";
-import { IconoDeQuienSeSuma, LeyendaDeHoras } from "@/components/horarios/piezas";
+import { IconoDeQuienSeSuma, LeyendaDeHoras, MuestraDeDistinto } from "@/components/horarios/piezas";
 import { PendientesDeLaSemana } from "@/components/horarios/pendientes-de-la-semana";
 import { SelectorDeSede } from "@/components/horarios/selector-de-sede";
 import { cambioPartido, type Pendiente } from "@/lib/admin/pendientes-de-la-semana";
@@ -1860,9 +1860,9 @@ export default function TurnosPage() {
           alDecidir={ventanas.get(elegida.id)?.puede_decidir ? () => setQuedaEdit(elegida.id) : undefined}
           alVolver={() => setPersonaElegida(null)}
           alTocarDia={puedeVer ? (iso) => abrir(elegida.id, iso) : undefined}
-          dias={vista.map((d) => {
+          dias={vista.map((d, i) => {
             const t = d.turnos.find((x) => x.id === elegida.id);
-            return { iso: d.iso, abr: d.abr, num: d.num, hoy: d.hoy, fuera: fueraEl(elegida.id, d.iso), turno: t ? { entrada: t.entrada, salida: t.salida, almuerzo: t.almuerzo ?? null, almuerza: Boolean(t.almuerza), almacen: t.almacen ?? [], horas: horasDelDia(t, d.iso) } : null };
+            return { iso: d.iso, abr: d.abr, num: d.num, hoy: d.hoy, siempre: elegida.casillas[i].siempre, fuera: fueraEl(elegida.id, d.iso), turno: t ? { entrada: t.entrada, salida: t.salida, almuerzo: t.almuerzo ?? null, almuerza: Boolean(t.almuerza), almacen: t.almacen ?? [], horas: horasDelDia(t, d.iso) } : null };
           })}
         />
       );
@@ -1975,7 +1975,7 @@ export default function TurnosPage() {
             modo={modoVista} dias={vista} horas={horas} ahora={ahora} elegida={lugar} alElegir={elegir} faltas={pide.falta} navegacion={flechasDeSemana}
             filtro={filtroDeTurnos(modoVista === "persona" ? filas.map((f) => semanaDe(f.id)) : vista[lugar.dia].turnos.map((t) => [t]))} tipo={tipoElegido} vacio={nadieHace(modoVista === "persona" ? "esta semana" : "este día")}
             barras={barrasDe(vista[lugar.dia])} descansan={libresEl(vista[lugar.dia])} alTocarPersona={tocarPersona}
-            equipo={filasVisibles.map((f) => ({ id: f.id, nombre: corto(f.id), horas: horasTexto(f.horas.horas), pasa48: f.horas.pasa48, turnos: semanaDe(f.id), fechas: f.fechas, seSuma: f.seSuma, fuera: f.casillas.map((c) => c.tipo === "fuera"), almuerza: f.casillas.map((c) => c.tipo === "turno" && Boolean(c.almuerza)), porDia: f.casillas.map((c) => (c.tipo === "turno" && c.seSuma) || null) }))}
+            equipo={filasVisibles.map((f) => ({ id: f.id, nombre: corto(f.id), horas: horasTexto(f.horas.horas), pasa48: f.horas.pasa48, turnos: semanaDe(f.id), fechas: f.fechas, seSuma: f.seSuma, fuera: f.casillas.map((c) => c.tipo === "fuera"), distintos: f.casillas.map((c) => Boolean(c.siempre)), almuerza: f.casillas.map((c) => c.tipo === "turno" && Boolean(c.almuerza)), porDia: f.casillas.map((c) => (c.tipo === "turno" && c.seSuma) || null) }))}
           />
           {modoVista === "hora" && detalleDelDia(vista[lugar.dia].iso)}
           {Boolean(encima.length || nBase || nTope || textoDelCambio(cambio) || sinDecidir.length) && pendientes}
@@ -2100,7 +2100,7 @@ export default function TurnosPage() {
     const distintos = filas.reduce((n, f) => n + f.casillas.filter((c) => c.siempre).length, 0);
     const seEditan = puedeVer && !capa && dias.some((d) => d > hoyIso);
     const nota = distintos > 0 && (
-      <p className="mt-3 text-[13px] text-taupe"><MarcaDeDistinto className="mr-1.5" />{distintos === 1 ? "Un día no sigue" : `${distintos} días no siguen`} su horario de siempre.{seEditan && " Elige uno y abajo dice cuál es."}</p>
+      <p className="mt-3 text-[13px] text-taupe"><MuestraDeDistinto />{distintos === 1 ? "Un día no sigue" : `${distintos} días no siguen`} su horario de siempre.{seEditan && " Elige uno y abajo dice cuál es."}</p>
     );
     if (seEditan) {
       return (<>

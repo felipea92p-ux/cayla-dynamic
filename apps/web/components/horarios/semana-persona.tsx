@@ -15,7 +15,7 @@ import { enElEje, horaCorta, type Eje } from "@/lib/admin/vista-horarios";
 import { CLASE_DEL_TURNO, tipoDeTurno } from "@/lib/turno-color";
 import type { Tramo } from "./barras-del-dia";
 import { NOMBRE_DE_QUIEN_SE_SUMA, type SeSuma } from "@/lib/admin/quienes-se-suman";
-import { Grande, IconoAlmuerzo, IconoDeQuienSeSuma, SelloDeAlmuerzo, TRAMO_DE_ALMUERZO } from "./piezas";
+import { Grande, IconoAlmuerzo, IconoDeQuienSeSuma, MarcaDeDistinto, SelloDeAlmuerzo, TRAMO_DE_ALMUERZO } from "./piezas";
 
 export interface DiaDePersona {
   iso: string;
@@ -24,6 +24,8 @@ export interface DiaDePersona {
   hoy: boolean;
   /** Ese día todavía no entra, o ya terminó su contrato (0653). */
   fuera?: "antes" | "despues" | null;
+  /** «7:45–14:15» o «descanso»: su horario de siempre, si ese día es otra cosa (lo-de-siempre.ts). */
+  siempre?: string;
   /** null = no trabaja ese día. */
   turno: { entrada: number; salida: number; almuerzo: Tramo | null; /** Lleva almuerzo, se sepa o no a qué hora. */ almuerza?: boolean; almacen: Tramo[]; horas: string } | null;
 }
@@ -112,14 +114,15 @@ export function SemanaPersona({ id, nombre, lider, seSuma, horas, dias, eje, con
       <ol className="sm:hidden">
         {dias.map((d) => (
           <li key={d.iso} className="border-t border-sand">
-            <button type="button" disabled={!alTocarDia || Boolean(d.fuera)} onClick={() => alTocarDia?.(d.iso)} className="grid min-h-16 w-full grid-cols-[2.75rem_minmax(0,1fr)] items-center gap-3 text-left disabled:cursor-default">
+            <button type="button" disabled={!alTocarDia || Boolean(d.fuera)} onClick={() => alTocarDia?.(d.iso)} className="grid min-h-16 w-full grid-cols-[2.75rem_minmax(0,1fr)] items-center gap-3 py-2 text-left disabled:cursor-default">
               <span className={cx("text-xs leading-tight", d.hoy ? "font-semibold text-tinta" : "text-taupe")}>{d.abr}<Grande className="text-tinta">{d.num}</Grande></span>
               {d.turno ? (
                 <span>
                   <span className="mb-1.5 flex justify-between text-[15px] font-semibold tabular-nums">{horaCorta(d.turno.entrada)} – {horaCorta(d.turno.salida)}<span className="flex items-center gap-1.5 text-sm font-normal text-taupe">{d.turno.almuerza && !d.turno.almuerzo && <><span className="sr-only">Con almuerzo</span><SelloDeAlmuerzo tam="chico" /></>}{d.turno.horas}</span></span>
                   <BarraAcostada eje={eje} {...d.turno} />
+                  {d.siempre && <LoDeSiempre es={d.siempre} />}
                 </span>
-              ) : d.fuera ? <span className="text-[15px] text-taupe">{TEXTO_FUERA[d.fuera]}</span> : <span className="flex items-center gap-2 text-[15px] text-taupe"><Moon aria-hidden className="h-4 w-4" />Descanso</span>}
+              ) : d.fuera ? <span className="text-[15px] text-taupe">{TEXTO_FUERA[d.fuera]}</span> : <span><span className="flex items-center gap-2 text-[15px] text-taupe"><Moon aria-hidden className="h-4 w-4" />Descanso</span>{d.siempre && <LoDeSiempre es={d.siempre} />}</span>}
             </button>
           </li>
         ))}
@@ -132,6 +135,8 @@ export function SemanaPersona({ id, nombre, lider, seSuma, horas, dias, eje, con
     </section>
   );
 }
+
+const LoDeSiempre = ({ es }: { es: string }) => <span className="mt-1.5 block text-[13px] tabular-nums text-taupe"><MarcaDeDistinto className="mr-1.5 h-2 w-2" />Siempre: {es}</span>;
 
 /** El turno como una barra delgada sobre el eje del día, con su almuerzo y su almacén. Sin texto: la hora va escrita al lado. */
 export function BarraAcostada({ eje, entrada, salida, almuerzo, almacen, apagada = false }: { eje: Eje; entrada: number; salida: number; almuerzo: Tramo | null; almacen: Tramo[]; apagada?: boolean }) {
