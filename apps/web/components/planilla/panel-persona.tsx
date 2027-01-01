@@ -31,7 +31,7 @@ import { FichaDatos, ResumenDatos } from "@/components/ui/ficha-datos";
 import { Insignia } from "@/components/ui/insignia";
 import { fechaCorta, feriadoNoCorresponde, fmtHoras, isoADiaMesAnio } from "@/lib/admin/planilla/formato";
 import {
-  desgloseDe, grupoDe, liquidacionResuelta, textoCese, type Cese, type Hallazgo,
+  desgloseDe, faltaPorRegistrar, grupoDe, liquidacionResuelta, textoCese, type Cese, type Hallazgo,
 } from "@/lib/admin/planilla/revision";
 import {
   CLASE_A_CATEGORIA, CLASE_A_TIPO, CLASE_LABEL, CLASE_PLACEHOLDER, MOV_FORM_VACIO, type ClaseMov, type MovForm,
@@ -141,8 +141,9 @@ function Contenido({
   const [confirmacion, setConfirmacion] = useState<{ donde: string; c: Confirmacion } | null>(null);
   const [movForm, setMovForm] = useState<MovForm>(MOV_FORM_VACIO);
   const [mostrandoYaPagado, setMostrandoYaPagado] = useState(false);
-  const liqPorCubrir = liquidada ? liquidada.cobro_del_periodo - f.descuentos : f.total;
-  const sugeridoYaPagado = Math.max(0, Math.round(liqPorCubrir * 100) / 100);
+  const sugeridoYaPagado = liquidada
+    ? faltaPorRegistrar(f, liquidada)
+    : Math.max(0, Math.round(f.total * 100) / 100);
   const [yaPagado, setYaPagado] = useState({ monto: String(sugeridoYaPagado), fecha: hoyLima() });
   const [mostrandoAdelanto, setMostrandoAdelanto] = useState(false);
   const [adelanto, setAdelanto] = useState<AdelantoForm>(() => adelantoVacio(f.tipo_vinculo));

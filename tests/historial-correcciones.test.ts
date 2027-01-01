@@ -8,9 +8,19 @@
 // código creía que esas filas ya no se escribían. `fn_marca_apartada_resolver`
 // (0304/0376) las sigue escribiendo.
 // ============================================================================
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { esCampoDeMarcaje } from "@cayla-dynamic/shared";
 import { describirCambio, horarioEnPalabras, type Auditoria } from "@/lib/admin/historial-correcciones";
+
+// El historial escribe el año solo cuando no es el actual. Las fechas de este
+// archivo son de 2026: sin fijar el reloj, se puso rojo solo el 2027-01-01.
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-15T17:00:00Z"));
+});
+afterAll(() => {
+  vi.useRealTimers();
+});
 
 const fila = (campo: string, anterior: string | null, nuevo: string | null): Auditoria => ({
   id: "x", campo_modificado: campo, valor_anterior: anterior, valor_nuevo: nuevo,
