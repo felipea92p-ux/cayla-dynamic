@@ -6,6 +6,23 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
+## 2027-01-01 — Un adelanto contaba dos veces al cerrar a quien ya se liquidó · **0661 SIN PEGAR** · **SIN FUSIONAR** · rama `claude/incorrect-amounts-435602`
+
+**De dónde sale.** Al cerrar «Practicantes» de diciembre, Planilla pedía registrar montos que no eran los pagados. Lo vio Felipe.
+
+**Qué pasaba.** La liquidación paga el neto del periodo, con los adelantos ya restados; el freno volvía a contarlos como cobertura. Registrando lo que
+pedía, el grupo se cerraba con los adelantos otra vez por transferir. En diciembre: cuatro personas, S/ 1,900. No llegó a costar: nada se había congelado.
+
+**Qué cambia.** La 0661 pide registrar todo lo que la liquidación pagó, y dice el monto exacto. Prueba 545. **Mientras no se pegue:** escribir en «Ya le pagué
+aparte» el monto completo de la liquidación, no el propuesto.
+
+**La 0629 nunca se pegó en producción** (visto el 2027-01-01 por md5 y registro): un día sin salida todavía no frena el cierre. Se pega ANTES que la 0661.
+
+**Visto y sin confirmar:** en agosto una persona liquidada quedó con S/ 67.86 por transferir en su foto de planilla, por este mismo defecto. Falta saber si
+esa transferencia se hizo.
+
+---
+
 ## 2026-12-31 — La gratificación ya pagada se reconoce con su 9 % · **0660 PEGADA en producción el 2026-12-31** · **#823 SIN FUSIONAR** · rama `claude/personal-liquidacion-212666`
 
 **De dónde sale.** Felipe liquidaba a cuatro personas que ya habían cobrado su gratificación el 15/12 y preguntó si el 9 % se pagaba dos veces.

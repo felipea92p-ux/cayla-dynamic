@@ -362,6 +362,9 @@ export interface GratiCts {
 // planilla no calcula y por tanto no duplica.
 export interface Liquidada {
   cobro_del_periodo: number;
+  /** Los adelantos que ya venían restados dentro de `cobro_del_periodo` (0661).
+   *  Falta mientras la base siga en la 0251: ahí se asume 0. */
+  descuentos_al_liquidar?: number;
   total_liquidacion: number;
   pagada_el: string;
   fecha_cese: string;

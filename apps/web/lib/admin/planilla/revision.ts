@@ -258,13 +258,23 @@ export interface Hallazgo {
 }
 
 /**
- * La liquidación ya pagó parte de este mes: ¿está cubierto aquí? Es la MISMA
- * condición que el freno de `fn_planilla_congelar` desde la 0244 —los
- * descuentos cubren lo que la liquidación pagó de este mes—, no «la fila quedó
- * en cero», que era la de la 0243.
+ * Cuánto falta registrar con «Ya le pagué aparte» para que la planilla no
+ * vuelva a transferir lo que la liquidación ya pagó de este mes.
+ *
+ * `cobro_del_periodo` es NETO: los adelantos que había al liquidar ya venían
+ * restados. Por eso no cubren nada de ese pago y se suman a lo que hay que
+ * alcanzar (0661; contarlos dos veces dejaba S/ 850 por transferir a quien ya
+ * había cobrado todo). Nunca más que el total de la fila. Es la MISMA condición
+ * que el freno de `fn_planilla_congelar`.
  */
+export function faltaPorRegistrar(f: Fila, liq: Liquidada): number {
+  if (liq.cobro_del_periodo <= 0) return 0;
+  const falta = liq.cobro_del_periodo + (liq.descuentos_al_liquidar ?? 0) - f.descuentos;
+  return Math.max(0, Math.round(Math.min(falta, f.total) * 100) / 100);
+}
+
 export function liquidacionResuelta(f: Fila, liq: Liquidada): boolean {
-  return f.total <= 0 || f.descuentos >= liq.cobro_del_periodo;
+  return faltaPorRegistrar(f, liq) === 0;
 }
 
 export function hallazgosDePersona(
@@ -281,7 +291,7 @@ export function hallazgosDePersona(
     });
   }
   if (ctx.liquidada && !liquidacionResuelta(f, ctx.liquidada)) {
-    const falta = Math.max(0, ctx.liquidada.cobro_del_periodo - f.descuentos);
+    const falta = faltaPorRegistrar(f, ctx.liquidada);
     h.push({
       codigo: "liquidacion_sin_descuento", severidad: "bloquea",
       texto: `Ya cobró su liquidación el ${fechaCorta(ctx.liquidada.pagada_el)} — falta descontar ${formatSoles(falta)} con «Ya le pagué aparte»`,

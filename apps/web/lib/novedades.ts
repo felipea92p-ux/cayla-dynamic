@@ -115,6 +115,15 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2027-01-01-cierre-con-adelantos",
+    fecha: "2027-01-01",
+    titulo: "Al cerrar, el monto que falta registrar ya cuenta bien los adelantos",
+    queMejoro:
+      "Cuando alguien ya cobró su liquidación y además tenía adelantos, Planilla pedía registrar menos de lo que de verdad se le había pagado.\n\n" +
+      "Ahora el aviso, y «Ya le pagué aparte», muestran el monto completo, y el periodo no se cierra hasta que esté registrado.",
+    audiencia: "do",
+  },
+  {
     id: "2026-12-30-bandeja-por-area",
     fecha: "2026-12-30",
     titulo: "Los módulos de la Bandeja van en una columna",
