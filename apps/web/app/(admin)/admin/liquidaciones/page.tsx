@@ -1300,6 +1300,9 @@ function Linea({ etiqueta, jsonb }: { etiqueta: string; jsonb: Record<string, un
   const monto = n(jsonb.monto);
   const devengado = jsonb.devengado === undefined ? null : n(jsonb.devengado);
   const yaDep = jsonb.ya_depositado === undefined ? null : n(jsonb.ya_depositado);
+  // CAMBIO 0660 · la gratificación ya pagada se resta con su 9 %, y lo pagado de más se dice sin bajar el total.
+  const yaDep9 = n(jsonb.ya_depositado_9pct);
+  const deMas = n(jsonb.pagado_de_mas);
   // CAMBIO 0341 · el descuento de AFP de las vacaciones truncas, mostrado y no
   // escondido: un monto más chico sin explicación es indistinguible de un error.
   const montoBruto = jsonb.monto_bruto === undefined ? null : n(jsonb.monto_bruto);
@@ -1329,6 +1332,12 @@ function Linea({ etiqueta, jsonb }: { etiqueta: string; jsonb: Record<string, un
         {yaDep !== null && yaDep !== 0 && (
           <span className="block text-xs text-taupe">
             devengado {formatSoles(devengado ?? 0)} − ya depositado {formatSoles(yaDep)}
+            {yaDep9 > 0 && ` (con ${formatSoles(yaDep9)} del 9 %)`}
+          </span>
+        )}
+        {deMas > 0 && (
+          <span className="block text-xs text-taupe">
+            se le pagó {formatSoles(deMas)} por encima: no se descuenta solo, hace falta su autorización escrita
           </span>
         )}
         {anterior && (
