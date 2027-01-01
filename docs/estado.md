@@ -6,7 +6,7 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2027-01-01 — «Mis turnos» muestra las semanas que vienen y el horario de todo el equipo · **0662 SIN PEGAR** · **SIN FUSIONAR** · diseño aprobado en capturas el 2027-01-01 · rama `claude/peaceful-euler-w85vxs`
+## 2027-01-01 — «Mis turnos» muestra las semanas que vienen y el horario de todo el equipo · **0662 PEGADA Y COMPROBADA (2027-01-01, 16:44 Lima)** · se publica con el #825 · rama `claude/peaceful-euler-w85vxs`
 
 **De dónde sale.** Pedido del equipo: que cada colaboradora vea lo que armó su líder para las próximas semanas, lo suyo y lo de todas, para saber en qué día
 podría cambiar. Es el punto 9 del ADR 0011, que estaba decidido y sin construir. No era un borrador: `turnos_borradores` está en cero. La pantalla
@@ -22,7 +22,8 @@ enero, de 2 a 19; del 11 al 22, de 0 a 77. No mueve plata: mismo largo, y cada u
 **Verificado en local, con datos inventados:** prueba 546 con 13 averías a propósito, las 13 en rojo; las 448 pgTAP, vitest, typecheck y linter; y el circuito entero en el
 navegador (pide, acepta, la líder aprueba) un día de horario base, con 6.5 h antes y después para las dos. **No verificado:** Safari.
 
-**Lo que sigue:** pegar la 0662 y recién entonces fusionar. Las dos cosas las decide Felipe.
+**Comprobado en producción al pegarla:** las siete funciones con el md5 del repositorio, y con el acceso de cada persona en solo lectura: las 11 de Tienda TRU y las 3 de
+Tienda AQP leen a su sede, y solo a su sede, en las cinco semanas (unos 100 ms por semana). Central y el Taller no tienen horarios cargados: ahí «Todo el equipo» no aparece.
 
 **Lo que se vio y no se tocó:** a la compañera que acepta un cambio se le dice «Tu compañera aceptó» en vez de «Aceptaste» (`lib/cambios-turno.ts`, `estadoParaElla`).
 
