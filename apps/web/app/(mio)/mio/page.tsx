@@ -10,11 +10,10 @@ import { VistaDelOrganigrama } from "@/components/organigrama/organigrama";
 import { BoletasMias } from "./boletas/boletas-mias";
 import { ReportesMios } from "./reportes/reportes-mios";
 import { CambiosMios } from "./cambios-mios";
-import { TuSemana, useMiSemana } from "./tu-semana";
+import { useMiSemana } from "./tu-semana";
+import { MisTurnos } from "./mis-turnos";
 import { MiDisponibilidad } from "./mi-disponibilidad";
 import { CambiosATuHorario } from "./cambios-a-tu-horario";
-import { EsteDiaNoMeCalza } from "./este-dia-no-me-calza";
-import { CambiarConCompanera } from "./cambiar-con-companera";
 import { deQue, hoyEnUnaLinea, textoHoras, totalDeSemana } from "@/lib/mi-semana";
 import { DisciplinaMia, PASOS_GUIA_DISCIPLINA } from "./disciplina-mia";
 import { PASOS_GUIA_AUSENCIAS, PASOS_GUIA_DIAS, PASOS_GUIA_DISPONIBILIDAD, PASOS_GUIA_TURNOS } from "./guias-de-asistencia";
@@ -2454,13 +2453,7 @@ export default function MioPage() {
 
       {tab === "turnos" && (
         <TarjetaInfo como="section" data-tour="mio-turnos-seccion">
-          <h2 className="mb-1 font-serif text-lg">Tu semana</h2>
-          <p className="mb-3 text-sm text-taupe">
-            Lo que te toca trabajar. Lo que de verdad marcaste está en «Mis días».
-          </p>
-          <TuSemana datos={miSemana} />
-          {yo && <EsteDiaNoMeCalza supabase={supabase} personaId={yo.id} semana={miSemana} />}
-          {yo && <CambiarConCompanera supabase={supabase} semana={miSemana} />}
+          {yo && <MisTurnos supabase={supabase} personaId={yo.id} miSemana={miSemana} />}
           {yo && <CambiosATuHorario supabase={supabase} personaId={yo.id} />}
           {feriados.length > 0 && (
             <ul data-tour="mio-turnos-feriados" className="mt-4 space-y-1 border-t border-sand pt-3 text-sm">

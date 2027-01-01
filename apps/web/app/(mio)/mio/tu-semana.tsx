@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { createAdminSupabaseClient } from "@cayla-dynamic/database";
 import { hoyLima, sumarDias } from "@cayla-dynamic/shared";
-import { Filtro } from "@/components/ui/filtro";
 import { Insignia } from "@/components/ui/insignia";
 import { BannerAviso } from "@/components/ui/banner-aviso";
 import { Cargando } from "@/components/cargando";
@@ -15,12 +14,14 @@ import {
 import { esPiso, textoPuesto } from "@/lib/admin/almacen";
 import { leerPuestosResueltos } from "@/lib/puestos-resueltos";
 import { leerAlmuerzosDecididos } from "@/lib/almuerzos-decididos";
+import { DESFASES, SEMANAS_ADELANTE, type Desfase } from "@/lib/equipo-semana";
+import { useAlDia } from "@/lib/tiempo-real";
 
 /**
  * «Tu semana», en «Lo mío · Mis turnos».
  *
- * QUÉ PROMETE · los siete días de la semana anterior, esta o la próxima, cada
- *               uno con su horario, sus horas, si lleva refrigerio (y si ese día, a
+ * QUÉ PROMETE · los siete días de la semana anterior, esta o una de las cuatro
+ *               siguientes (cuál, lo elige mis-turnos.tsx), cada uno con su horario, sus horas, si lleva refrigerio (y si ese día, a
  *               diferencia de su horario, no lo lleva: 0649), si descansa
  *               y en qué puesto (piso o almacén); el total contra su horario de
  *               siempre y, si no cuadra, por qué preguntar. Las reglas viven en
@@ -29,13 +30,12 @@ import { leerAlmuerzosDecididos } from "@/lib/almuerzos-decididos";
  *               y `feriados` (las mismas que ya leía la sección vieja), y su plan
  *               de piso/almacén por `fn_puestos_resueltos` (0588).
  *
- * Pide sus propios datos —tres semanas fijas alrededor de hoy— en vez de
+ * Pide sus propios datos —seis semanas fijas alrededor de hoy— en vez de
  * colgarse de los de «Mis días», que cambian con el rango que ella elige allá:
  * si eligiera el mes pasado, el Resumen no sabría qué le toca hoy.
  */
 
 type Cliente = ReturnType<typeof createAdminSupabaseClient>;
-export type Desfase = -1 | 0 | 1;
 
 export interface MiSemana {
   cargando: boolean;
@@ -44,21 +44,29 @@ export interface MiSemana {
   semanas: Record<Desfase, DiaDeMiSemana[]>;
   /** La jornada que fijó DO (0584), o null. */
   jornada: number | null;
+  /** Vuelve a leer, sin el «Cargando…»: después de un cambio de turno. */
+  releer: () => void;
 }
 
-const VACIA: Record<Desfase, DiaDeMiSemana[]> = { [-1]: [], 0: [], 1: [] };
+const porSemana = (dias: (d: Desfase) => DiaDeMiSemana[]) => Object.fromEntries(DESFASES.map((d) => [d, dias(d)])) as Record<Desfase, DiaDeMiSemana[]>;
+const VACIA = porSemana(() => []);
 
 export function useMiSemana(supabase: Cliente, personaId: string | null): MiSemana {
   const hoy = hoyLima();
   const lunes = lunesDe(hoy);
-  const [estado, setEstado] = useState<MiSemana>({ cargando: true, error: null, hoy, semanas: VACIA, jornada: null });
+  const [estado, setEstado] = useState<Omit<MiSemana, "releer">>({ cargando: true, error: null, hoy, semanas: VACIA, jornada: null });
+  const [vuelta, setVuelta] = useState(0);
+  const releer = useCallback(() => setVuelta((n) => n + 1), []);
+  // Su líder puede estar armando estas semanas ahora mismo. Sin temas a propósito: el canal de la 0604 solo deja escuchar a quien entra al
+  // panel, así que se relee al volver a la pestaña y con el respaldo, sin abrir un canal que la base va a rechazar.
+  useAlDia([], releer, { activo: personaId !== null });
 
   useEffect(() => {
     if (!personaId) return;
     let vivo = true;
     void (async () => {
     const desde = sumarDias(lunes, -7);
-    const hasta = sumarDias(lunes, 13);
+    const hasta = sumarDias(lunes, 7 * SEMANAS_ADELANTE + 6);
     const [{ data: hs, error: errHs }, { data: ts, error: errTs }, { data: fer }, puestos, { data: yo }, decididos] = await Promise.all([
       supabase.from("horarios_asignados")
         .select("persona_id, vigente_desde, vigente_hasta, hora_entrada, hora_salida, dias_laborables, horario_por_dia, almuerzo_min_minutos")
@@ -86,13 +94,13 @@ export function useMiSemana(supabase: Cliente, personaId: string | null): MiSema
     const almuerzos = new Map([...decididos].map(([k, min]) => [k.slice(personaId.length + 1), min]));
     const semana = (d: Desfase) => armarSemana({ lunes: sumarDias(lunes, 7 * d), turnos, tramos, feriados, puestos, almuerzos });
     setEstado({
-      cargando: false, error: null, hoy, semanas: { [-1]: semana(-1), 0: semana(0), 1: semana(1) },
+      cargando: false, error: null, hoy, semanas: porSemana(semana),
       jornada: (yo?.jornada_semanal_horas as number | null | undefined) ?? null,
     });
     })();
     return () => { vivo = false; };
-  }, [supabase, personaId, lunes, hoy]);
-  return estado;
+  }, [supabase, personaId, lunes, hoy, vuelta]);
+  return useMemo(() => ({ ...estado, releer }), [estado, releer]);
 }
 
 /**
@@ -119,13 +127,10 @@ function diaMes(iso: string): string {
   return `${d} ${MESES[m - 1]}`;
 }
 
-const ETIQUETA: Record<Desfase, string> = { [-1]: "Anterior", 0: "Esta semana", 1: "Próxima" };
-
-export function TuSemana({ datos }: { datos: MiSemana }) {
-  const [desfase, setDesfase] = useState<Desfase>(0);
+export function TuSemana({ datos, desfase }: { datos: MiSemana; desfase: Desfase }) {
   const dias = datos.semanas[desfase];
   const total = useMemo(() => totalDeSemana(dias, datos.jornada), [dias, datos.jornada]);
-  const cuadre = cuadreDeSemana(total);
+  const cuadre = cuadreDeSemana(total, desfase === 0 ? "Esta" : "Esa");
   const rotacion = desfase === 0
     ? textoRotacion(inclinacionDeSemana(datos.semanas[0]), inclinacionDeSemana(datos.semanas[1]))
     : null;
@@ -138,12 +143,6 @@ export function TuSemana({ datos }: { datos: MiSemana }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div role="group" aria-label="Qué semana ver" className="flex flex-wrap gap-2">
-        {([-1, 0, 1] as Desfase[]).map((d) => (
-          <Filtro key={d} activo={d === desfase} tamano="sm" onClick={() => setDesfase(d)}>{ETIQUETA[d]}</Filtro>
-        ))}
-      </div>
-
       {dias.length > 0 && (
         <p className="text-sm text-taupe">Del {diaMes(dias[0].fecha)} al {diaMes(dias[6].fecha)}.</p>
       )}
@@ -181,9 +180,11 @@ export function TuSemana({ datos }: { datos: MiSemana }) {
             {dias.map((d) => <FilaDia key={d.fecha} dia={d} esHoy={d.fecha === datos.hoy} />)}
           </ul>
 
-          {desfase === 1 && (
+          {desfase > 0 && (
             <p className="text-xs text-taupe">
-              La próxima semana todavía puede cambiar. Si tu líder de equipo la ajusta, lo verás aquí.
+              {dias.some((d) => d.esperado.origen === "turno")
+                ? "Esa semana todavía puede cambiar. Si tu líder de equipo la ajusta, lo verás aquí."
+                : "Es tu horario de siempre: esa semana todavía no tiene cambios puestos. Si tu líder de equipo la ajusta, lo verás aquí."}
             </p>
           )}
         </>
