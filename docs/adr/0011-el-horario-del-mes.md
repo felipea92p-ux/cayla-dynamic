@@ -62,7 +62,7 @@ pactada, las horas autorizadas y los pedidos de cambio. Y guardar los papeles: p
 | 1 | El editor que se toca, en «Lo mío» y en el modal de la líder | 0648 |
 | 2 | A las 48 h sin respuesta la ve DO. (Era también «sigue igual» y la fecha límite de cada mes: se quitó el 2026-12-29) | Sí |
 | 3 | El armado por bloques, con las reglas de cada sede como parámetros | Sí |
-| 4 | Publicar el mes, y el horario del equipo con el motivo general | Sí |
+| 4 | Publicar el mes. El horario del equipo con el motivo general se construyó aparte, sin esperar a esta parte (0662, 2027-01-01) | Sí |
 | 5 | Pedir y guardar el papel de sustento, en un almacén privado | Sí |
 | 6 | La líder escribe el porqué de lo que cambia, y ve qué le falta responder | Sí |
 
@@ -97,6 +97,14 @@ pactada, las horas autorizadas y los pedidos de cambio. Y guardar los papeles: p
 
 Un turno puesto a mano sobre un «No puedo» aprobado avisa desde el 2026-12-29 (`lib/admin/limites-en-turnos.ts`), pero no se impide. Por eso
 la pantalla le sigue diciendo a la integrante «revisa siempre tus turnos» y no le promete que nunca la pondrán ahí.
+
+## El horario del equipo (0662, 2027-01-01)
+
+- **Se ve de esta semana a las cuatro siguientes.** Las pasadas no: sería un archivo de la asistencia de las demás.
+- **Quien va por honorarios sale como cualquiera**, sin decir el vínculo. Dejarla fuera haría que la tabla no cuadre con quien está en la tienda.
+- **A quien se le acaba el contrato no se le borra la fila.** Su líder sí ve esa fecha en Horarios; el equipo no tiene por qué enterarse así.
+- **Cambiar sigue siendo pedir:** acepta la compañera y aprueba la líder (punto 4). Desde la 0662 sirve también en los días de horario base.
+- **Un feriado sin turno puesto no se cambia:** escribir el turno lo volvería obligatorio.
 
 ## Descartado
 

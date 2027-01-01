@@ -6,6 +6,28 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
+## 2027-01-01 — «Mis turnos» muestra las semanas que vienen y el horario de todo el equipo · **0662 SIN PEGAR** · **SIN SUBIR** (espera que se apruebe el diseño) · rama `claude/peaceful-euler-w85vxs`
+
+**De dónde sale.** Pedido del equipo: que cada colaboradora vea lo que armó su líder para las próximas semanas, lo suyo y lo de todas, para saber en qué día
+podría cambiar. Es el punto 9 del ADR 0011, que estaba decidido y sin construir. No era un borrador: `turnos_borradores` está en cero. La pantalla
+mostraba solo hasta la próxima semana y nada más que lo propio.
+
+**Qué cambia.** «Tu semana» llega a las cuatro siguientes. «Todo el equipo» es la tabla de la sede con los colores de Horarios; al tocar un día sale quién
+viene, quién descansa y a quién pedirle un cambio. Honorarios y preselección salen sin decir el vínculo, y toda ausencia que no son vacaciones, como «motivo personal».
+
+**0662.** `fn_horario_del_equipo`, y cuatro funciones de la 0592 reescritas para que un cambio con una compañera sirva también los días de horario base (md5 de
+partida pedido a producción el 2027-01-01: igual al del repositorio, y la migración se niega si no lo es). Medido en Tienda TRU: turnos con quién cambiarse hasta el 10 de
+enero, de 2 a 19; del 11 al 22, de 0 a 77. No mueve plata: mismo largo, y cada una conserva su refrigerio.
+
+**Verificado en local, con datos inventados:** prueba 546 con 13 averías a propósito, las 13 en rojo; las 448 pgTAP, vitest, typecheck y linter; y el circuito entero en el
+navegador (pide, acepta, la líder aprueba) un día de horario base, con 6.5 h antes y después para las dos. **No verificado:** Safari.
+
+**Lo que sigue:** ver las capturas, subir la rama, pegar la 0662 y recién entonces fusionar.
+
+**Lo que se vio y no se tocó:** a la compañera que acepta un cambio se le dice «Tu compañera aceptó» en vez de «Aceptaste» (`lib/cambios-turno.ts`, `estadoParaElla`).
+
+---
+
 ## 2027-01-01 — Un adelanto contaba dos veces al cerrar a quien ya se liquidó · **0661 SIN PEGAR** · **SIN FUSIONAR** · rama `claude/incorrect-amounts-435602`
 
 **De dónde sale.** Al cerrar «Practicantes» de diciembre, Planilla pedía registrar montos que no eran los pagados. Lo vio Felipe.
