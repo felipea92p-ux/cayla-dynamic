@@ -107,6 +107,7 @@ export function TuEquipo({ datos, semana, hoy, alPedir }: {
               <button type="button" aria-pressed={f === elegido} onClick={() => setTocado(f)}
                 aria-label={`${ABREVIADO[dow(f)]} ${Number(f.slice(8))}${f === hoy ? ", hoy" : ""}${conCambio.has(f) ? ", puedes pedir un cambio" : ""}`}
                 className={cx("flex min-h-12 w-full flex-col items-center justify-center rounded-lg text-xs leading-tight transition-colors",
+                  // receta-propia: se enciende como el día elegido de Horarios en el teléfono, con su fecha adentro
                   f === elegido ? "bg-tinta text-crema" : f === hoy ? "text-tinta ring-1 ring-inset ring-borde-control" : "text-taupe hover:bg-sand/50")}>
                 <span>{ABREVIADO[dow(f)]}</span>
                 <span className="text-sm font-semibold tabular-nums">{Number(f.slice(8))}</span>
