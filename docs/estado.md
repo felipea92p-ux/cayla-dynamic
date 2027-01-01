@@ -6,6 +6,25 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
+## 2026-12-31 — La gratificación ya pagada se reconoce con su 9 % · **0660 PEGADA en producción el 2026-12-31** · **#823 SIN FUSIONAR** · rama `claude/personal-liquidacion-212666`
+
+**De dónde sale.** Felipe liquidaba a cuatro personas que ya habían cobrado su gratificación el 15/12 y preguntó si el 9 % se pagaba dos veces.
+
+**Qué pasaba.** Liquidaciones comparaba lo devengado (con 9 %) contra lo depositado (sin 9 %). Además restaba por su cuenta lo cobrado de más, y a quien
+cesara en enero o febrero con aumento le habría reabierto la gratificación de diciembre con el sueldo nuevo. Ninguna de las 55 liquidaciones registradas
+restó un depósito: no llegó a costar nada.
+
+**Qué cambia.** El depósito hecho en su fecha se resta con su 9 %, cada semestre se resuelve solo, y lo pagado de más se dice sin descontarse. Prueba 544.
+
+**Comprobado:** md5 de producción igual al del repositorio, y las cuatro liquidaciones muestran el monto esperado.
+
+**Lo que sigue:** fusionar el #823, que publica el texto de la pantalla. Lo decide Felipe.
+
+**Lo que se vio y no se tocó:** Provisiones propone la gratificación por horas y la ley la mide por sueldo; en diciembre eso pagó de más a unos y de menos
+a otros. Pasar a alguien de planilla a honorarios recalcula todo el periodo abierto. Y un pago marcado en Planilla sigue saliendo pendiente en Liquidaciones.
+
+---
+
 ## 2026-12-30 — Los módulos de la Bandeja, en columna y por área · sin migración · **PR abierto, SIN FUSIONAR** · rama `claude/bandeja-modulos-ordenados`
 
 **De dónde sale.** Felipe vio los catorce chips de la Bandeja «simplemente desparramados». Eligió la columna entre tres dibujos (ADR 0003, decisión 9).

@@ -513,7 +513,8 @@ with repo(numero, nombre, nunca) as (values
     (656, 'la_disponibilidad_es_solo_limites_con_sustento', false),
     (657, 'el_horario_base_se_guarda_con_su_porque', false),
     (658, 'un_dia_lleva_una_sola_entrada', false),
-    (659, 'correcciones_puede_preguntar_si_el_dia_cuadra', false)
+    (659, 'correcciones_puede_preguntar_si_el_dia_cuadra', false),
+    (660, 'la_gratificacion_ya_pagada_se_reconoce_con_su_9_por_ciento', false)
 ),
 diff as (
   -- `falta` NO incluye las que nunca se van a aplicar: esas se explican aparte
@@ -1010,15 +1011,17 @@ plata(etiqueta, funcion, estado, orden) as (
   union all
   select 'PLATA', 'fn_grati_trunca', coalesce((
            select string_agg(case md5(p.prosrc)
-             when 'fc8bdd9c80e9304137ee19baa21c83ff' then '✓   al día (0163)'
-             when '96a3ccaac63df85bef7ff72b39ab21e2' then '✓   al día (0163, pegada sin comentarios)'
-             when 'ccfbe39126686399c3de5524f56d9b87' then '✓   al día (0163, pegada desde Windows)'
-             when '729949f397a1e9b83ae8a4e7b6a3daa9' then '✓   al día (0163, desde Windows y sin comentarios)'
-             when '0084f4cc66b02654c4f2b2e9532b2cce' then '✗   0163 con los acentos rotos — vuelve a pegarla'
-             when 'e5d3fca5304b54c7de6777f0c6f17ad1' then '❌  se quedó en la 0129 — la vigente es la 0163'
-             when '48ab9c755d17f87d67bd213282e03e2a' then '❌  se quedó en la 0129 — la vigente es la 0163'
-             when 'ef453848206b7fb1cdc394a33571edcb' then '❌  se quedó en la 0087 — la vigente es la 0163'
-             when '18b8a0ef50d78510a25af5db5f3284dc' then '❌  se quedó en la 0087 — la vigente es la 0163'
+             when '78e6779274402484c060e1a01228a718' then '✓   al día (0660)'
+             when 'cc7aec5f959d296aa84ce30bfb4adc32' then '✓   al día (0660, pegada sin comentarios)'
+             when 'd5766fc34218d2f6817a77e94b70a011' then '✓   al día (0660, pegada desde Windows)'
+             when 'fae1a89009080cc141f09a01e2831af4' then '✓   al día (0660, desde Windows y sin comentarios)'
+             when '09795805ed4042a378b6ca4cc2629422' then '✗   0660 con los acentos rotos — vuelve a pegarla'
+             when 'fc8bdd9c80e9304137ee19baa21c83ff' then '❌  se quedó en la 0163 — la vigente es la 0660'
+             when '96a3ccaac63df85bef7ff72b39ab21e2' then '❌  se quedó en la 0163 — la vigente es la 0660'
+             when 'e5d3fca5304b54c7de6777f0c6f17ad1' then '❌  se quedó en la 0129 — la vigente es la 0660'
+             when '48ab9c755d17f87d67bd213282e03e2a' then '❌  se quedó en la 0129 — la vigente es la 0660'
+             when 'ef453848206b7fb1cdc394a33571edcb' then '❌  se quedó en la 0087 — la vigente es la 0660'
+             when '18b8a0ef50d78510a25af5db5f3284dc' then '❌  se quedó en la 0087 — la vigente es la 0660'
              else '⚠   md5 sin catalogar: ' || left(md5(p.prosrc), 8) || ' — mídela con ./scripts/donde-vive.sh fn_grati_trunca'
            end, ' · ')
            from pg_proc p join pg_namespace n on n.oid = p.pronamespace

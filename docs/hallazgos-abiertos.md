@@ -108,6 +108,15 @@ se confirmó el mecanismo razonando sobre el SQL vigente.
 
 ### Confirmado y pendiente · gratificación
 
+- **Un mes íntegro exacto no cuenta en la liquidación** (2026-12-31, reproducido). Ingreso el 1 y cese el último día del mismo mes da S/ 0 de
+  gratificación: `fn_grati_trunca_bruta` exige `cese >= ingreso + 1 mes`, y `fecha_cese` es el último día trabajado. `fn_cts_trunca` lleva la misma
+  condición (leído, no ejecutado). Paga de menos.
+- **Gratificación pagada por planilla y cese antes del 15** (2026-12-31, reproducido). La 0289 supone que nadie cobra antes del 15 de julio o diciembre: si
+  se pagó antes y la persona cesa el 13, la liquidación la paga otra vez.
+- **Registrar un hijo después de cobrar reabre la gratificación de diciembre** (2026-12-31, reproducido). `fn_remuneracion_computable` lee `con_hijos` de
+  hoy, no de la fecha.
+- **Reingreso en el mismo semestre** (2026-12-31, reproducido). El libro de desembolsos no dice a qué etapa pertenece cada pago.
+
 - ~~**El 9 % de la Ley 30334 no entra en el monto que propone la pantalla.**~~ ✅ **CERRADO por la 0346** (2026-09-03: «Bonificación extraordinaria (9%)» sale en su propia línea, con su monto autocalculado, al pagar la gratificación de julio o diciembre). Lo que sigue describe el defecto anterior:
   `fn_grati_cts_periodo` devuelve solo `grati`, no `be`. ~S/59.40 por persona y
   semestre. Atenuante fuerte: la cabecera de la 0134 dice que lo calcula el
