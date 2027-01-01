@@ -515,7 +515,8 @@ with repo(numero, nombre, nunca) as (values
     (658, 'un_dia_lleva_una_sola_entrada', false),
     (659, 'correcciones_puede_preguntar_si_el_dia_cuadra', false),
     (660, 'la_gratificacion_ya_pagada_se_reconoce_con_su_9_por_ciento', false),
-    (661, 'un_adelanto_no_cuenta_dos_veces_al_cerrar_a_quien_ya_se_liquido', false)
+    (661, 'un_adelanto_no_cuenta_dos_veces_al_cerrar_a_quien_ya_se_liquido', false),
+    (662, 'el_equipo_ve_el_horario_de_todas', false)
 ),
 diff as (
   -- `falta` NO incluye las que nunca se van a aplicar: esas se explican aparte
