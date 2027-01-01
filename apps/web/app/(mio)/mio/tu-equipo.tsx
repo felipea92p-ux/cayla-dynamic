@@ -103,9 +103,9 @@ export function TuEquipo({ datos, semana, hoy, alPedir }: {
           <span role="columnheader" className="sr-only !static">Persona</span>
           {fechas.map((f) => (
             <div key={f} role="columnheader" aria-current={f === hoy ? "date" : undefined} className="min-w-0">
+              {/* receta-propia: es el encabezado de una columna que además elige el día, no un filtro de una lista */}
               <button type="button" aria-pressed={f === elegido} onClick={() => setTocado(f)}
                 aria-label={`${ABREVIADO[dow(f)]} ${Number(f.slice(8))}${f === hoy ? ", hoy" : ""}${conCambio.has(f) ? ", puedes pedir un cambio" : ""}`}
-                // receta-propia: es el encabezado de una columna que además elige el día, no un filtro de una lista
                 className={cx("flex min-h-12 w-full flex-col items-center justify-center rounded-lg text-xs leading-tight transition-colors",
                   f === elegido ? "bg-tinta text-crema" : f === hoy ? "text-tinta ring-1 ring-inset ring-borde-control" : "text-taupe hover:bg-sand/50")}>
                 <span>{ABREVIADO[dow(f)]}</span>
