@@ -10,7 +10,7 @@
 -- y la 9 y la 10, que un arreglo a lo bruto toque a quien no tenía nada que ver.
 -- ============================================================================
 begin;
-select plan(14);
+select plan(17);
 
 insert into sedes (id, codigo, nombre, activa)
 values ('00000000-0000-0000-0000-000000544000', 'ZZ544', 'Sede de laboratorio', true);
@@ -28,7 +28,9 @@ insert into personas (id, nombres, apellidos, sede_base_id, pin_hash, fecha_ingr
   ('00000000-0000-0000-0000-000000544003','NueveDeMenos',  'Laboratorio','00000000-0000-0000-0000-000000544000','test-hash','2026-07-01','planilla'),
   ('00000000-0000-0000-0000-000000544004','NueveAumento',  'Laboratorio','00000000-0000-0000-0000-000000544000','test-hash','2026-07-01','planilla'),
   ('00000000-0000-0000-0000-000000544005','NueveSinLibro', 'Laboratorio','00000000-0000-0000-0000-000000544000','test-hash','2026-07-01','planilla'),
-  ('00000000-0000-0000-0000-000000544006','NueveAdelanto', 'Laboratorio','00000000-0000-0000-0000-000000544000','test-hash','2026-07-01','planilla');
+  ('00000000-0000-0000-0000-000000544006','NueveAdelanto', 'Laboratorio','00000000-0000-0000-0000-000000544000','test-hash','2026-07-01','planilla'),
+  ('00000000-0000-0000-0000-000000544007','NueveAnticipo', 'Laboratorio','00000000-0000-0000-0000-000000544000','test-hash','2026-07-01','planilla'),
+  ('00000000-0000-0000-0000-000000544008','NueveTrunca',   'Laboratorio','00000000-0000-0000-0000-000000544000','test-hash','2026-07-01','planilla');
 
 insert into asignaciones_salario (persona_id, rango, salario_mensual_soles, vigente_desde, vigente_hasta)
 select id, 'colibri', 1200.00, '2026-07-01',
@@ -43,7 +45,9 @@ insert into desembolsos_beneficios (persona_id, ventana, anio, monto, fecha_pago
   ('00000000-0000-0000-0000-000000544002', 'grati_s2', 2026, 650.00, '2026-12-15', 'transferencia'),
   ('00000000-0000-0000-0000-000000544003', 'grati_s2', 2026, 500.00, '2026-12-15', 'transferencia'),
   ('00000000-0000-0000-0000-000000544004', 'grati_s2', 2026, 600.00, '2026-12-15', 'transferencia'),
-  ('00000000-0000-0000-0000-000000544006', 'grati_s2', 2026, 300.00, '2026-08-15', 'transferencia');
+  ('00000000-0000-0000-0000-000000544006', 'grati_s2', 2026, 300.00, '2026-08-15', 'transferencia'),
+  ('00000000-0000-0000-0000-000000544007', 'grati_s2', 2026, 300.00, '2026-12-02', 'transferencia'),
+  ('00000000-0000-0000-0000-000000544008', 'grati_s2', 2026, 545.00, '2026-12-11', 'transferencia');
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000005440ff', true);
 
@@ -95,12 +99,21 @@ select is(pg_temp.v('NueveAdelanto', '2026-09-30', 'monto'), 27.00::numeric,
 select is(fn_grati_trunca('00000000-0000-0000-0000-000000544006', '2026-08-31')->>'monto', '-82.00',
   'ADELANTO · si se adelantó más de lo devengado, el negativo se sigue mostrando');
 
+-- ── EL ANTICIPO DE LA LIQUIDACIÓN, PAGADO DESPUÉS DEL CESE ───────────────────
+-- Cae en diciembre, pero no es la gratificación de ley: no lleva otro 9 %.
+select is((fn_grati_trunca('00000000-0000-0000-0000-000000544007', '2026-11-30')->>'monto')::numeric, 245.00::numeric,
+  'ANTICIPO · cese el 30/11 y 300 a cuenta el 02/12: se deben 545 − 300, no 27 menos');
+select is((fn_grati_trunca('00000000-0000-0000-0000-000000544008', '2026-12-10')->>'monto')::numeric, 0.00::numeric,
+  'ANTICIPO · la trunca entera pagada al día siguiente del cese: no queda nada');
+select is(coalesce((fn_grati_trunca('00000000-0000-0000-0000-000000544008', '2026-12-10')->>'pagado_de_mas')::numeric, 0), 0.00::numeric,
+  'ANTICIPO · y no se le inventa un pago de más');
+
 -- ── LA CUENTA CUADRA SIEMPRE, Y LLEGA A LA LIQUIDACIÓN ──────────────────────
 select is(
   (select count(*)::int from _g
     where (g->>'monto')::numeric
        <> (g->>'devengado')::numeric - (g->>'ya_depositado')::numeric + coalesce((g->>'pagado_de_mas')::numeric, 0)),
-  0, 'CUADRA · monto = devengado − ya depositado + pagado de más, en los 18 casos');
+  0, 'CUADRA · monto = devengado − ya depositado + pagado de más, en los 24 casos');
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000000', true);
 select throws_ok(

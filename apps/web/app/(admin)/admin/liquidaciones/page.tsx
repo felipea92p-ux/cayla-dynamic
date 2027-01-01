@@ -1294,7 +1294,10 @@ function SeccionTabla({
   );
 }
 
-function Linea({ etiqueta, jsonb }: { etiqueta: string; jsonb: Record<string, unknown> | undefined }) {
+/** `interna`: el desglose que ve DO. La hoja que firma la persona no lleva notas para quien paga. */
+function Linea({ etiqueta, jsonb, interna = false }: {
+  etiqueta: string; jsonb: Record<string, unknown> | undefined; interna?: boolean;
+}) {
   if (!jsonb) return null;
   const aplica = jsonb.aplica !== false;
   const monto = n(jsonb.monto);
@@ -1331,11 +1334,12 @@ function Linea({ etiqueta, jsonb }: { etiqueta: string; jsonb: Record<string, un
             alguien reclama, la hoja tiene que explicar por qué su CTS es menor. */}
         {yaDep !== null && yaDep !== 0 && (
           <span className="block text-xs text-taupe">
-            devengado {formatSoles(devengado ?? 0)} − ya depositado {formatSoles(yaDep)}
+            devengado {formatSoles(devengado ?? 0)} {deMas > 0 ? "·" : "−"} ya depositado {formatSoles(yaDep)}
             {yaDep9 > 0 && ` (con ${formatSoles(yaDep9)} del 9 %)`}
+            {deMas > 0 && ", no queda saldo"}
           </span>
         )}
-        {deMas > 0 && (
+        {interna && deMas > 0 && (
           <span className="block text-xs text-taupe">
             se le pagó {formatSoles(deMas)} por encima: no se descuenta solo, hace falta su autorización escrita
           </span>
@@ -1400,7 +1404,7 @@ function Desglose({
             <td className="py-2 text-right tabular-nums">{formatSoles(n(d.periodo?.monto))}</td>
           </tr>
           <Linea etiqueta="Vacaciones truncas"    jsonb={d.vacaciones_truncas} />
-          <Linea etiqueta="Gratificación trunca"  jsonb={d.gratificacion_trunca} />
+          <Linea etiqueta="Gratificación trunca"  jsonb={d.gratificacion_trunca} interna />
           <Linea etiqueta="CTS trunca"            jsonb={d.cts_trunca} />
           <tr className="border-t-2 border-tinta/20">
             <td className="py-2 font-medium">Total</td>

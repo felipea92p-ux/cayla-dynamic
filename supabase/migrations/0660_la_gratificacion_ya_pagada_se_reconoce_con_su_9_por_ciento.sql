@@ -21,9 +21,9 @@
 --   defecto no llegó a costar nada. Los primeros cuatro casos son los ceses del
 --   31/12/2026.
 --
--- QUÉ CAMBIA (solo para quien tiene un depósito en el libro)
---   1 · Un depósito hecho EN SU FECHA (desde el 1 de julio o el 1 de diciembre)
---       se resta con su 9 %.
+-- QUÉ CAMBIA (solo para quien cobró una gratificación EN SU FECHA, por el libro)
+--   1 · Un depósito hecho en su fecha —desde el 1 de julio o el 1 de diciembre,
+--       y a más tardar el día del cese— se resta con su 9 %.
 --   2 · Si con eso ya se pagó de más, la línea queda en 0 y el exceso viaja
 --       aparte, en `pagado_de_mas`. Antes salía negativo y bajaba el total.
 --   3 · Cada semestre se resuelve solo. Quien cese en febrero tiene dos
@@ -40,11 +40,12 @@
 --   escrita de la persona, y esa decisión no es de una función.
 --
 -- QUÉ NO CAMBIA
---   · Quien no tiene depósitos en el libro: la respuesta es la misma, clave por
---     clave. Por eso ninguna liquidación ya registrada se mueve.
---   · Un ADELANTO (depósito anterior a la fecha de pago, 0343) se resta tal como
---     está anotado y con su signo, como hasta hoy. No se le suma el 9 %: los
---     adelantos por cese se han anotado con el 9 % ya adentro.
+--   · Quien no cobró una gratificación en su fecha: la respuesta es la de la
+--     0163, clave por clave. Por eso ninguna liquidación ya registrada se mueve.
+--   · Lo pagado A CUENTA (antes de la fecha de pago, 0343, o después del cese)
+--     se resta tal como está anotado, sin sumarle el 9 %: el adelanto del caso
+--     de la 0343 llevaba el 9 % adentro. Si es lo único que hay, conserva su
+--     signo; si además hubo una gratificación en su fecha, rige el punto 2.
 --   · `fn_grati_trunca_bruta`, `fn_cts_trunca` y `fn_liquidacion` no se tocan.
 --
 -- QUÉ ASUME
@@ -57,10 +58,15 @@
 --   · Versión de partida: 0163. md5 PEDIDO A PRODUCCIÓN el 2026-12-31:
 --     fc8bdd9c80e9304137ee19baa21c83ff (1 893 caracteres, sin \r).
 --
--- LÍMITE QUE QUEDA, DICHO
---   Si en su fecha se depositó MENOS que la media remuneración, la diferencia
---   sigue saliendo a favor de la persona, y esta cuenta no descuenta los días
---   sin goce. Ya era así; conviene revisarla antes de pagarla.
+-- LÍMITES QUE QUEDAN, DICHOS
+--   · Si en su fecha se depositó MENOS que la media remuneración, la diferencia
+--     sigue saliendo a favor de la persona, y esta cuenta no descuenta los días
+--     sin goce. Ya era así; conviene revisarla antes de pagarla.
+--   · Un anticipo de la liquidación pagado EL MISMO DÍA del cese, en julio o
+--     diciembre, no se distingue de la gratificación de ley: se le suma el 9 %.
+--   · El punto 4 mira el sueldo, no la asignación familiar: esa se lee de hoy.
+--   · Reingreso en el mismo semestre: el libro no dice a qué etapa pertenece cada
+--     pago. Ya era así.
 --
 -- CÓMO SE REVIERTE
 --   Volver a pegar `fn_grati_trunca` desde la 0163. No toca datos ni esquema.
@@ -135,15 +141,17 @@ begin
       v_ini := make_date(v_anio, 7, 1);  v_pago_ini := make_date(v_anio, 12, 1);  v_ventana := 'grati_s2';
     end if;
 
-    -- Pagada en su fecha, o adelantada antes. No es lo mismo: la primera es la
-    -- gratificación de ley y salió con su 9 %; el adelanto se resta como está.
-    select coalesce(sum(d.monto) filter (where d.fecha_pago >= v_pago_ini), 0),
-           coalesce(sum(d.monto) filter (where d.fecha_pago <  v_pago_ini), 0)
+    -- Pagada en su fecha, o a cuenta. No es lo mismo: la primera es la
+    -- gratificación de ley y salió con su 9 %; lo demás se resta como está. Lo
+    -- pagado DESPUÉS del cese es un anticipo de la liquidación, aunque caiga en
+    -- julio o diciembre: no lleva otro 9 %.
+    select coalesce(sum(d.monto) filter (where d.fecha_pago >= v_pago_ini and d.fecha_pago <= p_fecha_cese), 0),
+           coalesce(sum(d.monto) filter (where d.fecha_pago <  v_pago_ini or  d.fecha_pago >  p_fecha_cese), 0)
       into v_en_fecha, v_adelanto
       from desembolsos_beneficios d
      where d.persona_id = p_persona_id and d.ventana = v_ventana and d.anio = v_anio;
 
-    v_hay := v_hay or v_en_fecha <> 0 or v_adelanto <> 0;
+    v_hay := v_hay or v_en_fecha > 0;
 
     -- El sueldo con que se mide: el de la función base (mes anterior al cese),
     -- salvo que el semestre ya se haya pagado en su fecha. Ahí manda el de esa
@@ -176,14 +184,14 @@ begin
     v_monto := v_monto + v_neto;
   end loop;
 
-  -- Sin nada en el libro, la respuesta es la de siempre, clave por clave: así
-  -- ninguna liquidación ya registrada cambia ni por un redondeo.
+  -- Sin ninguna gratificación pagada en su fecha, la respuesta es la de la
+  -- 0163, clave por clave: nadie más cambia, ni por un redondeo.
   if not v_hay then
     return v_r
          || jsonb_build_object(
               'devengado',     (v_r->>'monto')::numeric,
-              'ya_depositado', 0,
-              'monto',         round((v_r->>'monto')::numeric, 2));
+              'ya_depositado', v_ya,
+              'monto',         round((v_r->>'monto')::numeric - v_ya, 2));
   end if;
 
   -- Siempre se cumple: monto = devengado − ya_depositado + pagado_de_mas.
