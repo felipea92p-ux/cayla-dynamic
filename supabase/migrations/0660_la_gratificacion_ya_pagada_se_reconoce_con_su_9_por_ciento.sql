@@ -155,10 +155,11 @@ begin
 
     -- El sueldo con que se mide: el de la función base (mes anterior al cese),
     -- salvo que el semestre ya se haya pagado en su fecha. Ahí manda el de esa
-    -- fecha: 30 de junio o 30 de noviembre, el día previo al mes de pago.
+    -- fecha: 30 de junio o 30 de noviembre, el día previo al mes de pago. Quien
+    -- entró después de ese día se mide con el sueldo con que entró.
     v_base := (v_r->'remuneracion_computable'->>'total')::numeric;
-    if v_en_fecha > 0 and v_pago_ini - 1 >= v_ingreso and v_pago_ini - 1 < p_fecha_cese then
-      v_rc := fn_remuneracion_computable(p_persona_id, v_pago_ini - 1);
+    if v_en_fecha > 0 and greatest(v_pago_ini - 1, v_ingreso) < p_fecha_cese then
+      v_rc := fn_remuneracion_computable(p_persona_id, greatest(v_pago_ini - 1, v_ingreso));
       if not (v_rc ? 'error') then v_base := (v_rc->>'total')::numeric; end if;
     end if;
 

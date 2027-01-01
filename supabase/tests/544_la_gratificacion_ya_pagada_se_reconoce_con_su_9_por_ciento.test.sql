@@ -10,7 +10,7 @@
 -- y la 9 y la 10, que un arreglo a lo bruto toque a quien no tenía nada que ver.
 -- ============================================================================
 begin;
-select plan(17);
+select plan(18);
 
 insert into sedes (id, codigo, nombre, activa)
 values ('00000000-0000-0000-0000-000000544000', 'ZZ544', 'Sede de laboratorio', true);
@@ -30,15 +30,17 @@ insert into personas (id, nombres, apellidos, sede_base_id, pin_hash, fecha_ingr
   ('00000000-0000-0000-0000-000000544005','NueveSinLibro', 'Laboratorio','00000000-0000-0000-0000-000000544000','test-hash','2026-07-01','planilla'),
   ('00000000-0000-0000-0000-000000544006','NueveAdelanto', 'Laboratorio','00000000-0000-0000-0000-000000544000','test-hash','2026-07-01','planilla'),
   ('00000000-0000-0000-0000-000000544007','NueveAnticipo', 'Laboratorio','00000000-0000-0000-0000-000000544000','test-hash','2026-07-01','planilla'),
-  ('00000000-0000-0000-0000-000000544008','NueveTrunca',   'Laboratorio','00000000-0000-0000-0000-000000544000','test-hash','2026-07-01','planilla');
+  ('00000000-0000-0000-0000-000000544008','NueveTrunca',   'Laboratorio','00000000-0000-0000-0000-000000544000','test-hash','2026-07-01','planilla'),
+  ('00000000-0000-0000-0000-000000544009','NueveDiciembre','Laboratorio','00000000-0000-0000-0000-000000544000','test-hash','2026-12-01','planilla');
 
 insert into asignaciones_salario (persona_id, rango, salario_mensual_soles, vigente_desde, vigente_hasta)
 select id, 'colibri', 1200.00, '2026-07-01',
-       case when nombres = 'NueveAumento' then '2026-12-31'::date end
+       case when nombres in ('NueveAumento', 'NueveDiciembre') then '2026-12-31'::date end
 from personas where sede_base_id = '00000000-0000-0000-0000-000000544000' and nombres <> 'NueveAdmin';
 -- Le suben el sueldo DESPUÉS de haberle pagado la gratificación de diciembre.
 insert into asignaciones_salario (persona_id, rango, salario_mensual_soles, vigente_desde)
-values ('00000000-0000-0000-0000-000000544004', 'colibri', 2400.00, '2027-01-01');
+values ('00000000-0000-0000-0000-000000544004', 'colibri', 2400.00, '2027-01-01'),
+       ('00000000-0000-0000-0000-000000544009', 'colibri', 2400.00, '2027-01-01');
 
 insert into desembolsos_beneficios (persona_id, ventana, anio, monto, fecha_pago, origen) values
   ('00000000-0000-0000-0000-000000544001', 'grati_s2', 2026, 600.00, '2026-12-15', 'transferencia'),
@@ -47,7 +49,8 @@ insert into desembolsos_beneficios (persona_id, ventana, anio, monto, fecha_pago
   ('00000000-0000-0000-0000-000000544004', 'grati_s2', 2026, 600.00, '2026-12-15', 'transferencia'),
   ('00000000-0000-0000-0000-000000544006', 'grati_s2', 2026, 300.00, '2026-08-15', 'transferencia'),
   ('00000000-0000-0000-0000-000000544007', 'grati_s2', 2026, 300.00, '2026-12-02', 'transferencia'),
-  ('00000000-0000-0000-0000-000000544008', 'grati_s2', 2026, 545.00, '2026-12-11', 'transferencia');
+  ('00000000-0000-0000-0000-000000544008', 'grati_s2', 2026, 545.00, '2026-12-11', 'transferencia'),
+  ('00000000-0000-0000-0000-000000544009', 'grati_s2', 2026, 100.00, '2026-12-15', 'transferencia');
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000005440ff', true);
 
@@ -85,6 +88,9 @@ select is(pg_temp.v('NueveDeMas', '2027-02-28', 'monto'), 218.00::numeric,
 select is(pg_temp.v('NueveAumento', '2027-02-28', 'monto'), 436.00::numeric,
   'AUMENTO · el sueldo nuevo de enero no reabre la gratificación de diciembre');
 
+select is(pg_temp.v('NueveDiciembre', '2027-02-28', 'monto'), 436.00::numeric,
+  'AUMENTO · tampoco la de quien entró el 1 de diciembre');
+
 -- ── A QUIEN NO LE TOCA, NO LE CAMBIA ────────────────────────────────────────
 select is(
   (select g - 'devengado' - 'ya_depositado' from _g where nombres = 'NueveSinLibro' and cese = '2026-12-31'),
@@ -113,7 +119,7 @@ select is(
   (select count(*)::int from _g
     where (g->>'monto')::numeric
        <> (g->>'devengado')::numeric - (g->>'ya_depositado')::numeric + coalesce((g->>'pagado_de_mas')::numeric, 0)),
-  0, 'CUADRA · monto = devengado − ya depositado + pagado de más, en los 24 casos');
+  0, 'CUADRA · monto = devengado − ya depositado + pagado de más, en todos los casos');
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000000', true);
 select throws_ok(

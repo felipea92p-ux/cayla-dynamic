@@ -1336,7 +1336,7 @@ function Linea({ etiqueta, jsonb, interna = false }: {
           <span className="block text-xs text-taupe">
             devengado {formatSoles(devengado ?? 0)} {deMas > 0 ? "·" : "−"} ya depositado {formatSoles(yaDep)}
             {yaDep9 > 0 && ` (con ${formatSoles(yaDep9)} del 9 %)`}
-            {deMas > 0 && ", no queda saldo"}
+            {deMas > 0 && (monto > 0 ? "; el saldo es del semestre que falta pagar" : ", no queda saldo")}
           </span>
         )}
         {interna && deMas > 0 && (
