@@ -10543,6 +10543,21 @@ export type Database = {
         }
         Returns: number
       }
+      fn_horario_del_equipo: {
+        Args: { p_lunes: string | null }
+        Returns: {
+          apellidos: string
+          entrada: string | null
+          es_lider: boolean
+          estado: string
+          fecha: string
+          nombres: string
+          persona_id: string
+          salida: string | null
+          se_puede_cambiar: boolean
+          soy_yo: boolean
+        }[]
+      }
       fn_horario_en_fechas_plan: {
         Args: {
           p_desde: string | null

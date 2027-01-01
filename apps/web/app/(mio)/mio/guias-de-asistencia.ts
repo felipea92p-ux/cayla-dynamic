@@ -31,7 +31,11 @@ export const PASOS_GUIA_DIAS: readonly PasoRecorrido[] = [
 
 export const PASOS_GUIA_TURNOS: readonly PasoRecorrido[] = [
   { selector: '[data-tour="mio-turnos-seccion"]', titulo: "Tu semana",
-    texto: "Lo que te toca de lunes a domingo. Puedes mirar la semana anterior, esta y la próxima. Lo que de verdad marcaste está en «Mis días»." },
+    texto: "Lo que te toca de lunes a domingo. Lo que de verdad marcaste está en «Mis días»." },
+  { selector: '[data-tour="mio-turnos-semanas"]', titulo: "Qué semana ver",
+    texto: "La anterior, esta y las cuatro que vienen. Lo que elijas aquí vale para todo lo de abajo." },
+  { selector: '[data-tour="mio-turnos-equipo"]', titulo: "Todo el equipo",
+    texto: "El horario de tu sede, como lo armó tu líder de equipo. Toca un día para ver quién viene y quién descansa. Si alguien tiene un turno del mismo largo a otra hora, puedes pedirle el cambio ahí mismo." },
   { selector: '[data-tour="mio-turnos-total"]', titulo: "Las horas de la semana",
     texto: "El total, comparado con tu horario de siempre. Si una semana tiene más o menos horas, aquí te lo dice." },
   { selector: '[data-tour="mio-turnos-semana"]', titulo: "Cada día",

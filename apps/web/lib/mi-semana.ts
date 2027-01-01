@@ -137,7 +137,7 @@ export function textoHoras(horas: number): string {
  * «tu líder lo está revisando»: nadie recibe ese aviso todavía, y prometerlo
  * sería falso. Dice a quién preguntarle.
  */
-export function cuadreDeSemana(t: TotalDeSemana): { tono: "positivo" | "advertencia"; texto: string } | null {
+export function cuadreDeSemana(t: TotalDeSemana, cual: "Esta" | "Esa" = "Esta"): { tono: "positivo" | "advertencia"; texto: string } | null {
   if (t.referencia === null) return null;
   const dif = t.horas - t.referencia;
   const contra = t.fuente === "jornada" ? "tu jornada" : "tu horario de siempre";
@@ -145,7 +145,7 @@ export function cuadreDeSemana(t: TotalDeSemana): { tono: "positivo" | "adverten
   const cuanto = textoHoras(Math.abs(dif));
   return {
     tono: "advertencia",
-    texto: `Esta semana tienes ${cuanto} ${dif < 0 ? "menos" : "más"} que ${contra}. ` +
+    texto: `${cual} semana tienes ${cuanto} ${dif < 0 ? "menos" : "más"} que ${contra}. ` +
       "Si nadie te lo explicó, pregúntale a tu líder de equipo.",
   };
 }

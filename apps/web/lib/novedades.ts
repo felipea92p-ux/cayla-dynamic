@@ -115,6 +115,17 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2027-01-01-horario-del-equipo",
+    fecha: "2027-01-01",
+    titulo: "Ya puedes ver tus próximas semanas y el horario de todo tu equipo",
+    queMejoro:
+      "En «Mis turnos» ves esta semana y las cuatro que vienen. Con «Todo el equipo» miras el horario de tu sede como lo armó tu líder de equipo: quién " +
+      "viene cada día, a qué hora y quién descansa.\n\n" +
+      "Si alguien tiene un turno del mismo largo a otra hora, toca «Pedir cambio». Primero acepta tu compañera y después lo aprueba tu líder de equipo; " +
+      "mientras tanto, tu turno sigue igual. Se pide para las próximas tres semanas.",
+    audiencia: "todos",
+  },
+  {
     id: "2027-01-01-cierre-con-adelantos",
     fecha: "2027-01-01",
     titulo: "Al cerrar, el monto que falta registrar ya cuenta bien los adelantos",

@@ -14,13 +14,14 @@ import {
   COLUMNAS_PEDIDO, MAX_COMENTARIO, MOTIVOS, PROPUESTAS, resumenPedido, sePuedePedir, textoResolucion,
   type MotivoPedido, type PedidoTurno, type PropuestaPedido,
 } from "@/lib/pedidos-turno";
+import type { Desfase } from "@/lib/equipo-semana";
 import type { MiSemana } from "./tu-semana";
 
 /**
  * «Este día no me calza», debajo de «Tu semana» en Mis turnos (0587).
  *
- * QUÉ PROMETE · elegir un día que le toca trabajar (de hoy a dos semanas, los
- *               que ya muestra «Tu semana»), decir por qué y qué le calza, y
+ * QUÉ PROMETE · elegir un día que le toca trabajar de la semana que está
+ *               mirando (de hoy a tres semanas), decir por qué y qué le calza, y
  *               mandárselo a su líder de equipo. Ve en qué está cada pedido y
  *               puede retirarlo mientras nadie respondió. Las reglas viven en
  *               lib/pedidos-turno.ts y en la base.
@@ -35,10 +36,12 @@ type Cliente = ReturnType<typeof createAdminSupabaseClient>;
 const DIAS_CORTOS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 const dow = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDay();
 
-export function EsteDiaNoMeCalza({ supabase, personaId, semana }: {
+export function EsteDiaNoMeCalza({ supabase, personaId, semana, desfase }: {
   supabase: Cliente;
   personaId: string;
   semana: MiSemana;
+  /** La semana que está mirando: de ahí salen los días. */
+  desfase: Desfase;
 }) {
   const toast = useToast();
   const [pedidos, setPedidos] = useState<PedidoTurno[] | null>(null);
@@ -46,9 +49,9 @@ export function EsteDiaNoMeCalza({ supabase, personaId, semana }: {
   const [abierto, setAbierto] = useState(false);
   const [enviando, setEnviando] = useState(false);
 
-  // Los días que le tocan trabajar de hoy en adelante, de las dos semanas que ya leyó «Tu semana».
+  // Los días que le tocan trabajar de hoy en adelante, de la semana elegida arriba.
   const abiertosPorDia = new Set((pedidos ?? []).filter((p) => p.estado === "abierto").map((p) => p.fecha));
-  const dias = [...semana.semanas[0], ...semana.semanas[1]]
+  const dias = semana.semanas[desfase]
     .filter((d) => d.esperado.trabaja && sePuedePedir(d.fecha, semana.hoy) && !abiertosPorDia.has(d.fecha));
 
   // Nace con el primer día posible elegido: nunca vacío (CLAUDE.md, «un campo que bloquea no arranca en ""»).
@@ -177,7 +180,7 @@ export function EsteDiaNoMeCalza({ supabase, personaId, semana }: {
         </div>
       )}
       {!abierto && dias.length === 0 && (
-        <p className="text-sm text-taupe">No tienes días por trabajar en estas dos semanas que puedas pedir.</p>
+        <p className="text-sm text-taupe">En la semana que estás mirando no hay días que puedas pedir. Elige otra arriba: se pide de hoy a tres semanas.</p>
       )}
     </div>
   );

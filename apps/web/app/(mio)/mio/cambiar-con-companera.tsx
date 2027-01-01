@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { createAdminSupabaseClient } from "@cayla-dynamic/database";
 import { Boton } from "@/components/ui/boton";
 import { Filtro } from "@/components/ui/filtro";
@@ -11,6 +11,8 @@ import { mensajeDeError } from "@/lib/admin/mensaje-error";
 import { diaMes } from "@/lib/disponibilidad";
 import { sePuedePedir } from "@/lib/pedidos-turno";
 import { estadoParaElla, estaVivo, resumenCambio, tramo, type MiCambio } from "@/lib/cambios-turno";
+import { prefiereQuieto } from "@/lib/vidrio-movimiento";
+import type { Desfase } from "@/lib/equipo-semana";
 import type { MiSemana } from "./tu-semana";
 
 /**
@@ -31,14 +33,26 @@ interface Candidata { persona_id: string; nombre: string; hora_entrada: string; 
 const DIAS_CORTOS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 const dow = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDay();
 
-export function CambiarConCompanera({ supabase, semana }: { supabase: Cliente; semana: MiSemana }) {
+/** Lo que se eligió en la tabla del equipo: el formulario se abre con eso puesto. */
+export interface PedidoDeCambio { fecha: string; companeraId: string }
+
+export function CambiarConCompanera({ supabase, semana, desfase, inicial, alCambiar }: {
+  supabase: Cliente;
+  semana: MiSemana;
+  /** La semana que está mirando: de ahí salen los días. */
+  desfase: Desfase;
+  /** Se lee al montar: quien lo cambia le da otra `key`. */
+  inicial: PedidoDeCambio | null;
+  /** Algo cambió en la base: lo que se ve arriba hay que volver a leerlo. */
+  alCambiar: () => void;
+}) {
   const toast = useToast();
   const [cambios, setCambios] = useState<MiCambio[] | null>(null);
   const [recarga, setRecarga] = useState(0);
-  const [abierto, setAbierto] = useState(false);
-  const [fecha, setFecha] = useState<string | null>(null);
+  const [abierto, setAbierto] = useState(inicial !== null);
+  const [fecha, setFecha] = useState<string | null>(inicial?.fecha ?? null);
   const [candidatas, setCandidatas] = useState<Candidata[] | null>(null);
-  const [elegida, setElegida] = useState<string | null>(null);
+  const [elegida, setElegida] = useState<string | null>(inicial?.companeraId ?? null);
   const [comentario, setComentario] = useState("");
   const [enviando, setEnviando] = useState(false);
 
@@ -53,7 +67,7 @@ export function CambiarConCompanera({ supabase, semana }: { supabase: Cliente; s
   }, [supabase, recarga]);
 
   const vivosPorDia = new Set((cambios ?? []).filter((c) => estaVivo(c.estado)).map((c) => c.fecha));
-  const dias = [...semana.semanas[0], ...semana.semanas[1]]
+  const dias = semana.semanas[desfase]
     .filter((d) => d.esperado.trabaja && sePuedePedir(d.fecha, semana.hoy) && !vivosPorDia.has(d.fecha));
   // Nace con el primer día posible: nunca vacío.
   const fechaElegida = fecha && dias.some((d) => d.fecha === fecha) ? fecha : dias[0]?.fecha ?? null;
@@ -69,9 +83,18 @@ export function CambiarConCompanera({ supabase, semana }: { supabase: Cliente; s
     return () => { vivo = false; };
   }, [supabase, abierto, fechaElegida]);
 
+  // Viene de tocar «Pedir cambio» más arriba: se le lleva la vista y el foco hasta aquí, una vez.
+  const formulario = useRef<HTMLDivElement>(null);
+  const listoParaMostrar = inicial !== null && cambios !== null;
+  useEffect(() => {
+    if (!listoParaMostrar) return;
+    formulario.current?.scrollIntoView({ block: "center", behavior: prefiereQuieto() ? "auto" : "smooth" });
+    formulario.current?.focus({ preventScroll: true });
+  }, [listoParaMostrar]);
+
   if (cambios === null || semana.cargando || semana.error) return null;
 
-  const listo = (texto: string) => { toast.avisar("ok", texto); setRecarga((n) => n + 1); };
+  const listo = (texto: string) => { toast.avisar("ok", texto); setRecarga((n) => n + 1); alCambiar(); };
 
   const proponer = async () => {
     if (!fechaElegida || !elegida) return;
@@ -129,7 +152,7 @@ export function CambiarConCompanera({ supabase, semana }: { supabase: Cliente; s
           Cambiar con una compañera
         </Boton>
       ) : (
-        <div className="flex flex-col gap-3 rounded-control bg-hueso p-3">
+        <div ref={formulario} tabIndex={-1} role="group" aria-label="Cambiar con una compañera" className="flex flex-col gap-3 rounded-control bg-hueso p-3 outline-none">
           <div role="group" aria-label="Qué día" className="flex flex-col gap-1">
             <span className="text-sm text-taupe">¿Qué día?</span>
             <div className="flex flex-wrap gap-2">
@@ -152,7 +175,7 @@ export function CambiarConCompanera({ supabase, semana }: { supabase: Cliente; s
               ) : (
                 <div className="flex flex-wrap gap-2">
                   {candidatas.map((k) => (
-                    <Filtro key={k.persona_id} tamano="sm" activo={k.persona_id === elegida} onClick={() => setElegida(k.persona_id)}>
+                    <Filtro key={k.persona_id} tamano="sm" activo={k.persona_id === elegida} onClick={() => setElegida(k.persona_id)} className="max-w-full !shrink !whitespace-normal text-left">
                       {k.nombre} · {tramo(k.hora_entrada, k.hora_salida)}
                     </Filtro>
                   ))}
