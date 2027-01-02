@@ -116,6 +116,30 @@
     margin-left: 6px;
   }
 
+  /* ---------- Horarios: pasar por un nombre ----------
+     La semana por persona (tabla-semana.tsx). Las otras filas se apagan y las horas de esa persona crecen: la de cada turno y su total. Solo desde el nombre —con el ratón
+     encima o llegando con el teclado—, no desde las casillas: ahí se está eligiendo. Crece con `scale` y no con el tamaño de la letra, así nada de la tabla cambia de lugar.
+     Donde no hay ratón no existe: tocar un nombre abre su semana. */
+  @media (hover: hover) {
+    [data-vidrio="panel"] [data-tabla-semana]:has([data-nombre]:is(:hover, :focus-visible)) [data-fila]:not(:has([data-nombre]:is(:hover, :focus-visible))) {
+      opacity: 0.26;
+    }
+    [data-vidrio="panel"] [data-tabla-semana] [data-fila]:has([data-nombre]:is(:hover, :focus-visible)) [data-hora] {
+      scale: 1.14;
+    }
+    [data-vidrio="panel"] [data-tabla-semana] [data-fila]:has([data-nombre]:is(:hover, :focus-visible)) [data-total] {
+      scale: 1.45;
+    }
+  }
+  [data-vidrio="panel"] [data-tabla-semana] [data-total] {
+    transform-origin: right bottom;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-vidrio="panel"] [data-tabla-semana] :is([data-fila], [data-hora], [data-total]) {
+      transition: opacity 160ms var(--ease-cayla), scale 160ms var(--ease-cayla);
+    }
+  }
+
   /* ---------- Un título con sus botones al lado ----------
      En el teléfono el botón se apretaba a tres renglones (la constancia del bono). Baja a su propia línea. */
   @media (max-width: 639px) {
@@ -226,9 +250,22 @@
     [data-vidrio="panel"] .vidrio-tabla-fichas td[data-ancha] {
       flex: 1 1 100%;
     }
+    /* Cada dato con su nombre arriba y el valor más pesado, en columnas: corridos en una línea («Entrada 08:00 Salida 17:00…») no se separaban (2026-12-30). */
+    [data-vidrio="panel"] .vidrio-tabla-fichas td[data-rotulo]:not([data-ancha]) {
+      flex: 0 0 calc((100% - 28px) / 3);
+      min-width: max-content;
+      max-width: 100%;
+      font-weight: 600;
+    }
+    [data-vidrio="panel"] .vidrio-tabla-fichas td:first-child {
+      font-weight: 600;
+    }
     [data-vidrio="panel"] .vidrio-tabla-fichas td[data-rotulo]::before {
-      content: attr(data-rotulo) " ";
-      color: var(--color-taupe);
+      content: attr(data-rotulo);
+      display: block;
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--vidrio-letra-secundaria);
     }
     /* Un ícono como dato (el ✓ de «Operativa de sede» en Áreas) va junto a su rótulo, no en el renglón de abajo. */
     [data-vidrio="panel"] .vidrio-tabla-fichas td[data-rotulo] > svg {
@@ -252,12 +289,6 @@
     [data-vidrio="panel"] .vidrio-acciones {
       flex-wrap: nowrap;
     }
-  }
-
-  /* Los datos de un documento en su hoja (Normas, «Ver documento»): en el teléfono, detrás del vidrio queda el botón oscuro «+ Nueva versión», y «Versión:» bajaba a
-     4.25:1 aun con el punto de más que ya llevan las hojas. Un punto más de tinta, solo para esa letra chica. */
-  [data-vidrio="panel"] [role="dialog"] dl.text-xs.text-taupe:not(.hoja *) {
-    color: color-mix(in srgb, var(--color-taupe) 55%, var(--color-tinta));
   }
 
   /* Una insignia informativa dentro de una hoja, en oscuro (Tipos de seguro): la letra pizarra sobre el vidrio que deja pasar lo de atrás daba 4.34:1. */

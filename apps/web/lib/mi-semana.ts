@@ -89,10 +89,12 @@ export function armarSemana(args: {
   feriados: Map<string, string>;
   /** null = no se sabe. Un array (aunque vacío) = la tabla se leyó. */
   puestos: PuestoFila[] | null;
+  /** Los días en que se decidió cuánto almuerza (0649), por fecha: 0 = no almuerza. */
+  almuerzos?: ReadonlyMap<string, number>;
 }): DiaDeMiSemana[] {
   return semanaDe(args.lunes).map((fecha) => {
     const horario = horarioVigente(args.tramos, fecha);
-    const esperado = esperadoDelDia(fecha, args.turnos.get(fecha) ?? null, horario);
+    const esperado = esperadoDelDia(fecha, args.turnos.get(fecha) ?? null, horario, args.almuerzos?.get(fecha) ?? null);
     const base = esperadoDelDia(fecha, null, horario);
     const puesto = args.puestos && esperado.trabaja
       ? puestoDesdeFilas(args.puestos.filter((p) => p.fecha === fecha))
@@ -135,7 +137,7 @@ export function textoHoras(horas: number): string {
  * «tu líder lo está revisando»: nadie recibe ese aviso todavía, y prometerlo
  * sería falso. Dice a quién preguntarle.
  */
-export function cuadreDeSemana(t: TotalDeSemana): { tono: "positivo" | "advertencia"; texto: string } | null {
+export function cuadreDeSemana(t: TotalDeSemana, cual: "Esta" | "Esa" = "Esta"): { tono: "positivo" | "advertencia"; texto: string } | null {
   if (t.referencia === null) return null;
   const dif = t.horas - t.referencia;
   const contra = t.fuente === "jornada" ? "tu jornada" : "tu horario de siempre";
@@ -143,7 +145,7 @@ export function cuadreDeSemana(t: TotalDeSemana): { tono: "positivo" | "adverten
   const cuanto = textoHoras(Math.abs(dif));
   return {
     tono: "advertencia",
-    texto: `Esta semana tienes ${cuanto} ${dif < 0 ? "menos" : "más"} que ${contra}. ` +
+    texto: `${cual} semana tienes ${cuanto} ${dif < 0 ? "menos" : "más"} que ${contra}. ` +
       "Si nadie te lo explicó, pregúntale a tu líder de equipo.",
   };
 }
@@ -151,12 +153,11 @@ export function cuadreDeSemana(t: TotalDeSemana): { tono: "positivo" | "adverten
 /**
  * El corte entre mañana y tarde para DESCRIBIR una semana, no para decidir
  * nada: un turno es «de mañana» si su punto medio cae antes de las 14:00.
- * Es el mismo que usan los atajos «Solo mañanas» / «Solo tardes» de
- * «Mi disponibilidad» (lib/disponibilidad.ts): una sola definición de tarde.
+ * No es el de «Mi disponibilidad»: allá la mañana y la tarde son lo que se puede
+ * bloquear sin quitar el otro turno (`FIN_MANANA` e `INICIO_TARDE`).
  * No es un parámetro de negocio —no cambia ningún pago ni ninguna regla—, solo
  * la palabra que se le muestra a ella.
  */
-export const CORTE_MANANA_TARDE = "14:00";
 const CORTE_MANANA_TARDE_MIN = 14 * 60;
 
 function minutos(hhmm: string): number {

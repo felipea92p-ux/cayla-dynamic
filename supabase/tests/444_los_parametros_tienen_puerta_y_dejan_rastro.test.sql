@@ -58,9 +58,11 @@ set session_replication_role = origin;
 select is(
   -- Desde la 0577 el catálogo suma parámetros de plata (practicante, sueldos por defecto), y desde la 0585 el ritmo y el
   -- mínimo de cada tienda (`cobertura_*`, uno por sede, así que su número depende de las sedes), y desde la 0617 los
-  -- cuatro factores de provisiones (`provision_*`, los fija la prueba 502); esta prueba mira solo la primera rebanada.
+  -- cuatro factores de provisiones (`provision_*`, los fija la prueba 502), y desde la 0656 los meses de un límite de
+  -- horario (lo fija la 540); esta prueba mira solo la primera rebanada.
   (select array_agg(parametro order by orden) from parametros_catalogo
-    where clase <> 'plata' and parametro not like 'cobertura\_%' and parametro not like 'provision\_%'),
+    where clase <> 'plata' and parametro not like 'cobertura\_%' and parametro not like 'provision\_%'
+      and parametro <> 'limite_horario_meses'),
   array['prueba_dias', 'auto_cierre_horas', 'descanso_medico_avisar_desde', 'descanso_medico_tope_essalud']::text[],
   'El catálogo trae los cuatro parámetros de la primera rebanada, en su orden');
 

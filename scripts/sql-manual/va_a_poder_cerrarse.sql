@@ -92,11 +92,14 @@ calc as (
   from filas
 ),
 malas as (select * from calc where round(total - suma, 2) <> 0),
--- FRENO 2 · copiado del cuerpo vivo de fn_planilla_congelar (0244).
+-- FRENO 2 · copiado del cuerpo vivo de fn_planilla_congelar (0661).
 frenadas as (
   select lq.persona,
          lq.monto_periodo,
-         coalesce((f->>'descuentos')::numeric, 0) as descuento_ya_puesto
+         least(lq.monto_periodo
+                 + coalesce((lq.detalle #>> '{periodo,detalle,descuentos}')::numeric, 0)
+                 - coalesce((f->>'descuentos')::numeric, 0),
+               (f->>'total')::numeric) as falta
   from filas, per
   join lateral (
     select distinct on (lp.persona_id) lp.*
@@ -107,7 +110,8 @@ frenadas as (
   where lq.fecha_cese between per.fecha_ini and per.fecha_fin
     and lq.monto_periodo > 0
     and coalesce((f->>'total')::numeric, 0) > 0
-    and coalesce((f->>'descuentos')::numeric, 0) < lq.monto_periodo
+    and coalesce((f->>'descuentos')::numeric, 0)
+        < lq.monto_periodo + coalesce((lq.detalle #>> '{periodo,detalle,descuentos}')::numeric, 0)
 ),
 -- FRENO 3 · el de la 0284. `dias_pendientes` ya viaja en cada fila del cálculo,
 -- así que no hace falta consultar `jornadas`: es exactamente el mismo dato que
@@ -136,9 +140,9 @@ select
                               order by abs(total-suma) desc) from malas), '—')   as no_cuadran,
   coalesce((select string_agg(persona || ': su liquidación incluye S/'
                               || to_char(monto_periodo, 'FM999999990.00')
-                              || ' de este periodo y solo tiene S/'
-                              || to_char(descuento_ya_puesto, 'FM999999990.00')
-                              || ' de descuento — usa «💸 Ya le pagué aparte»', ' · '
+                              || ' de este periodo y falta registrar S/'
+                              || to_char(falta, 'FM999999990.00')
+                              || ' — usa «💸 Ya le pagué aparte»', ' · '
                               order by monto_periodo desc) from frenadas), '—')  as ya_cobraron_su_liquidacion,
   coalesce((select string_agg(persona || ': ' || dias::text || ' día(s) — confírmalos en Correcciones',
                               ' · ' order by dias desc) from pendientes), '—')   as horas_sin_confirmar,

@@ -72,3 +72,17 @@ describe("sueldosDelContrato", () => {
     expect(con([])).toBeNull();
   });
 });
+
+describe("rango elegido en el contrato", () => {
+  const escala: PasoEscala[] = [...ESCALA, { rango: "support", vigente_desde: "2027-01-01", monto: 1330, desde_sueldo: null }];
+  const conRango = (inicio: string, fin: string) =>
+    sueldosDelContrato([tramo(1230)], escala, { ...planilla, rangoElegido: "support" }, inicio, fin);
+
+  it("quien pasa a Support en enero lleva el monto de Support", () => {
+    expect(conRango("2027-01-01", "2027-12-31")).toEqual({ alInicio: 1330, cambios: [] });
+  });
+
+  it("antes de que rija la escala no cambia nada", () => {
+    expect(conRango("2026-07-01", "2026-12-31")).toEqual({ alInicio: 1230, cambios: [] });
+  });
+});

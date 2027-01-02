@@ -7,7 +7,9 @@ import { Colibri } from "@/components/marca";
 import { PanelVuelo } from "@/components/login/PanelVuelo";
 import { saludoDelDia } from "@/lib/login-vuelo";
 import { useRafagaDeClics } from "@/lib/use-rafaga-de-clics";
-import { ROLES_CON_PANEL, claveSirve } from "@cayla-dynamic/shared";
+import { claveSirve } from "@cayla-dynamic/shared";
+import { traerMiAcceso } from "@/lib/admin/acceso";
+import { aterrizajeDe } from "../nav-items";
 import { clavePorCambiar, marcarMiClavePorCambiar } from "@/lib/admin/mi-clave";
 import { esFallaDeRed } from "@/lib/admin/mensaje-error";
 import { cerrarSesionSinAcceso, esCuentaDadaDeBaja, MENSAJE_CUENTA_DADA_DE_BAJA, mensajeSinAcceso, motivoSinAcceso } from "@/lib/cuenta-de-servicio";
@@ -117,9 +119,11 @@ export default function AdminLoginPage() {
       return;
     }
 
-    setCargando(false);
+    // A dónde entra lo dice su rol (0651): la pantalla elegida para él o la primera que ve. Si no contesta, lo de siempre.
     const rol = (yo as { rol?: string } | null)?.rol;
-    router.replace(rol && ROLES_CON_PANEL.includes(rol as never) ? "/admin/dashboard" : "/mio");
+    const acceso = await traerMiAcceso(supabase);
+    setCargando(false);
+    router.replace(aterrizajeDe(rol, acceso?.modulos, acceso?.pantallaAlEntrar));
   }
 
   // «El vuelo» (el mismo login de CAYLA Retail): la marca a la izquierda y el formulario a la derecha desde 1024 px;

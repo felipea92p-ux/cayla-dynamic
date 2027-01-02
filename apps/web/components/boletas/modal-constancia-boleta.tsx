@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { ClienteCayla } from "@cayla-dynamic/database";
 import { Modal } from "@/components/ui/modal";
+import { ResumenDatos } from "@/components/ui/ficha-datos";
 import { Boton } from "@/components/ui/boton";
 import { Cargando } from "@/components/cargando";
 import { ConstanciaDeFirma, useConstancia } from "@/components/boletas/constancia-de-firma";
@@ -106,24 +107,21 @@ export function ModalConstanciaBoleta({
 
       {modo === "anulacion" && (
         <div className="mb-4 space-y-3">
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-sand bg-hueso p-4 text-sm">
-            <div><dt className="text-xs uppercase tracking-wide text-taupe">Anulada</dt><dd className="font-medium text-tinta">{fechaHoraLima(fila.anulada_at)}</dd></div>
-            <div>
-              <dt className="text-xs uppercase tracking-wide text-taupe">Se puede restablecer</dt>
-              <dd className="font-medium text-tinta">{queda ? `Sí: quedan ${queda}` : "No: venció el plazo de 48 horas"}</dd>
-            </div>
-            <div className="col-span-2"><dt className="text-xs uppercase tracking-wide text-taupe">Motivo</dt><dd className="font-medium text-tinta">{fila.anulada_motivo ?? "—"}</dd></div>
-          </dl>
+          <ResumenDatos datos={[
+            { rotulo: "Anulada", valor: fila.anulada_at && fechaHoraLima(fila.anulada_at) },
+            { rotulo: "Se puede restablecer", valor: queda ? `Sí: quedan ${queda}` : "No: venció el plazo de 48 horas" },
+            { rotulo: "Motivo", valor: fila.anulada_motivo, siVacio: "Sin motivo anotado", ancho: true },
+          ]} />
           {anulaciones === null ? (
             <Cargando texto="Trayendo el historial…" />
           ) : (anulaciones.length > 1 || anulaciones.some((x) => x.restablecida_at)) && (
             <ul className="space-y-2 text-sm">
               {anulaciones.map((a) => (
                 <li key={a.id} className="rounded-xl border border-sand px-4 py-2">
-                  <p className="text-tinta">Anulada por {a.anulada_por} · {fechaHoraLima(a.anulada_at)}</p>
-                  <p className="text-xs text-taupe">{a.motivo}</p>
+                  <p className="font-medium text-tinta">Anulada por {a.anulada_por}</p>
+                  <p className="text-xs text-taupe">{fechaHoraLima(a.anulada_at)}: {a.motivo}</p>
                   {a.restablecida_at && (
-                    <p className="mt-1 text-xs text-verde">Restablecida por {a.restablecida_por} · {fechaHoraLima(a.restablecida_at)}</p>
+                    <p className="mt-1 text-xs text-verde">Restablecida por {a.restablecida_por}, {fechaHoraLima(a.restablecida_at)}</p>
                   )}
                 </li>
               ))}

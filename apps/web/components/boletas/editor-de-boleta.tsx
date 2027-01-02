@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { FileText } from "lucide-react";
 import type { ClienteCayla } from "@cayla-dynamic/database";
 import { Modal } from "@/components/ui/modal";
+import { ResumenDatos } from "@/components/ui/ficha-datos";
 import { Boton } from "@/components/ui/boton";
 import { Cargando } from "@/components/cargando";
 import { useToast } from "@/components/toast";
@@ -327,12 +328,10 @@ export function EditorDeBoleta({
       // Con hojas nuevas armadas, un toque de más en el velo o un Escape no debe tirarlas.
       bloqueado={guardando || hayNuevas}
     >
-      <dl className="mb-4 grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
-        <dt className="text-taupe">Persona</dt>
-        <dd className="min-w-0 break-words text-tinta">{fila.nombre}</dd>
-        <dt className="text-taupe">Periodo</dt>
-        <dd className="min-w-0 break-words text-tinta">{nombreDelPeriodo}</dd>
-      </dl>
+      <ResumenDatos className="mb-4" datos={[
+        { rotulo: "Persona", valor: fila.nombre },
+        { rotulo: "Periodo", valor: nombreDelPeriodo },
+      ]} />
 
       {cargandoActuales ? (
         <Cargando texto="Abriendo las hojas actuales…" />

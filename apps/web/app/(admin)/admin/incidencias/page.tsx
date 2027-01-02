@@ -427,7 +427,7 @@ function IncidenciasContenido() {
   // El servidor decide (fn_verificar_corrector); esto evita ofrecer un botón
   // que va a ser rechazado.
   function motivoNoPuede(i: Incidencia): string | null {
-    if (!i.personaId) return "Es un aviso de la sede: se resuelve en Turnos.";
+    if (!i.personaId) return "Es un aviso de la sede: se resuelve en Horarios.";
     if (esRolEncargada(rol) && i.personaId === yo?.id) {
       return "No puedes revisar tu propia asistencia. Pídeselo a Desarrollo Organizacional.";
     }
@@ -539,7 +539,7 @@ function IncidenciasContenido() {
             </p>
             <ul className="flex flex-col gap-3">
               {revisiones.map((r) => (
-                <li key={r.id} className="rounded-control border border-sand p-3 text-sm">
+                <li key={r.id} className="rounded-xl border border-sand bg-papel p-4 text-sm">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <span><strong>{r.nombre}</strong> <span className="text-taupe">en {r.sede}, el {fechaCorta(r.fecha)}</span></span>
                     <Link href={`/admin/correcciones?persona=${r.persona_id}&fecha=${r.fecha}`} className="text-tinta underline underline-offset-2">
@@ -1022,7 +1022,7 @@ function IncidenciasContenido() {
               <p className="text-tinta">
                 Vas a dejar constancia, con tu nombre y sin nota, de que viste {confirmandoLote.length === 1 ? "este caso" : "estos casos"}:
               </p>
-              <ul className="flex max-h-64 flex-col gap-1.5 overflow-y-auto rounded-control border border-sand p-3">
+              <ul className="max-h-64 divide-y divide-sand overflow-y-auto rounded-control border border-sand px-3 *:py-2">
                 {confirmandoLote.map((i) => (
                   <li key={i.clave} className="flex flex-col">
                     <span>

@@ -150,8 +150,9 @@ export default function SedesPage() {
           </>
         ) : (
           <>
-            <Campo etiqueta="Código" value={form.codigo} disabled className="font-mono text-taupe" />
-            <span className="mt-1 block text-xs text-taupe">Fijo — cambiar el nombre no cambia el código.</span>
+            <p className="text-sm text-taupe">Código</p>
+            <p className="font-mono font-medium text-tinta">{form.codigo}</p>
+            <span className="mt-1 block text-xs text-taupe">Fijo: cambiar el nombre no cambia el código.</span>
           </>
         )}
       </div>

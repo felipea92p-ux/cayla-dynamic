@@ -281,7 +281,14 @@ FAMILIAS = {
         "El recuadro «rounded-superficie border border-sand bg-papel» ya es un componente: "
         "<TarjetaInfo> (con `titulo` serif 18 px), <EstadoVacio> si solo dice que no hay nada, "
         "<Tabla> si envuelve una <table>. Había ~130 copias contra 9 usos del componente; cada "
-        "copia hereda el margen que le tocó.",
+        "copia hereda el margen que le tocó. Una caja con el borde y sin relleno es la misma receta a medias: el "
+        "vidrio solo vuelve placa lo que lleva `bg-papel`, así que queda un contorno vacío.",
+    ),
+    "ficha": (
+        "Ficha de datos escrita a mano",
+        "«Un nombre y su valor» es <FichaDatos> (renglones con línea) o <ResumenDatos> (columnas, para una "
+        "ventana) de components/ui/ficha-datos.tsx (decisión 15): el valor pesa más que su nombre y lo que no "
+        "está dice «Falta». Había ocho archivos con su propio `Dato` y once lugares sin ninguna jerarquía.",
     ),
     "cifra": (
         "Cifra escrita a mano",
@@ -328,7 +335,7 @@ FAMILIAS = {
         "así que atrapa el foco y lo devuelve). Uno a mano no hace ninguna de las dos cosas.",
     ),
 }
-ORDEN_FAMILIAS = ["tarjeta", "cifra", "filtro", "banner", "rotulo", "titulo", "tabla", "carga", "cajon"]
+ORDEN_FAMILIAS = ["tarjeta", "ficha", "cifra", "filtro", "banner", "rotulo", "titulo", "tabla", "carga", "cajon"]
 
 TONOS = ("rojo", "ambar", "verde", "pizarra")
 RADIO_SUPERFICIE = ("rounded-2xl", "rounded-superficie")
@@ -385,6 +392,15 @@ def hits_de(ruta, texto):
                 pieza = "<TarjetaInfo>"
             poner(l.linea, "tarjeta", pieza, " ".join(sorted(tk)))
 
+        # ── la caja vacía: el borde de la tarjeta sin su relleno ──
+        # Solo el radio de superficie: un recuadro chico (rounded-lg) dentro de una tarjeta sí puede ser solo una línea.
+        if ({"border", "border-sand"} <= tk and tk & set(RADIO_SUPERFICIE)
+                and not any(x.startswith("bg-") for x in tk)
+                and not impreso and not interactivo and "hoja" not in tk
+                and not (tk & {"border-dashed", "fixed", "absolute"})):
+            poner(l.linea, "tarjeta", "<Tabla> (sin relleno)" if "overflow-x-auto" in tk else "<TarjetaInfo> (sin relleno)",
+                  " ".join(sorted(tk)))
+
         # ── aviso ──
         if ("border" in tk and not impreso and not interactivo
                 and any(RADIO_CAJA.match(x) for x in tk)
@@ -433,6 +449,12 @@ def hits_de(ruta, texto):
         if (l.tag == "h1" and "font-serif" in tk and not documento and PANTALLA.match(ruta)
                 and not NO_ES_PANTALLA.search(ruta)):
             poner(l.linea, "titulo", "<CabeceraPagina>", "h1 serif")
+
+    # ── ficha: <dt> a mano ── Una ficha es una, tenga los datos que tenga: cuenta la línea de cada <dt>. Un papel no.
+    if not documento:
+        for g in esc.tags:
+            if g.nombre == "dt":
+                poner(g.linea, "ficha", "<FichaDatos> / <ResumenDatos>", "dt a mano")
 
     # ── filtro: aria-pressed en un <button> a mano ──
     for g in esc.tags:

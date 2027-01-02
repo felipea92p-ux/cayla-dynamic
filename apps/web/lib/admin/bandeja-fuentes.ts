@@ -1,14 +1,16 @@
 import type { ClienteCayla } from "@cayla-dynamic/database";
 import {
+  ESTADO_CIVIL_LABELS, GENERO_LABELS, GRADO_INSTRUCCION_LABELS, VINCULO_DERECHOHABIENTE_LABELS,
   esRolEncargada, fechaLima, hoyLima, NIVEL_DISCIPLINARIO_LABELS, puedeDecidirPrueba, puedeGestionarCatalogos, puedeGestionarContratos,
   puedeGestionarSeguros, puedeOperarEquipo, puedeVerCasos, puedeVerPlanilla, puedeVerSaludDeAlertas, recibeAvisoDeConductaRegistrada,
   recibeAvisoDeLecturaPendiente,
-  esTipoDocumento, TIPO_DOCUMENTO_LABEL,
-  sumarDias,
+  TIPO_DOCUMENTO_LABEL,
+  sumarDias, veModulo, type ClaveModulo, type ModulosEncendidos,
 } from "@cayla-dynamic/shared";
 import { etiquetaDeVia } from "../reportes";
 import { nombreDe, resumenDeCierre, textoDelDia, type CierrePrueba, type FilaPrueba } from "./pruebas";
 import { diaYMes } from "../bandeja-mia";
+import { fechaConAnio } from "../mi-ficha";
 import { formatSoles } from "../rangos";
 import { pendientesDeSeguros, seguroPorPersona, type CambioSeguro, type FilaEquipoSeguro, type Poliza } from "./seguros";
 import {
@@ -58,33 +60,38 @@ export type ModuloBandeja =
  * Los módulos que la Bandeja revisa, en el orden de sus tarjetas, y quién puede
  * ver cada uno. El permiso es el MISMO que usa la pantalla de ese módulo.
  */
-export const MODULOS_BANDEJA: readonly { clave: ModuloBandeja; etiqueta: string; puedeVer: (rol: string | null | undefined) => boolean }[] = [
-  { clave: "contratos", etiqueta: "Contratos", puedeVer: puedeGestionarContratos },
+export const MODULOS_BANDEJA: readonly {
+  clave: ModuloBandeja; etiqueta: string; puedeVer: (rol: string | null | undefined) => boolean;
+  /** De qué módulo del panel sale (0651): apagado allá, tampoco se pide ni se muestra aquí. Con varios, basta uno encendido. */
+  panel: readonly ClaveModulo[];
+}[] = [
+  { clave: "contratos", etiqueta: "Contratos", puedeVer: puedeGestionarContratos, panel: ["contratos"] },
   // La prueba de tres días (0536): DO, administración y la líder de equipo, que no abre
   // Contratos. Cada una ve lo de su alcance (la base lo decide con `fn_prueba_puede_actuar`).
-  { clave: "pruebas", etiqueta: "Preselección", puedeVer: puedeDecidirPrueba },
-  { clave: "correcciones", etiqueta: "Correcciones", puedeVer: puedeOperarEquipo },
-  { clave: "disciplina", etiqueta: "Disciplina", puedeVer: puedeOperarEquipo },
-  { clave: "documentacion", etiqueta: "Documentación", puedeVer: puedeGestionarCatalogos },
+  { clave: "pruebas", etiqueta: "Preselección", puedeVer: puedeDecidirPrueba, panel: ["equipo", "contratos"] },
+  { clave: "correcciones", etiqueta: "Correcciones", puedeVer: puedeOperarEquipo, panel: ["correcciones", "incidencias"] },
+  { clave: "disciplina", etiqueta: "Disciplina", puedeVer: puedeOperarEquipo, panel: ["disciplina"] },
+  { clave: "documentacion", etiqueta: "Documentación", puedeVer: puedeGestionarCatalogos, panel: ["documentacion"] },
   // Los seguros del equipo (0528): quién no tiene póliza hoy, cuál está por vencer,
   // qué papeleo falta y qué cambios de seguro siguen pendientes. Solo DO, como la pantalla.
-  { clave: "seguros", etiqueta: "Seguros", puedeVer: puedeGestionarSeguros },
-  { clave: "feriados", etiqueta: "Feriados", puedeVer: puedeGestionarCatalogos },
-  { clave: "educacion", etiqueta: "Educación", puedeVer: puedeVerPlanilla },
-  { clave: "ausencias", etiqueta: "Ausencias", puedeVer: puedeOperarEquipo },
-  { clave: "horarios", etiqueta: "Horarios", puedeVer: puedeOperarEquipo },
-  { clave: "datos_personales", etiqueta: "Datos personales", puedeVer: puedeOperarEquipo },
-  { clave: "liquidaciones", etiqueta: "Liquidaciones", puedeVer: puedeVerPlanilla },
+  { clave: "seguros", etiqueta: "Seguros", puedeVer: puedeGestionarSeguros, panel: ["seguros"] },
+  { clave: "feriados", etiqueta: "Feriados", puedeVer: puedeGestionarCatalogos, panel: ["feriados"] },
+  { clave: "educacion", etiqueta: "Educación", puedeVer: puedeVerPlanilla, panel: ["educacion"] },
+  { clave: "ausencias", etiqueta: "Ausencias", puedeVer: puedeOperarEquipo, panel: ["ausencias"] },
+  { clave: "horarios", etiqueta: "Horarios", puedeVer: puedeOperarEquipo, panel: ["horarios"] },
+  { clave: "datos_personales", etiqueta: "Datos personales", puedeVer: puedeOperarEquipo, panel: ["datos_personales"] },
+  { clave: "liquidaciones", etiqueta: "Liquidaciones", puedeVer: puedeVerPlanilla, panel: ["liquidaciones"] },
   // Reportes (0483/0488). `puedeVerCasos` abre la puerta por rol; la base
   // decide qué casos ve cada quien, y a un admin sin la marca de Gerencia
   // General no le devuelve ninguno: su tarjeta sale «Al día», que es cierto.
-  { clave: "casos", etiqueta: "Casos", puedeVer: puedeVerCasos },
+  { clave: "casos", etiqueta: "Casos", puedeVer: puedeVerCasos, panel: ["casos"] },
 ];
 
 export const ETIQUETA_MODULO = Object.fromEntries(MODULOS_BANDEJA.map((m) => [m.clave, m.etiqueta])) as Record<ModuloBandeja, string>;
 
-export function modulosDeLaBandeja(rol: string | null | undefined): ModuloBandeja[] {
-  return MODULOS_BANDEJA.filter((m) => m.puedeVer(rol)).map((m) => m.clave);
+/** `encendidos`: los módulos que su rol tiene (0651). Sin decirlos, vale solo el nivel. */
+export function modulosDeLaBandeja(rol: string | null | undefined, encendidos?: ModulosEncendidos): ModuloBandeja[] {
+  return MODULOS_BANDEJA.filter((m) => m.puedeVer(rol) && m.panel.some((c) => veModulo(encendidos, rol, c))).map((m) => m.clave);
 }
 
 // ── Lo que devuelve cada fuente ─────────────────────────────────────────────
@@ -341,6 +348,22 @@ export interface FuentesSeguros {
   cambios: CambioSeguro[];
 }
 
+/**
+ * Cada cosa que la Bandeja pide por separado: una consulta —o una cadena corta de consultas— que llena un campo de
+ * `FuentesBandeja`. Es la unidad que se puede volver a leer sola (`LecturaParcial`), y la que `bandeja-temas.ts`
+ * ata a los temas del tiempo real. Una fuente nueva suma su clave aquí: `DEPENDENCIAS` de ese archivo no compila
+ * hasta que diga de qué depende.
+ */
+export type ClaveFuente =
+  | "entregasEducacion" | "avisosFinEducacion" | "solicitudesEducacion" | "educacion" | "solicitudesVacaciones"
+  | "liquidacionesVencidas" | "pruebas" | "cierresPruebas" | "casos" | "vacaciones" | "sinHorario" | "revisiones"
+  | "solicitudesPerfil" | "diasPorRevisar" | "marcasApartadas" | "periodo" | "disciplina" | "conductaRegistrada"
+  | "lecturasPendientes" | "casosTraspasados" | "revisionesMovilidad" | "documentos" | "bonosPorTransferir" | "feriados"
+  | "segurosEquipo" | "segurosPolizas" | "segurosCambios" | "revisionesContrato" | "contratos" | "resumenAlertas";
+
+/** Las partes de la lectura que comparte el panel: cada fuente, más las constancias de Normas, que viajan aparte (`bandeja-equipo.ts`). */
+export type ParteBandeja = ClaveFuente | "constanciasNormas";
+
 export interface FuentesBandeja {
   educacion: FilaEducacionBandeja[];
   entregasEducacion: ItemEntregaEducacion[];
@@ -380,6 +403,12 @@ export interface FuentesBandeja {
    * afirmación y no un hueco.
    */
   fallidas: ModuloBandeja[];
+  /**
+   * Las fuentes cuya consulta falló en ESTA lectura, también las que fallan calladas. La lectura siguiente las
+   * vuelve a pedir aunque sea parcial y de otro tema: un corte de un segundo no puede dejar un módulo en «No se
+   * pudo cargar» hasta la próxima lectura completa.
+   */
+  porReintentar: ClaveFuente[];
 }
 
 export const FUENTES_VACIAS: FuentesBandeja = {
@@ -388,6 +417,7 @@ export const FUENTES_VACIAS: FuentesBandeja = {
   solicitudesVacaciones: [], solicitudesPerfil: [], contratos: [], diasPorRevisar: [], marcasApartadas: [],
   periodo: null, documentos: [], bonosPorTransferir: [], feriados: [], disciplina: [], conductaRegistrada: [], casosTraspasados: [], lecturasPendientes: [],
   casos: [], seguros: { equipo: [], polizas: [], cambios: [] }, pruebas: [], cierresPruebas: [], resumenAlertas: null, fallidas: [],
+  porReintentar: [],
 };
 
 /**
@@ -419,115 +449,163 @@ const LIMITE_DIAS_POR_REVISAR = 1000;
 const DIAS_ATRAS_FERIADOS = 120;
 
 /**
- * Pide todas las fuentes que este rol puede ver, en paralelo.
+ * Volver a leer solo ALGUNAS fuentes: las de `solo` se piden de nuevo y todo lo demás se copia de `anterior`.
+ * Lo usa el panel cuando la base avisa un tema (`bandeja-temas.ts`): una marcación mueve los días por revisar, no
+ * las pólizas de seguro.
+ */
+export interface LecturaParcial {
+  solo: ReadonlySet<ParteBandeja>;
+  anterior: FuentesBandeja;
+}
+
+/**
+ * Pide todas las fuentes que este rol puede ver y tiene encendidas, en paralelo. Con `parcial`, solo las que ahí se nombran —y las
+ * que fallaron la vez anterior—; el resto conserva lo que ya traía.
  *
  * Falla por sección, nunca entera: una consulta que falla deja su lista vacía,
  * anota el módulo en `fallidas` y avisa por `alFallar` (la pantalla lo muestra;
  * el menú lo calla, como el resto de sus contadores). Sin horario y la salud de
  * los correos siguen fallando en silencio incluso para la pantalla, como ya hacían.
+ *
+ * `fallidas` y lo que se avisa hablan de ESTA lectura. En una parcial no se arrastra un fallo viejo: lo que había
+ * fallado se volvió a pedir, así que o se curó o falló de nuevo ahora.
  */
 export async function traerFuentesBandeja(
   supabase: ClienteCayla,
   rol: string | null | undefined,
   alFallar: (que: string, error: unknown) => void = () => {},
   hoy: string = hoyLima(),
+  parcial?: LecturaParcial,
+  encendidos?: ModulosEncendidos,
 ): Promise<FuentesBandeja> {
-  const f: FuentesBandeja = { ...FUENTES_VACIAS, fallidas: [] };
+  const f: FuentesBandeja = parcial
+    ? { ...parcial.anterior, fallidas: [], porReintentar: [] }
+    : { ...FUENTES_VACIAS, fallidas: [], porReintentar: [] };
+  const toca = (clave: ClaveFuente) =>
+    !parcial || parcial.solo.has(clave) || parcial.anterior.porReintentar.includes(clave);
+  // La Bandeja junta lo de los demás módulos: lo que su rol tiene apagado no se pide (la base lo negaría igual, 0652).
+  const suyos = new Set(modulosDeLaBandeja(rol, encendidos));
   const tareas: PromiseLike<void>[] = [];
-  const fallo = (modulo: ModuloBandeja, que: string, error: unknown, callado = false) => {
+  /** Esta fuente no contestó: la lectura siguiente la vuelve a pedir, sea del tema que sea. */
+  const reintentar = (clave: ClaveFuente) => {
+    if (!f.porReintentar.includes(clave)) f.porReintentar.push(clave);
+  };
+  const fallo = (clave: ClaveFuente, modulo: ModuloBandeja, que: string, error: unknown, callado = false) => {
+    reintentar(clave);
     if (!f.fallidas.includes(modulo)) f.fallidas.push(modulo);
     if (!callado) alFallar(que, error);
   };
+  // La consulta va como función y no ya armada: la que no toca ni siquiera se construye.
   const pedir = <T,>(
-    llamada: PromiseLike<{ data: unknown; error: unknown }>, modulo: ModuloBandeja, que: string,
+    clave: ClaveFuente, llamada: () => PromiseLike<{ data: unknown; error: unknown }>, modulo: ModuloBandeja, que: string,
     guardar: (xs: T[]) => void, callado = false,
   ) => {
-    tareas.push(llamada.then(({ data, error }) => {
-      if (error) { fallo(modulo, que, error, callado); return; }
+    if (!toca(clave) || !suyos.has(modulo)) return;
+    tareas.push(llamada().then(({ data, error }) => {
+      // Vacía, y no lo que tenía: una lista vieja pintada sobre un error diría que se pudo mirar.
+      if (error) { fallo(clave, modulo, que, error, callado); guardar([]); return; }
       guardar(Array.isArray(data) ? (data as T[]) : []);
     }));
   };
+  /** Una fuente que se arma con varias consultas en cadena: si alguna falla, avisa por `fallo` y devuelve vacío. */
+  const armar = <T,>(
+    clave: ClaveFuente,
+    traer: (falla: (modulo: ModuloBandeja, que: string, error: unknown) => void) => Promise<T[]>,
+    guardar: (xs: T[]) => void,
+  ) => {
+    if (!toca(clave)) return;
+    tareas.push(traer((modulo, que, error) => fallo(clave, modulo, que, error)).then(guardar));
+  };
 
   if (puedeVerPlanilla(rol)) {
-    pedir<ItemEntregaEducacion>(supabase.rpc("fn_educacion_entregas_pendientes"), "educacion", "las constancias de educación", (xs) => { f.entregasEducacion = xs; });
-    pedir<ItemAvisoFinEducacion>(supabase.rpc("fn_educacion_avisos_fin_pendientes"), "educacion", "los avisos de educación", (xs) => { f.avisosFinEducacion = xs; });
-    pedir<ItemSolicitudEducacion>(supabase.rpc("fn_educacion_solicitudes_pendientes"), "educacion", "las solicitudes de apoyo educativo", (xs) => { f.solicitudesEducacion = xs; });
-    pedir<FilaEducacionBandeja>(supabase.rpc("fn_educacion_situacion"), "educacion", "educación", (xs) => { f.educacion = xs.filter(esEducacionParaSaber); });
-    pedir<ItemSolicitudVacacion>(supabase.rpc("fn_solicitudes_vacaciones", { p_solo_pendientes: true }), "ausencias", "solicitudes de vacaciones", (xs) => { f.solicitudesVacaciones = xs; });
-    pedir<ItemLiquidacion>(supabase.rpc("fn_liquidaciones_vencidas_bandeja"), "liquidaciones", "liquidaciones vencidas", (xs) => { f.liquidacionesVencidas = xs.filter(esLiquidacionParaBandeja); });
+    pedir<ItemEntregaEducacion>("entregasEducacion", () => supabase.rpc("fn_educacion_entregas_pendientes"), "educacion", "las constancias de educación", (xs) => { f.entregasEducacion = xs; });
+    pedir<ItemAvisoFinEducacion>("avisosFinEducacion", () => supabase.rpc("fn_educacion_avisos_fin_pendientes"), "educacion", "los avisos de educación", (xs) => { f.avisosFinEducacion = xs; });
+    pedir<ItemSolicitudEducacion>("solicitudesEducacion", () => supabase.rpc("fn_educacion_solicitudes_pendientes"), "educacion", "las solicitudes de apoyo educativo", (xs) => { f.solicitudesEducacion = xs; });
+    pedir<FilaEducacionBandeja>("educacion", () => supabase.rpc("fn_educacion_situacion"), "educacion", "educación", (xs) => { f.educacion = xs.filter(esEducacionParaSaber); });
+    pedir<ItemSolicitudVacacion>("solicitudesVacaciones", () => supabase.rpc("fn_solicitudes_vacaciones", { p_solo_pendientes: true }), "ausencias", "solicitudes de vacaciones", (xs) => { f.solicitudesVacaciones = xs; });
+    pedir<ItemLiquidacion>("liquidacionesVencidas", () => supabase.rpc("fn_liquidaciones_vencidas_bandeja"), "liquidaciones", "liquidaciones vencidas", (xs) => { f.liquidacionesVencidas = xs.filter(esLiquidacionParaBandeja); });
   }
 
   if (puedeDecidirPrueba(rol)) {
-    pedir<FilaPrueba>(supabase.rpc("fn_pruebas_abiertas"), "pruebas", "las preselecciones de tres días", (xs) => { f.pruebas = xs; });
+    pedir<FilaPrueba>("pruebas", () => supabase.rpc("fn_pruebas_abiertas"), "pruebas", "las preselecciones de tres días", (xs) => { f.pruebas = xs; });
   }
   // Los cierres recientes son para ENTERARSE: DO ve cada «no apto» y cada «se retiró» que
   // una líder decidió sola (decidido con Felipe el 2026-10-19). La líder no se avisa a sí
   // misma. Se usa el mismo permiso que ve plata porque el cierre decide cómo se da de baja a alguien y qué se le paga.
   if (puedeVerPlanilla(rol)) {
-    pedir<CierrePrueba>(supabase.rpc("fn_pruebas_cierres_recientes", { p_horas: 48 }), "pruebas", "los cierres de preselección", (xs) => { f.cierresPruebas = xs; });
+    pedir<CierrePrueba>("cierresPruebas", () => supabase.rpc("fn_pruebas_cierres_recientes", { p_horas: 48 }), "pruebas", "los cierres de preselección", (xs) => { f.cierresPruebas = xs; });
   }
 
   if (puedeVerCasos(rol)) {
-    pedir<ItemCaso>(supabase.rpc("fn_reportes_bandeja"), "casos", "los casos de Reportes", (xs) => { f.casos = xs; });
+    pedir<ItemCaso>("casos", () => supabase.rpc("fn_reportes_bandeja"), "casos", "los casos de Reportes", (xs) => { f.casos = xs; });
   }
 
   if (puedeOperarEquipo(rol)) {
-    pedir<ItemVacacion>(supabase.rpc("fn_vacaciones_por_vencer", { p_dias: 60, p_as_of: null }), "ausencias", "vacaciones por vencer", (xs) => { f.vacaciones = xs; });
-    pedir<ItemSinHorario>(supabase.rpc("fn_personas_sin_horario_vigente", { p_dias: 60 }), "horarios", "personas sin horario", (xs) => { f.sinHorario = xs; }, true);
-    pedir<ItemRevision>(supabase.rpc("fn_revisiones_pedidas", { p_solo_pendientes: true }), "correcciones", "revisiones pedidas", (xs) => { f.revisiones = xs; });
-    pedir<ItemSolicitudPerfil>(supabase.rpc("fn_solicitudes_perfil_pendientes"), "datos_personales", "solicitudes de perfil", (xs) => { f.solicitudesPerfil = xs; });
-    pedir<ItemDiaPorRevisar>(supabase.rpc("fn_dias_por_revisar", { p_limite: LIMITE_DIAS_POR_REVISAR }), "correcciones", "días por revisar", (xs) => { f.diasPorRevisar = xs; });
-    pedir<ItemMarcaApartada>(supabase.rpc("fn_marcas_apartadas"), "correcciones", "marcas apartadas", (xs) => { f.marcasApartadas = xs; });
+    pedir<ItemVacacion>("vacaciones", () => supabase.rpc("fn_vacaciones_por_vencer", { p_dias: 60, p_as_of: null }), "ausencias", "vacaciones por vencer", (xs) => { f.vacaciones = xs; });
+    pedir<ItemSinHorario>("sinHorario", () => supabase.rpc("fn_personas_sin_horario_vigente", { p_dias: 60 }), "horarios", "personas sin horario", (xs) => { f.sinHorario = xs; }, true);
+    pedir<ItemRevision>("revisiones", () => supabase.rpc("fn_revisiones_pedidas", { p_solo_pendientes: true }), "correcciones", "revisiones pedidas", (xs) => { f.revisiones = xs; });
+    pedir<ItemSolicitudPerfil>("solicitudesPerfil", () => supabase.rpc("fn_solicitudes_perfil_pendientes"), "datos_personales", "solicitudes de perfil", (xs) => { f.solicitudesPerfil = xs; });
+    pedir<ItemDiaPorRevisar>("diasPorRevisar", () => supabase.rpc("fn_dias_por_revisar", { p_limite: LIMITE_DIAS_POR_REVISAR }), "correcciones", "días por revisar", (xs) => { f.diasPorRevisar = xs; });
+    pedir<ItemMarcaApartada>("marcasApartadas", () => supabase.rpc("fn_marcas_apartadas"), "correcciones", "marcas apartadas", (xs) => { f.marcasApartadas = xs; });
     // El periodo que se va a pagar. LEÍDO, nunca calculado: va del 29 al 28 y
     // eso vive en la tabla. Sin él, los días por revisar quedan «Sin plazo».
-    tareas.push(
-      supabase.from("periodos_planilla").select("fecha_ini, fecha_fin")
-        .lte("fecha_ini", hoy).gte("fecha_fin", hoy).maybeSingle()
-        .then(({ data }) => { f.periodo = (data as PeriodoDePago | null) ?? null; }),
-    );
-    tareas.push(traerDisciplina(supabase, fallo).then((xs) => { f.disciplina = xs; }));
+    if (toca("periodo")) {
+      tareas.push(
+        supabase.from("periodos_planilla").select("fecha_ini, fecha_fin")
+          .lte("fecha_ini", hoy).gte("fecha_fin", hoy).maybeSingle()
+          .then(({ data, error }) => {
+            if (error) reintentar("periodo");
+            f.periodo = (data as PeriodoDePago | null) ?? null;
+          }),
+      );
+    }
+  }
+
+  if (puedeOperarEquipo(rol) && suyos.has("disciplina")) {
+    armar("disciplina", (falla) => traerDisciplina(supabase, falla), (xs) => { f.disciplina = xs; });
     if (recibeAvisoDeConductaRegistrada(rol)) {
-      tareas.push(traerConductaRegistrada(supabase, fallo).then((xs) => { f.conductaRegistrada = xs; }));
+      armar("conductaRegistrada", (falla) => traerConductaRegistrada(supabase, falla), (xs) => { f.conductaRegistrada = xs; });
     }
     if (recibeAvisoDeLecturaPendiente(rol)) {
-      tareas.push(traerLecturasPendientes(supabase, fallo).then((xs) => { f.lecturasPendientes = xs; }));
+      armar("lecturasPendientes", (falla) => traerLecturasPendientes(supabase, falla), (xs) => { f.lecturasPendientes = xs; });
     }
     if (esRolEncargada(rol)) {
-      tareas.push(traerCasosTraspasados(supabase, fallo).then((xs) => { f.casosTraspasados = xs; }));
+      armar("casosTraspasados", (falla) => traerCasosTraspasados(supabase, falla), (xs) => { f.casosTraspasados = xs; });
     }
   }
 
   if (puedeGestionarCatalogos(rol)) {
-    pedir<ItemRevisionMovilidad>(supabase.rpc("fn_movilidad_revisiones_pedidas", { p_solo_pendientes: true }), "documentacion", "revisiones de movilidad pedidas", (xs) => { f.revisionesMovilidad = xs; });
-    pedir<ItemDocumento>(supabase.rpc("fn_documentos_tablero"), "documentacion", "la documentación", (xs) => {
+    pedir<ItemRevisionMovilidad>("revisionesMovilidad", () => supabase.rpc("fn_movilidad_revisiones_pedidas", { p_solo_pendientes: true }), "documentacion", "revisiones de movilidad pedidas", (xs) => { f.revisionesMovilidad = xs; });
+    pedir<ItemDocumento>("documentos", () => supabase.rpc("fn_documentos_tablero"), "documentacion", "la documentación", (xs) => {
       f.documentos = xs.filter((d) => { const p = pendientesDeDocumento(d); return p.ruta !== null || p.bono; });
     });
-    pedir<ItemBonoPorTransferir>(supabase.rpc("fn_bonos_por_transferir"), "documentacion", "los bonos de cumpleaños por transferir", (xs) => { f.bonosPorTransferir = xs; });
+    pedir<ItemBonoPorTransferir>("bonosPorTransferir", () => supabase.rpc("fn_bonos_por_transferir"), "documentacion", "los bonos de cumpleaños por transferir", (xs) => { f.bonosPorTransferir = xs; });
     pedir<ItemFeriado>(
-      supabase.rpc("fn_feriados_laborados", { p_desde: sumarDias(hoy, -DIAS_ATRAS_FERIADOS), p_hasta: hoy }),
+      "feriados", () => supabase.rpc("fn_feriados_laborados", { p_desde: sumarDias(hoy, -DIAS_ATRAS_FERIADOS), p_hasta: hoy }),
       "feriados", "los feriados trabajados", (xs) => { f.feriados = xs.filter(esFeriadoParaBandeja); },
     );
   }
 
   if (puedeGestionarSeguros(rol)) {
     // Tres consultas, un módulo. Cada una asigna una copia nueva de `f.seguros`: el objeto
-    // de partida es el de `FUENTES_VACIAS`, compartido, y no se escribe adentro.
+    // de partida es el de `FUENTES_VACIAS` (o el de la lectura anterior), compartido, y no se escribe adentro.
     // Si alguna falla, las otras valen lo que cargaron: una que falta nunca inventa un hueco
     // (el hueco lo dice `fn_seguros_equipo`), solo deja de avisar de lo suyo.
-    pedir<FilaEquipoSeguro>(supabase.rpc("fn_seguros_equipo"), "seguros", "los seguros del equipo", (xs) => { f.seguros = { ...f.seguros, equipo: xs }; });
-    pedir<Poliza>(supabase.rpc("fn_seguros_tablero"), "seguros", "las pólizas de seguro", (xs) => { f.seguros = { ...f.seguros, polizas: xs }; });
-    pedir<CambioSeguro>(supabase.rpc("fn_seguros_cambios", { p_solo_pendientes: true }), "seguros", "los cambios de seguro", (xs) => { f.seguros = { ...f.seguros, cambios: xs }; });
+    pedir<FilaEquipoSeguro>("segurosEquipo", () => supabase.rpc("fn_seguros_equipo"), "seguros", "los seguros del equipo", (xs) => { f.seguros = { ...f.seguros, equipo: xs }; });
+    pedir<Poliza>("segurosPolizas", () => supabase.rpc("fn_seguros_tablero"), "seguros", "las pólizas de seguro", (xs) => { f.seguros = { ...f.seguros, polizas: xs }; });
+    pedir<CambioSeguro>("segurosCambios", () => supabase.rpc("fn_seguros_cambios", { p_solo_pendientes: true }), "seguros", "los cambios de seguro", (xs) => { f.seguros = { ...f.seguros, cambios: xs }; });
   }
 
   if (puedeGestionarContratos(rol)) {
-    pedir<ItemRevisionContrato>(supabase.rpc("fn_contrato_revisiones_pedidas", { p_solo_pendientes: true }), "contratos", "revisiones de contrato pedidas", (xs) => { f.revisionesContrato = xs; });
-    pedir<ItemContrato>(supabase.rpc("fn_contratos_tablero"), "contratos", "los contratos", (xs) => {
+    pedir<ItemRevisionContrato>("revisionesContrato", () => supabase.rpc("fn_contrato_revisiones_pedidas", { p_solo_pendientes: true }), "contratos", "revisiones de contrato pedidas", (xs) => { f.revisionesContrato = xs; });
+    pedir<ItemContrato>("contratos", () => supabase.rpc("fn_contratos_tablero"), "contratos", "los contratos", (xs) => {
       f.contratos = xs.filter((c) => ESTADOS_CONTRATO_PENDIENTE.has(c.estado));
     });
   }
 
-  if (puedeVerSaludDeAlertas(rol)) {
+  if (puedeVerSaludDeAlertas(rol) && toca("resumenAlertas")) {
     tareas.push(supabase.rpc("fn_alertas_despacho_resumen").then(({ data, error }) => {
+      if (error) reintentar("resumenAlertas");
       f.resumenAlertas = error || !data ? null : (data as unknown as ResumenAlertas);
     }));
   }
@@ -780,18 +858,62 @@ export interface Pendiente {
   cesoEl: string | null;
 }
 
-/** «celular: 987654321 · direccion: Av. Uno 123». Una ruta de archivo se anuncia como imagen (0401). */
+/** Cómo se llama en pantalla cada columna que alguien puede pedir cambiar. */
+export const ROTULO_DE_CAMPO: Record<string, string> = {
+  celular: "Celular", direccion: "Dirección",
+  emergencia_nombre: "Contacto de emergencia", emergencia_vinculo: "Vínculo del contacto", emergencia_telefono: "Teléfono del contacto",
+  estado_civil: "Estado civil", grado_instruccion: "Grado de instrucción", hijos_menores: "Hijos menores a cargo",
+  entidad_bancaria: "Banco", numero_cuenta: "N.° de cuenta",
+  tipo_documento: "Tipo de documento", documento: "Documento",
+  nombres: "Nombres", apellidos: "Apellidos", nombre_dni: "Nombre oficial", fecha_nacimiento: "Fecha de nacimiento", genero: "Género",
+  discapacidad: "Discapacidad", discapacidad_conadis: "N.° de CONADIS", cuspp: "CUSPP",
+  vinculo: "Vínculo", essalud: "EsSalud", vida_ley: "Vida Ley",
+  foto_dni_anverso_ruta: "Anverso del DNI", foto_dni_reverso_ruta: "Reverso del DNI",
+};
+const rotuloDeCampo = (k: string): string => ROTULO_DE_CAMPO[k] ?? k.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
+
+/** La base guarda el pedido en jsonb, que ordena las claves por su largo: «N.° de cuenta» salía antes que «Banco». */
+const ORDEN_DE_CAMPO = Object.keys(ROTULO_DE_CAMPO);
+const clavesEnOrden = (v: Record<string, unknown>): string[] => {
+  const lugar = (k: string) => { const i = ORDEN_DE_CAMPO.indexOf(k); return i === -1 ? ORDEN_DE_CAMPO.length : i; };
+  return Object.keys(v).sort((a, b) => lugar(a) - lugar(b));
+};
+
+const LISTAS: Record<string, Record<string, string>> = {
+  estado_civil: ESTADO_CIVIL_LABELS, grado_instruccion: GRADO_INSTRUCCION_LABELS, genero: GENERO_LABELS, tipo_documento: TIPO_DOCUMENTO_LABEL,
+  vinculo: VINCULO_DERECHOHABIENTE_LABELS,
+};
+
+/** Un valor del pedido, en palabras. `null` si no hay nada escrito. Una ruta de archivo se anuncia como imagen (0401), nunca se muestra. */
+function valorEnPalabras(k: string, val: unknown): string | null {
+  if (val === null || val === undefined || val === "") return null;
+  if (typeof val === "boolean") return val ? "Sí" : "No";
+  if (k.endsWith("_ruta") || (typeof val === "string" && val.startsWith("solicitud/"))) return "Imagen adjunta";
+  if (k === "fecha_nacimiento") return fechaConAnio(String(val));
+  return LISTAS[k]?.[String(val)] ?? String(val);
+}
+
+/** `antes`: `null` es «estaba vacío»; `undefined`, que el pedido no guardó qué había (un familiar nuevo es siempre un alta). */
+export interface CambioDePerfil { rotulo: string; antes: string | null | undefined; ahora: string | null; cambia: boolean }
+
+/** Lo que alguien pide cambiar de su ficha, dato por dato. Con esto se aprueba, entre otras cosas, a qué cuenta se le paga. */
+export function cambiosDePerfil(anterior: Record<string, unknown>, propuesto: Record<string, unknown>): CambioDePerfil[] {
+  return clavesEnOrden(propuesto).map((k) => {
+    const antes = k in anterior ? valorEnPalabras(k, anterior[k]) : undefined;
+    const ahora = valorEnPalabras(k, propuesto[k]);
+    // Se comparan los valores guardados, no lo escrito: dos fotos distintas se leen las dos «Imagen adjunta».
+    const cambia = (anterior[k] ?? "") !== (propuesto[k] ?? "");
+    return { rotulo: rotuloDeCampo(k), antes, ahora, cambia };
+  });
+}
+
+/** Lo mismo en una línea, para la fila de la lista: «Celular: 987654321, Dirección: Av. Uno 123». */
 export function resumenValorPerfil(v: Record<string, unknown>): string {
-  const entradas = Object.entries(v).filter(([, val]) => val !== null && val !== undefined && val !== "");
-  if (entradas.length === 0) return "—";
-  return entradas.map(([k, val]) => {
-    if (typeof val === "string" && val.startsWith("solicitud/")) {
-      return `${k.replace(/^foto_dni_|_ruta$/g, "")}: imagen adjunta`;
-    }
-    // 0513 · «tipo: DNI», no «tipo_documento: dni».
-    if (k === "tipo_documento" && esTipoDocumento(val)) return `tipo: ${TIPO_DOCUMENTO_LABEL[val]}`;
-    return `${k}: ${typeof val === "boolean" ? (val ? "Sí" : "No") : String(val)}`;
-  }).join(" · ");
+  const partes = clavesEnOrden(v).flatMap((k) => {
+    const texto = valorEnPalabras(k, v[k]);
+    return texto === null ? [] : [`${rotuloDeCampo(k)}: ${texto}`];
+  });
+  return partes.length === 0 ? "Sin datos" : partes.join(", ");
 }
 
 /** Un timestamptz → «3 de setiembre», en el día de Lima. */
@@ -980,7 +1102,7 @@ export function armarPendientes(
       titulo: h.nunca_tuvo_horario ? `Trabajó ${dias} y nunca se le cargó horario` : `Trabajó ${dias} sin horario`,
       detalle: `${h.nunca_tuvo_horario ? "" : `Del ${diaYMes(h.primer_dia)} al ${diaYMes(h.ultimo_dia)}. `}Esos días no miden tardanza, y una licencia que caiga ahí se paga en cero.`,
       urgencia: urgenciaSinHorario(h), resolucion: "afuera",
-      ir: { texto: "Asignar horario", href: "/admin/horarios" }, contexto: null,
+      ir: { texto: "Asignar horario", href: "/admin/horarios/base" }, contexto: null,
     });
   }
   // Casos de Reportes: se nombran por su código, nunca por quién reportó ni a

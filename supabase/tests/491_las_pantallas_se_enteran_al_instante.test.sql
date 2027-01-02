@@ -54,6 +54,7 @@ insert into decision (tabla, estado, tema) values
   ('metas_cobertura_rangos', 'vigilada', 'horarios'),
   ('puestos_base', 'vigilada', 'horarios'),
   ('puestos_planificados', 'vigilada', 'horarios'),
+  ('almuerzos_planificados', 'vigilada', 'horarios'),
   ('disponibilidades', 'vigilada', 'horarios'),
   ('disponibilidad_bloques', 'vigilada', 'horarios'),
   ('feriados', 'vigilada', 'horarios'),
@@ -73,6 +74,7 @@ insert into decision (tabla, estado, tema) values
   ('datos_personales', 'lote 3', null), ('derechohabientes', 'lote 3', null),
   ('contratos_generados', 'lote 3', null), ('confirmaciones_firma_contrato', 'lote 3', null),
   ('contratos_locacion', 'lote 3', null),
+  ('pases_a_planilla', 'lote 3', null),
   ('renovaciones_decision', 'lote 3', null), ('causas_objetivas_sede', 'lote 3', null),
   ('contrato_revisiones_pedidas', 'lote 3', null), ('documentos_acuses', 'lote 3', null),
   ('documentos_firmados', 'lote 3', null), ('documentos_institucionales', 'lote 3', null),
@@ -98,7 +100,7 @@ insert into decision (tabla, estado, tema) values
   ('movimientos_planilla', 'lote 4', null), ('liquidacion_constancias', 'lote 4', null), ('liquidacion_pagada', 'lote 4', null),
   ('desembolsos_beneficios', 'lote 4', null), ('reversas_pago', 'lote 4', null),
   ('beneficios_decisiones', 'lote 4', null),
-  ('asignaciones_salario', 'lote 4', null), ('asignaciones_regimen_pension', 'lote 4', null),
+  ('asignaciones_salario', 'lote 4', null), ('jornadas_pactadas', 'lote 4', null), ('horas_autorizadas', 'lote 4', null), ('asignaciones_regimen_pension', 'lote 4', null),
   ('tarifas_hora', 'lote 4', null), ('tasas_pension', 'lote 4', null), ('bonos_umbral_permitido', 'lote 4', null),
   ('etiquetas_complemento', 'lote 4', null), ('factores_categoria', 'lote 4', null), ('categorias_laborales', 'lote 4', null),
   ('politica_salarial', 'lote 4', null), ('politica_salarial_acuses', 'lote 4', null),
@@ -121,7 +123,14 @@ insert into decision (tabla, estado, tema) values
   ('organigrama_personas', 'excluida', null),             -- la pantalla relee al guardar y al volver a ella, y nadie
   ('organigrama_lineas', 'excluida', null),               -- necesita verlo moverse en vivo
   ('organigrama_publicacion', 'excluida', null),
-  ('escala_salarial_fechada', 'excluida', null);          -- solo cambia por migración (0635)
+  ('escala_salarial_fechada', 'excluida', null),          -- solo cambia por migración (0635)
+  ('modulos_panel', 'excluida', null),                    -- el catálogo de módulos (0651): solo cambia por migración
+  ('modulos_panel_recursos', 'excluida', null),           -- qué usa cada módulo (0652): solo cambia por migración
+  ('roles_acceso', 'excluida', null),                     -- los roles (0651) los cambia la dirección muy de vez en cuando:
+  ('roles_acceso_apagados', 'excluida', null),            -- la pantalla relee al guardar, dos personas a la vez se enteran
+  ('roles_acceso_personas', 'excluida', null),            -- por la versión del rol, y a quien le cambia lo suyo le llega
+  ('roles_acceso_historial', 'excluida', null),           -- al volver a la pestaña
+  ('roles_acceso_recursos_apagados', 'excluida', null);   -- derivada de las anteriores
 
 -- ── 1–4. Las cuatro funciones ───────────────────────────────────────────────
 select ok(to_regprocedure('fn_tiempo_real_enviar(text)') is not null, 'existe fn_tiempo_real_enviar(text)');

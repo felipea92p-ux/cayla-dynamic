@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { formatSoles } from "@/lib/rangos";
 import { cx } from "@/components/ui/cx";
+import { ResumenDatos, type RenglonDeFicha } from "@/components/ui/ficha-datos";
 import { Insignia } from "@/components/ui/insignia";
 import { Estados } from "./TablaProvisiones";
 import { DecisionVentana } from "./DecisionVentana";
@@ -81,9 +82,12 @@ export function DetallePersona({
 
   const cabecera = (
     <div className="grid gap-2">
-      <p className="text-sm text-taupe">
-        {p.sede} · {vinculo} · ingresó el {fechaCorta(p.fecha_ingreso)} · al {fechaCorta(data.as_of)}
-      </p>
+      <ResumenDatos columnas={4} datos={[
+        { rotulo: "Sede", valor: p.sede },
+        { rotulo: "Vínculo", valor: vinculo },
+        { rotulo: "Ingresó", valor: fechaCorta(p.fecha_ingreso) },
+        { rotulo: "Calculado al", valor: fechaCorta(data.as_of) },
+      ]} />
       <Estados persona={p} data={data} />
       {p.sin_salario_vigente && (
         <p className="text-sm text-rojo-profundo">
@@ -130,7 +134,7 @@ export function DetallePersona({
               total={s.media_sub_saldo}
               nota="Media subvención mensual por cada 6 meses continuos de convenio (Ley 28518, art. 42)."
             >
-              <div className="grid gap-3 rounded-control border border-sand p-3">
+              <div className="grid gap-2 rounded-xl border border-sand bg-papel p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h4 className="font-medium">
                     Semestre en curso{" "}
@@ -144,19 +148,13 @@ export function DetallePersona({
                       : `${s.semestres_cumplidos} ${s.semestres_cumplidos === 1 ? "hito cumplido" : "hitos cumplidos"}`}
                   </Insignia>
                 </div>
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
-                  <Dato etiqueta="Subvención mensual">
-                    {s.subvencion_mensual === null ? "—" : formatSoles(s.subvencion_mensual)}
-                  </Dato>
-                  <Dato etiqueta="Devengado">{formatSoles(s.media_sub_devengado)}</Dato>
-                  <Dato etiqueta="Pagado">
-                    <Pagos p={p} ventana="subvencion_semestral" anio={anio} libro={libro} monto={s.media_sub_pagado ?? 0} />
-                  </Dato>
-                  <Dato etiqueta="Saldo" className={cx("font-semibold", s.media_sub_saldo < 0 && "text-pizarra")}>
-                    {formatSoles(s.media_sub_saldo)}
-                  </Dato>
-                  <Dato etiqueta="Próximo hito">{fechaCorta(s.proximo_hito)}</Dato>
-                </dl>
+                <ResumenDatos columnas={3} datos={[
+                  { rotulo: "Saldo", valor: <Saldo monto={s.media_sub_saldo} />, destacado: true },
+                  { rotulo: "Devengado", valor: formatSoles(s.media_sub_devengado) },
+                  { rotulo: "Pagado", ...pagos({ p, ventana: "subvencion_semestral", anio, libro, monto: s.media_sub_pagado ?? 0 }) },
+                  { rotulo: "Subvención mensual", valor: s.subvencion_mensual === null ? null : formatSoles(s.subvencion_mensual) },
+                  { rotulo: "Próximo hito", valor: fechaCorta(s.proximo_hito) },
+                ]} />
               </div>
             </Seccion>
 
@@ -165,7 +163,7 @@ export function DetallePersona({
               total={s.descanso_saldo}
               nota="15 días subvencionados al cumplir 12 meses continuos. Se pagan aunque el convenio termine sin gozarlos."
             >
-              <div className="grid gap-3 rounded-control border border-sand p-3">
+              <div className="grid gap-2 rounded-xl border border-sand bg-papel p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h4 className="font-medium">
                     Cumple el año el{" "}
@@ -175,15 +173,11 @@ export function DetallePersona({
                     {s.descanso_ganado ? "Ganado" : "Acumulando"}
                   </Insignia>
                 </div>
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
-                  <Dato etiqueta="Devengado">{formatSoles(s.descanso_devengado)}</Dato>
-                  <Dato etiqueta="Pagado">
-                    <Pagos p={p} ventana="descanso_practicante" anio={anio} libro={libro} monto={s.descanso_pagado ?? 0} />
-                  </Dato>
-                  <Dato etiqueta="Saldo" className={cx("font-semibold", s.descanso_saldo < 0 && "text-pizarra")}>
-                    {formatSoles(s.descanso_saldo)}
-                  </Dato>
-                </dl>
+                <ResumenDatos columnas={3} datos={[
+                  { rotulo: "Saldo", valor: <Saldo monto={s.descanso_saldo} />, destacado: true },
+                  { rotulo: "Devengado", valor: formatSoles(s.descanso_devengado) },
+                  { rotulo: "Pagado", ...pagos({ p, ventana: "descanso_practicante", anio, libro, monto: s.descanso_pagado ?? 0 }) },
+                ]} />
                 {!s.descanso_ganado && (
                   <p className="text-xs text-taupe">
                     Se reserva mes a mes para que el día 365 el dinero ya esté guardado. Si el convenio termina
@@ -231,10 +225,10 @@ export function DetallePersona({
           El {pct(p.tasa_be)} de la gratificación (Ley 30334): lo que iría a EsSalud se le paga a la persona, el
           mismo día que la gratificación y en movimiento propio.
         </p>
-        <dl className="grid grid-cols-2 gap-x-4 text-sm">
-          <Dato etiqueta="Pendiente de julio">{formatSoles(p.be_s1 ?? 0)}</Dato>
-          <Dato etiqueta="Pendiente de diciembre">{formatSoles(p.be_s2 ?? 0)}</Dato>
-        </dl>
+        <ResumenDatos datos={[
+          { rotulo: "Pendiente de julio", valor: formatSoles(p.be_s1 ?? 0) },
+          { rotulo: "Pendiente de diciembre", valor: formatSoles(p.be_s2 ?? 0) },
+        ]} />
       </Seccion>
 
       <Seccion titulo="CTS" total={p.cts_total} nota="Se deposita en la cuenta CTS del banco, no en efectivo.">
@@ -293,13 +287,9 @@ function Seccion({
   );
 }
 
-function Dato({ etiqueta, children, className }: { etiqueta: string; children: ReactNode; className?: string }) {
-  return (
-    <div className={cx("min-w-0", className)}>
-      <dt className="text-xs text-taupe">{etiqueta}</dt>
-      <dd>{children}</dd>
-    </div>
-  );
+/** El saldo de una ventana: el número que manda en su placa. En negativo va en pizarra, como en el resto de la pantalla. */
+function Saldo({ monto }: { monto: number }) {
+  return <span className={cx(monto < 0 && "text-pizarra")}>{formatSoles(monto)}</span>;
 }
 
 function BloqueVentana({
@@ -327,7 +317,7 @@ function BloqueVentana({
   const nueve = bonificacionDe(p, v.clave);
   const esGrati = v.beneficio === "Gratificación";
   return (
-    <div className="grid gap-3 rounded-control border border-sand p-3">
+    <div className="grid gap-2 rounded-xl border border-sand bg-papel p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="font-medium">
           {v.mes} {anio} <span className="font-normal text-taupe">· {v.periodo}</span>
@@ -336,21 +326,16 @@ function BloqueVentana({
           {ETIQUETA_ESTADO_VENTANA[estado]}
         </Insignia>
       </div>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
-        <Dato etiqueta={decision ? "Reconocido" : "Devengado"}>
-          {formatSoles(decision ? decision.reconocido : devengadoVentana(p, v.clave))}
-        </Dato>
-        <Dato etiqueta="Pagado">
-          <Pagos p={p} ventana={v.clave} anio={anio} libro={libro} />
-        </Dato>
-        <Dato etiqueta="Saldo" className={cx("font-semibold", saldo < 0 && "text-pizarra")}>
-          {formatSoles(saldo)}
-        </Dato>
-        {esGrati && <Dato etiqueta="9 % pendiente">{formatSoles(nueve)}</Dato>}
-        <Dato etiqueta={estado === "acumulando" ? `Se paga · acumula hasta ${fechaCorta(v.cierre)}` : "Fecha de pago"}>
-          {fechaCorta(v.pago)}
-        </Dato>
-      </dl>
+      <ResumenDatos columnas={3} datos={[
+        { rotulo: "Saldo", valor: <Saldo monto={saldo} />, destacado: true },
+        { rotulo: decision ? "Reconocido" : "Devengado", valor: formatSoles(decision ? decision.reconocido : devengadoVentana(p, v.clave)) },
+        { rotulo: "Pagado", ...pagos({ p, ventana: v.clave, anio, libro }) },
+        {
+          rotulo: estado === "acumulando" ? "Se paga" : "Fecha de pago", valor: fechaCorta(v.pago),
+          nota: estado === "acumulando" ? `Acumula hasta el ${fechaCorta(v.cierre)}` : undefined,
+        },
+        ...(esGrati ? [{ rotulo: "9 % pendiente", valor: formatSoles(nueve) }] : []),
+      ]} />
       {usaPisoLegal(p, v.clave) && (
         <p className="text-xs text-taupe">
           {fechaDelSueldo(v) < data.as_of
@@ -377,7 +362,7 @@ function BloqueVacaciones({ p, libro, anio }: { p: ProvPersona; libro: Libro; an
   const [y, resto] = [p.proximo_aniversario.slice(0, 4), p.proximo_aniversario.slice(4)];
   const desde = `${Number(y) - 1}${resto}`;
   return (
-    <div className="grid gap-3 rounded-control border border-sand p-3">
+    <div className="grid gap-2 rounded-xl border border-sand bg-papel p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="font-medium">
           Desde el {fechaCorta(desde)} <span className="font-normal text-taupe">· último aniversario</span>
@@ -386,24 +371,21 @@ function BloqueVacaciones({ p, libro, anio }: { p: ProvPersona; libro: Libro; an
           {ETIQUETA_ESTADO_VENTANA[estado]}
         </Insignia>
       </div>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
-        <Dato etiqueta="Devengado">{formatSoles(Math.round((p.vac + pagado) * 100) / 100)}</Dato>
-        <Dato etiqueta={`Pagado en ${anio}`}>
-          <Pagos p={p} ventana="vacaciones" anio={anio} libro={libro} />
-        </Dato>
-        <Dato etiqueta="Saldo" className={cx("font-semibold", p.vac < 0 && "text-pizarra")}>
-          {formatSoles(p.vac)}
-        </Dato>
-        <Dato etiqueta="Días acumulados">{p.vac_dias.toFixed(1)}</Dato>
-        <Dato etiqueta="Próximo aniversario">{fechaCorta(p.proximo_aniversario)}</Dato>
-      </dl>
+      <ResumenDatos columnas={3} datos={[
+        { rotulo: "Saldo", valor: <Saldo monto={p.vac} />, destacado: true },
+        { rotulo: "Devengado", valor: formatSoles(Math.round((p.vac + pagado) * 100) / 100) },
+        { rotulo: `Pagado en ${anio}`, ...pagos({ p, ventana: "vacaciones", anio, libro }) },
+        { rotulo: "Días acumulados", valor: p.vac_dias.toFixed(1) },
+        { rotulo: "Próximo aniversario", valor: fechaCorta(p.proximo_aniversario) },
+      ]} />
       <p className="text-xs text-taupe">Se pagan cuando se gozan; no tienen una fecha común.</p>
       {estado === "pagado_de_mas" && <Origen vacaciones />}
     </div>
   );
 }
 
-function Pagos({
+/** Lo pagado de una ventana: el total como valor y cada pago del libro en su línea, debajo. Sin pagos dice «Nada todavía», no un guion. */
+function pagos({
   p,
   ventana,
   anio,
@@ -417,32 +399,31 @@ function Pagos({
   /** Lo cobrado, cuando no viaja en el jsonb de fn_provisiones: las dos
    *  ventanas de modalidad formativa lo traen de su propia función (0467). */
   monto?: number;
-}) {
+}): Pick<RenglonDeFicha, "valor" | "siVacio" | "nota"> {
   // Las dos ventanas de modalidad formativa (0467) no viven en el jsonb de
   // fn_provisiones: su cobrado llega en `monto`, desde la otra función.
   const esDeModalidadFormativa = ventana === "subvencion_semestral" || ventana === "descanso_practicante";
   const total =
     monto ??
     (esDeModalidadFormativa ? 0 : ventana === "vacaciones" ? (p.vac_monto_pagado ?? 0) : pagadoVentana(p, ventana));
-  if (total <= 0) return <>—</>;
-  if (!libro) return <>{formatSoles(total)}</>;
-  const pagos = pagosDe(p, ventana, anio, libro, total);
-  return (
-    <>
-      {formatSoles(pagos.total)}
-      {pagos.filas.map((f) => (
-        <span key={`${f.fecha_pago}-${f.created_at}-${f.monto}`} className="block text-xs text-taupe">
-          {fechaCorta(f.fecha_pago)} · {ETIQUETA_ORIGEN[f.origen] ?? f.origen} · {formatSoles(Number(f.monto))}
-          {f.nota ? ` · ${f.nota}` : ""}
-        </span>
-      ))}
-      {pagos.porPlanilla > 0 && (
-        <span className="block text-xs text-taupe">
-          registrado en planilla{pagos.filas.length ? ` · ${formatSoles(pagos.porPlanilla)}` : ""}
-        </span>
-      )}
-    </>
-  );
+  if (total <= 0) return { valor: null, siVacio: "Nada todavía" };
+  if (!libro) return { valor: formatSoles(total) };
+  const hechos = pagosDe(p, ventana, anio, libro, total);
+  return {
+    valor: formatSoles(hechos.total),
+    nota: (
+      <>
+        {hechos.filas.map((f) => (
+          <span key={`${f.fecha_pago}-${f.created_at}-${f.monto}`} className="block">
+            {formatSoles(Number(f.monto))} el {fechaCorta(f.fecha_pago)} ({ETIQUETA_ORIGEN[f.origen] ?? f.origen}){f.nota ? `: ${f.nota}` : ""}
+          </span>
+        ))}
+        {hechos.porPlanilla > 0 && (
+          <span className="block">{hechos.filas.length ? `${formatSoles(hechos.porPlanilla)} registrado` : "Registrado"} en planilla</span>
+        )}
+      </>
+    ),
+  };
 }
 
 // El sistema no sabe por qué un pago superó lo devengado, así que no lo

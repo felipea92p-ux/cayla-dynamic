@@ -187,6 +187,33 @@ export type Database = {
           },
         ]
       }
+      almuerzos_planificados: {
+        Row: {
+          created_at: string
+          creado_por: string
+          desde: string | null
+          fecha: string
+          minutos: number | null
+          persona_id: string
+        }
+        Insert: {
+          created_at?: string
+          creado_por: string
+          desde?: string | null
+          fecha: string
+          minutos?: number | null
+          persona_id: string
+        }
+        Update: {
+          created_at?: string
+          creado_por?: string
+          desde?: string | null
+          fecha?: string
+          minutos?: number | null
+          persona_id?: string
+        }
+        Relationships: []
+      }
       anuncios: {
         Row: {
           anulado_at: string | null
@@ -3864,6 +3891,106 @@ export type Database = {
           },
         ]
       }
+      horas_autorizadas: {
+        Row: {
+          asignado_por: string | null
+          created_at: string
+          fecha: string
+          horas: number
+          id: string
+          motivo: string
+          persona_id: string
+          tipo: string
+        }
+        Insert: {
+          asignado_por?: string | null
+          created_at?: string
+          fecha: string
+          horas: number
+          id?: string
+          motivo: string
+          persona_id: string
+          tipo: string
+        }
+        Update: {
+          asignado_por?: string | null
+          created_at?: string
+          fecha?: string
+          horas?: number
+          id?: string
+          motivo?: string
+          persona_id?: string
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "horas_autorizadas_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "personas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      jornadas_pactadas: {
+        Row: {
+          asignado_por: string | null
+          created_at: string
+          horas_semana: number | null
+          id: string
+          motivo: string
+          persona_id: string
+          vigente_desde: string
+        }
+        Insert: {
+          asignado_por?: string | null
+          created_at?: string
+          horas_semana?: number | null
+          id?: string
+          motivo: string
+          persona_id: string
+          vigente_desde: string
+        }
+        Update: {
+          asignado_por?: string | null
+          created_at?: string
+          horas_semana?: number | null
+          id?: string
+          motivo?: string
+          persona_id?: string
+          vigente_desde?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "jornadas_pactadas_asignado_por_fkey"
+            columns: ["asignado_por"]
+            isOneToOne: false
+            referencedRelation: "personas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jornadas_pactadas_asignado_por_fkey"
+            columns: ["asignado_por"]
+            isOneToOne: false
+            referencedRelation: "terminal_roster"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jornadas_pactadas_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "personas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jornadas_pactadas_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: false
+            referencedRelation: "terminal_roster"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lecturas_memo: {
         Row: {
           abierto_at: string
@@ -4360,6 +4487,50 @@ export type Database = {
           numero?: number
         }
         Relationships: []
+      }
+      modulos_panel: {
+        Row: {
+          clave: string
+          fijo: boolean
+          nivel_minimo: Database["public"]["Enums"]["rol_usuario"]
+          nombre: string
+        }
+        Insert: {
+          clave: string
+          fijo?: boolean
+          nivel_minimo: Database["public"]["Enums"]["rol_usuario"]
+          nombre: string
+        }
+        Update: {
+          clave?: string
+          fijo?: boolean
+          nivel_minimo?: Database["public"]["Enums"]["rol_usuario"]
+          nombre?: string
+        }
+        Relationships: []
+      }
+      modulos_panel_recursos: {
+        Row: {
+          modulo: string
+          recurso: string
+        }
+        Insert: {
+          modulo: string
+          recurso: string
+        }
+        Update: {
+          modulo?: string
+          recurso?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "modulos_panel_recursos_modulo_fkey"
+            columns: ["modulo"]
+            isOneToOne: false
+            referencedRelation: "modulos_panel"
+            referencedColumns: ["clave"]
+          },
+        ]
       }
       movilidad_revisiones_pedidas: {
         Row: {
@@ -5935,6 +6106,226 @@ export type Database = {
           },
         ]
       }
+      roles_acceso: {
+        Row: {
+          archivado_at: string | null
+          creado_at: string
+          creado_por: string | null
+          descripcion: string | null
+          es_sistema: boolean
+          id: string
+          nivel: Database["public"]["Enums"]["rol_usuario"]
+          nombre: string
+          pantalla_al_entrar: string | null
+          version: number
+        }
+        Insert: {
+          archivado_at?: string | null
+          creado_at?: string
+          creado_por?: string | null
+          descripcion?: string | null
+          es_sistema?: boolean
+          id?: string
+          nivel: Database["public"]["Enums"]["rol_usuario"]
+          nombre: string
+          pantalla_al_entrar?: string | null
+          version?: number
+        }
+        Update: {
+          archivado_at?: string | null
+          creado_at?: string
+          creado_por?: string | null
+          descripcion?: string | null
+          es_sistema?: boolean
+          id?: string
+          nivel?: Database["public"]["Enums"]["rol_usuario"]
+          nombre?: string
+          pantalla_al_entrar?: string | null
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "roles_acceso_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "personas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "roles_acceso_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "terminal_roster"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "roles_acceso_pantalla_al_entrar_fkey"
+            columns: ["pantalla_al_entrar"]
+            isOneToOne: false
+            referencedRelation: "modulos_panel"
+            referencedColumns: ["clave"]
+          },
+        ]
+      }
+      roles_acceso_apagados: {
+        Row: {
+          modulo: string
+          rol_id: string
+        }
+        Insert: {
+          modulo: string
+          rol_id: string
+        }
+        Update: {
+          modulo?: string
+          rol_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "roles_acceso_apagados_modulo_fkey"
+            columns: ["modulo"]
+            isOneToOne: false
+            referencedRelation: "modulos_panel"
+            referencedColumns: ["clave"]
+          },
+          {
+            foreignKeyName: "roles_acceso_apagados_rol_id_fkey"
+            columns: ["rol_id"]
+            isOneToOne: false
+            referencedRelation: "roles_acceso"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      roles_acceso_historial: {
+        Row: {
+          accion: string
+          detalle: Json
+          hecho_at: string
+          hecho_por: string
+          id: number
+          rol_id: string
+        }
+        Insert: {
+          accion: string
+          detalle?: Json
+          hecho_at?: string
+          hecho_por: string
+          id?: never
+          rol_id: string
+        }
+        Update: {
+          accion?: string
+          detalle?: Json
+          hecho_at?: string
+          hecho_por?: string
+          id?: never
+          rol_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "roles_acceso_historial_hecho_por_fkey"
+            columns: ["hecho_por"]
+            isOneToOne: false
+            referencedRelation: "personas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "roles_acceso_historial_hecho_por_fkey"
+            columns: ["hecho_por"]
+            isOneToOne: false
+            referencedRelation: "terminal_roster"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "roles_acceso_historial_rol_id_fkey"
+            columns: ["rol_id"]
+            isOneToOne: false
+            referencedRelation: "roles_acceso"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      roles_acceso_personas: {
+        Row: {
+          asignado_at: string
+          asignado_por: string | null
+          persona_id: string
+          rol_id: string
+        }
+        Insert: {
+          asignado_at?: string
+          asignado_por?: string | null
+          persona_id: string
+          rol_id: string
+        }
+        Update: {
+          asignado_at?: string
+          asignado_por?: string | null
+          persona_id?: string
+          rol_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "roles_acceso_personas_asignado_por_fkey"
+            columns: ["asignado_por"]
+            isOneToOne: false
+            referencedRelation: "personas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "roles_acceso_personas_asignado_por_fkey"
+            columns: ["asignado_por"]
+            isOneToOne: false
+            referencedRelation: "terminal_roster"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "roles_acceso_personas_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: true
+            referencedRelation: "personas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "roles_acceso_personas_persona_id_fkey"
+            columns: ["persona_id"]
+            isOneToOne: true
+            referencedRelation: "terminal_roster"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "roles_acceso_personas_rol_id_fkey"
+            columns: ["rol_id"]
+            isOneToOne: false
+            referencedRelation: "roles_acceso"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      roles_acceso_recursos_apagados: {
+        Row: {
+          recurso: string
+          rol_id: string
+        }
+        Insert: {
+          recurso: string
+          rol_id: string
+        }
+        Update: {
+          recurso?: string
+          rol_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "roles_acceso_recursos_apagados_rol_id_fkey"
+            columns: ["rol_id"]
+            isOneToOne: false
+            referencedRelation: "roles_acceso"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       turno_cambios: {
         Row: {
           id: string
@@ -6047,6 +6438,7 @@ export type Database = {
         Row: {
           id: string
           persona_id: string
+          sustento: string | null
           tipo: string
           motivo: string | null
           nota: string | null
@@ -6065,6 +6457,7 @@ export type Database = {
         Insert: {
           id?: string
           persona_id: string
+          sustento?: string | null
           tipo: string
           motivo?: string | null
           nota?: string | null
@@ -6083,6 +6476,7 @@ export type Database = {
         Update: {
           id?: string
           persona_id?: string
+          sustento?: string | null
           tipo?: string
           motivo?: string | null
           nota?: string | null
@@ -8750,6 +9144,31 @@ export type Database = {
         Args: { p_id: string | null }
         Returns: undefined
       }
+      fn_cambios_de_semana_guardar: {
+        Args: {
+          p_cambios: Json | null
+          p_descansos?: boolean | null
+          p_desde?: string | null
+          p_hasta?: string | null
+          p_lunes: string | null
+          p_sede_id: string | null
+        }
+        Returns: number
+      }
+      fn_cambios_de_semana_plan: {
+        Args: {
+          p_cambios: Json | null
+          p_descansos?: boolean | null
+          p_desde: string | null
+          p_hasta?: string | null
+        }
+        Returns: {
+          antes: string | null
+          dia: string
+          persona_id: string
+          que: string
+        }[]
+      }
       fn_cargo_de_rol: {
         Args: { p_rol: Database["public"]["Enums"]["rol_usuario"] | null }
         Returns: string
@@ -10115,6 +10534,49 @@ export type Database = {
           vigente_hasta: string
         }[]
       }
+      fn_horario_base_guardar: {
+        Args: {
+          p_cambios: Json | null
+          p_descansos?: boolean | null
+          p_desde: string | null
+          p_motivo?: string | null
+        }
+        Returns: number
+      }
+      fn_horario_del_equipo: {
+        Args: { p_lunes: string | null }
+        Returns: {
+          apellidos: string
+          entrada: string | null
+          es_lider: boolean
+          estado: string
+          fecha: string
+          nombres: string
+          persona_id: string
+          salida: string | null
+          se_puede_cambiar: boolean
+          soy_yo: boolean
+        }[]
+      }
+      fn_horario_en_fechas_plan: {
+        Args: {
+          p_desde: string | null
+          p_descansos?: boolean | null
+          p_dia_abierto?: string | null
+          p_dias: number[] | null
+          p_entrada: string | null
+          p_hasta?: string | null
+          p_persona_id: string | null
+          p_refrigerio?: number | null
+          p_salida: string | null
+        }
+        Returns: {
+          antes: string | null
+          dia: string
+          minutos: number | null
+          que: string
+        }[]
+      }
       fn_horario_retroactivo_preview: {
         Args: { p_horario: Json | null; p_persona_id: string | null; p_vigente_desde: string | null }
         Returns: {
@@ -10128,6 +10590,18 @@ export type Database = {
           minutos_tarde_actual: number
           minutos_tarde_nuevo: number
           tiene_expediente_formal: boolean
+        }[]
+      }
+      fn_horarios_ventanas: {
+        Args: { p_sede_id?: string | null }
+        Returns: {
+          desde: string | null
+          entra_por: string | null
+          hasta: string | null
+          persona_id: string
+          puede_decidir: boolean
+          situacion: string
+          vence: string | null
         }[]
       }
       fn_hoy_lima: { Args: never; Returns: string }
@@ -10158,6 +10632,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      fn_limite_meses_maximo: { Args: never; Returns: number }
       fn_liquidacion: {
         Args: { p_fecha_cese?: string | null; p_persona_id: string | null }
         Returns: Json
@@ -10455,6 +10930,17 @@ export type Database = {
           sede_id: string
         }[]
       }
+      fn_mi_acceso: {
+        Args: never
+        Returns: {
+          es_sistema: boolean
+          modulos: string[]
+          nivel: Database["public"]["Enums"]["rol_usuario"]
+          pantalla_al_entrar: string
+          rol_id: string
+          rol_nombre: string
+        }[]
+      }
       fn_mi_bono_cumpleanos: {
         Args: never
         Returns: {
@@ -10610,6 +11096,7 @@ export type Database = {
           subvencion_mensual: number
         }[]
       }
+      fn_modulos_de_rol: { Args: { p_rol_id: string | null }; Returns: string[] }
       fn_movilidad_revisiones_pedidas: {
         Args: { p_solo_pendientes?: boolean | null }
         Returns: Json
@@ -10836,6 +11323,54 @@ export type Database = {
           valor_defecto: number
           valor_max: number
           valor_min: number
+        }[]
+      }
+      fn_pase_a_planilla_aplicar: {
+        Args: { p_id: string | null }
+        Returns: undefined
+      }
+      fn_pase_a_planilla_cancelar: {
+        Args: { p_id: string | null; p_motivo: string | null }
+        Returns: undefined
+      }
+      fn_pase_a_planilla_opciones: {
+        Args: { p_persona_id: string | null }
+        Returns: {
+          aplicable_hoy: boolean
+          choca_fin: string
+          choca_ini: string
+          clase: string
+          desde: string
+          falta_fecha: boolean
+          imposible: string
+          periodo_fin: string
+          periodo_ini: string
+          por_pagar: Json
+        }[]
+      }
+      fn_pase_a_planilla_programar: {
+        Args: { p_desde: string | null; p_persona_id: string | null }
+        Returns: Json
+      }
+      fn_pases_a_planilla_tablero: {
+        Args: never
+        Returns: {
+          aplicado_at: string
+          aplicado_solo: boolean
+          choca_fin: string
+          choca_ini: string
+          clase: string
+          desde: string
+          estado: string
+          falta_fecha: boolean
+          id: string
+          imposible: string
+          persona: string
+          persona_id: string
+          por_pagar: Json
+          programado_at: string
+          programado_por: string
+          sede: string
         }[]
       }
       fn_pedir_revision: {
@@ -11268,6 +11803,10 @@ export type Database = {
         Args: { p_decision: string | null; p_meses?: number | null; p_persona: string | null }
         Returns: undefined
       }
+      fn_renovacion_deshacer: {
+        Args: { p_persona: string | null }
+        Returns: undefined
+      }
       fn_renovacion_proponer: {
         Args: { p_motivo: string | null; p_persona: string | null; p_propone: boolean | null }
         Returns: undefined
@@ -11650,9 +12189,103 @@ export type Database = {
         Args: { p_solo_pendientes?: boolean | null }
         Returns: Json
       }
+      fn_rol_acceso_archivar: { Args: { p_rol_id: string | null }; Returns: undefined }
+      fn_rol_acceso_asignar: {
+        Args: { p_persona_id: string | null; p_rol_id: string | null }
+        Returns: undefined
+      }
+      fn_rol_acceso_crear: {
+        Args: {
+          p_copiar_de?: string | null
+          p_descripcion: string | null
+          p_nivel: Database["public"]["Enums"]["rol_usuario"] | null
+          p_nombre: string | null
+        }
+        Returns: string
+      }
+      fn_rol_acceso_de: {
+        Args: {
+          p_nivel: Database["public"]["Enums"]["rol_usuario"] | null
+          p_persona_id: string | null
+        }
+        Returns: string
+      }
+      fn_rol_acceso_exigir_mio: {
+        Args: { p_modulos: string[] | null }
+        Returns: undefined
+      }
+      fn_rol_acceso_exigir_tocar: {
+        Args: { p_rol_id: string | null }
+        Returns: string
+      }
+      fn_rol_acceso_guardar: {
+        Args: {
+          p_modulos: string[] | null
+          p_pantalla: string | null
+          p_rol_id: string | null
+          p_version: number | null
+        }
+        Returns: number
+      }
+      fn_rol_acceso_nombre_libre: {
+        Args: { p_nombre: string | null; p_salvo: string | null }
+        Returns: string
+      }
+      fn_rol_acceso_renombrar: {
+        Args: { p_descripcion: string | null; p_nombre: string | null; p_rol_id: string | null }
+        Returns: undefined
+      }
+      fn_rol_acceso_restaurar: {
+        Args: { p_rol_id: string | null }
+        Returns: undefined
+      }
       fn_rol_actual: {
         Args: never
         Returns: Database["public"]["Enums"]["rol_usuario"]
+      }
+      fn_roles_acceso_actividad: {
+        Args: { p_limite?: number | null }
+        Returns: {
+          accion: string
+          antes: string
+          clave: string
+          despues: string
+          detalle: Json
+          hecho_at: string
+          persona: string
+          quien: string
+          rol: string
+        }[]
+      }
+      fn_roles_acceso_cuentas: {
+        Args: never
+        Returns: {
+          con_cuenta: boolean
+          foto_url: string
+          nivel: Database["public"]["Enums"]["rol_usuario"]
+          nombre: string
+          persona_id: string
+          rol_id: string
+          sede: string
+        }[]
+      }
+      fn_roles_acceso_listar: {
+        Args: never
+        Returns: {
+          archivado: boolean
+          descripcion: string
+          es_sistema: boolean
+          id: string
+          modulos: string[]
+          nivel: Database["public"]["Enums"]["rol_usuario"]
+          nombre: string
+          pantalla_al_entrar: string
+          version: number
+        }[]
+      }
+      fn_roles_acceso_recalcular: {
+        Args: { p_rol_id?: string | null }
+        Returns: undefined
       }
       fn_ruta_por_renovar: {
         Args: {
@@ -11975,6 +12608,15 @@ export type Database = {
           texto_baja: string
         }[]
       }
+      fn_set_almuerzo_del_dia: {
+        Args: {
+          p_desde: string | null
+          p_fecha: string
+          p_minutos?: number | null
+          p_persona_id: string
+        }
+        Returns: undefined
+      }
       fn_set_almacen_del_dia: {
         Args: {
           p_fecha: string | null
@@ -12118,6 +12760,7 @@ export type Database = {
           p_persona_id: string
           p_registro_detalle?: string | null
           p_registro_motivo?: string | null
+          p_sustento?: string | null
           p_tipo: string
         }
         Returns: string
@@ -12128,6 +12771,7 @@ export type Database = {
           p_horario_fijo?: boolean
           p_id: string
           p_respuesta?: string | null
+          p_sustento?: string | null
         }
         Returns: undefined
       }
@@ -12211,9 +12855,53 @@ export type Database = {
           dia: number
         }[]
       }
+      fn_autorizar_horas: {
+        Args: {
+          p_fecha: string
+          p_horas: number | null
+          p_motivo: string
+          p_persona_id: string
+          p_tipo: string | null
+        }
+        Returns: undefined
+      }
+      fn_set_jornada_pactada: {
+        Args: {
+          p_desde: string
+          p_horas: number | null
+          p_motivo: string
+          p_persona_id: string
+        }
+        Returns: undefined
+      }
+      fn_horas_programadas_dia: {
+        Args: { p_fecha: string; p_persona: string }
+        Returns: number
+      }
+      fn_jornada_pactada_en: {
+        Args: { p_dias: number; p_ini: string; p_persona: string }
+        Returns: {
+          base_periodo: number
+          horas_semana: number
+        }[]
+      }
       fn_set_jornada: {
         Args: { p_horas: number | null; p_motivo: string; p_persona_id: string }
         Returns: undefined
+      }
+      fn_set_horario_en_fechas: {
+        Args: {
+          p_desde: string | null
+          p_descansos?: boolean | null
+          p_dia_abierto?: string | null
+          p_dias: number[] | null
+          p_entrada: string | null
+          p_hasta?: string | null
+          p_persona_id: string | null
+          p_refrigerio?: number | null
+          p_salida: string | null
+        }
+        Returns: number
       }
       fn_set_horario_semanal: {
         Args: {

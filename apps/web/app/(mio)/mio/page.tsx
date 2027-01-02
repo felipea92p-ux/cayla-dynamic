@@ -3,18 +3,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Inbox } from "lucide-react";
+import { ChevronRight, Inbox } from "lucide-react";
 import { ResumenEducacionMia } from "./educacion/resumen";
 import { MiSeguro } from "./seguro/mi-seguro";
 import { VistaDelOrganigrama } from "@/components/organigrama/organigrama";
 import { BoletasMias } from "./boletas/boletas-mias";
 import { ReportesMios } from "./reportes/reportes-mios";
 import { CambiosMios } from "./cambios-mios";
-import { TuSemana, useMiSemana } from "./tu-semana";
+import { useMiSemana } from "./tu-semana";
+import { MisTurnos } from "./mis-turnos";
 import { MiDisponibilidad } from "./mi-disponibilidad";
 import { CambiosATuHorario } from "./cambios-a-tu-horario";
-import { EsteDiaNoMeCalza } from "./este-dia-no-me-calza";
-import { CambiarConCompanera } from "./cambiar-con-companera";
 import { deQue, hoyEnUnaLinea, textoHoras, totalDeSemana } from "@/lib/mi-semana";
 import { DisciplinaMia, PASOS_GUIA_DISCIPLINA } from "./disciplina-mia";
 import { PASOS_GUIA_AUSENCIAS, PASOS_GUIA_DIAS, PASOS_GUIA_DISPONIBILIDAD, PASOS_GUIA_TURNOS } from "./guias-de-asistencia";
@@ -36,7 +35,13 @@ import { interruptoresVidrio } from "@/lib/vidrio";
 import { salirDeLaSesion } from "@/lib/sesion-cerrada";
 import { GRUPOS_MIO, TABS, type Tab } from "@/lib/mio-secciones";
 import { areaNombre, parseAreas } from "@/lib/areas";
+import { Pista } from "@/components/ui/pista";
+import { TarjetaInfo } from "@/components/ui/tarjeta-info";
+import { diaMes, lista } from "@/lib/disponibilidad";
+import { Cargando } from "@/components/cargando";
+import { BannerAviso } from "@/components/ui/banner-aviso";
 import { Boton } from "@/components/ui/boton";
+import { Cifra } from "@/components/ui/cifra";
 import { Insignia } from "@/components/ui/insignia";
 import { Campo } from "@/components/ui/campo";
 import { AreaTexto } from "@/components/ui/area-texto";
@@ -56,8 +61,6 @@ import {
 } from "@/lib/foto-dni";
 import {
   EMPRESA, ROLES_CON_PANEL, TZ_LIMA, hoyLima, formatoMinutos,
-  ESTADO_CIVIL_LABELS, GENERO_LABELS, GRADO_INSTRUCCION_LABELS, VINCULO_DERECHOHABIENTE_LABELS,
-  TIPO_VINCULO_LABEL,
   ROL_LABELS,
   ROLES_DO,
 } from "@cayla-dynamic/shared";
@@ -66,9 +69,11 @@ import {
   esperadoDelDia, horarioVigente, fechasDelRango, dowDe, estadoDelDia, esJornadaEnCurso,
   type Esperado, type EstadoDia, type HorarioTramo, type TurnoDia,
 } from "@/lib/admin/jornada-esperada";
+import { leerAlmuerzosDecididos } from "@/lib/almuerzos-decididos";
 import { colorDelDia, MUESTRA } from "@/lib/admin/color-del-dia";
 import { loQueNoSePudo } from "@/lib/admin/lo-que-no-se-pudo";
 import { compartirMientrasVuela } from "@/lib/compartir-mientras-vuela";
+import { crearPagoEnVivo, type PagoEnVivo } from "@/lib/mi-pago-en-vivo";
 import { cicloVigente, type DiaTrabajado } from "@/lib/admin/ciclo-sobretiempo";
 import { locacionDeHoy, type ContratoLocacion } from "@/lib/admin/locaciones";
 import { traerBandeja } from "@/lib/bandeja-mia";
@@ -82,6 +87,11 @@ import { direccionDeSeccion, seccionAlLlegar, seccionDeLaDireccion } from "@/lib
 import { useRecorridoGuiado, type PasoRecorrido } from "@/lib/use-recorrido-guiado";
 import { usePuertaDeModulo } from "@/lib/use-puerta-de-modulo";
 import { PuertaDeModuloVista } from "@/components/mio/puerta-de-modulo";
+import { CLASE_EDITAR, EnlaceEditarTema, LoCorrigeDO, PlacaDeFamiliares, PlacaDeTema, RejillaDeFicha } from "@/components/mio/ficha-propia";
+import { FichaDatos, ResumenDatos } from "@/components/ui/ficha-datos";
+import {
+  avisoDeLoQueFalta, datosDeTema, datosDeTrabajo, fechaConAnio, loQueFalta, type FamiliarPropio, type FichaPropia,
+} from "@/lib/mi-ficha";
 import { esCuentaDadaDeBaja, MENSAJE_CUENTA_DADA_DE_BAJA } from "@/lib/cuenta-de-servicio";
 
 /**
@@ -227,47 +237,16 @@ interface SolicitudDni {
   motivo: string | null;
 }
 
-/** Su ficha completa, de solo lectura — corregir un dato sigue yendo por
- *  Desarrollo Organizacional, no desde acá. Junta lo que ya vive repartido en
- *  `personas` (identidad y laboral) y en `datos_personales` (contacto, banco,
- *  salud): las dos filas de la misma persona, nunca mezcladas con la de nadie
- *  más — ver la cabecera del archivo sobre por qué se filtra siempre por
- *  `persona_id` explícito. */
-interface MisDatos {
-  /** `datos_personales.nombre_dni`: el nombre tal como aparece en el DNI. Ver `nombreOficial`. */
-  nombreDni: string | null;
-  documento: string | null;
+/** Su ficha completa, de solo lectura. Junta lo que vive repartido en `personas` y en
+ *  `datos_personales`: las dos filas de la misma persona, nunca mezcladas con la de nadie
+ *  más — ver la cabecera del archivo sobre por qué se filtra siempre por `persona_id`
+ *  explícito. Qué renglones salen de aquí lo decide `lib/mi-ficha.ts`. */
+interface MisDatos extends FichaPropia {
   tipoVinculo: string;
+  /** El que decide si se le paga la asignación familiar; NO es `hijosMenores` (ver `lib/mi-ficha.ts`). */
   conHijos: boolean;
-  email: string | null;
   /** El NOMBRE de su área («Calidad & servicio al cliente»), no el código que guarda `personas.funcion`. */
   area: string;
-  fechaNacimiento: string | null;
-  estadoCivil: string | null;
-  genero: string | null;
-  gradoInstruccion: string | null;
-  celular: string | null;
-  direccion: string | null;
-  entidadBancaria: string | null;
-  numeroCuenta: string | null;
-  discapacidad: boolean | null;
-  discapacidadConadis: string | null;
-  emergenciaNombre: string | null;
-  emergenciaTelefono: string | null;
-  emergenciaVinculo: string | null;
-}
-
-/** Una fila de `derechohabientes` — a quién cubre su Seguro de Vida Ley y/o su
- *  EsSalud. La registra Desarrollo Organizacional; acá solo se ve. */
-interface Derechohabiente {
-  id: string;
-  nombres: string;
-  apellidos: string;
-  vinculo: string;
-  documento: string | null;
-  fechaNacimiento: string | null;
-  essalud: boolean;
-  vidaLey: boolean;
 }
 
 // Las secciones de la pantalla —cuáles son, en qué grupo va cada una, con qué
@@ -386,21 +365,6 @@ function diaYMes(iso: string): string {
   return `${Number(d)} de ${MESES[Number(m) - 1]}`;
 }
 
-/** «2026-07-29» → «29 de julio de 2026». Para fechas donde el año sí importa
- *  (nacimiento, vigencia) — a diferencia de `diaYMes`, pensada para marcas del
- *  mismo periodo, donde repetir el año de hoy sería ruido. */
-function diaMesYAnio(iso: string): string {
-  const [a, m, d] = iso.split("-");
-  return `${Number(d)} de ${MESES[Number(m) - 1]} de ${a}`;
-}
-
-/** Una etiqueta legible, o el valor crudo si no está en el catálogo — nunca
- *  «undefined» en pantalla por un valor que el catálogo todavía no conoce. */
-function etiquetaDe(valor: string | null, mapa: Record<string, string>): string {
-  if (!valor) return "— no registrado —";
-  return mapa[valor] ?? valor;
-}
-
 /** 7.53 → «7h 32m». La gente cuenta en horas y minutos, no en decimales. */
 function comoReloj(horas: number): string {
   const total = Math.round(horas * 60);
@@ -512,6 +476,9 @@ function explicaDia(d: Dia): string {
 
 export default function MioPage() {
   const supabase = useMemo(() => createAdminSupabaseClient(), []);
+  // El pago en vivo de esta visita: la tarjeta «Cómo va tu pago» del Resumen y «Tus últimos periodos» comparten el
+  // cálculo en vez de pedirlo cada una, y cada vez que se vuelve al Resumen (`lib/mi-pago-en-vivo.ts`).
+  const pagoEnVivo = useMemo(() => crearPagoEnVivo(supabase), [supabase]);
   const { avisar } = useToast();
   const router = useRouter();
   const [sesion, setSesion] = useState<boolean | null>(null);
@@ -629,7 +596,13 @@ export default function MioPage() {
   }, [supabase, yo?.id]);
 
   const [misDatos, setMisDatos] = useState<MisDatos | null>(null);
-  const [derechohabientes, setDerechohabientes] = useState<Derechohabiente[]>([]);
+  /** `null` = no se pudieron leer. No es lo mismo que no tener ninguno. */
+  const [familiares, setFamiliares] = useState<FamiliarPropio[] | null>([]);
+  /** Los campos con un cambio pedido y sin resolver. `null` = no se sabe, y entonces no se avisa que falte nada. */
+  const [camposEnRevision, setCamposEnRevision] = useState<ReadonlySet<string> | null>(null);
+  /** Una lectura que falla deja los datos en blanco, y aquí un blanco se lee «Falta»: sin esto, un corte de red
+   *  le diría a todo el equipo que le falta su cuenta de banco. */
+  const [falloMisDatos, setFalloMisDatos] = useState(false);
 
   /** Su ficha completa, de solo lectura. Con `persona_id`/`id` explícito, como
    *  todo lo de esta pantalla — la RLS (`personas_select_propia`,
@@ -638,22 +611,26 @@ export default function MioPage() {
    *  RLS dejara leer la fila entera, `personas` lleva columnas que esta
    *  pantalla no tiene por qué pedir (`pin_hash` entre ellas). */
   const cargarMisDatos = useCallback(async () => {
-    if (!yo?.id) { setMisDatos(null); setDerechohabientes([]); return; }
-    const [persona, ficha, familia, areas] = await Promise.all([
+    if (!yo?.id) { setMisDatos(null); setFamiliares([]); setCamposEnRevision(null); setFalloMisDatos(false); return; }
+    const [persona, ficha, familia, areas, pedidos] = await Promise.all([
       supabase.from("personas")
-        .select("documento, tipo_vinculo, con_hijos, email, funcion")
+        .select("tipo_documento, documento, tipo_vinculo, con_hijos, email, funcion")
         .eq("id", yo.id).maybeSingle(),
       supabase.from("datos_personales")
-        .select("nombre_dni, fecha_nacimiento, estado_civil, genero, grado_instruccion, celular, direccion, entidad_bancaria, numero_cuenta, discapacidad, discapacidad_conadis, emergencia_nombre, emergencia_telefono, emergencia_vinculo")
+        .select("nombre_dni, fecha_nacimiento, estado_civil, genero, grado_instruccion, hijos_menores, celular, direccion, entidad_bancaria, numero_cuenta, discapacidad, discapacidad_conadis, emergencia_nombre, emergencia_telefono, emergencia_vinculo")
         .eq("persona_id", yo.id).maybeSingle(),
       supabase.from("derechohabientes")
-        .select("id, nombres, apellidos, vinculo, documento, fecha_nacimiento, essalud, vida_ley")
+        .select("id, nombres, apellidos, vinculo, documento, fecha_nacimiento, essalud, vida_ley, vigente_hasta")
         .eq("persona_id", yo.id).order("created_at", { ascending: true }),
       // Las áreas, para mostrar el nombre y no el código: si fallan, `parseAreas` cae al respaldo del seed.
       supabase.rpc("fn_areas"),
+      supabase.from("solicitudes_cambio_perfil").select("campo")
+        .eq("persona_id", yo.id).eq("estado", "pendiente"),
     ]);
+    setFalloMisDatos(Boolean(persona.error || ficha.error));
     setMisDatos({
       nombreDni: (ficha.data?.nombre_dni as string | null | undefined) ?? null,
+      tipoDocumento: persona.data?.tipo_documento ?? null,
       documento: persona.data?.documento ?? null,
       tipoVinculo: persona.data?.tipo_vinculo ?? "",
       conHijos: persona.data?.con_hijos ?? false,
@@ -663,6 +640,7 @@ export default function MioPage() {
       estadoCivil: ficha.data?.estado_civil ?? null,
       genero: ficha.data?.genero ?? null,
       gradoInstruccion: ficha.data?.grado_instruccion ?? null,
+      hijosMenores: ficha.data?.hijos_menores ?? null,
       celular: ficha.data?.celular ?? null,
       direccion: ficha.data?.direccion ?? null,
       entidadBancaria: ficha.data?.entidad_bancaria ?? null,
@@ -673,18 +651,18 @@ export default function MioPage() {
       emergenciaTelefono: ficha.data?.emergencia_telefono ?? null,
       emergenciaVinculo: ficha.data?.emergencia_vinculo ?? null,
     });
-    setDerechohabientes(
-      (familia.data ?? []).map((d) => ({
-        id: d.id,
-        nombres: d.nombres,
-        apellidos: d.apellidos,
-        vinculo: d.vinculo,
-        documento: d.documento,
-        fechaNacimiento: d.fecha_nacimiento,
-        essalud: d.essalud,
-        vidaLey: d.vida_ley,
-      })),
-    );
+    setFamiliares(familia.error ? null : (familia.data ?? []).map((d) => ({
+      id: d.id,
+      nombres: d.nombres,
+      apellidos: d.apellidos,
+      vinculo: d.vinculo,
+      documento: d.documento,
+      fechaNacimiento: d.fecha_nacimiento,
+      essalud: d.essalud,
+      vidaLey: d.vida_ley,
+      vigenteHasta: d.vigente_hasta,
+    })));
+    setCamposEnRevision(pedidos.error ? null : new Set((pedidos.data ?? []).map((s) => s.campo)));
   }, [supabase, yo]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -832,6 +810,8 @@ export default function MioPage() {
   const [perdonadas, setPerdonadas] = useState<Set<string>>(new Set());
   const [tramos, setTramos] = useState<HorarioTramo[]>([]);
   const [turnos, setTurnos] = useState<Map<string, TurnoDia>>(new Map());
+  /** Los días en que se decidió cuánto almuerza (0649), por «persona|fecha». */
+  const [almuerzos, setAlmuerzos] = useState<Map<string, number>>(new Map());
   const [faltas, setFaltas] = useState<Map<string, { justificada: boolean; motivo: string | null }>>(new Map());
   const [objetivos, setObjetivos] = useState<ObjetivoItem[]>([]);
   const [ausencias, setAusencias] = useState<Ausencia[]>([]);
@@ -1031,7 +1011,7 @@ export default function MioPage() {
     const [
       { data: js, error: errJornadas }, { data: perd }, { data: hs, error: errHs }, { data: ts, error: errTs },
       { data: fl }, { data: objs }, { data: aus }, { data: tipos },
-      { data: per }, { data: fer }, { data: revs, error: errRevs },
+      { data: per }, { data: fer }, { data: revs, error: errRevs }, alms,
     ] = await Promise.all([
       supabase.from("jornadas")
         .select("fecha, entrada_ts, salida_final_ts, horas_trabajadas, minutos_tarde, estado")
@@ -1084,6 +1064,7 @@ export default function MioPage() {
       supabase.from("revisiones_pedidas")
         .select("fecha, comentario, atendida_at, respuesta")
         .eq("persona_id", yo.id),         // ← explícito, como todo lo de acá
+      leerAlmuerzosDecididos(supabase, desde, hasta, yo.id),
     ]);
 
     // Estas tres alimentan las tarjetas y la cuadrícula de «Tu mes». Si alguna
@@ -1101,6 +1082,7 @@ export default function MioPage() {
     setPerdonadas(new Set(((perd as { fecha: string }[]) ?? []).map((t) => t.fecha)));
     setTramos((hs as unknown as HorarioTramo[]) ?? []);
     setTurnos(new Map(((ts as unknown as (TurnoDia & { fecha: string })[]) ?? []).map((t) => [t.fecha, t])));
+    setAlmuerzos(alms);
     setFaltas(new Map(
       ((fl as { persona_id: string; fecha: string; justificada: boolean; motivo: string | null }[] | null) ?? [])
         .filter((f) => f.persona_id === yo.id)   // explícito, igual que todo lo demás de acá
@@ -1426,7 +1408,7 @@ export default function MioPage() {
     const porFecha = new Map(jornadas.map((j) => [j.fecha, j]));
     return fechasDelRango(desde, hasta).map((fecha) => {
       const j = porFecha.get(fecha) ?? null;
-      const esperado = esperadoDelDia(fecha, turnos.get(fecha) ?? null, horarioVigente(tramos, fecha));
+      const esperado = esperadoDelDia(fecha, turnos.get(fecha) ?? null, horarioVigente(tramos, fecha), almuerzos.get(`${yo.id}|${fecha}`) ?? null);
       const horas = j?.horas_trabajadas ?? null;
       const agregado = (horas ?? 0) > 24;
       const falta = faltas.get(fecha) ?? null;
@@ -1441,7 +1423,7 @@ export default function MioPage() {
         }),
       };
     });
-  }, [yo, desde, hasta, jornadas, turnos, tramos, faltas, perdonadas]);
+  }, [yo, desde, hasta, jornadas, turnos, tramos, almuerzos, faltas, perdonadas]);
 
   // «Día por día»: solo los días con marcaje, lo más nuevo primero. Un descanso o un feriado no ocupan una ficha vacía.
   const diasMarcados = useMemo(() => [...dias].reverse().filter((d) => d.jornada !== null), [dias]);
@@ -1631,43 +1613,35 @@ export default function MioPage() {
    * quepa en la primera pantalla.
    */
   const pendientes = useMemo(() => {
-    const out: { clave: string; texto: string; detalle?: string; ir?: () => void }[] = [];
+    const out: { clave: string; texto: string; detalle?: string; ir: () => void }[] = [];
+    // Hasta tres se dicen con su fecha; con más, cuántos son: la lista entera está en «Mis días».
+    const cuales = (dias: { fecha: string }[], en = "en ") => (dias.length > 3 ? `${en}${dias.length} días` : `el ${lista(dias.map((d) => diaMes(d.fecha)))}`);
     if (resumen.porRevisar.length > 0) {
-      const n = resumen.porRevisar.length;
       out.push({
         clave: "revisar",
-        texto: `${n} día${n === 1 ? "" : "s"} con el marcaje incompleto`,
-        detalle: `${resumen.porRevisar.map((d) => diaYMes(d.fecha)).join(", ")}. Falta la salida o la puso el sistema, así que las horas de ese día no son las que trabajaste.`,
+        texto: `Marcaje incompleto ${cuales(resumen.porRevisar)}`,
         ir: () => abrirDia(resumen.porRevisar[0].fecha),
       });
     }
     if (resumen.faltas.length > 0) {
-      const n = resumen.faltas.length;
       out.push({
         clave: "faltas",
-        texto: `${n} día${n === 1 ? "" : "s"} figuran sin marcaje`,
-        detalle: `${resumen.faltas.map((d) => diaYMes(d.fecha)).join(", ")}. Si trabajaste o tenías permiso, se corrige con el motivo anotado.`,
+        texto: `Sin marcaje ${cuales(resumen.faltas)}`,
         ir: () => abrirDia(resumen.faltas[0].fecha),
       });
     }
     if (respondidas.length > 0) {
       out.push({
         clave: "respondidas",
-        texto: respondidas.length === 1
-          ? "Te respondieron el día que pediste revisar"
-          : `Te respondieron los ${respondidas.length} días que pediste revisar`,
-        detalle: respondidas.map((r) => `${diaYMes(r.fecha)}: ${r.respuesta}`).join(" · "),
+        texto: "Te respondieron",
+        detalle: respondidas.map((r) => `${diaMes(r.fecha)}: ${r.respuesta}`).join(" · "),
         ir: () => abrirDia(respondidas[0].fecha),
       });
     }
     if (pendientesRevision.length > 0) {
-      const n = pendientesRevision.length;
       out.push({
         clave: "revision-pendiente",
-        texto: n === 1
-          ? "Pediste que se revise un día y todavía no te responden"
-          : `Pediste que se revisen ${n} días y todavía no te responden`,
-        detalle: pendientesRevision.map((r) => `${diaYMes(r.fecha)}: «${r.comentario}»`).join(" · "),
+        texto: `Pediste revisar ${cuales(pendientesRevision, "")}: sin respuesta aún`,
         ir: () => abrirDia(pendientesRevision[0].fecha),
       });
     }
@@ -1676,8 +1650,8 @@ export default function MioPage() {
     if (vacas && vacas.records_sin_gozar > 0 && vacas.vence_el && (vacas.dias_para_vencer ?? 999) <= 60) {
       out.push({
         clave: "vacaciones",
-        texto: `Tus vacaciones más antiguas vencen el ${diaYMes(vacas.vence_el)}`,
-        detalle: `Te quedan ${vacas.dias_pendientes} días sin tomar. Después de esa fecha esos días ya no se pueden tomar como descanso.`,
+        texto: `Tus vacaciones más antiguas vencen el ${diaMes(vacas.vence_el)}`,
+        detalle: `Te quedan ${vacas.dias_pendientes} días. Los que vencen ya no se toman como descanso.`,
         ir: () => { cambiarSeccion("ausencias"); irArriba(); },
       });
     }
@@ -1729,6 +1703,7 @@ export default function MioPage() {
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resumen, respondidas, pendientesRevision, vacas, memosPorLeer, memosPorRecibir, cargosPorRecibir, miBono]);
+  const marcajePorCorregir = pendientes.some((x) => x.clave === "faltas" || x.clave === "revisar");
 
   const objCumplidos = objetivos.filter((o) => o.cumplido).length;
   const mesLabel = `${MESES_LARGOS[Number(hasta.slice(5, 7)) - 1].toLowerCase()} ${hasta.slice(0, 4)}`;
@@ -1964,7 +1939,7 @@ export default function MioPage() {
           para TODO el mundo — también para quien la base le contestaba
           `no_aplica` al bono, que es el caso que se quedaba en silencio
           (Daniel Ruiz, oct-2026). Arriba y no dentro de «Resumen»: ahí quedaba
-          debajo de las novedades y de «Necesita que hagas algo», fuera de la
+          debajo de las novedades y de «Por hacer», fuera de la
           primera vista. Solo el acuse va antes, por la razón escrita arriba. */}
       {yo && miBono && esMesDeCumpleanos(miBono, hoyLima()) && (
         <SaludoCumpleanos nombre={yo.nombres.split(" ")[0]} bono={miBono} hoy={hoyLima()} />
@@ -1997,23 +1972,28 @@ export default function MioPage() {
       )}
 
       {pendientes.length > 0 && (
-        <section className="mb-6 rounded-2xl border border-ambar/40 bg-ambar/[0.07] p-5">
-          <h2 className="mb-1 font-serif text-lg">Necesita que hagas algo</h2>
-          <p className="mb-3 text-sm text-taupe">
-            Un marcaje se arregla mientras el periodo sigue abierto; al final del mes ya no.
-          </p>
-          <ul className="space-y-3 text-sm">
+        <section className="mb-6 rounded-2xl border border-ambar/40 bg-ambar/[0.07] px-5 pt-4 pb-2">
+          <h2 className="flex items-center font-serif text-lg">
+            Por hacer
+            {marcajePorCorregir && (
+              <Pista sobre="un día por corregir">
+                Si trabajaste o tenías permiso, ábrelo y pide que se corrija con su motivo. Con el marcaje incompleto falta tu salida o la puso el sistema: esas horas
+                no son las que trabajaste.
+              </Pista>
+            )}
+          </h2>
+          {/* A la vista y no en la «ⓘ»: pasado el cierre ya no se corrige, y de ese día sale su pago. */}
+          {marcajePorCorregir && <p className="text-sm text-taupe">Corrige tu marcaje antes del cierre de mes.</p>}
+          <ul className="divide-y divide-ambar/25 text-sm">
             {pendientes.map((x) => (
-              <li key={x.clave} className="border-t border-ambar/25 pt-3 first:border-t-0 first:pt-0">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                  <strong>{x.texto}</strong>
-                  {x.ir && (
-                    <button onClick={x.ir} className="shrink-0 text-xs text-tinta underline underline-offset-2">
-                      Verlo →
-                    </button>
-                  )}
-                </div>
-                {x.detalle && <p className="mt-0.5 text-taupe">{x.detalle}</p>}
+              <li key={x.clave}>
+                <button type="button" onClick={x.ir} className="flex min-h-11 w-full items-center gap-3 py-2 text-left">
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium">{x.texto}</span>
+                    {x.detalle && <span className="block text-taupe">{x.detalle}</span>}
+                  </span>
+                  <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-taupe" />
+                </button>
               </li>
             ))}
           </ul>
@@ -2021,8 +2001,7 @@ export default function MioPage() {
       )}
 
       {/* Su jornada de hoy sigue abierta. No es un pendiente —no hay nada roto
-          que arreglar— así que va FUERA del recuadro ámbar «Necesita que hagas
-          algo»: en `pizarra`, el tono informativo/«en proceso», con el mismo
+          que arreglar— así que va FUERA del recuadro ámbar «Por hacer»: en `pizarra`, el tono informativo/«en proceso», con el mismo
           criterio que ya usa la banda de Equipo. Lo único que aporta es el
           recordatorio de marcar al salir, que es lo único que ella puede hacer. */}
       {resumen.enJornadaAhora && (
@@ -2092,10 +2071,10 @@ export default function MioPage() {
               accion={<Link href="/mio/boleta" className="text-tinta underline underline-offset-2 hover:text-rojo-profundo">Ver mi boleta →</Link>}
             />
           ) : (
-            <TarjetaClave dataTour="mio-resumen-periodo" titulo="Tu periodo de pago" valor="—" pie="No hay un periodo de pago abierto para hoy." />
+            <TarjetaClave dataTour="mio-resumen-periodo" titulo="Tu periodo de pago" valor="Sin periodo abierto" pie="No hay un periodo de pago abierto para hoy." />
           )}
 
-          {yo && <AdelantoDePago personaId={yo.id} />}
+          {yo && <AdelantoDePago personaId={yo.id} pago={pagoEnVivo} />}
           {yo && <HorasDeLaSemana personaId={yo.id} />}
 
           {/* Nadie pide vacaciones que no sabe que tiene. */}
@@ -2159,7 +2138,7 @@ export default function MioPage() {
           <TarjetaClave
             dataTour="mio-resumen-turno"
             titulo="Hoy"
-            valor={hoyDeMiSemana ? hoyEnUnaLinea(hoyDeMiSemana.hoy) : "—"}
+            valor={hoyDeMiSemana ? hoyEnUnaLinea(hoyDeMiSemana.hoy) : miSemana.cargando ? "…" : "Sin horario cargado"}
             pie={hoyDeMiSemana
               ? `Esta semana: ${textoHoras(hoyDeMiSemana.total.horas)}${
                   hoyDeMiSemana.total.referencia !== null ? ` de ${textoHoras(hoyDeMiSemana.total.referencia)} ${deQue(hoyDeMiSemana.total)}` : ""}.${
@@ -2177,7 +2156,7 @@ export default function MioPage() {
           <TarjetaClave
             dataTour="mio-resumen-objetivos"
             titulo={`Tus objetivos de ${mesLabel}`}
-            valor={objetivos.length > 0 ? `${objCumplidos} de ${objetivos.length}` : "—"}
+            valor={objetivos.length > 0 ? `${objCumplidos} de ${objetivos.length}` : "Sin objetivos"}
             pie={objetivos.length > 0
               ? "Los marca tu líder de equipo cuando los conversan."
               : `Todavía no tienes objetivos cargados para ${mesLabel}. Los acuerda contigo tu líder de equipo.`}
@@ -2225,7 +2204,7 @@ export default function MioPage() {
               está porque es el tramo con el que se le paga —del 29 al 28, leído
               de la base y nunca calculado— y es contra el que va a querer cuadrar
               su boleta. */}
-          <section data-tour="mio-dias-filtro" className="mb-5 flex flex-wrap items-end gap-3 rounded-2xl border border-sand px-4 py-3">
+          <TarjetaInfo como="section" data-tour="mio-dias-filtro" className="mb-5 flex flex-wrap items-end gap-3 px-4 py-3 sm:px-4 sm:py-3">
             <Campo etiqueta="Desde" type="date" value={desde} max={hasta} onChange={(e) => setDesde(e.target.value)} />
             <Campo etiqueta="Hasta" type="date" value={hasta} min={desde} max={hoyLima()} onChange={(e) => setHasta(e.target.value)} />
             <div className="flex flex-wrap gap-2">
@@ -2236,7 +2215,7 @@ export default function MioPage() {
                 Periodo de pago
               </Boton>
             </div>
-          </section>
+          </TarjetaInfo>
 
           {/* Cada número con su «de cuánto». Sin eso, «6h 54m de promedio» no dice
               si va bien o mal, y ella no tiene a quién preguntarle. Y si `jornadas`,
@@ -2248,15 +2227,15 @@ export default function MioPage() {
             </div>
           ) : (
             <div data-tour="mio-dias-cifras" className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <Tarjeta titulo="Días trabajados" valor={String(resumen.trabajados)}
-                pie={resumen.diasEsperados > 0 ? `de ${resumen.diasEsperados} que te tocaban` : "sin horario cargado"} />
-              <Tarjeta titulo="Total de horas" valor={comoReloj(resumen.total)}
-                pie={resumen.horasEsperadas > 0 ? `de ${comoReloj(resumen.horasEsperadas)}` : undefined} />
-              <Tarjeta titulo="Promedio por día" valor={comoReloj(resumen.promedio)}
-                pie={resumen.jornadaDiaria > 0 ? `tu jornada son ${comoReloj(resumen.jornadaDiaria)}` : undefined} />
+              <Cifra etiqueta="Días trabajados" valor={String(resumen.trabajados)}
+                detalle={resumen.diasEsperados > 0 ? `de ${resumen.diasEsperados} que te tocaban` : "sin horario cargado"} />
+              <Cifra etiqueta="Total de horas" valor={comoReloj(resumen.total)}
+                detalle={resumen.horasEsperadas > 0 ? `de ${comoReloj(resumen.horasEsperadas)}` : undefined} />
+              <Cifra etiqueta="Promedio por día" valor={comoReloj(resumen.promedio)}
+                detalle={resumen.jornadaDiaria > 0 ? `tu jornada son ${comoReloj(resumen.jornadaDiaria)}` : undefined} />
               {/* «de N medidos» y no un número suelto: un cero puede significar
                   «llegaste puntual» o «no había horario que comparar». */}
-              <Tarjeta titulo="Tardanzas" valor={String(resumen.tardanzas)} pie={`de ${resumen.medidos} días con horario que comparar`} />
+              <Cifra etiqueta="Tardanzas" valor={String(resumen.tardanzas)} detalle={`de ${resumen.medidos} días con horario que comparar`} />
             </div>
           )}
 
@@ -2264,7 +2243,7 @@ export default function MioPage() {
               Un cuadrito por día, con los MISMOS colores que ve su encargada. Que
               las dos vean el mismo día del mismo color es lo que les deja hablar
               de él sin traducirse la una a la otra. */}
-          <section data-tour="mio-dias-mes" className="mb-5 rounded-2xl border border-sand p-5">
+          <TarjetaInfo como="section" data-tour="mio-dias-mes" className="mb-5">
             <h2 className="mb-3 font-serif text-lg">Tu mes</h2>
             {cargando ? <p className="text-sm text-taupe">Cargando…</p>
               : noSePudo.length > 0 ? (
@@ -2309,43 +2288,27 @@ export default function MioPage() {
                     return (
                       <div className="mt-4 rounded-2xl border border-tinta/20 bg-papel p-4 text-sm">
                         <div className="mb-2 flex items-start justify-between gap-3">
-                          <h3 className="font-serif text-lg capitalize">{diaYMes(d.fecha)}</h3>
+                          <h3 className="font-serif text-lg">{diaYMes(d.fecha)}</h3>
                           <Boton variante="enlace" className="text-xs text-taupe" onClick={() => setDiaAbierto(null)}>cerrar</Boton>
                         </div>
-                        <dl className="space-y-1">
-                          <div className="flex justify-between gap-4">
-                            <dt className="text-taupe">Te tocaba</dt>
-                            <dd className="text-right">
-                              {d.esperado.trabaja
-                                ? <>{d.esperado.entrada}{d.esperado.salida ? `–${d.esperado.salida}` : ""}</>
-                                : d.estado === "sin_horario" ? "no hay horario cargado" : "descansar"}
-                            </dd>
-                          </div>
-                          <div className="flex justify-between gap-4">
-                            <dt className="text-taupe">Entraste</dt>
-                            <dd className={(d.jornada?.minutos_tarde ?? 0) > 0 && !d.perdonada ? "text-ambar" : ""}>
-                              {hora(d.jornada?.entrada_ts ?? null)}
-                            </dd>
-                          </div>
-                          <div className="flex justify-between gap-4">
-                            <dt className="text-taupe">Saliste</dt>
-                            <dd>{d.jornada?.salida_final_ts ? hora(d.jornada.salida_final_ts) : <span className="text-ambar">no quedó marcada</span>}</dd>
-                          </div>
-                          {d.jornada?.horas_trabajadas != null && (
-                            <div className="flex justify-between gap-4">
-                              <dt className="text-taupe">Trabajaste</dt>
-                              <dd>{comoReloj(d.jornada.horas_trabajadas)}</dd>
-                            </div>
-                          )}
-                          {(d.jornada?.minutos_tarde ?? 0) > 0 && (
-                            <div className="flex justify-between gap-4">
-                              <dt className="text-taupe">Llegaste tarde</dt>
-                              <dd className={d.perdonada ? "text-taupe" : "text-ambar"}>
-                                {formatoMinutos(d.jornada!.minutos_tarde!)}{d.perdonada && " · justificada"}
-                              </dd>
-                            </div>
-                          )}
-                        </dl>
+                        <ResumenDatos columnas={4} datos={[
+                          {
+                            rotulo: "Te tocaba", siVacio: d.estado === "sin_horario" ? "No hay horario cargado" : "Descansar",
+                            valor: d.esperado.trabaja ? `${d.esperado.entrada}${d.esperado.salida ? `–${d.esperado.salida}` : ""}` : null,
+                          },
+                          {
+                            rotulo: "Entraste", siVacio: "Sin marca",
+                            valor: d.jornada?.entrada_ts && (
+                              <span className={(d.jornada.minutos_tarde ?? 0) > 0 && !d.perdonada ? "text-ambar" : undefined}>{hora(d.jornada.entrada_ts)}</span>
+                            ),
+                          },
+                          { rotulo: "Saliste", valor: d.jornada?.salida_final_ts ? hora(d.jornada.salida_final_ts) : <span className="text-ambar">No quedó marcada</span> },
+                          ...(d.jornada?.horas_trabajadas != null ? [{ rotulo: "Trabajaste", valor: comoReloj(d.jornada.horas_trabajadas) }] : []),
+                          ...((d.jornada?.minutos_tarde ?? 0) > 0 ? [{
+                            rotulo: "Llegaste tarde", nota: d.perdonada ? "Justificada" : undefined,
+                            valor: <span className={d.perdonada ? "text-taupe" : "text-ambar"}>{formatoMinutos(d.jornada!.minutos_tarde!)}</span>,
+                          }] : []),
+                        ]} />
 
                         {d.estado === "falta" && (
                           <p className="mt-3 rounded-lg bg-rojo/10 px-3 py-2 text-rojo">
@@ -2414,13 +2377,13 @@ export default function MioPage() {
                   </p>
                 </>
               )}
-          </section>
+          </TarjetaInfo>
 
           {/* ── El desglose ──────────────────────────────────────────────────
               Solo los días con marcaje. Un día de descanso o un feriado no tienen
               por qué ocupar una fila vacía en una pantalla que se mira en el
               teléfono. */}
-          <section className="rounded-2xl border border-sand p-5">
+          <TarjetaInfo como="section">
             <h2 className="mb-4 font-serif text-lg">Día por día</h2>
             {jornadas.length === 0 ? (
               <p className="text-sm text-taupe">No hay días marcados en este rango.</p>
@@ -2477,30 +2440,20 @@ export default function MioPage() {
                 )}
               </ListaPaginada>
             )}
-          </section>
+          </TarjetaInfo>
         </>
       )}
 
       {/* ── MIS TURNOS ───────────────────────────────────────────────────── */}
       {tab === "disponibilidad" && yo && (
-        <section data-tour="mio-disponibilidad-seccion" className="rounded-2xl border border-sand p-5">
-          <h2 className="mb-1 font-serif text-lg">Mi disponibilidad</h2>
-          <p className="mb-3 text-sm text-taupe">
-            Qué días u horas no puedes trabajar. Va a tu líder de equipo, que la aprueba o la conversa contigo.
-          </p>
+        <TarjetaInfo como="section" data-tour="mio-disponibilidad-seccion">
           <MiDisponibilidad supabase={supabase} personaId={yo.id} />
-        </section>
+        </TarjetaInfo>
       )}
 
       {tab === "turnos" && (
-        <section data-tour="mio-turnos-seccion" className="rounded-2xl border border-sand p-5">
-          <h2 className="mb-1 font-serif text-lg">Tu semana</h2>
-          <p className="mb-3 text-sm text-taupe">
-            Lo que te toca trabajar. Lo que de verdad marcaste está en «Mis días».
-          </p>
-          <TuSemana datos={miSemana} />
-          {yo && <EsteDiaNoMeCalza supabase={supabase} personaId={yo.id} semana={miSemana} />}
-          {yo && <CambiarConCompanera supabase={supabase} semana={miSemana} />}
+        <TarjetaInfo como="section" data-tour="mio-turnos-seccion">
+          {yo && <MisTurnos supabase={supabase} personaId={yo.id} miSemana={miSemana} />}
           {yo && <CambiosATuHorario supabase={supabase} personaId={yo.id} />}
           {feriados.length > 0 && (
             <ul data-tour="mio-turnos-feriados" className="mt-4 space-y-1 border-t border-sand pt-3 text-sm">
@@ -2511,7 +2464,7 @@ export default function MioPage() {
               ))}
             </ul>
           )}
-        </section>
+        </TarjetaInfo>
       )}
 
       {/* ── MI DNI (0401) ─────────────────────────────────────────────────────
@@ -2525,7 +2478,7 @@ export default function MioPage() {
           pestaña promete—, y nadie entendería por qué su encargada sigue viendo
           la anterior. */}
       {tab === "dni" && hayCampoDni && (
-        <section data-tour="mio-dni-seccion" className="rounded-2xl border border-sand p-5">
+        <TarjetaInfo como="section" data-tour="mio-dni-seccion">
           <h2 className="mb-1 font-serif text-lg">Tu DNI</h2>
           {/* Quién las ve NO es una frase de relleno: es una promesa sobre un
               documento de identidad, y tiene que decir la verdad. Decía «solo
@@ -2659,139 +2612,62 @@ export default function MioPage() {
                 className="mx-auto w-auto max-w-full rounded-lg" />
             )}
           </Modal>
-        </section>
+        </TarjetaInfo>
       )}
 
       {/* ── TUS DATOS ────────────────────────────────────────────────────────
-          De solo lectura: corregir un dato sigue yendo por Desarrollo
-          Organizacional, igual que en el panel. No hay ningún formulario acá
-          a propósito — desde la 0399 la propia persona ya NO puede escribir
-          su ficha directo (`fn_set_datos_personales` le quitó la rama
-          `persona_id = fn_persona_actual_id()`): el camino de autoedición es
-          `fn_crear_solicitud_perfil` + aprobación de DO, con su propia
-          pantalla (docs/adr/0001-solicitudes-cambio-perfil-colaborador.md).
-          Esta nota corrige la del PR #331, escrita antes de conocer la
-          0399 — no se construye el formulario de propuesta acá sin que
-          Felipe lo pida. */}
+          Una placa por tema (Felipe, 2026-12-30). De solo lectura: «Editar»
+          lleva a /mio/editar con ese tema ya abierto, y lo que se manda ahí es
+          un pedido que aprueba DO —desde la 0399 la propia persona no escribe
+          su ficha directo (docs/adr/0001-solicitudes-cambio-perfil-colaborador.md)—. */}
       {tab === "datos" && (
-        <section data-tour="mio-datos-seccion" className="rounded-2xl border border-sand p-5 text-sm">
-          <h2 className="mb-1 font-serif text-lg">Tus datos</h2>
-          <p className="mb-4 text-taupe">
-            {/* «No tiene botón de editar» sobra con el vidrio: arriba, en la cabecera, está «Editar datos», y la frase parecía negarlo. */}
-            {interruptoresVidrio().panel
-              ? "Lo que Desarrollo Organizacional tiene registrado de ti. Si algo está mal o falta, avísales."
-              : "Lo que Desarrollo Organizacional tiene registrado de ti. Si algo está mal o falta, avísales — esta pantalla no tiene botón de editar."}
-          </p>
-          {!misDatos ? (
-            <p className="text-taupe">Cargando…</p>
+        <section data-tour="mio-datos-seccion">
+          <h2 className="font-serif text-xl">Tus datos</h2>
+          <p className="mb-4 mt-1 text-sm text-taupe">Lo que Desarrollo Organizacional (DO) tiene registrado de ti.</p>
+          {falloMisDatos ? (
+            <BannerAviso enLinea variante="alerta" role="alert">
+              No se pudieron cargar tus datos.{" "}
+              <Boton variante="enlace" onClick={() => void cargarMisDatos()}>Volver a intentar</Boton>
+            </BannerAviso>
+          ) : !misDatos ? (
+            <Cargando />
           ) : (
-            <div data-tour="mio-datos-bloques" className="space-y-5">
-              <div>
-                <h3 className="mb-2 text-xs font-medium tracking-wide text-taupe uppercase">Identidad</h3>
-                <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-3">
-                  <div><dt className="text-xs text-taupe">DNI</dt><dd>{misDatos.documento ?? "— no registrado —"}</dd></div>
-                  <div>
-                    <dt className="text-xs text-taupe">Fecha de nacimiento</dt>
-                    <dd>{misDatos.fechaNacimiento ? diaMesYAnio(misDatos.fechaNacimiento) : "— no registrado —"}</dd>
-                  </div>
-                  <div><dt className="text-xs text-taupe">Género</dt><dd>{etiquetaDe(misDatos.genero, GENERO_LABELS)}</dd></div>
-                  <div>
-                    <dt className="text-xs text-taupe">Estado civil</dt>
-                    <dd>{etiquetaDe(misDatos.estadoCivil, ESTADO_CIVIL_LABELS)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-taupe">Grado de instrucción</dt>
-                    <dd>{etiquetaDe(misDatos.gradoInstruccion, GRADO_INSTRUCCION_LABELS)}</dd>
-                  </div>
-                </dl>
-              </div>
-
-              <div>
-                <h3 className="mb-2 text-xs font-medium tracking-wide text-taupe uppercase">Laboral</h3>
-                <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-3">
-                  <div><dt className="text-xs text-taupe">Cargo</dt><dd>{yo?.cargo ?? "— no registrado —"}</dd></div>
-                  <div><dt className="text-xs text-taupe">Sede</dt><dd>{yo?.sede ?? "— no registrado —"}</dd></div>
-                  <div><dt className="text-xs text-taupe">Área</dt><dd>{misDatos.area || "— no registrado —"}</dd></div>
-                  <div>
-                    <dt className="text-xs text-taupe">Tipo de vínculo</dt>
-                    <dd>{etiquetaDe(misDatos.tipoVinculo, TIPO_VINCULO_LABEL)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-taupe">Fecha de ingreso</dt>
-                    <dd>{yo?.fechaIngreso ? diaMesYAnio(yo.fechaIngreso) : "— no registrado —"}</dd>
-                  </div>
-                  <div><dt className="text-xs text-taupe">¿Con hijos?</dt><dd>{misDatos.conHijos ? "Sí" : "No"}</dd></div>
-                </dl>
-              </div>
-
-              <div>
-                <h3 className="mb-2 text-xs font-medium tracking-wide text-taupe uppercase">Contacto</h3>
-                <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-3">
-                  <div><dt className="text-xs text-taupe">Celular</dt><dd>{misDatos.celular ?? "— no registrado —"}</dd></div>
-                  <div><dt className="text-xs text-taupe">Correo</dt><dd>{misDatos.email ?? "— no registrado —"}</dd></div>
-                  <div className="sm:col-span-3">
-                    <dt className="text-xs text-taupe">Dirección</dt>
-                    <dd>{misDatos.direccion ?? "— no registrado —"}</dd>
-                  </div>
-                </dl>
-              </div>
-
-              <div>
-                <h3 className="mb-2 text-xs font-medium tracking-wide text-taupe uppercase">Banco</h3>
-                <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-3">
-                  <div><dt className="text-xs text-taupe">Entidad</dt><dd>{misDatos.entidadBancaria ?? "— no registrado —"}</dd></div>
-                  <div><dt className="text-xs text-taupe">Cuenta</dt><dd>{misDatos.numeroCuenta ?? "— no registrado —"}</dd></div>
-                </dl>
-              </div>
-
-              <div>
-                <h3 className="mb-2 text-xs font-medium tracking-wide text-taupe uppercase">Contacto de emergencia</h3>
-                <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-3">
-                  <div><dt className="text-xs text-taupe">Nombre</dt><dd>{misDatos.emergenciaNombre ?? "— no registrado —"}</dd></div>
-                  <div><dt className="text-xs text-taupe">Teléfono</dt><dd>{misDatos.emergenciaTelefono ?? "— no registrado —"}</dd></div>
-                  <div><dt className="text-xs text-taupe">Vínculo</dt><dd>{misDatos.emergenciaVinculo ?? "— no registrado —"}</dd></div>
-                </dl>
-              </div>
-
-              {/* Solo si hay algo que decir: silencio es distinto de «No». Es la
-                  única diferencia con las secciones de arriba, porque acá SÍ hay
-                  un motivo legítimo y frecuente para no marcarlo (no aplica). */}
-              {misDatos.discapacidad !== null && (
-                <div>
-                  <h3 className="mb-2 text-xs font-medium tracking-wide text-taupe uppercase">Discapacidad</h3>
-                  <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-3">
-                    <div><dt className="text-xs text-taupe">Registrada</dt><dd>{misDatos.discapacidad ? "Sí" : "No"}</dd></div>
-                    {misDatos.discapacidad && (
-                      <div>
-                        <dt className="text-xs text-taupe">CONADIS</dt>
-                        <dd>{misDatos.discapacidadConadis ?? "— no registrado —"}</dd>
-                      </div>
-                    )}
-                  </dl>
-                </div>
-              )}
-
-              <div>
-                <h3 className="mb-2 text-xs font-medium tracking-wide text-taupe uppercase">
-                  Familiares registrados (Seguro de Vida Ley / EsSalud)
-                </h3>
-                {derechohabientes.length === 0 ? (
-                  <p className="text-xs text-taupe">Ninguno registrado.</p>
-                ) : (
-                  <ul className="space-y-1.5">
-                    {derechohabientes.map((d) => (
-                      <li key={d.id} className="rounded-lg border border-sand p-2 text-xs">
-                        <span className="font-medium text-tinta">{d.nombres} {d.apellidos}</span>
-                        {" — "}{etiquetaDe(d.vinculo, VINCULO_DERECHOHABIENTE_LABELS)}
-                        {d.fechaNacimiento && ` · nacido el ${diaMesYAnio(d.fechaNacimiento)}`}
-                        {" · "}
-                        {[d.essalud && "EsSalud", d.vidaLey && "Vida Ley"].filter(Boolean).join(" y ") || "sin cobertura marcada"}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </div>
+            <>
+              {(() => {
+                const aviso = avisoDeLoQueFalta(loQueFalta(misDatos, camposEnRevision));
+                return aviso && (
+                  <BannerAviso enLinea variante="advertencia" className="mb-4">
+                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                      <p className="min-w-0 flex-1 basis-60"><b className="font-semibold">{aviso.titulo}</b> {aviso.detalle}</p>
+                      <Link href={`/mio/editar?tema=${aviso.tema}`} className={CLASE_EDITAR}>Completar</Link>
+                    </div>
+                  </BannerAviso>
+                );
+              })()}
+              <RejillaDeFicha
+                data-tour="mio-datos-bloques"
+                tuyas={(["contacto", "emergencia", "banco", "familia"] as const).map((tema) => (
+                  <PlacaDeTema key={tema} tema={tema} accion={<EnlaceEditarTema tema={tema} />}>
+                    <FichaDatos datos={datosDeTema(tema, misDatos, camposEnRevision)} />
+                  </PlacaDeTema>
+                ))}
+                deDO={
+                  <>
+                    <PlacaDeTema tema="identidad"
+                      accion={misDatos.documento ? <LoCorrigeDO /> : <EnlaceEditarTema tema="identidad" />}>
+                      <FichaDatos datos={datosDeTema("identidad", misDatos, camposEnRevision)} />
+                    </PlacaDeTema>
+                    <PlacaDeTema tema="trabajo" accion={<LoCorrigeDO />}>
+                      <FichaDatos datos={datosDeTrabajo({
+                        cargo: yo?.cargo ?? null, area: misDatos.area, sede: yo?.sede ?? null,
+                        tipoVinculo: misDatos.tipoVinculo, fechaIngreso: yo?.fechaIngreso ?? null, conHijos: misDatos.conHijos,
+                      })} />
+                    </PlacaDeTema>
+                    <PlacaDeFamiliares familiares={familiares} />
+                  </>
+                }
+              />
+            </>
           )}
         </section>
       )}
@@ -2809,7 +2685,7 @@ export default function MioPage() {
               empresa debe una indemnización (art. 23 del D. Leg. 713) y la persona
               se quedó sin su descanso — que es lo que de verdad importa acá. */}
           {vacas ? (
-            <section data-tour="mio-ausencias-pedir" className="mb-5 rounded-2xl border border-sand p-5 text-sm">
+            <TarjetaInfo como="section" data-tour="mio-ausencias-pedir" className="mb-5 text-sm">
               <h2 className="mb-3 font-serif text-lg">Pedir vacaciones</h2>
               <p className="mb-3 text-taupe">
                 Tienes <strong className="text-tinta">{vacas.dias_pendientes} días</strong> pendientes. Elige el rango y avisa —tu
@@ -2843,43 +2719,41 @@ export default function MioPage() {
               )}
 
               {solicitudesVacas.length > 0 && (
-                <ul className="mt-4 space-y-2 border-t border-sand pt-3 text-xs">
+                <ul className="mt-4 border-t border-sand">
                   {solicitudesVacas.map((s) => (
-                    <li key={s.id} className="flex flex-wrap items-center justify-between gap-2">
-                      <span>
-                        {diaYMes(s.fecha_inicio)}{s.fecha_fin !== s.fecha_inicio ? ` – ${diaYMes(s.fecha_fin)}` : ""}
-                        {" · "}
-                        <span className={
-                          s.estado === "aprobada" ? "text-verde"
-                          : s.estado === "rechazada" ? "text-rojo"
-                          : s.estado === "cancelada" ? "text-taupe"
-                          : "text-pizarra"
-                        }>
-                          {s.estado === "pendiente" ? "por resolver" : s.estado}
+                    <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-sand py-2.5 last:border-b-0 last:pb-0">
+                      <span className="min-w-0">
+                        <span className="block font-medium">
+                          {s.fecha_fin !== s.fecha_inicio ? `Del ${diaYMes(s.fecha_inicio)} al ${diaYMes(s.fecha_fin)}` : `El ${diaYMes(s.fecha_inicio)}`}
                         </span>
-                        {s.respuesta && <span className="text-taupe"> — «{s.respuesta}»</span>}
+                        {s.respuesta && <span className="block text-xs text-taupe">«{s.respuesta}»</span>}
                       </span>
-                      {s.estado === "pendiente" && (
-                        <button onClick={() => void retirarSolicitudVacas(s.id)} disabled={enviandoSolicitud}
-                          className="text-taupe underline disabled:opacity-50">retirar</button>
-                      )}
+                      <span className="flex items-center gap-3">
+                        <Insignia tamano="sm" atenuada={s.estado === "cancelada"}
+                          variante={s.estado === "aprobada" ? "positivo" : s.estado === "rechazada" ? "alerta" : s.estado === "cancelada" ? "neutral" : "informativo"}>
+                          {s.estado === "pendiente" ? "Por resolver" : s.estado.charAt(0).toUpperCase() + s.estado.slice(1)}
+                        </Insignia>
+                        {s.estado === "pendiente" && (
+                          <Boton variante="enlace" className="text-xs" onClick={() => void retirarSolicitudVacas(s.id)} disabled={enviandoSolicitud}>Retirar</Boton>
+                        )}
+                      </span>
                     </li>
                   ))}
                 </ul>
               )}
-            </section>
+            </TarjetaInfo>
           ) : (
-            <section data-tour="mio-ausencias-pedir" className="mb-5 rounded-2xl border border-sand p-5 text-sm text-taupe">
+            <TarjetaInfo como="section" data-tour="mio-ausencias-pedir" className="mb-5 text-sm text-taupe">
               Todavía no te corresponden vacaciones. Se acumulan por año trabajado; si crees que ya te tocan,
               avísale a Desarrollo Organizacional.
-            </section>
+            </TarjetaInfo>
           )}
 
           {/* ── Sus ausencias ────────────────────────────────────────────────
               «El descanso médico que presenté, ¿quedó registrado?» es una pregunta
               que hoy se responde preguntando. Y el aviso del documento que falta la
               protege a ella: sin documento, ese permiso no cuenta igual. */}
-          <section data-tour="mio-ausencias-lista" className="rounded-2xl border border-sand p-5">
+          <TarjetaInfo como="section" data-tour="mio-ausencias-lista">
             {/* Incluye las vacaciones: la vista `vacaciones` no es otra tabla,
                 es un SELECT sobre `ausencias` con tipo='vacaciones'. Consultarla
                 aparte traería las mismas filas dos veces. */}
@@ -2887,11 +2761,11 @@ export default function MioPage() {
             {ausencias.length === 0 ? (
               <p className="text-sm text-taupe">No tienes ausencias registradas en este rango de fechas.</p>
             ) : (
-              <ul className="space-y-2 text-sm">
+              <ul className="text-sm">
                 {ausenciasAgrupadas.map((a) => {
                   const faltaDoc = exigeDoc(a.tipo) && !a.doc_profesional;
                   return (
-                    <li key={`${a.tipo}-${a.fecha_inicio}`} className="flex flex-wrap items-baseline gap-x-2">
+                    <li key={`${a.tipo}-${a.fecha_inicio}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-sand py-2.5 first:border-t-0 first:pt-0 last:pb-0">
                       <span className="font-medium">{nombreTipo(a.tipo)}</span>
                       <span className="text-taupe">
                         {a.fecha_inicio === a.hasta ? diaYMes(a.fecha_inicio) : `del ${diaYMes(a.fecha_inicio)} al ${diaYMes(a.hasta)}`}
@@ -2900,8 +2774,8 @@ export default function MioPage() {
                           algo que debería haber sabido al pedirlo, y callarlo deja
                           la sorpresa para el día de la boleta. Ningún monto: en esta
                           pantalla no hay dinero. */}
-                      {noPaga(a.tipo) && <Insignia tamano="sm" atenuada>no remunerado</Insignia>}
-                      {faltaDoc && <Insignia tamano="sm" variante="advertencia">falta el documento</Insignia>}
+                      {noPaga(a.tipo) && <Insignia tamano="sm" atenuada>No remunerado</Insignia>}
+                      {faltaDoc && <Insignia tamano="sm" variante="advertencia">Falta el documento</Insignia>}
                     </li>
                   );
                 })}
@@ -2911,7 +2785,7 @@ export default function MioPage() {
               Si presentaste algo que no aparece acá, todavía se puede registrar — avísale a tu líder de equipo.
               {hayCumpleanos && " Y recuerda que tienes permiso por tu cumpleaños: se pide, no se descuenta solo."}
             </p>
-          </section>
+          </TarjetaInfo>
         </>
       )}
 
@@ -2919,7 +2793,7 @@ export default function MioPage() {
           Solo dice si tiene uno y lleva a verlo. El documento en sí —que se
           imprime— vive en /mio/contrato, mismo criterio que la boleta. */}
       {tab === "contrato" && (
-        <section data-tour="mio-contrato-seccion" className="rounded-2xl border border-sand p-5 text-sm">
+        <TarjetaInfo como="section" data-tour="mio-contrato-seccion" className="text-sm">
           <h2 className="mb-1 font-serif text-lg">Tu contrato</h2>
           {/* Sin contrato de trabajo, se espera también la respuesta de la locación: si no, decía un instante «no
               tienes contrato» a quien sí lo tiene. */}
@@ -2937,10 +2811,12 @@ export default function MioPage() {
             </div>
           ) : !contrato && miLocacion ? (
             <div>
-              <p className="text-verde">
-                Contrato de locación de servicios, del {diaYMes(miLocacion.fecha_inicio)} al{" "}
-                {diaYMes(miLocacion.terminado_el ?? miLocacion.fecha_fin)}. Firmado el {diaYMes(miLocacion.fecha_firma)}.
-              </p>
+              <ResumenDatos columnas={4} datos={[
+                { rotulo: "Tipo", valor: "Locación de servicios" },
+                { rotulo: "Desde", valor: fechaConAnio(miLocacion.fecha_inicio) },
+                { rotulo: "Hasta", valor: fechaConAnio(miLocacion.terminado_el ?? miLocacion.fecha_fin) },
+                { rotulo: "Firmado", valor: miLocacion.fecha_firma && fechaConAnio(miLocacion.fecha_firma), siVacio: "Pendiente de firma" },
+              ]} />
               <Link
                 href="/mio/contrato"
                 className="mt-3 inline-block text-tinta underline underline-offset-2 hover:text-rojo-profundo"
@@ -2961,14 +2837,11 @@ export default function MioPage() {
                   al registrar un escaneo físico. Desde la 0430 confirmar tu
                   firma ahí YA fija `fecha_firma` (como Movilidad), así que
                   este texto vuelve a ser el único que hace falta. */}
-              <p className={contrato.fecha_firma ? "text-verde" : "text-taupe"}>
-                {!contrato.fecha_fin
-                  ? `Desde el ${diaYMes(contrato.fecha_inicio)}, sin fecha de término.`
-                  : `Del ${diaYMes(contrato.fecha_inicio)} al ${diaYMes(contrato.fecha_fin)}.`}{" "}
-                {contrato.fecha_firma
-                  ? `Firmado el ${diaYMes(contrato.fecha_firma)}.`
-                  : "Pendiente de firma."}
-              </p>
+              <ResumenDatos columnas={4} datos={[
+                { rotulo: "Desde", valor: fechaConAnio(contrato.fecha_inicio) },
+                { rotulo: "Hasta", valor: contrato.fecha_fin && fechaConAnio(contrato.fecha_fin), siVacio: "Sin fecha de término" },
+                { rotulo: "Firmado", valor: contrato.fecha_firma ? fechaConAnio(contrato.fecha_firma) : <span className="text-ambar">Pendiente de firma</span> },
+              ]} />
               <Link
                 href="/mio/contrato" data-tour="mio-contrato-ver"
                 className="mt-3 inline-block text-tinta underline underline-offset-2 hover:text-rojo-profundo"
@@ -2977,7 +2850,7 @@ export default function MioPage() {
               </Link>
             </div>
           )}
-        </section>
+        </TarjetaInfo>
       )}
 
       {/* ── MI SEGURO (0530) ─────────────────────────────────────────────────
@@ -3007,7 +2880,7 @@ export default function MioPage() {
           El formulario en sí vive en /mio/movilidad, mismo criterio que el
           contrato de arriba. */}
       {tab === "movilidad" && (
-        <section data-tour="mio-movilidad-seccion" className="rounded-2xl border border-sand p-5 text-sm">
+        <TarjetaInfo como="section" data-tour="mio-movilidad-seccion" className="text-sm">
           <h2 className="mb-1 font-serif text-lg">Tu declaración de ruta</h2>
           {!miMovilidadCargada ? (
             <p className="text-taupe">Cargando…</p>
@@ -3039,7 +2912,7 @@ export default function MioPage() {
               </Link>
             </div>
           )}
-        </section>
+        </TarjetaInfo>
       )}
 
       {/* ── EDUCACIÓN (0450) ─────────────────────────────────────────────────
@@ -3059,7 +2932,7 @@ export default function MioPage() {
           anticipación — en cuanto DO genere el contrato, la firma ya está
           lista sin que haga falta volver a hacer nada. */}
       {tab === "firma" && (
-        <section data-tour="mio-firma-seccion" className="rounded-2xl border border-sand p-5">
+        <TarjetaInfo como="section" data-tour="mio-firma-seccion">
           <h2 className="mb-1 font-serif text-lg">Mi firma</h2>
           <p className="mb-3 text-sm text-taupe">
             {/* Con el vidrio, una línea: lo que se necesita saber es dónde aparece. Apagado, el texto de hoy, entero y en una sola pieza. */}
@@ -3074,7 +2947,7 @@ export default function MioPage() {
           ) : (
             <p className="text-sm text-taupe">Cargando…</p>
           )}
-        </section>
+        </TarjetaInfo>
       )}
 
       {/* ── OBJETIVOS ────────────────────────────────────────────────────────
@@ -3082,7 +2955,7 @@ export default function MioPage() {
           razón por la que valen. Sin lenguaje de premio — desde la 0171 los
           objetivos NO pagan, así que nada de «plus» ni de verde de recompensa. */}
       {tab === "objetivos" && (
-        <section data-tour="mio-objetivos-seccion" className="rounded-2xl border border-sand p-5">
+        <TarjetaInfo como="section" data-tour="mio-objetivos-seccion">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-serif text-lg">Tus objetivos de {mesLabel}</h2>
             {objetivos.length > 0 && (
@@ -3117,7 +2990,7 @@ export default function MioPage() {
               </p>
             </>
           )}
-        </section>
+        </TarjetaInfo>
       )}
 
       {/* ── HISTORIAL ────────────────────────────────────────────────────────
@@ -3152,7 +3025,7 @@ export default function MioPage() {
         <>
         {yo && <CambiosMios supabase={supabase} personaId={yo.id} />}
 
-        {yo && <TusUltimosPeriodos personaId={yo.id} />}
+        {yo && <TusUltimosPeriodos personaId={yo.id} pago={pagoEnVivo} />}
         </>
       )}
 
@@ -3279,8 +3152,12 @@ function HorasDeLaSemana({ personaId }: { personaId: string }) {
  * boleta completa. MISMA REGLA que ya rige toda esta pantalla (ver cabecera
  * del archivo): SOLO el periodo actual, nunca uno cerrado —
  * `fn_planilla_calcular_persona` lo hace cumplir del lado del servidor.
+ *
+ * La cifra se ve apenas se abre «Lo mío» (el Resumen es la sección con la que abre), así que se calcula al
+ * entrar y NO se pospone. Lo que ya no pasa (2026-12-22) es recalcularla cada vez que se vuelve al Resumen desde
+ * otra sección: `pago` comparte el cálculo durante un minuto dentro de la misma visita (`lib/mi-pago-en-vivo.ts`).
  */
-function AdelantoDePago({ personaId }: { personaId: string }) {
+function AdelantoDePago({ personaId, pago }: { personaId: string; pago: PagoEnVivo }) {
   const [fila, setFila] = useState<{ total: number; horas_mes: number; sin_datos?: boolean } | null>(null);
 
   useEffect(() => {
@@ -3294,15 +3171,12 @@ function AdelantoDePago({ personaId }: { personaId: string }) {
         .lte("fecha_ini", hoy).gte("fecha_fin", hoy)
         .maybeSingle();
       if (!vivo || !per) return;
-      const { data: f } = await supabase.rpc("fn_planilla_calcular_persona", {
-        p_persona_id: personaId,
-        p_periodo_id: (per as { id: string }).id,
-      });
+      const { data: f } = await pago.calcular(personaId, (per as { id: string }).id);
       if (!vivo) return;
       setFila((f ?? null) as { total: number; horas_mes: number; sin_datos?: boolean } | null);
     })();
     return () => { vivo = false; };
-  }, [personaId]);
+  }, [personaId, pago]);
 
   if (!fila || fila.sin_datos) return null;
 
@@ -3345,7 +3219,7 @@ interface PeriodoTendencia {
 /** Cuántos periodos trae «Tus últimos periodos»: un año, de a 5 por página. */
 const PERIODOS_EN_HISTORIAL = 12;
 
-function TusUltimosPeriodos({ personaId }: { personaId: string }) {
+function TusUltimosPeriodos({ personaId, pago }: { personaId: string; pago: PagoEnVivo }) {
   const [periodos, setPeriodos] = useState<PeriodoTendencia[] | null>(null);
 
   useEffect(() => {
@@ -3377,7 +3251,8 @@ function TusUltimosPeriodos({ personaId }: { personaId: string }) {
           : Promise.resolve({ data: [] as { periodo_id: string; horas_mes: number; dias_trabajados: number }[] }),
         Promise.all(
           abiertos.map((p) =>
-            supabase.rpc("fn_planilla_calcular_persona", { p_persona_id: personaId, p_periodo_id: p.id })
+            // El mismo cálculo que la tarjeta «Cómo va tu pago»: si salió hace menos de un minuto, no se repite.
+            pago.calcular(personaId, p.id)
               .then(({ data }) => ({ periodo_id: p.id, fila: data as { horas_mes?: number; dias_trabajados?: number } | null })),
           ),
         ),
@@ -3422,12 +3297,12 @@ function TusUltimosPeriodos({ personaId }: { personaId: string }) {
       );
     })();
     return () => { vivo = false; };
-  }, [personaId]);
+  }, [personaId, pago]);
 
   if (!periodos || periodos.length < 2) return null;   // una tendencia necesita al menos dos puntos
 
   return (
-    <section data-tour="mio-historial-periodos" className="mt-5 rounded-2xl border border-sand p-5 text-sm">
+    <TarjetaInfo como="section" data-tour="mio-historial-periodos" className="mt-5 text-sm">
       <h2 className="mb-1 font-serif text-lg">Tus últimos periodos</h2>
       <p className="mb-3 text-taupe">
         {interruptoresVidrio().panel
@@ -3456,17 +3331,7 @@ function TusUltimosPeriodos({ personaId }: { personaId: string }) {
           </Tabla>
         )}
       </ListaPaginada>
-    </section>
-  );
-}
-
-function Tarjeta({ titulo, valor, pie }: { titulo: string; valor: string; pie?: string }) {
-  return (
-    <div className="rounded-2xl border border-sand px-4 py-3">
-      <Rotulo como="div">{titulo}</Rotulo>
-      <div className="mt-1 font-serif text-2xl leading-none">{valor}</div>
-      {pie && <div className="mt-1 text-[11px] text-taupe">{pie}</div>}
-    </div>
+    </TarjetaInfo>
   );
 }
 

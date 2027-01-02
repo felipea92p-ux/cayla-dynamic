@@ -467,14 +467,12 @@ describe("la base legal que cita el documento", () => {
     expect(texto).not.toContain("artículo 8 del Decreto Legislativo 713");
   });
 
-  // El contrato y la constancia no se arman con esta estructura: se leen como
-  // texto fuente. Basta con que cada uno nombre el inciso g junto al art. 19;
-  // si alguien cambia el inciso en uno solo, los tres dejan de coincidir.
-  it("el contrato y la constancia del bono citan el mismo inciso que la política", () => {
-    const raiz = path.resolve(import.meta.dirname, "..");
-    const leer = (ruta: string) => readFileSync(path.join(raiz, ruta), "utf8").replace(/\s+/g, " ");
-    expect(leer("apps/web/lib/admin/contrato-texto.ts")).toContain("artículo 19 inciso g) del Decreto Supremo N.° 001-97-TR");
-    expect(leer("apps/web/components/papel-bono.tsx")).toContain("literal g) del artículo 19");
+  // La constancia no se arma con esta estructura: se lee como texto fuente. El
+  // contrato dejó de detallar los beneficios no computables (decisión de Felipe,
+  // 2026-12-17), así que ya no cita el inciso.
+  it("la constancia del bono cita el mismo inciso que la política", () => {
+    const ruta = path.join(path.resolve(import.meta.dirname, ".."), "apps/web/components/papel-bono.tsx");
+    expect(readFileSync(ruta, "utf8").replace(/\s+/g, " ")).toContain("literal g) del artículo 19");
   });
 });
 

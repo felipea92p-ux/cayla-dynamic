@@ -137,6 +137,26 @@ label flex flex-col gap-1
   span text-sm text-taupe
   input bg-hueso border border-rojo duration-150 focus-visible:outline-offset-0 placeholder:text-taupe/60 px-3 py-1.5 rounded-control sm:text-xs text-base text-tinta transition-colors
   span text-rojo-profundo text-xs
+## CampoHora texto= error=undefined
+label flex flex-col gap-1
+  span text-sm text-taupe
+  input bg-hueso border border-borde-control duration-150 focus-visible:outline-offset-0 font-medium h-11 placeholder:font-normal placeholder:text-taupe/60 px-3 rounded-control tabular-nums text-center text-lg text-tinta tracking-wide transition-colors w-full
+  span min-h-4 text-center text-taupe text-xs
+## CampoHora texto= error=x
+label flex flex-col gap-1
+  span text-sm text-taupe
+  input bg-hueso border border-rojo duration-150 focus-visible:outline-offset-0 font-medium h-11 placeholder:font-normal placeholder:text-taupe/60 px-3 rounded-control tabular-nums text-center text-lg text-tinta tracking-wide transition-colors w-full
+  span min-h-4 text-center text-rojo-profundo text-xs
+## CampoHora texto=18:32 error=undefined
+label flex flex-col gap-1
+  span text-sm text-taupe
+  input bg-hueso border border-borde-control duration-150 focus-visible:outline-offset-0 font-medium h-11 placeholder:font-normal placeholder:text-taupe/60 px-3 rounded-control tabular-nums text-center text-lg text-tinta tracking-wide transition-colors w-full
+  span min-h-4 text-center text-taupe text-xs
+## CampoHora texto=18:32 error=x
+label flex flex-col gap-1
+  span text-sm text-taupe
+  input bg-hueso border border-rojo duration-150 focus-visible:outline-offset-0 font-medium h-11 placeholder:font-normal placeholder:text-taupe/60 px-3 rounded-control tabular-nums text-center text-lg text-tinta tracking-wide transition-colors w-full
+  span min-h-4 text-center text-rojo-profundo text-xs
 ## CampoCasilla etiqueta=undefined error=undefined
 label flex gap-2 items-center
   input accent-tinta disabled:opacity-50 size-4
@@ -350,6 +370,34 @@ article bg-papel border border-sand p-4 rounded-superficie sm:p-5
 aside bg-papel border border-sand p-4 rounded-superficie sm:p-5
 ## TarjetaInfo como=header
 header bg-papel border border-sand p-4 rounded-superficie sm:p-5
+## TarjetaInfo icono={} nivel=undefined accion=undefined
+div bg-papel border border-sand p-4 rounded-superficie sm:p-5
+  div flex gap-2 items-center justify-between mb-2 min-h-9
+    div flex gap-3 items-center min-w-0
+      span bg-hueso grid place-items-center rounded-control shrink-0 size-9 text-taupe
+        svg size-4
+      h2 font-serif leading-tight text-lg
+## TarjetaInfo icono={} nivel=undefined accion=x
+div bg-papel border border-sand p-4 rounded-superficie sm:p-5
+  div flex gap-2 items-center justify-between mb-2 min-h-9
+    div flex gap-3 items-center min-w-0
+      span bg-hueso grid place-items-center rounded-control shrink-0 size-9 text-taupe
+        svg size-4
+      h2 font-serif leading-tight text-lg
+## TarjetaInfo icono={} nivel=3 accion=undefined
+div bg-papel border border-sand p-4 rounded-superficie sm:p-5
+  div flex gap-2 items-center justify-between mb-2 min-h-9
+    div flex gap-3 items-center min-w-0
+      span bg-hueso grid place-items-center rounded-control shrink-0 size-9 text-taupe
+        svg size-4
+      h3 font-serif leading-tight text-lg
+## TarjetaInfo icono={} nivel=3 accion=x
+div bg-papel border border-sand p-4 rounded-superficie sm:p-5
+  div flex gap-2 items-center justify-between mb-2 min-h-9
+    div flex gap-3 items-center min-w-0
+      span bg-hueso grid place-items-center rounded-control shrink-0 size-9 text-taupe
+        svg size-4
+      h3 font-serif leading-tight text-lg
 ## EstadoVacio accion=undefined
 div bg-papel border border-sand flex flex-col gap-3 items-center px-4 py-6 rounded-superficie text-center text-sm text-taupe
   p
@@ -857,6 +905,107 @@ span bg-ambar rounded-pildora shrink-0 size-2
 span bg-verde rounded-pildora shrink-0 size-2
 ## Punto tono=informativo
 span bg-pizarra rounded-pildora shrink-0 size-2
+## FichaDatos datos=[{"rotulo":"x","valor":"x"},{"rotulo":"falta","valor":null}]
+dl text-sm
+  div border-sand border-t first:border-t-0 flex gap-4 items-baseline justify-between last:pb-0 py-2.5
+    dt max-w-[58%] shrink-0 text-taupe
+    dd [overflow-wrap:anywhere] min-w-0 text-right
+      span flex flex-wrap font-medium gap-x-2 gap-y-1 items-baseline justify-end text-tinta
+        span min-w-0
+  div border-sand border-t first:border-t-0 flex gap-4 items-baseline justify-between last:pb-0 py-2.5
+    dt max-w-[58%] shrink-0 text-taupe
+    dd [overflow-wrap:anywhere] min-w-0 text-right
+      span flex flex-wrap font-medium gap-x-2 gap-y-1 items-baseline justify-end text-tinta
+        span font-medium text-ambar whitespace-nowrap
+          span align-[2px] bg-current inline-block mr-1.5 rounded-full size-1.5
+## FichaDatos datos=[{"rotulo":"x","valor":"x","enRevision":true}]
+dl text-sm
+  div border-sand border-t first:border-t-0 flex gap-4 items-baseline justify-between last:pb-0 py-2.5
+    dt max-w-[58%] shrink-0 text-taupe
+    dd [overflow-wrap:anywhere] min-w-0 text-right
+      span flex flex-wrap font-medium gap-x-2 gap-y-1 items-baseline justify-end text-tinta
+        span min-w-0
+        span bg-pizarra/15 gap-1.5 inline-flex items-center leading-4 px-1.5 rounded-pildora text-[10px] text-pizarra whitespace-nowrap
+          span bg-current rounded-full size-1.5
+## FichaDatos datos=[{"rotulo":"x","valor":null,"enRevision":true}]
+dl text-sm
+  div border-sand border-t first:border-t-0 flex gap-4 items-baseline justify-between last:pb-0 py-2.5
+    dt max-w-[58%] shrink-0 text-taupe
+    dd [overflow-wrap:anywhere] min-w-0 text-right
+      span flex flex-wrap font-medium gap-x-2 gap-y-1 items-baseline justify-end text-tinta
+        span bg-pizarra/15 gap-1.5 inline-flex items-center leading-4 px-1.5 rounded-pildora text-[10px] text-pizarra whitespace-nowrap
+          span bg-current rounded-full size-1.5
+## FichaDatos datos=[{"rotulo":"x","valor":null,"siVacio":"x","nota":"x"}]
+dl text-sm
+  div border-sand border-t first:border-t-0 flex gap-4 items-baseline justify-between last:pb-0 py-2.5
+    dt max-w-[58%] shrink-0 text-taupe
+    dd [overflow-wrap:anywhere] min-w-0 text-right
+      span flex flex-wrap font-medium gap-x-2 gap-y-1 items-baseline justify-end text-tinta
+        span font-normal text-taupe
+      span block text-taupe text-xs
+## ResumenDatos columnas=undefined datos=[{"rotulo":"x","valor":"x","ancho":true,"destacado":true},{"rotulo":"falta","valor":null}]
+dl gap-x-6 grid grid-cols-2 overflow-hidden sm:grid-cols-2 text-sm
+  div -mt-px border-sand border-t col-span-full min-w-0 py-2
+    dt text-taupe text-xs
+    dd [overflow-wrap:anywhere] font-serif tabular-nums text-tinta text-xl
+      span min-w-0
+  div -mt-px border-sand border-t min-w-0 py-2
+    dt text-taupe text-xs
+    dd [overflow-wrap:anywhere] font-semibold tabular-nums text-tinta
+      span font-medium text-ambar whitespace-nowrap
+        span align-[2px] bg-current inline-block mr-1.5 rounded-full size-1.5
+## ResumenDatos columnas=undefined datos=[{"rotulo":"x","valor":null,"siVacio":"x","nota":"x","enRevision":true}]
+dl gap-x-6 grid grid-cols-2 overflow-hidden sm:grid-cols-2 text-sm
+  div -mt-px border-sand border-t min-w-0 py-2
+    dt text-taupe text-xs
+    dd [overflow-wrap:anywhere] font-semibold tabular-nums text-tinta
+      span font-normal text-taupe
+      span bg-pizarra/15 gap-1.5 inline-flex items-center leading-4 ml-2 px-1.5 rounded-pildora text-[10px] text-pizarra whitespace-nowrap
+        span bg-current rounded-full size-1.5
+      span block font-normal font-sans text-taupe text-xs
+## ResumenDatos columnas=3 datos=[{"rotulo":"x","valor":"x","ancho":true,"destacado":true},{"rotulo":"falta","valor":null}]
+dl gap-x-6 grid grid-cols-2 overflow-hidden sm:grid-cols-3 text-sm
+  div -mt-px border-sand border-t col-span-full min-w-0 py-2
+    dt text-taupe text-xs
+    dd [overflow-wrap:anywhere] font-serif tabular-nums text-tinta text-xl
+      span min-w-0
+  div -mt-px border-sand border-t min-w-0 py-2
+    dt text-taupe text-xs
+    dd [overflow-wrap:anywhere] font-semibold tabular-nums text-tinta
+      span font-medium text-ambar whitespace-nowrap
+        span align-[2px] bg-current inline-block mr-1.5 rounded-full size-1.5
+## ResumenDatos columnas=3 datos=[{"rotulo":"x","valor":null,"siVacio":"x","nota":"x","enRevision":true}]
+dl gap-x-6 grid grid-cols-2 overflow-hidden sm:grid-cols-3 text-sm
+  div -mt-px border-sand border-t min-w-0 py-2
+    dt text-taupe text-xs
+    dd [overflow-wrap:anywhere] font-semibold tabular-nums text-tinta
+      span font-normal text-taupe
+      span bg-pizarra/15 gap-1.5 inline-flex items-center leading-4 ml-2 px-1.5 rounded-pildora text-[10px] text-pizarra whitespace-nowrap
+        span bg-current rounded-full size-1.5
+      span block font-normal font-sans text-taupe text-xs
+## ResumenDatos columnas=4 datos=[{"rotulo":"x","valor":"x","ancho":true,"destacado":true},{"rotulo":"falta","valor":null}]
+dl gap-x-6 grid grid-cols-2 overflow-hidden sm:grid-cols-4 text-sm
+  div -mt-px border-sand border-t col-span-full min-w-0 py-2
+    dt text-taupe text-xs
+    dd [overflow-wrap:anywhere] font-serif tabular-nums text-tinta text-xl
+      span min-w-0
+  div -mt-px border-sand border-t min-w-0 py-2
+    dt text-taupe text-xs
+    dd [overflow-wrap:anywhere] font-semibold tabular-nums text-tinta
+      span font-medium text-ambar whitespace-nowrap
+        span align-[2px] bg-current inline-block mr-1.5 rounded-full size-1.5
+## ResumenDatos columnas=4 datos=[{"rotulo":"x","valor":null,"siVacio":"x","nota":"x","enRevision":true}]
+dl gap-x-6 grid grid-cols-2 overflow-hidden sm:grid-cols-4 text-sm
+  div -mt-px border-sand border-t min-w-0 py-2
+    dt text-taupe text-xs
+    dd [overflow-wrap:anywhere] font-semibold tabular-nums text-tinta
+      span font-normal text-taupe
+      span bg-pizarra/15 gap-1.5 inline-flex items-center leading-4 ml-2 px-1.5 rounded-pildora text-[10px] text-pizarra whitespace-nowrap
+        span bg-current rounded-full size-1.5
+      span block font-normal font-sans text-taupe text-xs
+## Falta
+span font-medium text-ambar whitespace-nowrap
+  span align-[2px] bg-current inline-block mr-1.5 rounded-full size-1.5
 ## LineaDeDatos datos=[{"icono":{},"rotulo":"x","valor":"x"}]
 span flex flex-wrap gap-x-3.5 gap-y-0.5 items-center text-taupe text-xs
   span gap-1 inline-flex items-center whitespace-nowrap
@@ -916,6 +1065,34 @@ button bg-papel border border-sand duration-150 font-medium hover:border-taupe p
 button bg-tinta border border-tinta duration-150 font-medium px-3 py-1.5 rounded-control shrink-0 text-crema text-sm transition-colors whitespace-nowrap
 ## Filtro activo=true tamano=sm
 button bg-tinta border border-tinta duration-150 font-medium px-3 py-1 rounded-control shrink-0 text-crema text-xs transition-colors whitespace-nowrap
+## Filtro activo=false forma=renglon
+button duration-150 flex font-medium gap-2 hover:bg-sand/50 items-center min-h-9 pointer-coarse:min-h-11 px-2.5 py-1 rounded-lg text-left text-sm text-tinta transition-colors w-full
+## Filtro activo=true forma=renglon
+button bg-tinta duration-150 flex font-medium gap-2 items-center min-h-9 pointer-coarse:min-h-11 px-2.5 py-1 rounded-lg text-crema text-left text-sm transition-colors w-full
+## Interruptor activo=false disabled=false
+button disabled:opacity-50 flex focus-visible:outline-offset-0 gap-3 items-center justify-between min-h-11 rounded-control text-left text-sm text-tinta w-full
+  span bg-hueso border border-borde-control duration-150 h-6 inline-block relative rounded-full shrink-0 transition-colors w-10
+    span absolute bg-borde-control duration-150 left-px rounded-full size-5 top-px transition-[left,background-color]
+## Interruptor activo=false disabled=true
+button disabled:opacity-50 flex focus-visible:outline-offset-0 gap-3 items-center justify-between min-h-11 rounded-control text-left text-sm text-tinta w-full
+  span bg-hueso border border-borde-control duration-150 h-6 inline-block relative rounded-full shrink-0 transition-colors w-10
+    span absolute bg-borde-control duration-150 left-px rounded-full size-5 top-px transition-[left,background-color]
+## Interruptor activo=true disabled=false
+button disabled:opacity-50 flex focus-visible:outline-offset-0 gap-3 items-center justify-between min-h-11 rounded-control text-left text-sm text-tinta w-full
+  span bg-verde border border-verde duration-150 h-6 inline-block relative rounded-full shrink-0 transition-colors w-10
+    span absolute bg-papel duration-150 left-[17px] rounded-full size-5 top-px transition-[left,background-color]
+## Interruptor activo=true disabled=true
+button disabled:opacity-50 flex focus-visible:outline-offset-0 gap-3 items-center justify-between min-h-11 rounded-control text-left text-sm text-tinta w-full
+  span bg-verde border border-verde duration-150 h-6 inline-block relative rounded-full shrink-0 transition-colors w-10
+    span absolute bg-papel duration-150 left-[17px] rounded-full size-5 top-px transition-[left,background-color]
+## Conmutador
+div auto-cols-fr bg-sand gap-0.5 grid-flow-col inline-grid p-0.5 rounded-pildora
+  button [&amp;_svg]:h-4 [&amp;_svg]:w-4 bg-tinta duration-150 font-medium gap-1.5 inline-flex items-center justify-center min-h-8 px-3.5 rounded-pildora text-[13px] text-crema transition-colors whitespace-nowrap
+  button [&amp;_svg]:h-4 [&amp;_svg]:w-4 duration-150 font-medium gap-1.5 hover:bg-crema/60 inline-flex items-center justify-center min-h-8 px-3.5 rounded-pildora text-[13px] text-tinta transition-colors whitespace-nowrap
+## Pista
+button -my-2 align-middle duration-150 hover:bg-sand/60 hover:text-tinta inline-flex items-center justify-center rounded-pildora shrink-0 size-8 text-taupe transition-colors
+  svg size-4
+span [&amp;_strong]:font-semibold bg-tinta border-0 fixed font-normal font-sans inset-auto leading-relaxed m-0 px-4 py-3 rounded-xl text-[13px] text-crema text-left
 ## ParaAtender compacta=false activa=null extra=undefined
 div flex flex-wrap gap-2 items-center mb-4
   span font-medium text-taupe text-xs tracking-wide uppercase

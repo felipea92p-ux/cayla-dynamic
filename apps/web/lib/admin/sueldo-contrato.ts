@@ -27,6 +27,8 @@ export interface QuienCobra {
   enPlanilla: boolean;
   /** Con jornada reducida manda lo pactado en el convenio: la escala no se aplica sola. */
   jornadaReducida: boolean;
+  /** Rango con que se contrata, si no es el de la ficha (p. ej. pasa a Support al empezar el contrato). */
+  rangoElegido?: string;
 }
 
 export interface SueldosDelContrato {
@@ -42,7 +44,7 @@ function sueldoEn(tramos: TramoSueldo[], escala: PasoEscala[], quien: QuienCobra
   if (!tramo) return null;
 
   const sueldo = tramo.salario_mensual_soles;
-  const clave = quien.practicante ? (quien.jornadaReducida ? null : "practicante") : quien.enPlanilla ? tramo.rango : null;
+  const clave = quien.practicante ? (quien.jornadaReducida ? null : "practicante") : quien.enPlanilla ? quien.rangoElegido || tramo.rango : null;
   if (clave === null) return sueldo;
 
   const paso = escala

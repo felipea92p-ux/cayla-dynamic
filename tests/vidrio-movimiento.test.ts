@@ -135,6 +135,16 @@ describe("el CSS que aquieta", () => {
     expect(cargando).toMatch(/data-senal className="vidrio-espera-hilo/);
     expect(cargando).toMatch(/<circle data-senal/);
   });
+
+  it("la única señal que no es de espera es el parpadeo de «Atajos», y se acaba sola en menos de cinco segundos", () => {
+    const atajos = readFileSync(join(__dirname, "../apps/web/components/horarios/atajos-de-la-tabla.tsx"), "utf8");
+    expect(atajos).toMatch(/\{!vistos && <span data-senal aria-hidden className="se-hace-ver/);
+    const regla = /\.se-hace-ver \{[^}]*animation: se-hace-ver ([\d.]+)s ease-in-out (\d+)ms (\d+);/.exec(readFileSync(join(__dirname, "../apps/web/app/globals.css"), "utf8"));
+    expect(regla).not.toBeNull();
+    const [, vuelta, espera, veces] = regla!.map(Number);
+    expect(vuelta * veces + espera / 1000).toBeLessThan(5); // WCAG 2.2.2
+    expect(1 / vuelta).toBeLessThan(3); // WCAG 2.3.1: destellos por segundo
+  });
 });
 
 // Toda pieza que anima desde JavaScript pregunta `prefiereQuieto()`: una pregunta suelta a `matchMedia` no vería el botón.

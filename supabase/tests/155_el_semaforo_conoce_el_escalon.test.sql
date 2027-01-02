@@ -43,13 +43,17 @@ values ('00000000-0000-0000-0000-00000000e201', 'EscAdmin', 'Laboratorio',
 set session_replication_role = origin;
 
 -- Seis situaciones, una persona cada una.
-insert into personas (id, nombres, apellidos, sede_base_id, pin_hash, tipo_vinculo) values
-  ('00000000-0000-0000-0000-00000000e2a1', 'EscSinAntecedente', 'Laboratorio', '00000000-0000-0000-0000-00000000e200', 'test-hash', 'planilla'),
-  ('00000000-0000-0000-0000-00000000e2a2', 'EscTrasAmonestacion', 'Laboratorio', '00000000-0000-0000-0000-00000000e200', 'test-hash', 'planilla'),
-  ('00000000-0000-0000-0000-00000000e2a3', 'EscTrasSuspension', 'Laboratorio', '00000000-0000-0000-0000-00000000e200', 'test-hash', 'planilla'),
-  ('00000000-0000-0000-0000-00000000e2a4', 'EscConImputacion', 'Laboratorio', '00000000-0000-0000-0000-00000000e200', 'test-hash', 'planilla'),
-  ('00000000-0000-0000-0000-00000000e2a5', 'EscAntecedenteViejo', 'Laboratorio', '00000000-0000-0000-0000-00000000e200', 'test-hash', 'planilla'),
-  ('00000000-0000-0000-0000-00000000e2a6', 'EscYaSancionado', 'Laboratorio', '00000000-0000-0000-0000-00000000e200', 'test-hash', 'planilla');
+-- Con fecha de ingreso explícita y anterior a sus tardanzas: desde la 0640 los
+-- días se cuentan desde que a la persona se le mide disciplina, que es su
+-- ingreso (o su pase a planilla). Sin ella la columna tomaba «hoy» y las
+-- tardanzas de la prueba quedaban antes de su ingreso.
+insert into personas (id, nombres, apellidos, sede_base_id, pin_hash, tipo_vinculo, fecha_ingreso) values
+  ('00000000-0000-0000-0000-00000000e2a1', 'EscSinAntecedente', 'Laboratorio', '00000000-0000-0000-0000-00000000e200', 'test-hash', 'planilla', '2020-01-01'),
+  ('00000000-0000-0000-0000-00000000e2a2', 'EscTrasAmonestacion', 'Laboratorio', '00000000-0000-0000-0000-00000000e200', 'test-hash', 'planilla', '2020-01-01'),
+  ('00000000-0000-0000-0000-00000000e2a3', 'EscTrasSuspension', 'Laboratorio', '00000000-0000-0000-0000-00000000e200', 'test-hash', 'planilla', '2020-01-01'),
+  ('00000000-0000-0000-0000-00000000e2a4', 'EscConImputacion', 'Laboratorio', '00000000-0000-0000-0000-00000000e200', 'test-hash', 'planilla', '2020-01-01'),
+  ('00000000-0000-0000-0000-00000000e2a5', 'EscAntecedenteViejo', 'Laboratorio', '00000000-0000-0000-0000-00000000e200', 'test-hash', 'planilla', '2020-01-01'),
+  ('00000000-0000-0000-0000-00000000e2a6', 'EscYaSancionado', 'Laboratorio', '00000000-0000-0000-0000-00000000e200', 'test-hash', 'planilla', '2020-01-01');
 
 -- ── Los antecedentes ────────────────────────────────────────────────────────
 -- Todos ENTREGADOS. Antes decían «firmado» con la nota «a la escala le da

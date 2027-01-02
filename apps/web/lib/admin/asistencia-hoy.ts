@@ -561,11 +561,11 @@ export function causaMetaImposible(
     return quien === "operativas"
       ? {
           resumen: "nadie del equipo es de un área operativa",
-          detalle: "Nadie del equipo es de un área operativa. Si esta sede no las necesita, pon la meta en 0 en Turnos.",
+          detalle: "Nadie del equipo es de un área operativa. Si esta sede no las necesita, pon la meta en 0 en Horarios.",
         }
       : {
           resumen: "nadie del equipo cuenta como líder",
-          detalle: "Nadie del equipo cuenta como líder. Si esta sede no lo necesita, pon la meta en 0 en Turnos.",
+          detalle: "Nadie del equipo cuenta como líder. Si esta sede no lo necesita, pon la meta en 0 en Horarios.",
         };
   }
   const detalle = equipo === 1
@@ -651,13 +651,13 @@ export const TEXTO_FERIADO_SIN_CONFIRMAR = "es feriado y nadie ha marcado todav�
 
 export function textoMetaPorRevisar(cob: CoberturaSede): string {
   if (cob.feriadoSinConfirmar) return TEXTO_FERIADO_SIN_CONFIRMAR;
-  // Sin el «revisa la meta en Turnos —» de las otras: el botón que la acompaña ya dice
+  // Sin el «revisa la meta en Horarios —» de las otras: el botón que la acompaña ya dice
   // «Revisar meta», y con meta y sin turnos no se sabe cuál de los dos datos está mal.
   if (cob.metaSinTurnos) return textoMetaSinTurnos(cob);
   const partes: string[] = [];
   if (cob.metaOpImposible) partes.push(`${cob.metaEnIntegrantes ? "integrantes" : "personal operativo"}: ${causaMetaImposible("operativas", cob.metaOp, cob.equipoOperativas)!.resumen}`);
   if (cob.metaEncImposible) partes.push(`líderes: ${causaMetaImposible("lideres", cob.metaEnc, cob.equipoLideres)!.resumen}`);
-  return `revisa la meta en Turnos — ${partes.join("; ")}`;
+  return `revisa la meta en Horarios — ${partes.join("; ")}`;
 }
 
 // "2 operativas y 1 encargada": lo que le falta a una sede para su meta de

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { createAdminSupabaseClient } from "@cayla-dynamic/database";
 import { useRolActual } from "@/lib/admin/use-rol";
@@ -13,13 +13,14 @@ import { BannerAviso } from "@/components/ui/banner-aviso";
 import { Boton } from "@/components/ui/boton";
 import { CabeceraPagina } from "@/components/ui/cabecera-pagina";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
+import { Falta, FichaDatos, ResumenDatos } from "@/components/ui/ficha-datos";
 import { ParaAtender } from "@/components/ui/para-atender";
 import { Pestanas } from "@/components/ui/pestanas";
 import { TarjetaInfo } from "@/components/ui/tarjeta-info";
-import { bandaDe, ORDEN_BANDAS, racimoDeVencimientos, TEXTO_BANDA, type Banda } from "@/lib/admin/contratos-bandas";
+import { bandaDe, ORDEN_BANDAS, pideAtencion, racimoDeVencimientos, TEXTO_BANDA, type Banda } from "@/lib/admin/contratos-bandas";
 import { sobretituloDeHoy } from "@/lib/admin/sobretitulo";
 import { interruptoresVidrio } from "@/lib/vidrio";
-import { Campo, CampoSelect } from "@/components/ui/campo";
+import { Campo, CampoCasilla, CampoSelect } from "@/components/ui/campo";
 import { Modal } from "@/components/ui/modal";
 import { BotonIcono } from "@/components/ui/boton-icono";
 import { Insignia } from "@/components/ui/insignia";
@@ -34,8 +35,20 @@ import { abrirArchivoFirmado } from "@/lib/abrir-archivo-firmado";
 import { useToast } from "@/components/toast";
 import { PanelPrueba } from "@/components/pruebas/panel-prueba";
 import { ContratosHonorarios, useLocacionesTablero } from "@/components/contratos/honorarios";
+import { usePasesAPlanilla } from "@/components/contratos/pasar-a-planilla";
+import { contratoDelPase, paseAbierto, paseParaContrato, personasConPaseEnMarcha, tipoDeContratoConPase, type FilaPase } from "@/lib/admin/pase-a-planilla";
 import { porAtenderRenovaciones, RenovacionesDO, useRenovaciones } from "@/components/contratos/renovaciones-do";
-import { cartaNoRenovacion, fechasDeRenovacion, tocaPreparar, type FilaRenovacion } from "@/lib/admin/renovaciones";
+import { PlazoEnMeses } from "@/components/contratos/plazo-en-meses";
+import {
+  cartaNoRenovacion,
+  fechasDeRenovacion,
+  finDePlazo,
+  plazoDe,
+  PLAZO_BASE_MESES,
+  tocaPreparar,
+  type FilaRenovacion,
+} from "@/lib/admin/renovaciones";
+import { AVISO_FICHA_37, ETIQUETA_CASILLA_JORNADA_37, avisoRenovacionA37 } from "@/lib/admin/jornada-37-avisos";
 import { cuantasParaAtender } from "@/lib/admin/locaciones";
 import { etiquetaDePrueba, nombreDe as nombreDePrueba, puedeHacerContrato, textoDelDia, type FilaPrueba } from "@/lib/admin/pruebas";
 import { hoyLima, maximoSemanalPracticante, puedeEstamparFirmaDeEmpresa, puedeGestionarContratos, sumarDias } from "@cayla-dynamic/shared";
@@ -43,13 +56,19 @@ import {
   construirContrato,
   formatearFecha,
   ACTIVOS_PRINCIPALES_POR_SEDE,
+  DISTRIBUCIONES_JORNADA_37,
   FUNCIONES_PLACEHOLDER,
+  HORAS_SEMANALES_JORNADA_37,
   MARCADOR_FIRMA_EMPRESA,
   MARCADOR_FIRMA_PERSONA,
+  fechaDeRegimen37PorDefecto,
   movilidadEnResumen,
+  problemaConLaRemuneracion37,
   tipoQueCorresponde,
   type DatosContrato,
+  type DistribucionJornada37,
 } from "@/lib/admin/contrato-texto";
+import { RANGOS } from "@/lib/rangos";
 import { sueldosDelContrato, type PasoEscala, type TramoSueldo } from "@/lib/admin/sueldo-contrato";
 import { esAtencionClienta, FUNCIONES_ATENCION } from "@/lib/admin/contrato-atencion";
 
@@ -91,13 +110,6 @@ const MAX_BYTES = 50 * 1024 * 1024;
 // dentro de una frase: ahí un salto de línea no significa nada y solo estorba.
 function unaLinea(texto: string): string {
   return texto.replace(/\s+/g, " ").trim();
-}
-
-// "2026-09-04" + 3 meses → "2026-12-03": el día anterior al aniversario, que es
-// como se cuenta un plazo de contrato (del 4 de setiembre al 3 de diciembre).
-function finDePlazo(inicioIso: string, meses: number): string {
-  const [y, m, d] = inicioIso.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1 + meses, d - 1)).toISOString().slice(0, 10);
 }
 
 /**
@@ -161,6 +173,15 @@ type DatosFormulario = {
   // modalidad. "" = a la jornada completa de su modalidad (30h) — el mismo
   // comportamiento que tenía el sistema antes de que este campo existiera.
   horasSemanalesConvenio: string;
+  /** Rango con que se contrata, si no es el de la ficha. "" = el de la ficha. No cambia la ficha ni la planilla. */
+  rango: string;
+  // La variante «jornada de 37 horas». Un borrador de antes de estos cuatro campos no los trae (se leen con `??`).
+  // `jornada37Remuneracion` es el monto que se imprime: no sale de la escala salarial ni de la ficha, sale de acá.
+  // `jornada37RigeDesde` "" = el valor de partida (`fechaDeRegimen37PorDefecto`).
+  jornada37Activa: boolean;
+  jornada37Distribucion: string;
+  jornada37Remuneracion: string;
+  jornada37RigeDesde: string;
   planCapacitacion: string;
   centroFormacionNombre: string;
   centroFormacionRuc: string;
@@ -268,6 +289,8 @@ interface FilaTablero {
   mtpe_vence: string | null;
   dias_marcados_despues: number;
   estado: string;
+  /** DO decidió «no renovar» esa fecha de fin; lo pone la pantalla, no el tablero. */
+  no_continua?: boolean;
 }
 
 /** Cómo se dice cada tipo en pantalla. En la base son «nuevo»/«renovacion». */
@@ -366,7 +389,10 @@ function venceTexto(f: FilaTablero): { texto: string; alerta: boolean } {
  * que falta es traerlo acá. Si no hay ni fecha ni fila, ahí sí no se sabe de
  * ningún contrato, y eso es lo que hay que decir.
  */
-function estadoSinContrato(f: FilaTablero): { texto: string; grave: boolean } {
+function estadoSinContrato(f: FilaTablero, pasaAPlanilla = false): { texto: string; grave: boolean } {
+  // Quien todavía cobra por honorarios y tiene su pase programado (0639): la fecha de término que trae es de
+  // su locación, no de un contrato de trabajo en papel.
+  if (pasaAPlanilla) return { texto: "pasa a planilla: falta su contrato de trabajo", grave: false };
   if (f.fecha_fin_contrato === null) return { texto: "sin contrato registrado", grave: false };
   return { texto: "en papel, sin registrar acá", grave: false };
 }
@@ -429,6 +455,19 @@ function principalDe(estado: string): { clave: ClavePrincipal; texto: string } |
   }
 }
 
+/** Una parte de lo que se revisa antes de generar. Van separadas por una línea y no cada una en su caja: ya están dentro de una placa. */
+function SeccionRevision({ titulo, onEditar, children }: { titulo: string; onEditar?: () => void; children: ReactNode }) {
+  return (
+    <section className="border-t border-sand py-4 first:border-t-0 first:pt-0 last:pb-0">
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <h3 className="font-serif text-lg">{titulo}</h3>
+        {onEditar && <Boton variante="enlace" className="text-xs" onClick={onEditar}>Editar →</Boton>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 /** Una fila de la lista por urgencia: quién, qué documento y vigencia, cuánto falta, su estado y su acción. */
 function FilaContrato({ v }: {
   v: { persona: string; documento: string; vigencia: string; sede: string | null; estadoLabel: string; estadoVariante: "neutral" | "alerta" | "advertencia" | "positivo" | "informativo";
@@ -481,6 +520,11 @@ function camposIniciales(p: Persona, sedeNombre: string, sedeCiudad: string | nu
     adendum: "",
     modalidadManual: "",
     horasSemanalesConvenio: "",
+    rango: "",
+    jornada37Activa: false,
+    jornada37Distribucion: "",
+    jornada37Remuneracion: "",
+    jornada37RigeDesde: "",
     planCapacitacion: "",
     centroFormacionNombre: "",
     centroFormacionRuc: "",
@@ -503,7 +547,8 @@ export default function ContratosPage() {
   const puede = puedeGestionarContratos(rol);
 
   const [cargando, setCargando] = useState(true);
-  const [personas, setPersonas] = useState<Persona[]>([]);
+  // Todas las fichas activas; `personas` (más abajo) son las que tienen un documento que generar aquí.
+  const [personasDeAlta, setPersonasDeAlta] = useState<Persona[]>([]);
   const [sedes, setSedes] = useState<Sede[]>([]);
   const [datosPersonales, setDatosPersonales] = useState<DatoPersonal[]>([]);
   const [salarios, setSalarios] = useState<Salario[]>([]);
@@ -536,7 +581,7 @@ export default function ContratosPage() {
   // de `contratos_generados`, así que quien no tiene ninguno es invisible ahí —
   // y con veinte venciendo el mismo día, «¿a quién le falta?» es la pregunta
   // que hay que poder hacer. Ver migración 0287.
-  const [tablero, setTablero] = useState<FilaTablero[]>([]);
+  const [tableroBase, setTablero] = useState<FilaTablero[]>([]);
   // ¿Falló la lectura del tablero o del historial? Distinto de «no hay nada»: sin esto, un error se veía como una
   // lista vacía y contadores en cero —y con ellos desaparecía el aviso del art. 77, justo lo que NO puede callarse—.
   // El Dashboard ya hacía lo mismo con `contratosNoRespondio`.
@@ -545,8 +590,35 @@ export default function ContratosPage() {
   // Quien cobra por honorarios no entra al tablero de arriba (0491): firma una locación de servicios, no un
   // contrato de trabajo. Su tablero es otro (0610) y vive en su propia pestaña; se lee aquí para el número rojo.
   const honorarios = useLocacionesTablero(supabase);
+  // Los pases de honorarios a planilla (0639).
+  const pases = usePasesAPlanilla(supabase);
+  // Quién tiene un documento que generar aquí: planilla y preselección (`en_planilla`), practicantes (su convenio,
+  // 0333) y quien todavía cobra por honorarios pero ya tiene su pase a planilla programado: su contrato de trabajo
+  // se genera y se firma antes de que el pase se aplique. Mismo criterio que `fn_contratos_tablero`.
+  const conPaseAbierto = useMemo(
+    () => new Set(pases.filas.filter(paseAbierto).map((p) => p.persona_id)),
+    [pases.filas],
+  );
+  const personas = useMemo(
+    () => personasDeAlta.filter((p) => p.en_planilla || p.tipo_vinculo === "practicante" || conPaseAbierto.has(p.id)),
+    [personasDeAlta, conPaseAbierto],
+  );
+  /** Con el pase programado ya se le trata como de planilla: su contrato lleva el sueldo y el rango de planilla. */
+  const esOSeraDePlanilla = (p: Persona) => p.en_planilla || conPaseAbierto.has(p.id);
+  /** Los contratos que valen de una persona (sin los anulados). */
+  const contratosVivosDe = (personaId: string) => contratos.filter((c) => c.persona_id === personaId && c.anulado_at === null);
+  /** El pase que decide cómo nace el contrato que le falta: «nuevo», desde el día del pase. `null` si no aplica. */
+  const paseQueDecide = (personaId: string) => paseParaContrato(pases.filas, personaId, contratosVivosDe(personaId));
   // Renovaciones que se preparan solas (0633): lo que vence en 60 días, y por qué alguna no se pudo armar.
   const renovaciones = useRenovaciones(supabase, puede);
+  const [decidiendo, setDecidiendo] = useState(false);
+  // El tablero con la marca «no continúa»: así todo lo que pregunta `bandaDe` responde igual.
+  // La fecha es la de la FICHA, que es contra la que se guarda la decisión: a una practicante el tablero le
+  // puede mostrar el tope de 12 meses en su lugar.
+  const tablero = useMemo(() => {
+    const fin = new Map(personas.map((p) => [p.id, p.fecha_fin_contrato]));
+    return tableroBase.map((f) => ({ ...f, no_continua: renovaciones.noContinuan.has(`${f.persona_id}|${fin.get(f.persona_id)}`) }));
+  }, [tableroBase, personas, renovaciones.noContinuan]);
   const [sinTexto, setSinTexto] = useState<Record<string, string>>({});
   const preparando = useRef(false);
 
@@ -568,6 +640,14 @@ export default function ContratosPage() {
   // corrija.
   const [paso, setPaso] = useState("persona");
   const [cargoEditado, setCargoEditado] = useState("");
+  const [rangoEditado, setRangoEditado] = useState("");
+  // La variante «jornada de 37 horas» (solo contrato de trabajo). La distribución y el monto NACEN VACÍOS a
+  // propósito y bloquean «Generar borrador» con su mensaje: un contrato no puede salir con 6 días o con un
+  // sueldo que nadie eligió. La fecha desde la que rige sí nace con valor (ver `rige37`).
+  const [jornada37Activa, setJornada37Activa] = useState(false);
+  const [distribucion37Editada, setDistribucion37Editada] = useState<DistribucionJornada37 | "">("");
+  const [remuneracion37Editada, setRemuneracion37Editada] = useState("");
+  const [rige37Editada, setRige37Editada] = useState("");
   const [causaEditada, setCausaEditada] = useState("");
   const [funcionesEditadas, setFuncionesEditadas] = useState("");
   // Solo para tipo === "convenio_practicas" (0333). Desde la 0348 el
@@ -681,6 +761,8 @@ export default function ContratosPage() {
   // su contrato puede estar «al día» y el filtro de pendientes lo escondería.
   // El ref evita que cada `cargar()` posterior pise lo que se escribió.
   const personaUrlAplicada = useRef(false);
+  // La persona con la que se llegó a la pestaña de honorarios (`?persona=`): su panel se abre solo, una vez.
+  const [honorariosAbrir, setHonorariosAbrir] = useState<string | null>(null);
   // Los dos filtros de la tabla. `filtroEstado` arranca en «pendientes» y no en
   // «todos» a propósito: una tabla donde casi todas las filas dicen «al día»
   // enseña a ignorarla, que es el mismo criterio con el que el tablero viejo
@@ -727,6 +809,9 @@ export default function ContratosPage() {
   // `traerDelAnteriorSiHay`). Solo para mostrar el aviso — no participa en
   // ninguna validación.
   const [prellenoAnterior, setPrellenoAnterior] = useState<{ tipo: string; generado_at: string } | null>(null);
+  // ¿El contrato anterior de esta persona era de 37 horas? Solo alimenta el aviso de la casilla en una
+  // renovación a mano (`avisoRenovacionA37`): NO marca la casilla, que la decide quien prepara el papel.
+  const [anteriorEra37, setAnteriorEra37] = useState(false);
 
   const { avisar } = useToast();
 
@@ -746,6 +831,15 @@ export default function ContratosPage() {
     // `datos_formulario` guardado — mismo caso que ya vive en `edicionSinFoto`,
     // a nivel de un campo en vez del objeto entero.
     setHorasConvenioEditadas(d.horasSemanalesConvenio ?? "");
+    setRangoEditado(d.rango ?? "");
+    setJornada37Activa(d.jornada37Activa ?? false);
+    setDistribucion37Editada(
+      d.jornada37Distribucion === "seis" || d.jornada37Distribucion === "cinco" || d.jornada37Distribucion === "seis_o_cinco"
+        ? d.jornada37Distribucion
+        : "",
+    );
+    setRemuneracion37Editada(d.jornada37Remuneracion ?? "");
+    setRige37Editada(d.jornada37RigeDesde ?? "");
     setPlanCapacitacionEditado(d.planCapacitacion);
     setCentroFormacionNombreEditado(d.centroFormacionNombre);
     setCentroFormacionRucEditado(d.centroFormacionRuc);
@@ -777,6 +871,11 @@ export default function ContratosPage() {
       adendum: adendumEditado,
       modalidadManual: modalidadManualEditada,
       horasSemanalesConvenio: horasConvenioEditadas,
+      rango: rangoEditado,
+      jornada37Activa,
+      jornada37Distribucion: distribucion37Editada,
+      jornada37Remuneracion: remuneracion37Editada,
+      jornada37RigeDesde: rige37Editada,
       planCapacitacion: planCapacitacionEditado,
       centroFormacionNombre: centroFormacionNombreEditado,
       centroFormacionRuc: centroFormacionRucEditado,
@@ -952,9 +1051,7 @@ export default function ContratosPage() {
       supabase.rpc("fn_firma_empresa"),
     ]);
 
-    setPersonas(
-      ((ps.data as Persona[]) ?? []).filter((p) => p.en_planilla || p.tipo_vinculo === "practicante"),
-    );
+    setPersonasDeAlta((ps.data as Persona[]) ?? []);
     setSedes((ss.data as Sede[]) ?? []);
     setPruebas(((await peticionPruebas).data as FilaPrueba[] | null) ?? []);
     setDatosPersonales((dp.data as DatoPersonal[]) ?? []);
@@ -1004,7 +1101,13 @@ export default function ContratosPage() {
       personaUrlAplicada.current = true;
       const pid = new URLSearchParams(window.location.search).get("persona");
       const fila = pid ? ((tab.data as FilaTablero[]) ?? []).find((f) => f.persona_id === pid) : undefined;
-      if (fila) { setBusca(fila.persona); setFiltroEstado("todos"); }
+      // Quien cobra por honorarios va a SU pestaña, con su panel abierto: ahí se programa su pase a planilla
+      // (0639), y Equipo manda aquí con `?persona=`. Va antes que el tablero porque, con el pase ya
+      // programado, también figura en él.
+      if (pid && ((ps.data as Persona[]) ?? []).some((p) => p.id === pid && p.tipo_vinculo === "rxh")) {
+        setFiltroEstado("honorarios");
+        setHonorariosAbrir(pid);
+      } else if (fila) { setBusca(fila.persona); setFiltroEstado("todos"); }
     }
     setCargando(false);
   }, [supabase, router]);
@@ -1054,6 +1157,7 @@ export default function ContratosPage() {
     // empieza.
     setPaso("persona");
     setPrellenoAnterior(null);
+    setAnteriorEra37(false);
     // Acá NO se cierra el visor, y hace falta decir por qué: hasta el
     // 2026-09-08 sí lo hacía, por precaución. Era precaución muerta —mientras
     // el visor está abierto, su scrim tapa el desplegable de persona, así que
@@ -1086,20 +1190,29 @@ export default function ContratosPage() {
     // el fin de los días de prueba, y el contrato que se le genera arranca el
     // día que ingresó (caso Robert Cabrera, 2026-10-24: ingreso 19/10, prueba
     // hasta el 21/10, y la regla anterior proponía el 22).
-    const esConvenioDeEstaPersona = p.tipo_vinculo === "practicante" || tipo === "convenio_practicas";
+    // El tipo, ya corregido para quien pasa de honorarios a planilla (ver `tipoEfectivo`).
+    const paseDeEstaPersona = paseQueDecide(p.id);
+    const tipoAqui = tipoDeContratoConPase(tipo, paseDeEstaPersona !== null);
+    const esConvenioDeEstaPersona = p.tipo_vinculo === "practicante" || tipoAqui === "convenio_practicas";
     const continuaElAnterior =
       p.fecha_fin_contrato !== null &&
       p.tipo_vinculo !== "prueba" &&
-      (tipo === "renovacion" || p.tipo_vinculo === "practicante");
-    const inicio = continuaElAnterior && p.fecha_fin_contrato ? sumarDias(p.fecha_fin_contrato, 1) : (p.fecha_ingreso || hoyLima());
+      (tipoAqui === "renovacion" || p.tipo_vinculo === "practicante");
+    // Y el contrato «nuevo» de quien pasa de honorarios a planilla empieza el día del pase: lo anterior fue
+    // por honorarios, y la fecha de término que trae su ficha es de esa etapa.
+    const paseDelContrato = tipoAqui === "nuevo" ? paseDeEstaPersona : null;
+    const inicio = paseDelContrato
+      ? paseDelContrato.desde
+      : continuaElAnterior && p.fecha_fin_contrato ? sumarDias(p.fecha_fin_contrato, 1) : (p.fecha_ingreso || hoyLima());
     setFechaInicio(inicio);
     // La fecha de fin NO arranca vacía (regla de la casa del 2026-08-26): su
     // vacío bloquea «Generar borrador», y en Safari un valor tecleado a mano
     // puede verse en pantalla sin llegar nunca al estado de React. El 2026-09-04
     // pasó justo eso con un convenio: 03/12/2026 a la vista y el botón apagado.
-    // Nace con el plazo más probable —tres meses para un convenio, un año para
-    // un contrato modal— y se cambia en un clic.
-    setFechaFin(finDePlazo(inicio, esConvenioDeEstaPersona ? 3 : 12));
+    // Nace con el plazo más probable —tres meses para un convenio, seis para un
+    // contrato (Felipe, 2026-12-17, lo mismo que propone Renovaciones; un adendum
+    // sigue en un año)— y se cambia en un toque.
+    setFechaFin(finDePlazo(inicio, esConvenioDeEstaPersona ? 3 : tipoAqui === "adendum" ? 12 : PLAZO_BASE_MESES));
 
     // TRAER EL ANEXO I / PLAN FORMATIVO DEL DOCUMENTO ANTERIOR, SI HAY (hallazgo
     // de la auditoría 2026-09-14, ver `traerDelAnteriorSiHay`). Async y con
@@ -1110,10 +1223,11 @@ export default function ContratosPage() {
     // tecleó nada todavía) — así una respuesta lenta nunca borra lo que quien
     // usa la pantalla ya empezó a escribir.
     let cancelado = false;
-    const tipoParaBuscar = p.tipo_vinculo === "practicante" ? "convenio_practicas" : tipo;
+    const tipoParaBuscar = p.tipo_vinculo === "practicante" ? "convenio_practicas" : tipoAqui;
     void traerDelAnteriorSiHay(p.id, tipoParaBuscar).then((anterior) => {
       if (cancelado || !anterior?.datos_formulario) return;
       const d = anterior.datos_formulario;
+      setAnteriorEra37(d.jornada37Activa === true);
       if (tipoParaBuscar === "convenio_practicas") {
         // La modalidad decide la jornada y el piso de la subvención (art. 44/45
         // Ley 28518) — sin traerla, el resto de campos se prellenaba pero el
@@ -1191,6 +1305,11 @@ export default function ContratosPage() {
     objetivoFormativoGeneralEditado,
     supervisorAsignadoEditado,
     modalidadManualEditada,
+    rangoEditado,
+    jornada37Activa,
+    distribucion37Editada,
+    remuneracion37Editada,
+    rige37Editada,
     fechaInicio,
     fechaFin,
   ]);
@@ -1210,7 +1329,11 @@ export default function ContratosPage() {
   // renovación/adendum — elegibles a mano — y esto solo la reemplaza cuando
   // la persona es practicante, sin que quien usa la pantalla tenga que saber
   // por qué el desplegable de tipo desaparece.
-  const tipoEfectivo = persona?.tipo_vinculo === "practicante" ? "convenio_practicas" : tipo;
+  // Y quien pasa de honorarios a planilla no tiene contrato de trabajo que renovar: su «renovación» es «nuevo»
+  // (`tipoDeContratoConPase`). Derivado, igual que el convenio: quién es la persona manda sobre lo elegido.
+  const tipoEfectivo = persona?.tipo_vinculo === "practicante"
+    ? "convenio_practicas"
+    : tipoDeContratoConPase(tipo, persona !== null && paseQueDecide(persona.id) !== null);
   // La modalidad efectiva: la de la ficha si la persona YA es practicante
   // (0324) — eso no se pisa a mano —, o la elegida en pantalla cuando el
   // convenio se generó eligiéndolo del desplegable para alguien que no está
@@ -1246,9 +1369,25 @@ export default function ContratosPage() {
   const esIndefinido = tipoEfectivo === "indefinido";
   // El sueldo sale de las fechas del documento, no de «hoy».
   const sueldos = persona
-    ? sueldosDe(persona, horasConvenioNumero !== null, fechaInicio || hoyLima(), esIndefinido ? null : fechaFin || null)
+    ? sueldosDe(persona, horasConvenioNumero !== null, fechaInicio || hoyLima(), esIndefinido ? null : fechaFin || null, rangoEditado)
     : null;
   const salarioVigente = sueldos?.alInicio ?? null;
+  // LA VARIANTE «JORNADA DE 37 HORAS». Solo el contrato de trabajo la tiene: un adendum y un convenio no
+  // llevan estas cláusulas. Con ella, el monto que se imprime es el que se eligió en el formulario —ya no el
+  // de la escala— y no hay cambios de escala que listar: la cláusula 6.1 fija UN monto desde `rige37`.
+  const aplicaJornada37 = !esAdendum && !esConvenio;
+  const jornada37Vigente = aplicaJornada37 && jornada37Activa;
+  const remuneracion37Numero =
+    remuneracion37Editada.trim() !== "" && Number.isFinite(Number(remuneracion37Editada)) && Number(remuneracion37Editada) > 0
+      ? Number(remuneracion37Editada)
+      : null;
+  // Lo que se muestra y lo que se manda son el MISMO valor (regla de la casa para las fechas): la fecha de
+  // partida se deriva, no se copia al estado, así que nunca puede verse una y mandarse otra.
+  const rige37 = rige37Editada || (fechaInicio ? fechaDeRegimen37PorDefecto(fechaInicio) : "");
+  const remuneracionDelDocumento = jornada37Vigente ? remuneracion37Numero : salarioVigente;
+  // Renovación a mano de quien firmó la jornada de 37 horas, con la casilla sin marcar: el papel saldría
+  // normal, con 48 horas. Solo se avisa; marcarla es decisión de quien prepara el contrato.
+  const avisoDeLaCasilla = avisoRenovacionA37({ tipo, anteriorEra37, marcadaAhora: jornada37Activa });
 
   /**
    * LOS PASOS DEL STEPPER (rediseño, Fase 2). Cada tipo de documento tiene su
@@ -1360,11 +1499,11 @@ export default function ContratosPage() {
   // ── LA RENOVACIÓN QUE SE PREPARA SOLA ─────────────────────────────────────
   // Arma el texto con lo mismo que el generador manual y lo registra SIN liberar. Lo que no se puede armar se
   // dice por persona; la base vuelve a comprobar todo y no crea dos (0633).
-  function sueldosDe(p: Persona, jornadaReducida: boolean, inicio: string, fin: string | null) {
+  function sueldosDe(p: Persona, jornadaReducida: boolean, inicio: string, fin: string | null, rangoElegido = "") {
     return sueldosDelContrato(
       salarios.filter((s) => s.persona_id === p.id),
       escala ?? [],
-      { practicante: p.tipo_vinculo === "practicante", enPlanilla: p.en_planilla, jornadaReducida },
+      { practicante: p.tipo_vinculo === "practicante", enPlanilla: esOSeraDePlanilla(p), jornadaReducida, rangoElegido },
       inicio,
       fin,
     );
@@ -1405,6 +1544,12 @@ export default function ContratosPage() {
       ]);
       const previo = previos?.[0];
       const guardado = previo?.datos_formulario as Partial<DatosFormulario> | null | undefined;
+      // Quien firmó la jornada de 37 horas no se renueva sola: el borrador saldría con la escala y las 48 horas,
+      // y la renovación le quitaría en silencio lo que pactó. Se prepara a mano, eligiendo monto y reparto.
+      if (guardado?.jornada37Activa) {
+        faltan[f.persona_id] = "jornada_37";
+        continue;
+      }
       const funciones =
         guardado?.funciones && guardado.funciones !== FUNCIONES_PLACEHOLDER
           ? guardado.funciones
@@ -1582,8 +1727,8 @@ export default function ContratosPage() {
     persona &&
     datoPersonal?.nombre_dni &&
     persona.documento &&
-    salarioVigente !== null &&
-    escala !== null &&
+    remuneracionDelDocumento !== null &&
+    (jornada37Vigente ? distribucion37Editada !== "" && rige37 !== "" : escala !== null) &&
     fechaInicio &&
     (fechaFin || esIndefinido)
       ? {
@@ -1602,8 +1747,9 @@ export default function ContratosPage() {
           fechaInicio,
           fechaFin,
           fechaIngresoOriginal: persona.fecha_ingreso,
-          remuneracionMensual: salarioVigente,
-          cambiosRemuneracion: sueldos?.cambios,
+          remuneracionMensual: remuneracionDelDocumento,
+          cambiosRemuneracion: jornada37Vigente ? undefined : sueldos?.cambios,
+          jornada37: jornada37Vigente && distribucion37Editada !== "" ? { distribucion: distribucion37Editada, rigeDesde: rige37 } : null,
           cobraMovilidad: persona.cobra_movilidad,
           movilidadDiaria: movilidadTarifa,
           bonoOnomastico: bonoOnomastico ?? 0,
@@ -1691,11 +1837,28 @@ export default function ContratosPage() {
   if (persona && !esAdendum && !persona.email) {
     bloqueos.push("Carga el correo electrónico en Equipo — el Anexo III (Domicilio Electrónico) lo necesita para notificaciones válidas.");
   }
-  if (persona && escala === null) {
+  // Con la jornada de 37 horas el monto no sale de la escala ni de la ficha: ninguno de estos dos aplica.
+  if (persona && !jornada37Vigente && escala === null) {
     bloqueos.push("No se pudo leer la escala salarial con fecha. Recarga la página; si sigue, falta pegar la migración 0635.");
   }
-  if (persona && salarioVigente === null) {
+  if (persona && !jornada37Vigente && salarioVigente === null) {
     bloqueos.push("No tiene un sueldo vigente asignado en Equipo — sin sueldo no se puede generar el contrato.");
+  }
+  // La jornada de 37 horas: lo que el formulario tiene que decir para que el papel salga completo. La
+  // distribución y el monto nacen vacíos a propósito (ver su estado); la RMV es la misma que el papel
+  // promete en la cláusula 6.1 («nunca será menor»).
+  if (persona && jornada37Vigente) {
+    if (distribucion37Editada === "") {
+      bloqueos.push("Elige cómo se reparten las 37 horas: 6 días, 5 días o 6 o 5 según la semana.");
+    }
+    const problemaMonto = problemaConLaRemuneracion37(remuneracion37Numero, rmvVigente);
+    if (problemaMonto) bloqueos.push(problemaMonto);
+    if (fechaInicio && rige37 < fechaInicio) {
+      bloqueos.push("La fecha desde la que rige la jornada de 37 horas no puede ser anterior al inicio del contrato.");
+    }
+    if (!esIndefinido && fechaFin && rige37 > fechaFin) {
+      bloqueos.push("La fecha desde la que rige la jornada de 37 horas es posterior al fin del contrato: nunca llegaría a aplicarse.");
+    }
   }
   if (persona && !fechaInicio) {
     bloqueos.push("Elige la fecha de inicio.");
@@ -1727,8 +1890,9 @@ export default function ContratosPage() {
   // temporal ante una inspección. Ni un convenio ni un indefinido usan
   // `causaObjetivaTexto` (no tienen causa objetiva — uno no es contrato de
   // trabajo, el otro no es modalidad temporal), así que esta nota de relleno
-  // no es asunto suyo.
-  if (persona && !esConvenio && !esIndefinido && causaEditada.includes("[REVISAR")) {
+  // no es asunto suyo. Un adendum tampoco: no imprime la causa ni tiene el paso
+  // donde quitarla, y hasta el 2026-12-19 esta línea no dejaba generar ninguno.
+  if (persona && !esAdendum && !esConvenio && !esIndefinido && causaEditada.includes("[REVISAR")) {
     bloqueos.push("Revisa y quita la nota «[REVISAR antes de imprimir…]» de la causa objetiva.");
   }
   // Un beneficio con monto es un monto REAL o no se imprime. Sin tarifa vigente
@@ -1737,10 +1901,12 @@ export default function ContratosPage() {
   // porque no imprime ningún monto: la practicante cobra movilidad (0397) y el
   // bono de onomástico (0518/0520), pero su convenio solo los nombra como
   // beneficios voluntarios, sin cifra («Beneficios adicionales voluntarios»).
-  if (persona && !esAdendum && !esConvenio && persona.cobra_movilidad && movilidadTarifa === null) {
+  // Con la jornada de 37 horas el papel dice que NO hay movilidad ni bono: no hay monto que imprimir, y
+  // exigir una tarifa publicada bloquearía un contrato que no la usa.
+  if (persona && !esAdendum && !esConvenio && !jornada37Vigente && persona.cobra_movilidad && movilidadTarifa === null) {
     bloqueos.push("No hay tarifa de movilidad vigente para su sede: publícala antes de generar el contrato.");
   }
-  if (persona && !esAdendum && !esConvenio && !(bonoOnomastico && bonoOnomastico > 0)) {
+  if (persona && !esAdendum && !esConvenio && !jornada37Vigente && !(bonoOnomastico && bonoOnomastico > 0)) {
     bloqueos.push("No hay monto vigente del bono de onomástico: publícalo antes de generar el contrato.");
   }
   // Las dos exclusiones de pago que el texto no sabe describir todavía. El
@@ -1845,8 +2011,9 @@ export default function ContratosPage() {
   if (persona && !ciudadFinal) {
     bloqueos.push("Escribe la ciudad donde se firma el contrato.");
   }
-  // EL TOPE DE LA MODALIDAD. El contrato se emite siempre bajo el art. 57 del
-  // TUO del D. Leg. 728 —«inicio o incremento de actividad»—, y esa modalidad
+  // EL TOPE DE LA MODALIDAD. Desde el 2026-12-18 el contrato no nombra
+  // modalidad («sujeto a modalidad», art. 72 — ver `contrato-texto.ts`), pero
+  // si alguien lo encuadrara en una, la de inicio o incremento (art. 57)
   // tiene un máximo de TRES años; el art. 74 pone cinco al conjunto de
   // contratos sujetos a modalidad con el mismo empleador. Pasado el tope, el
   // art. 77 desnaturaliza el vínculo a indefinido POR LEY, sin que nadie lo
@@ -1861,7 +2028,7 @@ export default function ContratosPage() {
     if (anios > 5) {
       avisos.push(`Al terminar este contrato acumularía ${anios.toFixed(1)} años a plazo fijo, sobre el tope de CINCO del artículo 74. El vínculo quedaría desnaturalizado a indefinido por el artículo 77.`);
     } else if (anios > 3) {
-      avisos.push(`Al terminar este contrato acumularía ${anios.toFixed(1)} años bajo la modalidad del artículo 57, cuyo máximo es de TRES. Conviene cambiar de modalidad o pasar a indefinido.`);
+      avisos.push(`Al terminar este contrato acumularía ${anios.toFixed(1)} años a plazo fijo. El contrato no nombra modalidad, pero si se le encuadrara en una, la de inicio o incremento tiene un tope de TRES años y la de reconversión de DOS. Revísalo con el contador antes de firmar.`);
     }
   }
   // El tope del convenio (12 meses continuos, Ley 28518 art. 30 y ss.) tiene
@@ -1926,6 +2093,8 @@ export default function ContratosPage() {
       // su tope de modalidad (auditoría 2026-09-14, hallazgo #1) — y solo
       // cuando de verdad se pactó menos: `null` sigue significando "a su
       // jornada completa", igual que antes de este campo.
+      // La jornada de 37 horas NO se escribe aquí: `horas_semanales` solo se llena en los convenios (0584) y
+      // quien la leyera como «es un convenio» se confundiría. La variante vive en `p_datos_formulario`.
       p_horas_semanales: esConvenio ? horasConvenioNumero : null,
       p_documento_html: html,
       // La foto de lo tecleado, para poder reabrir este borrador y corregirlo
@@ -2428,7 +2597,7 @@ export default function ContratosPage() {
   // «Para atender»: cuántos hay en cada banda de urgencia, sobre el tablero ENTERO (no sobre lo filtrado: es el
   // estado del mes, no de la búsqueda). Cada pastilla filtra la lista a esa banda.
   const nBanda = (b: Banda) => tablero.filter((f) => bandaDe(f) === b).length;
-  const nParaAtender = tablero.filter((f) => bandaDe(f) !== "al_dia").length;
+  const nParaAtender = tablero.filter((f) => pideAtencion(bandaDe(f))).length;
   const nArt77 = cuenta("desnaturalizado");
   // Para el selector del generador: cada persona con la situación de su contrato (la del tablero), para poder
   // buscar «a quién le falta» y no solo «cómo se llama».
@@ -2446,7 +2615,7 @@ export default function ContratosPage() {
           ? "En papel"
           : (ETIQUETA_CORTA[f.estado] ?? f.estado),
       situacionVariante: f ? variantePorEstado(f.estado) : "informativo",
-      situacion: !f || banda === "sin_contrato" ? "sin_contrato" : banda === "al_dia" ? "al_dia" : "atender",
+      situacion: !f || banda === "sin_contrato" ? "sin_contrato" : banda !== null && !pideAtencion(banda) ? "al_dia" : "atender",
     };
   });
   // La lista ya está mostrando solo a quienes pasaron el plazo: el ojo pasa a «quitar el filtro».
@@ -2483,8 +2652,8 @@ export default function ContratosPage() {
       if (filtroEstado === "todos") return true;
       // «Para atender» y «Al día» se reparten TODO el tablero por banda (ver contratos-bandas.ts): «en papel» es
       // historia, no urgencia, así que ya no infla lo que pide atención.
-      if (filtroEstado === "pendientes") return bandaDe(f) !== "al_dia";
-      if (filtroEstado === "vigentes") return bandaDe(f) === "al_dia";
+      if (filtroEstado === "pendientes") return pideAtencion(bandaDe(f));
+      if (filtroEstado === "vigentes") return !pideAtencion(bandaDe(f));
       return f.estado === filtroEstado;
     })
     .filter((f) => bandaElegida === null || bandaDe(f) === bandaElegida)
@@ -2540,7 +2709,7 @@ export default function ContratosPage() {
           const esPracticanteFila = personaFila?.tipo_vinculo === "practicante";
           const e =
             f.estado === "sin_contrato"
-              ? estadoSinContrato(f)
+              ? estadoSinContrato(f, conPaseAbierto.has(f.persona_id))
               : (ESTADO_TABLERO[f.estado] ?? { texto: f.estado, grave: false });
           // Para una practicante, `fecha_fin_contrato`/`estado` los mueve el
           // tope legal de 12 meses (0336), no lo que dice su convenio: decirlo
@@ -2563,7 +2732,11 @@ export default function ContratosPage() {
                       // por eso "Generar" sigue siendo la única acción—, pero
                       // el badge no puede mentir diciendo "Sin registrar" de
                       // dos personas en situaciones distintas.
-                      f.estado === "sin_contrato" && f.fecha_fin_contrato !== null
+                      // Y quien todavía cobra por honorarios con su pase programado (0639) no es ni lo uno
+                      // ni lo otro: está por pasar a planilla, y lo que le falta es su contrato de trabajo.
+                      f.estado === "sin_contrato" && conPaseAbierto.has(f.persona_id)
+                      ? "Pasa a planilla"
+                      : f.estado === "sin_contrato" && f.fecha_fin_contrato !== null
                       ? "En papel"
                       : (ETIQUETA_CORTA[f.estado] ?? e.texto);
           // Quien está de prueba no «está sin contrato»: está en su prueba. La fila lo dice con su
@@ -2571,7 +2744,9 @@ export default function ContratosPage() {
           const pruebaFila = personaFila && f.estado === "sin_contrato" ? pruebas.find((x) => x.persona_id === f.persona_id) : undefined;
           const tipoFila = esPracticanteFila
             ? "convenio_practicas"
-            : tipoQueCorresponde(personaFila?.fecha_ingreso, hoyLima());
+            : paseQueDecide(f.persona_id)
+              ? "nuevo"
+              : tipoQueCorresponde(personaFila?.fecha_ingreso, hoyLima());
           const contrato = f.contrato_id ? contratos.find((x) => x.id === f.contrato_id) : undefined;
           // La cuenta regresiva ("en 9 días" / "hace 6 días") ya no tiene su
           // propia columna —"Vigencia" ahora muestra la fecha exacta, no el
@@ -2591,18 +2766,42 @@ export default function ContratosPage() {
             }
           };
           const etiquetaPrueba = pruebaFila ? etiquetaDePrueba(pruebaFila) : null;
+          const marcado = f.no_continua === true && (f.dias_restantes ?? -1) >= 0;
+          const seVa = bandaDe(f) === "se_va";
+          // Solo en un contrato o convenio firmado que está por vencer: con un borrador sin firmar no se esconde nada.
+          const puedeDecirNo =
+            !renovaciones.fallo && f.estado === "por_vencer" && Boolean(personaFila?.fecha_fin_contrato);
+          const botonContinuidad =
+            marcado || puedeDecirNo ? (
+              <Boton
+                variante="sutil"
+                tamano="sm"
+                disabled={decidiendo}
+                onClick={(ev) => {
+                  ev.stopPropagation();
+                  void decidirContinuidad(f.persona_id, marcado);
+                }}
+              >
+                {/* «Deshacer» y no «Sí continúa»: al lado de la insignia «No continúa» se leían las dos cosas a la vez. */}
+                {marcado ? "Deshacer" : "No continúa"}
+              </Boton>
+            ) : null;
           return {
             key: f.persona_id,
             persona: f.persona,
             documento: pruebaFila ? "Preselección de tres días" : f.tipo ? (TIPO_CONTRATO[f.tipo] ?? f.tipo) : "—",
-            vigencia: contrato
+            // De quien se va importa su último día, no hasta cuándo decía el papel: quien renuncia antes tiene un
+            // contrato que termina después de irse, y la fila parecía decir que seguía.
+            vigencia: seVa && f.fecha_fin_contrato
+              ? `último día: ${formatearFecha(f.fecha_fin_contrato)}`
+              : contrato
               ? `${formatearFecha(contrato.fecha_inicio)} – ${contrato.fecha_fin ? formatearFecha(contrato.fecha_fin) : "indeterminado"}`
               : f.fecha_fin_contrato
                 ? `hasta ${formatearFecha(f.fecha_fin_contrato)}`
                 : "—",
             sede: f.sede,
-            estadoLabel: etiquetaPrueba ? etiquetaPrueba.texto : estadoLabel,
-            estadoVariante: etiquetaPrueba ? etiquetaPrueba.variante : variantePorEstado(f.estado),
+            estadoLabel: seVa ? "No continúa" : etiquetaPrueba ? etiquetaPrueba.texto : marcado ? `${estadoLabel} · no continúa` : estadoLabel,
+            estadoVariante: seVa ? ("informativo" as const) : etiquetaPrueba ? etiquetaPrueba.variante : variantePorEstado(f.estado),
             banda: bandaDe(f) as Banda | null,
             // «hace 6 días» / «en 9 días»: la urgencia a simple vista, ahora a la vista en la fila y no en un title.
             vence: v.texto,
@@ -2612,7 +2811,8 @@ export default function ContratosPage() {
             onClickRow,
             acciones: contrato ? (
               <span className="inline-flex items-center gap-1">
-                {principalDe(f.estado) && (
+                {botonContinuidad}
+                {!seVa && principalDe(f.estado) && (
                   <Boton
                     variante="sutil"
                     tamano="sm"
@@ -2627,19 +2827,40 @@ export default function ContratosPage() {
                 {accionesContrato(contrato)}
               </span>
             ) : (
-              <Boton
-                variante="sutil"
-                tamano="sm"
-                onClick={(ev) => {
-                  ev.stopPropagation();
-                  onClickRow();
-                }}
-              >
-                {pruebaFila ? (puedeHacerContrato(pruebaFila) ? "Hacer contrato" : "Ver preselección") : "Generar"}
-              </Boton>
+              <span className="inline-flex items-center gap-1">
+                {botonContinuidad}
+                {!seVa && (
+                  <Boton
+                    variante="sutil"
+                    tamano="sm"
+                    onClick={(ev) => {
+                      ev.stopPropagation();
+                      onClickRow();
+                    }}
+                  >
+                    {pruebaFila ? (puedeHacerContrato(pruebaFila) ? "Hacer contrato" : "Ver preselección") : "Generar"}
+                  </Boton>
+                )}
+              </span>
             ),
           };
         });
+
+  // «No continúa» desde la propia fila. Es la misma decisión que «No renovar» de Renovaciones (0633), que
+  // además sirve para practicantes. No registra ninguna baja: eso se hace en Equipo el último día.
+  async function decidirContinuidad(personaId: string, continua: boolean) {
+    setDecidiendo(true);
+    // Deshacer NO es decidir «renovar»: eso prepararía un contrato (0638).
+    const { error } = continua
+      ? await supabase.rpc("fn_renovacion_deshacer", { p_persona: personaId })
+      : await supabase.rpc("fn_renovacion_decidir", { p_persona: personaId, p_decision: "no_renovar", p_meses: 6 });
+    if (error) avisar("error", mensajeDeError(error, "guardar la decisión"));
+    else {
+      avisar("ok", continua ? "Vuelve a «Para atender»." : "Sale de «Para atender». La ves en «Al día», en «No continúan», hasta su último día.");
+      await renovaciones.recargar();
+    }
+    setDecidiendo(false);
+  }
 
   // UN SOLO SITIO DONDE SE VE UN CONTRATO: el visor de "Ver / imprimir".
   //
@@ -2860,7 +3081,9 @@ export default function ContratosPage() {
                         <span className="text-sm text-taupe">Tipo de documento</span>
                         <div className="mt-1 grid gap-2 sm:grid-cols-2">
                           {ORDEN_TIPOS.map((clave) => {
-                            const activo = tipo === clave;
+                            const activo = tipoEfectivo === clave;
+                            // Quien pasa de honorarios a planilla no tiene contrato de trabajo que renovar.
+                            const sinRenovacion = clave === "renovacion" && persona !== null && paseQueDecide(persona.id) !== null;
                             return (
                               <button
                                 key={clave}
@@ -2868,14 +3091,16 @@ export default function ContratosPage() {
                                 // Un borrador es de su tipo. Cambiarlo a media
                                 // edición no sería corregirlo — mismo criterio
                                 // que bloquea la Persona de al lado.
-                                disabled={editando !== null}
+                                disabled={editando !== null || sinRenovacion}
                                 onClick={() => setTipo(clave)}
                                 className={`rounded-lg border p-3 text-left transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60 ${
                                   activo ? "border-rojo bg-rojo/5" : "border-sand hover:bg-hueso/60"
                                 }`}
                               >
                                 <span className="block text-sm font-medium text-tinta">{TIPO_CONTRATO[clave]}</span>
-                                <span className="block text-xs text-taupe">{DESCRIPCION_TIPO[clave]}</span>
+                                <span className="block text-xs text-taupe">
+                                  {sinRenovacion ? "No aplica: pasa de honorarios a planilla y aún no tiene contrato de trabajo." : DESCRIPCION_TIPO[clave]}
+                                </span>
                               </button>
                             );
                           })}
@@ -2969,7 +3194,13 @@ export default function ContratosPage() {
                         etiqueta="Fecha de inicio"
                         type="date"
                         value={fechaInicio}
-                        onChange={(e) => setFechaInicio(e.target.value)}
+                        onChange={(e) => {
+                          // Si el plazo es de tantos meses, sigue siendo de tantos meses: el fin acompaña.
+                          const nuevo = e.target.value;
+                          const plazo = esAdendum ? null : plazoDe(fechaInicio, fechaFin);
+                          setFechaInicio(nuevo);
+                          if (plazo && nuevo) setFechaFin(finDePlazo(nuevo, plazo));
+                        }}
                       />
                       {esIndefinido ? (
                         <Campo
@@ -2985,9 +3216,21 @@ export default function ContratosPage() {
                           value={fechaFin}
                           min={fechaInicio || undefined}
                           onChange={(e) => setFechaFin(e.target.value)}
+                          // Un 31 de junio se ve en el campo pero llega vacío: hay que decirlo acá, no al final.
+                          error={fechaFin ? undefined : "Esa fecha no existe o está incompleta. Toca un plazo o revisa el día."}
                         />
                       )}
                     </div>
+                    {!esIndefinido && !esAdendum && (
+                      <div className="flex flex-col gap-1">
+                        <span className="text-sm text-taupe">Plazo</span>
+                        <PlazoEnMeses
+                          etiqueta="Plazo del contrato"
+                          valor={plazoDe(fechaInicio, fechaFin)}
+                          alElegir={(m) => setFechaFin(finDePlazo(fechaInicio || hoyLima(), m))}
+                        />
+                      </div>
+                    )}
                     <Campo
                       etiqueta="Cargo"
                       list="cargos-existentes"
@@ -2999,6 +3242,76 @@ export default function ContratosPage() {
                         <option key={c} value={c} />
                       ))}
                     </datalist>
+                    {esOSeraDePlanilla(persona) && !esConvenio && !esAdendum && !jornada37Activa && (
+                      <CampoSelect etiqueta="Rango de este contrato" value={rangoEditado} onChange={(e) => setRangoEditado(e.target.value)}>
+                        <option value="">El de su ficha</option>
+                        {RANGOS.map((r) => (
+                          <option key={r.codigo} value={r.codigo}>
+                            {r.label}
+                          </option>
+                        ))}
+                      </CampoSelect>
+                    )}
+                    {/* LA VARIANTE «JORNADA DE 37 HORAS». Cambia las cláusulas QUINTA, SEXTA y SÉPTIMA por las once de
+                        Felipe (ver `clausulasJornada37`) y fija el sueldo con el monto de acá, no con la escala. El
+                        horario no se pide: se coordina cada semana, y el papel lo dice. */}
+                    {aplicaJornada37 && (
+                      <div className="flex flex-col gap-3 rounded-lg border border-sand p-3">
+                        {avisoDeLaCasilla && (
+                          <BannerAviso enLinea variante="advertencia">
+                            {avisoDeLaCasilla}
+                          </BannerAviso>
+                        )}
+                        <CampoCasilla
+                          etiqueta={ETIQUETA_CASILLA_JORNADA_37}
+                          checked={jornada37Activa}
+                          onChange={(e) => setJornada37Activa(e.target.checked)}
+                        />
+                        {jornada37Activa && (
+                          <>
+                            <div className="grid gap-3 sm:grid-cols-2">
+                              <CampoSelect
+                                etiqueta="Cómo se reparten las 37 horas"
+                                value={distribucion37Editada}
+                                onChange={(e) => setDistribucion37Editada(e.target.value as DistribucionJornada37 | "")}
+                              >
+                                <option value="">Elige…</option>
+                                {DISTRIBUCIONES_JORNADA_37.map((o) => (
+                                  <option key={o.valor} value={o.valor}>
+                                    {o.etiqueta}
+                                  </option>
+                                ))}
+                              </CampoSelect>
+                              <Campo
+                                etiqueta="Remuneración mensual bruta (S/)"
+                                type="number"
+                                inputMode="decimal"
+                                min={0}
+                                step="0.01"
+                                placeholder="Se compara con la RMV vigente"
+                                value={remuneracion37Editada}
+                                onChange={(e) => setRemuneracion37Editada(e.target.value)}
+                              />
+                            </div>
+                            <Campo
+                              etiqueta="Rigen estas condiciones desde"
+                              type="date"
+                              value={rige37}
+                              min={fechaInicio || undefined}
+                              max={(!esIndefinido && fechaFin) || undefined}
+                              onChange={(e) => setRige37Editada(e.target.value)}
+                            />
+                            <span className="-mt-2 block text-xs text-taupe">
+                              Los días del contrato anteriores a esa fecha se pagan con las condiciones de antes. El horario de
+                              cada semana no se escribe aquí: el contrato dice que lo comunica la empresa por escrito.
+                            </span>
+                            <BannerAviso enLinea variante="advertencia" titulo={AVISO_FICHA_37.titulo}>
+                              {AVISO_FICHA_37.texto}
+                            </BannerAviso>
+                          </>
+                        )}
+                      </div>
+                    )}
                     <Campo
                       etiqueta="Ciudad donde se firma"
                       list="ciudades-existentes"
@@ -3228,238 +3541,148 @@ export default function ContratosPage() {
                     siempre, misma condición `disabled`). */}
                 {pasoActual === "revision" && persona && (
                   <>
-                    <div className="space-y-3">
-                      <div className="rounded-lg border border-sand p-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <h3 className="font-serif text-base">Documento</h3>
-                          <Boton variante="enlace" className="text-xs" onClick={() => setPaso("persona")}>
-                            Editar →
-                          </Boton>
-                        </div>
-                        <dl className="mt-2 grid grid-cols-2 gap-2 text-sm">
-                          <div>
-                            <dt className="text-xs text-taupe">Persona</dt>
-                            <dd>
-                              {persona.nombres} {persona.apellidos}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="text-xs text-taupe">Tipo</dt>
-                            <dd>{TIPO_CONTRATO[tipoEfectivo] ?? tipoEfectivo}</dd>
-                          </div>
-                        </dl>
-                      </div>
+                    <div>
+                      <SeccionRevision titulo="Documento" onEditar={() => setPaso("persona")}>
+                        <ResumenDatos datos={[
+                          { rotulo: "Persona", valor: `${persona.nombres} ${persona.apellidos}` },
+                          { rotulo: "Tipo", valor: TIPO_CONTRATO[tipoEfectivo] ?? tipoEfectivo },
+                        ]} />
+                      </SeccionRevision>
 
-                      <div className="rounded-lg border border-sand p-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <h3 className="font-serif text-base">Vigencia</h3>
-                          <Boton variante="enlace" className="text-xs" onClick={() => setPaso("vigencia")}>
-                            Editar →
-                          </Boton>
-                        </div>
-                        <dl className="mt-2 grid grid-cols-2 gap-2 text-sm">
-                          <div>
-                            <dt className="text-xs text-taupe">Inicio</dt>
-                            <dd>{fechaInicio ? formatearFecha(fechaInicio) : "—"}</dd>
-                          </div>
-                          <div>
-                            <dt className="text-xs text-taupe">Fin</dt>
-                            <dd>{esIndefinido ? "indeterminado" : fechaFin ? formatearFecha(fechaFin) : "—"}</dd>
-                          </div>
-                          <div>
-                            <dt className="text-xs text-taupe">Cargo</dt>
-                            <dd>{cargoEditado || "—"}</dd>
-                          </div>
-                          <div>
-                            <dt className="text-xs text-taupe">Ciudad</dt>
-                            <dd>{ciudadFinal || "—"}</dd>
-                          </div>
-                        </dl>
-                      </div>
+                      <SeccionRevision titulo="Vigencia" onEditar={() => setPaso("vigencia")}>
+                        <ResumenDatos datos={[
+                          { rotulo: "Inicio", valor: fechaInicio ? formatearFecha(fechaInicio) : null },
+                          { rotulo: "Fin", valor: esIndefinido ? "Indeterminado" : fechaFin ? formatearFecha(fechaFin) : null },
+                          { rotulo: "Cargo", valor: cargoEditado },
+                          { rotulo: "Ciudad", valor: ciudadFinal },
+                        ]} />
+                      </SeccionRevision>
 
                       {esAdendum && (
-                        <div className="rounded-lg border border-sand p-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <h3 className="font-serif text-base">Qué se modifica</h3>
-                            <Boton variante="enlace" className="text-xs" onClick={() => setPaso("contenido")}>
-                              Editar →
-                            </Boton>
-                          </div>
-                          <p className="mt-2 whitespace-pre-line text-sm">{adendumEditado || "—"}</p>
-                        </div>
+                        <SeccionRevision titulo="Qué se modifica" onEditar={() => setPaso("contenido")}>
+                          <p className="whitespace-pre-line text-sm">{adendumEditado || <Falta />}</p>
+                        </SeccionRevision>
                       )}
 
                       {esConvenio && (
                         <>
-                          <div className="rounded-lg border border-sand p-3">
-                            <div className="flex items-center justify-between gap-2">
-                              <h3 className="font-serif text-base">Información académica</h3>
-                              <Boton variante="enlace" className="text-xs" onClick={() => setPaso("academico")}>
-                                Editar →
-                              </Boton>
-                            </div>
+                          <SeccionRevision titulo="Información académica" onEditar={() => setPaso("academico")}>
                             {modalidadEfectiva === "preprofesional" ? (
-                              <dl className="mt-2 grid grid-cols-2 gap-2 text-sm">
-                                <div>
-                                  <dt className="text-xs text-taupe">Centro de formación</dt>
-                                  <dd>{centroFormacionNombreEditado || "—"}</dd>
-                                </div>
-                                <div>
-                                  <dt className="text-xs text-taupe">RUC</dt>
-                                  <dd>{centroFormacionRucEditado || "—"}</dd>
-                                </div>
-                                <div>
-                                  <dt className="text-xs text-taupe">Carrera</dt>
-                                  <dd>{carreraEspecialidadEditada || "—"}</dd>
-                                </div>
-                                <div>
-                                  <dt className="text-xs text-taupe">Ciclo</dt>
-                                  <dd>{cicloAcademicoEditado || "—"}</dd>
-                                </div>
-                                <div>
-                                  <dt className="text-xs text-taupe">Horas semanales pactadas</dt>
-                                  <dd>{horasConvenioEditadas ? `${horasConvenioEditadas}h` : "30h (completas)"}</dd>
-                                </div>
-                              </dl>
+                              <ResumenDatos datos={[
+                                { rotulo: "Centro de formación", valor: centroFormacionNombreEditado },
+                                { rotulo: "RUC", valor: centroFormacionRucEditado },
+                                { rotulo: "Carrera", valor: carreraEspecialidadEditada },
+                                { rotulo: "Ciclo", valor: cicloAcademicoEditado },
+                                {
+                                  rotulo: "Horas semanales pactadas",
+                                  valor: horasConvenioEditadas ? `${horasConvenioEditadas} h` : "30 h (completas)",
+                                },
+                              ]} />
                             ) : (
-                              <p className="mt-2 text-sm">{gradoTituloTextoEditado || "—"}</p>
+                              <p className="text-sm">{gradoTituloTextoEditado || <Falta />}</p>
                             )}
-                          </div>
-                          <div className="rounded-lg border border-sand p-3">
-                            <div className="flex items-center justify-between gap-2">
-                              <h3 className="font-serif text-base">Plan formativo</h3>
-                              <Boton variante="enlace" className="text-xs" onClick={() => setPaso("plan")}>
-                                Editar →
-                              </Boton>
-                            </div>
-                            <dl className="mt-2 space-y-2 text-sm">
-                              <div>
-                                <dt className="text-xs text-taupe">Área / proyecto</dt>
-                                <dd>{areaProyectoEditado || "—"}</dd>
-                              </div>
-                              <div>
-                                <dt className="text-xs text-taupe">Supervisor(a)</dt>
-                                <dd>{supervisorAsignadoEditado || "—"}</dd>
-                              </div>
-                              <div>
-                                <dt className="text-xs text-taupe">Activos</dt>
-                                <dd>{sinActivosAdicionales ? "sin activos adicionales" : activosLibre || "—"}</dd>
-                              </div>
-                            </dl>
-                          </div>
+                          </SeccionRevision>
+                          <SeccionRevision titulo="Plan formativo" onEditar={() => setPaso("plan")}>
+                            <FichaDatos datos={[
+                              { rotulo: "Área o proyecto", valor: areaProyectoEditado },
+                              { rotulo: "Supervisor(a)", valor: supervisorAsignadoEditado },
+                              { rotulo: "Activos", valor: sinActivosAdicionales ? "Sin activos adicionales" : activosLibre },
+                            ]} />
+                          </SeccionRevision>
                         </>
                       )}
 
                       {!esAdendum && !esConvenio && (
-                        <div className="rounded-lg border border-sand p-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <h3 className="font-serif text-base">
-                              {esIndefinido ? "Funciones y activos" : "Causa objetiva y funciones"}
-                            </h3>
-                            <Boton
-                              variante="enlace"
-                              className="text-xs"
-                              onClick={() => setPaso(esIndefinido ? "funciones" : "causa")}
-                            >
-                              Editar →
-                            </Boton>
-                          </div>
-                          <dl className="mt-2 space-y-2 text-sm">
-                            {!esIndefinido && (
-                              <div>
-                                <dt className="text-xs text-taupe">Causa objetiva</dt>
-                                <dd className="line-clamp-2">{causaEditada || "—"}</dd>
-                              </div>
-                            )}
-                            <div>
-                              <dt className="text-xs text-taupe">Funciones</dt>
-                              <dd className="line-clamp-2">{funcionesEditadas || "—"}</dd>
-                            </div>
-                            <div>
-                              <dt className="text-xs text-taupe">Activos</dt>
-                              <dd>{sinActivosAdicionales ? "sin activos adicionales" : activosLibre || "—"}</dd>
-                            </div>
-                          </dl>
-                        </div>
+                        <SeccionRevision
+                          titulo={esIndefinido ? "Funciones y activos" : "Causa objetiva y funciones"}
+                          onEditar={() => setPaso(esIndefinido ? "funciones" : "causa")}
+                        >
+                          {/* Textos de varias líneas: el nombre arriba y el texto debajo, a dos líneas, a todo el ancho. */}
+                          <ResumenDatos datos={[
+                            ...(esIndefinido ? [] : [{
+                              rotulo: "Causa objetiva", ancho: true,
+                              valor: causaEditada && <span className="line-clamp-2 font-normal">{causaEditada}</span>,
+                            }]),
+                            {
+                              rotulo: "Funciones", ancho: true,
+                              valor: funcionesEditadas && <span className="line-clamp-2 font-normal">{funcionesEditadas}</span>,
+                            },
+                            { rotulo: "Activos", ancho: true, valor: sinActivosAdicionales ? "Sin activos adicionales" : activosLibre },
+                          ]} />
+                        </SeccionRevision>
                       )}
 
-                      {/* DATOS AUTOMÁTICOS: exactamente el mismo bloque de
-                          antes, en modo lectura — ninguno se pide dentro del
+                      {/* DATOS AUTOMÁTICOS: ninguno se pide dentro del
                           documento porque ya son datos de otra pantalla
                           (spec §10). "Editar →" no existe acá a propósito: no
                           hay nada que editar EN ESTE formulario, cada uno se
-                          corrige donde vive de verdad. */}
-                      <div className="rounded-lg border border-sand p-3">
-                        <h3 className="font-serif text-base">Datos automáticos del colaborador</h3>
-                        <dl className="mt-2 grid grid-cols-2 gap-2 text-xs text-taupe">
-                          <div>
-                            <dt className="font-semibold">DNI</dt>
-                            <dd>{persona.documento ?? "falta"}</dd>
-                          </div>
-                          <div>
-                            <dt className="font-semibold">Nombre legal</dt>
-                            <dd>{datoPersonal?.nombre_dni ?? "falta en Ficha personal"}</dd>
-                          </div>
-                          <div>
-                            <dt className="font-semibold">Domicilio</dt>
-                            <dd className={datoPersonal?.direccion ? "" : "text-rojo"}>
-                              {datoPersonal?.direccion ?? "falta — cárgalo en Datos personales"}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="font-semibold">Correo (Anexo III)</dt>
-                            <dd className={persona.email ? "" : "text-rojo"}>
-                              {persona.email ?? "falta — cárgalo en Equipo"}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="font-semibold">Sueldo al inicio del documento</dt>
-                            <dd className="tabular-nums">
-                              {salarioVigente !== null ? `S/ ${salarioVigente.toFixed(2)}` : "sin asignación vigente"}
-                              {sueldos?.cambios.map((c) => `, y S/ ${c.monto.toFixed(2)} desde el ${formatearFecha(c.desde)}`)}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="font-semibold">Jornada del {esConvenio ? "convenio" : "contrato"}</dt>
-                            <dd>
-                              {esConvenio
-                                ? (() => {
-                                    const max = maximoSemanalPracticante("practicante", modalidadEfectiva);
-                                    return max !== null
-                                      ? `hasta ${max} horas semanales (art. 44)`
-                                      : "falta elegir la modalidad";
-                                  })()
-                                : "48 horas semanales (el máximo legal — ver cláusula QUINTA)"}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="font-semibold">Movilidad</dt>
-                            <dd className="tabular-nums">
-                              {movilidadEnResumen({
-                                esConvenio,
-                                cobraMovilidad: persona.cobra_movilidad,
-                                tarifaDiaria: movilidadTarifa,
-                              })}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="font-semibold">RIT vigente</dt>
-                            <dd>{ritVersion ? `v${ritVersion} · ${ritFecha}` : "no publicado en el sistema"}</dd>
-                          </div>
-                          <div>
-                            <dt className="font-semibold">Firma de la empresa</dt>
-                            <dd className={puedeEstampar ? "" : "text-rojo"}>
-                              {!firmante.nombre
-                                ? "sin firmante configurado — cárgalo en Documentación"
-                                : puedeEstampar
-                                  ? `se estampa la de ${firmante.nombre}`
-                                  : firmaUrl
-                                    ? "tu rol no estampa la firma de la empresa — saldrá la raya en blanco"
-                                    : `${firmante.nombre} todavía no tiene su firma guardada en «Mi firma» — saldrá la raya en blanco`}
-                            </dd>
-                          </div>
-                        </dl>
-                      </div>
+                          corrige donde vive de verdad — por eso, cuando falta,
+                          la nota dice dónde. */}
+                      <SeccionRevision titulo="Datos automáticos del colaborador">
+                        <FichaDatos datos={[
+                          { rotulo: "DNI", valor: persona.documento },
+                          {
+                            rotulo: "Nombre legal", valor: datoPersonal?.nombre_dni,
+                            nota: datoPersonal?.nombre_dni ? undefined : "Cárgalo en Datos personales",
+                          },
+                          {
+                            rotulo: "Domicilio", valor: datoPersonal?.direccion,
+                            nota: datoPersonal?.direccion ? undefined : "Cárgalo en Datos personales",
+                          },
+                          {
+                            rotulo: "Correo (Anexo III)", valor: persona.email,
+                            nota: persona.email ? undefined : "Cárgalo en Equipo",
+                          },
+                          jornada37Vigente
+                            ? {
+                                rotulo: "Remuneración de la jornada de 37 horas",
+                                valor: remuneracion37Numero !== null ? `S/ ${remuneracion37Numero.toFixed(2)}` : null,
+                                nota: remuneracion37Numero !== null ? `Desde el ${rige37 ? formatearFecha(rige37) : "—"}` : undefined,
+                              }
+                            : {
+                                rotulo: "Sueldo al inicio del documento",
+                                valor: salarioVigente !== null ? `S/ ${salarioVigente.toFixed(2)}` : null,
+                                siVacio: "Sin asignación vigente",
+                                nota: sueldos?.cambios.length
+                                  ? sueldos.cambios.map((c) => `S/ ${c.monto.toFixed(2)} desde el ${formatearFecha(c.desde)}`).join(", ")
+                                  : undefined,
+                              },
+                          (() => {
+                            const rotulo = `Jornada del ${esConvenio ? "convenio" : "contrato"}`;
+                            if (esConvenio) {
+                              const max = maximoSemanalPracticante("practicante", modalidadEfectiva);
+                              return max !== null
+                                ? { rotulo, valor: `Hasta ${max} horas semanales`, nota: "art. 44" }
+                                : { rotulo, valor: null, nota: "Falta elegir la modalidad" };
+                            }
+                            if (jornada37Vigente) {
+                              const reparto = DISTRIBUCIONES_JORNADA_37.find((o) => o.valor === distribucion37Editada)?.etiqueta;
+                              return {
+                                rotulo, valor: `${HORAS_SEMANALES_JORNADA_37} horas semanales`,
+                                nota: `${reparto ?? "Falta elegir cómo se reparten"} (cláusula QUINTA)`,
+                              };
+                            }
+                            return { rotulo, valor: "48 horas semanales", nota: "El máximo legal (cláusula QUINTA)" };
+                          })(),
+                          jornada37Vigente
+                            ? { rotulo: "Movilidad", valor: "No cobra", nota: "La renuncia consta en la cláusula SEXTA (6.2)" }
+                            : {
+                                rotulo: "Movilidad",
+                                valor: movilidadEnResumen({ esConvenio, cobraMovilidad: persona.cobra_movilidad, tarifaDiaria: movilidadTarifa }),
+                              },
+                          { rotulo: "RIT vigente", valor: ritVersion ? `v${ritVersion}, ${ritFecha}` : null, siVacio: "No publicado en el sistema" },
+                          !firmante.nombre
+                            ? { rotulo: "Firma de la empresa", valor: null, nota: "Sin firmante configurado: cárgalo en Documentación" }
+                            : puedeEstampar
+                              ? { rotulo: "Firma de la empresa", valor: `La de ${firmante.nombre}`, nota: "Se estampa al generar" }
+                              : {
+                                  rotulo: "Firma de la empresa", valor: null, siVacio: "Raya en blanco",
+                                  nota: firmaUrl
+                                    ? "Tu rol no estampa la firma de la empresa"
+                                    : `${firmante.nombre} todavía no tiene su firma guardada en «Mi firma»`,
+                                },
+                        ]} />
+                      </SeccionRevision>
                     </div>
 
                     {bloqueos.length > 0 && (
@@ -3649,7 +3872,7 @@ export default function ContratosPage() {
                     { clave: "vigentes", texto: "Al día" },
                     { clave: "todos", texto: "Todos" },
                     { clave: "archivados", texto: "Archivados" },
-                    { clave: "honorarios", texto: "Recibo por honorarios", aviso: cuantasParaAtender(honorarios.filas) },
+                    { clave: "honorarios", texto: "Recibo por honorarios", aviso: cuantasParaAtender(honorarios.filas, personasConPaseEnMarcha(pases.filas)) },
                     { clave: "renovaciones", texto: "Renovaciones", aviso: porAtenderRenovaciones(renovaciones.filas) },
                   ]}
                   activa={filtroEstado === "sin_firmar" ? "pendientes" : filtroEstado}
@@ -3709,7 +3932,16 @@ export default function ContratosPage() {
                     }}
                   />
                 ) : filtroEstado === "honorarios" ? (
-                  <ContratosHonorarios supabase={supabase} tablero={honorarios} firmante={{ ...firmante, tieneFirma: firmaUrl !== null }} />
+                  <ContratosHonorarios
+                    supabase={supabase} tablero={honorarios} pases={pases}
+                    firmante={{ ...firmante, tieneFirma: firmaUrl !== null }}
+                    personaInicial={honorariosAbrir} alSoltarInicial={() => setHonorariosAbrir(null)}
+                    contratoDeTrabajo={{
+                      de: (pase: FilaPase) => contratoDelPase(pase, contratosVivosDe(pase.persona_id)),
+                      // El generador de siempre, con la persona puesta; el tipo y la fecha de inicio los pone su pase.
+                      alGenerar: (personaId: string) => { setPersonaId(personaId); setTipo("nuevo"); irAlGenerador(); },
+                    }}
+                  />
                 ) : filasVista.length === 0 ? (
                   <EstadoVacio accion={(busca || filtroSede || filtroTipo || bandaElegida !== null)
                     ? <Boton variante="secundario" tamano="sm" onClick={limpiarFiltros}>Limpiar filtros</Boton>
@@ -3949,13 +4181,7 @@ export default function ContratosPage() {
                   <div className="mb-4 flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <h2 className="font-serif text-xl">{c.persona}</h2>
-                      <p className="text-sm text-taupe">
-                        {TIPO_CONTRATO[c.tipo] ?? c.tipo}
-                        {c.sede && ` · ${c.sede}`} ·{" "}
-                        {c.fecha_fin
-                          ? `${formatearFecha(c.fecha_inicio)} – ${formatearFecha(c.fecha_fin)}`
-                          : `desde ${formatearFecha(c.fecha_inicio)}, sin fecha de término`}
-                      </p>
+                      <p className="text-sm text-taupe">{TIPO_CONTRATO[c.tipo] ?? c.tipo}</p>
                     </div>
                     <Insignia variante={insignia.variante} className="shrink-0">
                       {insignia.texto}
@@ -3994,28 +4220,20 @@ export default function ContratosPage() {
                       </Boton>
                     </div>
 
-                    <dl className="grid grid-cols-2 gap-x-3 gap-y-1 self-start text-sm">
-                      <dt className="text-taupe">Cargo</dt>
-                      <dd className="text-right">{c.cargo}</dd>
-                      <dt className="text-taupe">Remuneración</dt>
-                      <dd className="text-right tabular-nums">S/ {Number(c.remuneracion_mensual).toFixed(2)}</dd>
-                      <dt className="text-taupe">Copia entregada</dt>
-                      <dd className={`text-right ${c.copia_entregada_at ? "text-verde" : "text-taupe"}`}>
-                        {c.copia_entregada_at ? formatearFecha(c.copia_entregada_at) : "falta"}
-                      </dd>
-                      {/* Ningún tipo se registra ante la Autoridad de Trabajo
-                          (0470, D. Leg. 1246): ese trámite no le corresponde
-                          a nadie desde 2016. Solo se muestra si ya quedó una
-                          fecha anotada de antes — no como algo pendiente. */}
-                      {c.comunicado_mtpe_at && (
-                        <>
-                          <dt className="text-taupe">MTPE</dt>
-                          <dd className="text-right text-taupe">{formatearFecha(c.comunicado_mtpe_at)}</dd>
-                        </>
-                      )}
-                      <dt className="text-taupe">Generado por</dt>
-                      <dd className="text-right">{c.generado_por ?? "—"}</dd>
-                    </dl>
+                    {/* Ningún tipo se registra ante la Autoridad de Trabajo
+                        (0470, D. Leg. 1246): ese trámite no le corresponde
+                        a nadie desde 2016. Solo se muestra si ya quedó una
+                        fecha anotada de antes — no como algo pendiente. */}
+                    <ResumenDatos className="self-start" datos={[
+                      { rotulo: "Desde", valor: formatearFecha(c.fecha_inicio) },
+                      { rotulo: "Hasta", valor: c.fecha_fin && formatearFecha(c.fecha_fin), siVacio: "Sin fecha de término" },
+                      { rotulo: "Cargo", valor: c.cargo },
+                      { rotulo: "Sede", valor: c.sede },
+                      { rotulo: "Remuneración", valor: `S/ ${Number(c.remuneracion_mensual).toFixed(2)}` },
+                      { rotulo: "Copia entregada", valor: c.copia_entregada_at && formatearFecha(c.copia_entregada_at) },
+                      { rotulo: "Generado por", valor: c.generado_por, siVacio: "Sin registrar" },
+                      ...(c.comunicado_mtpe_at ? [{ rotulo: "MTPE", valor: formatearFecha(c.comunicado_mtpe_at) }] : []),
+                    ]} />
                   </div>
 
                   <div className="mb-4 border-t border-sand pt-3">

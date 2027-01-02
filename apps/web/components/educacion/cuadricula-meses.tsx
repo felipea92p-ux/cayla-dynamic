@@ -279,21 +279,20 @@ export function CuadriculaMeses({
 }
 
 function ResumenDelBloque({ resumen: r, enLinea = false }: { resumen: ResumenDeSede; enLinea?: boolean }) {
-  const partes = [
-    `${r.personas} persona${r.personas === 1 ? "" : "s"}`,
-    `${r.pagando} apoyo${r.pagando === 1 ? "" : "s"} pagándose · ${soles(r.montoMensual)} al mes`,
-  ];
   const pide = [
     r.porRevisar > 0 && `${r.porRevisar} por revisar`,
     r.vencidas > 0 && `${r.vencidas} vencida${r.vencidas === 1 ? "" : "s"}`,
     r.rechazadas > 0 && `${r.rechazadas} rechazada${r.rechazadas === 1 ? "" : "s"}`,
   ].filter(Boolean) as string[];
+  const dato = (valor: string, que: string) => <span className="whitespace-nowrap"><b className="font-semibold text-tinta">{valor}</b> {que}</span>;
   return (
     <div className={enLinea ? "flex items-baseline gap-x-4 whitespace-nowrap" : "flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5"}>
       <h3 className="font-serif text-base text-tinta">{r.sede}</h3>
-      <p className="text-xs tabular-nums text-taupe">
-        {partes.join(" · ")}
-        {pide.length > 0 && <span className="text-tinta"> · {pide.join(" · ")}</span>}
+      <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs tabular-nums text-taupe">
+        {dato(String(r.personas), r.personas === 1 ? "persona" : "personas")}
+        {dato(String(r.pagando), r.pagando === 1 ? "apoyo pagándose" : "apoyos pagándose")}
+        {dato(soles(r.montoMensual), "al mes")}
+        {pide.map((x) => <Insignia key={x} variante="advertencia" tamano="sm">{x}</Insignia>)}
       </p>
     </div>
   );

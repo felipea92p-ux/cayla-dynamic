@@ -41,7 +41,7 @@ un lote o excluida con su motivo.
 | `fn_tiempo_real_enviar(tema)` | Llama a `realtime.send` con `{tema}` y nada más. Si la base no tiene Realtime (CI, banco local), no hace nada. |
 | `fn_tiempo_real_vigilar(tabla, tema)` | Pone los tres triggers de una tabla. Postgres no permite uno solo de tres eventos con tablas de transición. |
 | `fn_tiempo_real_puede_escuchar(topic)` | La única respuesta a «¿esta sesión puede escuchar este canal?». La política de `realtime.messages` solo la llama. Hoy: panel (admin, DO, líderes de equipo) y terminales activos. Un tema desconocido queda cerrado. |
-| `useAlDia(temas, ponerseAlDia)` | Relee en silencio: al aviso, al (re)conectar, al volver a la pestaña y cada 5 min. No lee encima de quien escribe, ni con la pestaña oculta, ni más de una vez por segundo. Un canal por tema, compartido entre pantallas. Devuelve el estado del canal, para que «en vivo» no mienta. |
+| `useAlDia(temas, ponerseAlDia)` | Relee en silencio: al aviso, al (re)conectar, al volver a la pestaña y cada 5 min. No lee encima de quien escribe, ni con la pestaña oculta, ni más de una vez por segundo. Un canal por tema, compartido entre pantallas. Devuelve el estado del canal, para que «en vivo» no mienta. Desde el 2026-12-22 le pasa a la pantalla qué temas avisaron (ver más abajo). |
 
 ## Medido
 
@@ -67,6 +67,41 @@ un lote o excluida con su motivo.
 5. **Lo mío:** un tema por persona (`persona:<id>`), que solo escucha esa persona.
 
 La lista de tablas por lote vive en `supabase/tests/491_*.test.sql`.
+
+## 2026-12-22 — Ante un aviso, la Bandeja relee solo lo que depende de él
+
+**Lo medido** (producción, solo lectura, 2026-12-22): cada marcación de asistencia de cualquier sede hacía que cada
+pestaña abierta del panel volviera a pedir la Bandeja entera, 41 consultas para la Líder DO. Cada función de la
+Bandeja corrió ~9 920 veces en 40 días; sola cuesta de 1 a 12 ms, y de 25 a 145 ms cuando llegan todas juntas a una
+base de 2 núcleos.
+
+**DECIDÍ:** el aviso sigue sin traer datos, pero `useAlDia` le dice a la pantalla QUÉ TEMAS avisaron, y el menú relee
+solo las fuentes de la Bandeja que dependen de ellos (`lib/admin/bandeja-temas.ts`, `refrescar` de
+`lib/lector-compartido.ts`). Una fuente depende de un tema si lee una tabla de ese tema —directa o por las funciones
+que llama— o si alguna función escribe, en el mismo guardado, una tabla de ese tema y una que la fuente lee. Con
+«asistencia» se piden 15 consultas en vez de 41 (7 en vez de 20 para una líder de equipo); con «horarios», 4. De
+«personas» depende todo, y un tema que el mapa no conoce también relee todo.
+
+Y la edad de lo leído pasa a ser **por fuente**, no de la Bandeja entera. El respaldo de 5 min y la vuelta a la
+pestaña releen lo que ya está viejo, fuente por fuente: lo que un aviso releyó hace un minuto no se repite a los
+cinco. Sin eso el cambio habría subido las lecturas de lo más caro —`fn_liquidaciones_vencidas_bandeja` depende de
+«asistencia»—: se habría leído con cada marcación Y con cada respaldo.
+
+**DESCARTÉ:** que el aviso diga qué persona o qué tabla cambió (rompe «el aviso no lleva datos», la primera decisión
+de este ADR); un tema por tabla (22 canales por pestaña, y Realtime cobra y limita cada canal); y escribir el mapa a
+mano sin prueba, que es como se pudre.
+
+**SE ROMPE SI:** una función empieza a leer una tabla que avisa y nadie actualiza el mapa: su fuente quedaría con un
+dato viejo hasta la siguiente lectura completa. Lo cierra `tests/bandeja-temas.test.ts`, que deriva el mapa de las
+migraciones y falla si le falta un tema; también comprueba, fuente por fuente, que el código pide lo que el mapa dice.
+
+**Qué cambia para quien mira.** Lo que las tablas del lote 1 avisan llega igual de rápido que antes. Lo que todavía
+NO avisa (lotes 2 a 4: solicitudes, contratos, seguros, disciplina…) llega como este ADR ya prometía: con la lectura
+completa —al entrar, al volver a la pestaña, al resolver algo en la Bandeja y con el respaldo de 5 min—. Antes,
+además, se colaba con la marcación de cualquiera; ese refresco de rebote era justo el costo que se quita. El respaldo
+ya no pregunta «¿se leyó algo hace poco?»: sin eso, mientras alguien marque cada pocos minutos, lo que no avisa no se
+volvería a leer nunca. Lo mira cada minuto y relee cada fuente que cumpliría sus 5 antes de la mirada siguiente: con
+el panel a la vista ninguna pasa de 5 min, que es la edad hasta la que la Bandeja pinta al instante con lo ya leído.
 
 ## Lo que esto no resuelve
 

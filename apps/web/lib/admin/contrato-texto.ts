@@ -15,10 +15,20 @@
 //   · Remuneración: la vigente real de cada persona — no se baja nada.
 //
 // QUÉ NO SE TOCÓ a propósito (son decisiones legales, no defectos técnicos):
-//   · La modalidad y causa objetiva (art. 57, D.Leg. 728) se mantienen tal
-//     como las tenía el contrato modelo — cambiarlas es una decisión legal,
-//     no una corrección de datos. Se deja `causaObjetivaTexto` editable para
-//     que se revise caso por caso (p. ej. Central no es tienda).
+//   · La causa objetiva se deja editable (`causaObjetivaTexto`) para que se
+//     revise caso por caso (p. ej. Central no es tienda).
+//
+// LA MODALIDAD YA NO SE NOMBRA (decisión de Felipe, 2026-12-18). El contrato
+// modelo decía «inicio o incremento de actividad (art. 57)» en el título, el
+// subtítulo y la PRIMERA, y eso contradecía la causa de las renovaciones 2027
+// («LA EMPRESA reorganiza su plantilla y reduce su personal»): el papel se
+// desmentía solo. Ahora dice «sujeto a modalidad», al amparo del Título II y
+// del art. 72, que exige consignar la duración y la causa objetiva, pero NO
+// el nombre de la modalidad (verificado contra el TUO publicado en El Peruano).
+// No se eligió otra: la reconversión (art. 59) y el innominado (art. 82)
+// también afirmaban algo que la causa no sostiene. Lo que esto NO resuelve: el
+// código del T-Registro lo elige el contador, y la causa tiene que poder
+// sostenerse por sí misma.
 //   · El período de prueba NO se repite en una renovación: quien ya lo pasó
 //     en su contrato original no vuelve a empezar de cero.
 //
@@ -203,7 +213,36 @@ export interface DatosContrato {
 
   /** Solo en una renovación que se prepara desde el contrato que vence: se cita en la cláusula SEGUNDA. */
   contratoAnterior?: { fecha: string; vence: string } | null;
+
+  /**
+   * La variante «jornada de 37 horas» (2026-12). Ausente o `null` = el contrato
+   * de siempre, palabra por palabra. Presente = las cláusulas QUINTA, SEXTA y
+   * SÉPTIMA se sustituyen por las `clausulasJornada37` (ver ahí), con la
+   * remuneración que trae `remuneracionMensual` — el monto sale del dato que
+   * se eligió en el formulario, nunca de un número escrito en este archivo.
+   * Solo la leen el contrato de trabajo a plazo fijo y el indefinido: un
+   * adendum y un convenio no tienen estas cláusulas.
+   */
+  jornada37?: Jornada37 | null;
 }
+
+/** Cómo se reparten las 37 horas: 6 × 6 h 10 min, 5 × 7 h 24 min, o cualquiera de las dos según la semana. */
+export type DistribucionJornada37 = "seis" | "cinco" | "seis_o_cinco";
+
+export interface Jornada37 {
+  distribucion: DistribucionJornada37;
+  /** ISO. Desde cuándo rigen la remuneración y la renuncia a la movilidad y la educación; los días anteriores del contrato se pagan como antes. */
+  rigeDesde: string;
+}
+
+export const HORAS_SEMANALES_JORNADA_37 = 37;
+
+/** Lo que se ofrece en el selector del formulario. El texto largo del papel vive en `clausulasJornada37`. */
+export const DISTRIBUCIONES_JORNADA_37: { valor: DistribucionJornada37; etiqueta: string }[] = [
+  { valor: "seis", etiqueta: "6 días de 6 h 10 min" },
+  { valor: "cinco", etiqueta: "5 días de 7 h 24 min" },
+  { valor: "seis_o_cinco", etiqueta: "6 o 5 días, según la semana" },
+];
 
 /**
  * Activos principales conocidos por sede, como PUNTO DE PARTIDA editable en
@@ -613,7 +652,8 @@ function clausulaJornada(d: DatosContrato): string {
     acuerdo a sus requerimientos operativos, pudiendo variar los turnos, los
     horarios de ingreso y salida, el día de descanso, y la distribución de horas a
     lo largo de la semana, dentro del máximo establecido en el párrafo anterior. LA
-    EMPRESA comunicará el cuadro de turnos con anticipación razonable.</p>
+    EMPRESA comunicará el cuadro de turnos con una anticipación no menor de siete (7)
+    días calendario, conforme al artículo 10 del Reglamento Interno de Trabajo.</p>
     <p>El día de descanso semanal es igualmente rotativo y podrá corresponder a
     cualquier día de la semana según la programación establecida por LA EMPRESA
     conforme a sus necesidades operativas, de acuerdo al artículo 2 del Decreto
@@ -650,6 +690,15 @@ function montosEnElTiempo(d: DatosContrato): string {
     .join(" y de ");
 }
 
+/**
+ * Cómo y cuándo se paga: la frase de la cláusula SEXTA, sin el punto final. La
+ * leen el contrato de siempre y la variante de 37 horas (6.1), así que el plazo
+ * no puede decir dos cosas en dos papeles. Los saltos de línea de adentro son
+ * los del texto de siempre: el contrato normal no cambia ni un byte.
+ */
+const PAGO_POR_DEPOSITO = `El pago se realizará mediante depósito bancario dentro de los primeros
+    cinco (05) días hábiles del mes siguiente al período laborado`;
+
 function clausulaRemuneracion(d: DatosContrato): string {
   const colaborador = etiquetaColaborador(d);
   return `
@@ -658,35 +707,32 @@ function clausulaRemuneracion(d: DatosContrato): string {
     Mínima Vital vigente. Sobre esta base, LA EMPRESA abona a ${colaborador} el
     monto proporcional a las horas efectivamente laboradas en cada período, conforme
     al registro de asistencia, sujeto a los descuentos de ley.</p>
-    <p>El pago se realizará mediante depósito bancario dentro de los primeros
-    cinco (05) días hábiles del mes siguiente al período laborado.</p>
+    <p>${PAGO_POR_DEPOSITO}.</p>
     <p>Los bonos o incentivos variables tendrán carácter discrecional y no
     constituirán derecho adquirido ni remuneración computable, salvo que por su
     naturaleza, habitualidad y condiciones sean calificados como tales por la
     ley.</p>`;
 }
 
-function clausulaBeneficios(d: DatosContrato): string {
+/** La frase que abre la lista de derechos: bajo qué régimen se rige el contrato. */
+function textoRegimenMype(d: DatosContrato): string {
   const colaborador = etiquetaColaborador(d);
-  const movilidad = d.cobraMovilidad
-    ? `<li><strong>Movilidad:</strong> LA EMPRESA otorga a ${colaborador} una
-       asignación diaria de movilidad conforme a la tarifa vigente para su sede
-       (S/ ${soles(d.movilidadDiaria ?? 0)} a la fecha de este contrato), sujeta a la
-       política de movilidad de la empresa y al convenio individual de ruta y
-       gasto de transporte que ${colaborador} suscribe por separado, conforme al
-       artículo 19 inciso e) del Decreto Supremo N.° 001-97-TR y al artículo 28
-       del Reglamento Interno de Trabajo.</li>`
-    : `<li><strong>Movilidad:</strong> no aplica a ${colaborador} a la fecha de
-       este contrato.</li>`;
-
-  return `
-    <h3>SÉPTIMA. BENEFICIOS LABORALES</h3>
-    <p>El presente contrato se rige por el Régimen Laboral Especial de la Pequeña
+  return `El presente contrato se rige por el Régimen Laboral Especial de la Pequeña
     Empresa, conforme al Texto Único Ordenado de la Ley de Impulso al Desarrollo
     Productivo y al Crecimiento Empresarial (Ley MYPE), aprobado por Decreto
     Supremo N.° 013-2013-PRODUCE, y su Reglamento aprobado por Decreto Supremo
-    N.° 008-2008-TR, correspondiendo a ${colaborador} los siguientes derechos:</p>
-    <ol type="a">
+    N.° 008-2008-TR, correspondiendo a ${colaborador} los siguientes derechos:`;
+}
+
+/**
+ * Los siete derechos de la cláusula SÉPTIMA (CTS, gratificaciones y su 9 %, vacaciones,
+ * EsSalud, pensión, asignación familiar, seguro de vida), como la lista del papel. La leen el
+ * contrato de siempre y la variante de 37 horas (7.1): lo que la ley y la mejora voluntaria de
+ * la asignación familiar dicen, se dice una sola vez. Los saltos de línea son los de siempre.
+ */
+function listaDeDerechosLegales(d: DatosContrato): string {
+  const colaborador = etiquetaColaborador(d);
+  return `<ol type="a">
       <li><strong>Compensación por Tiempo de Servicios (CTS):</strong> Equivalente
       a quince (15) remuneraciones diarias por cada año completo de servicios, con
       un tope de noventa (90) remuneraciones diarias, depositada en los plazos
@@ -722,18 +768,175 @@ function clausulaBeneficios(d: DatosContrato): string {
       modificatorias, así como al régimen laboral especial de la pequeña empresa
       (Decreto Supremo N.° 013-2013-PRODUCE), en las condiciones y desde el
       momento que determine la ley aplicable.</li>
-      ${movilidad}
-      <li><strong>Asignación por educación:</strong> LA EMPRESA otorga, conforme
-      a su política de asignación por educación vigente, una cobertura parcial de
-      los gastos de estudios de ${colaborador} o de sus hijos, contra la
-      presentación del comprobante correspondiente y sujeta a los topes y
-      condiciones de dicha política. No genera derecho adquirido: rige mientras
-      ${colaborador} mantenga vigente el estudio acreditado.</li>
-      <li><strong>Bono de onomástico:</strong> LA EMPRESA otorga a ${colaborador}, en el mes de su cumpleaños, un bono de S/ ${soles(d.bonoOnomastico)}
-      (monto vigente a la fecha de este contrato, conforme al artículo 19 inciso
-      g) del Decreto Supremo N.° 001-97-TR), sujeto a la política de la empresa y
-      a la constancia de entrega correspondiente.</li>
-    </ol>`;
+    </ol>
+    <p>Las fracciones de año se reconocen en forma proporcional y, al término del vínculo, se pagan los beneficios
+    truncos que correspondan conforme a ley.</p>`;
+}
+
+function clausulaBeneficios(d: DatosContrato): string {
+  return `
+    <h3>SÉPTIMA. BENEFICIOS LABORALES</h3>
+    <p>${textoRegimenMype(d)}</p>
+    ${listaDeDerechosLegales(d)}
+    <p>Cualquier otro beneficio, asignación o entrega que LA EMPRESA otorgue por encima de lo que exigen la ley y el
+    presente contrato constituye una liberalidad: LA EMPRESA decide si lo otorga, en qué condiciones y por cuánto
+    tiempo, y puede modificarlo o retirarlo en cualquier momento. Su entrega, aun repetida, no genera derecho adquirido
+    ni integra la remuneración, salvo que la ley disponga lo contrario.</p>`;
+}
+
+// ── LA VARIANTE «JORNADA DE 37 HORAS» ─────────────────────────────────────────
+//
+// Las once cláusulas que las colaboradoras de la renovación de 2027 firman EN
+// LUGAR de la jornada (QUINTA), la remuneración (SEXTA) y los beneficios
+// (SÉPTIMA) del contrato de siempre. Las redactó Felipe; acá solo se
+// adaptaron tres cosas y se dice cuáles para que quien las revise las vea:
+//   · «la trabajadora» → el término definido del contrato (LA COLABORADORA /
+//     EL COLABORADOR) y «CAYLA» → LA EMPRESA, que es como el resto del
+//     documento se llama a las partes.
+//   · Los dos corchetes de la cláusula de jornada se resuelven: el primero
+//     con el selector del formulario; el segundo («días, hora de entrada y de
+//     salida») con una frase que dice QUIÉN y POR QUÉ MEDIO fija el horario,
+//     porque el horario no es fijo, se coordina cada semana. Esa frase es la
+//     única redacción nueva.
+//   · Los dos montos con fecha («Desde el 1 de enero de 2027», los días
+//     anteriores) salen de `rigeDesde`, no de un literal.
+//
+// NUMERACIÓN. El contrato cita sus cláusulas por número (el Anexo II remite a
+// «la Cláusula Décima Primera»), así que la variante NO agrega ni quita
+// cláusulas: las once viven adentro de QUINTA, SEXTA y SÉPTIMA como 5.1 … 7.2,
+// agrupadas por tema. Los epígrafes son los de Felipe, tal cual.
+//
+// MOVILIDAD Y EDUCACIÓN. El contrato normal NO las nombra (decisión de Felipe:
+// la 0252 dejó de detallar los beneficios no computables). Esta variante sí,
+// y solo en 6.2, porque ahí lo que se firma es una renuncia expresa y
+// voluntaria, y una renuncia tiene que estar por escrito para valer.
+//
+// AJUSTES DEL 2026-12-19, tras revisar los borradores contra el Reglamento y con el sí de Felipe: un día puede variar
+// hasta 1 hora si la semana suma 37 (para poder armar turnos), el refrigerio es de todos los días, la emergencia se
+// acredita después, y la autorización previa no condiciona el pago de lo trabajado (14.5 del Reglamento).
+//
+// Sin revisión de un abogado ni del contador, como el resto de este archivo.
+
+/** «seis (6) días de seis horas y diez minutos (6 h 10 min)» — 6 × 6 h 10 min = 37 h exactas. */
+const SEIS_DIAS_37 = "seis (6) días de seis horas y diez minutos (6 h 10 min)";
+/** «cinco (5) días de siete horas y veinticuatro minutos (7 h 24 min)» — 5 × 7 h 24 min = 37 h exactas. */
+const CINCO_DIAS_37 = "cinco (5) días de siete horas y veinticuatro minutos (7 h 24 min)";
+
+function repartoJornada37(distribucion: DistribucionJornada37): string {
+  if (distribucion === "seis") return SEIS_DIAS_37;
+  if (distribucion === "cinco") return CINCO_DIAS_37;
+  return `${SEIS_DIAS_37} o ${CINCO_DIAS_37}, según la semana que comunique LA EMPRESA`;
+}
+
+/**
+ * Desde cuándo rige la variante cuando nadie lo elige: el primer día de mes en
+ * o después del inicio del contrato. Un contrato que empieza el 29 de diciembre
+ * rige desde el 1 de enero (los tres días de diciembre se pagan como antes), y
+ * uno que empieza un día 1 rige desde ese mismo día. Es un valor de partida
+ * visible y editable en el formulario, no una regla del contrato.
+ */
+export function fechaDeRegimen37PorDefecto(fechaInicio: string): string {
+  const [y, m, d] = fechaInicio.split("-").map(Number);
+  if (d === 1) return fechaInicio;
+  const siguiente = m === 12 ? { y: y + 1, m: 1 } : { y, m: m + 1 };
+  return `${siguiente.y}-${String(siguiente.m).padStart(2, "0")}-01`;
+}
+
+/**
+ * Lo que la pantalla le dice a quien eligió una remuneración para la jornada de
+ * 37 horas que no se puede imprimir; `null` si está bien. Misma comprobación
+ * que la cláusula 6.1 promete por escrito («nunca será menor que la
+ * remuneración mínima vital vigente»), contra la RMV que ya lee el generador.
+ * Sin RMV publicada NO se deja pasar: no se puede cumplir lo que no se puede
+ * comprobar.
+ */
+export function problemaConLaRemuneracion37(monto: number | null, rmv: number | null): string | null {
+  if (monto === null || !Number.isFinite(monto) || monto <= 0) {
+    return "Escribe el monto mensual de la jornada de 37 horas.";
+  }
+  if (rmv === null) {
+    return "No hay remuneración mínima vital publicada en el sistema: sin ella no se puede comprobar el monto. Publícala antes de generar el contrato.";
+  }
+  if (monto < rmv) {
+    return `El monto (S/ ${monto.toFixed(2)}) está por debajo de la remuneración mínima vital vigente (S/ ${rmv.toFixed(2)}).`;
+  }
+  return null;
+}
+
+/** «Los días 29, 30 y 31 de diciembre de 2026 se pagan…» — los días del contrato que quedan antes de que rija la variante. */
+function diasConLasCondicionesAnteriores(inicio: string, rigeDesde: string): string {
+  const ultimo = sumarDias(rigeDesde, -1);
+  if (inicio > ultimo) return "";
+  if (inicio === ultimo) return `El día ${formatearFecha(ultimo)} se paga con las condiciones anteriores.`;
+  const mismoMes = inicio.slice(0, 7) === ultimo.slice(0, 7);
+  const dias = Number(ultimo.slice(8, 10)) - Number(inicio.slice(8, 10)) + 1;
+  if (mismoMes && dias <= 10) {
+    const lista = Array.from({ length: dias }, (_, i) => String(Number(inicio.slice(8, 10)) + i));
+    const todos = `${lista.slice(0, -1).join(", ")} y ${lista[lista.length - 1]}`;
+    return `Los días ${todos} ${formatearFecha(ultimo).replace(/^\d+ /, "")} se pagan con las condiciones anteriores.`;
+  }
+  return `Los días del ${formatearFecha(inicio)} al ${formatearFecha(ultimo)} se pagan con las condiciones anteriores.`;
+}
+
+function clausulasJornada37(d: DatosContrato, j: Jornada37): string {
+  const c = etiquetaColaborador(d);
+  const desde = formatearFecha(j.rigeDesde);
+  const anteriores = diasConLasCondicionesAnteriores(d.fechaInicio, j.rigeDesde);
+  const monto = `S/ ${soles(d.remuneracionMensual)} (${numeroALetras(d.remuneracionMensual)} soles)`;
+  return `
+    <h3>QUINTA. JORNADA LABORAL, HORARIOS Y REGISTRO DE ASISTENCIA</h3>
+    <p><strong>5.1 Jornada.</strong> ${c} cumple una jornada de treinta y siete (37) horas semanales,
+    repartidas en ${repartoJornada37(j.distribucion)}. El horario semanal —los días de trabajo y la hora de entrada y
+    de salida de cada uno— lo comunica LA EMPRESA a ${c} por escrito, a través del cuadro de turnos que LA EMPRESA
+    publica en su sistema de gestión del personal o por otro medio escrito, con una anticipación no menor de siete (7)
+    días calendario, y siempre respetando las treinta y siete (37) horas semanales y la distribución pactada en esta
+    cláusula. La duración de un día puede variar hasta en una (1) hora, siempre que conste en el cuadro de turnos y que la
+    semana sume treinta y siete (37) horas. Cada día de trabajo incluye un refrigerio, que figura en su horario, no es
+    menor de 45 minutos y no cuenta como jornada. En cada semana ${c} goza de un descanso
+    semanal de veinticuatro (24) horas consecutivas, que figura en su horario, y de los feriados no laborables conforme
+    a ley.${j.distribucion === "seis" ? "" : " Cuando la semana es de cinco días, el cuadro de turnos indica cuál de los dos días libres es su descanso semanal."}</p>
+    <p><strong>5.2 Horas adicionales.</strong> ${c} no realiza trabajo en sobretiempo: ingresa y se retira a las horas
+    fijadas en su horario. Solo ante una necesidad excepcional, con autorización escrita previa de LA EMPRESA y
+    aceptación voluntaria de ${c}, puede exceder su jornada; ese tiempo se paga con los recargos de ley o se
+    compensa con descanso por acuerdo escrito. La autorización ordena cuándo se puede trabajar más, pero no condiciona
+    el pago del tiempo adicional efectivamente trabajado.</p>
+    <p><strong>5.3 Día adicional y cambio de día.</strong> ${c} no labora en días que no figuran en su horario. Las
+    partes pueden acordar por escrito, antes, cambiar un día por otro de la misma semana, sin pago adicional y sin
+    superar las 37 horas. Si trabaja en un feriado o en su descanso semanal y no recibe otro descanso a cambio, se le
+    paga ese trabajo con una sobretasa del 100 %, además del descanso remunerado. Cualquier otro trabajo fuera de su
+    horario, sin cambio acordado, se paga como horas adicionales.</p>
+    <p><strong>5.4 Permisos.</strong> ${c} los pide por escrito. Antes del permiso, ambas partes acuerdan por escrito si
+    las horas se descuentan o se recuperan, y cuándo. Las horas recuperadas no son sobretiempo. En una
+    emergencia médica propia o de un familiar directo, o ante la citación de una autoridad, basta con avisar lo antes
+    posible y acreditarlo dentro de las 48 horas siguientes; el acuerdo se firma después.</p>
+    <p><strong>5.5 Registro.</strong> ${c} registra su entrada y salida, y recibe cada mes el detalle de sus horas
+    adicionales.</p>
+
+    <h3>SEXTA. REMUNERACIÓN</h3>
+    <p><strong>6.1 Remuneración.</strong> Desde el ${desde}, ${c} recibe ${monto} brutos al mes por la jornada
+    indicada. Este monto nunca será menor que la remuneración mínima vital vigente. ${PAGO_POR_DEPOSITO}, sujeto a los
+    descuentos de ley.</p>
+    <p><strong>6.2 Sin movilidad, educación ni otros incentivos.</strong> Desde el ${desde}, LA EMPRESA no paga a
+    ${c} asignación de movilidad, incentivo de educación ni ningún otro incentivo o asignación no computable, sea por
+    día, mensual o por otro periodo. Ambas partes lo acuerdan de forma expresa y voluntaria, porque para la jornada de
+    treinta y siete (37) horas el pago se fija en la remuneración indicada, y deja de regir todo pacto o práctica
+    anterior sobre esos conceptos. Quedan a salvo los beneficios que la ley obliga a pagar, la asignación familiar
+    según la cláusula 7.1, las liberalidades ocasionales y los derechos generados antes de esa fecha.</p>
+    <p><strong>6.3 Horas no trabajadas.</strong> Las inasistencias, tardanzas, salidas anticipadas y permisos se
+    descuentan en proporción al tiempo no trabajado. No se descuentan las vacaciones, los feriados, los descansos
+    médicos que por ley paga el empleador, las licencias y los permisos con goce que reconoce la ley, incluido el de
+    lactancia, las horas que LA EMPRESA deje de programar ni las
+    horas recuperadas según la cláusula 5.4.</p>
+    <p><strong>6.4 Vigencia.</strong> Estas condiciones rigen desde el ${desde}.${anteriores ? ` ${anteriores}` : ""}</p>
+
+    <h3>SÉPTIMA. BENEFICIOS LABORALES</h3>
+    <p><strong>7.1 Lo que se mantiene.</strong> ${c} conserva los beneficios legales del régimen de la pequeña empresa
+    y el pago de las horas adicionales según las cláusulas 5.2 y 5.3. ${textoRegimenMype(d)}</p>
+    ${listaDeDerechosLegales(d)}
+    <p>La asignación familiar se otorga de forma voluntaria, cuando corresponde, en las mismas condiciones que al
+    resto del personal y con el alcance y la acreditación que se detallan en esta cláusula.</p>
+    <p><strong>7.2 Liberalidades.</strong> LA EMPRESA puede entregar bonos o atenciones ocasionales por liberalidad. No
+    forman parte de la remuneración, no son exigibles y entregarlos una vez no obliga a repetirlos.</p>`;
 }
 
 /**
@@ -798,6 +1001,38 @@ function clausulaPeriodoPrueba(d: DatosContrato): string {
     durante la vigencia del presente contrato conforme al artículo 79 del TUO del
     Decreto Legislativo N.° 728.</p>`;
   }
+  // UN CONTRATO NUEVO PARA QUIEN YA VENÍA TRABAJANDO.
+  //
+  // Quien pasa de honorarios a planilla —o quien firma unos días después de su
+  // primer día— recibe un contrato «nuevo» que empieza DESPUÉS de la fecha en
+  // que ingresó. Contar los tres meses «desde el inicio del presente contrato»
+  // le alargaría la prueba por escrito: el artículo 10 la cuenta desde que la
+  // persona empezó a trabajar. Se cuenta desde su primer día (decisión de
+  // Felipe, 2026-12-17: la fecha de ingreso no se mueve con el pase a planilla).
+  // Si a la fecha de inicio los tres meses ya pasaron, el contrato lo dice.
+  const inicio = inicioDeLaPrueba(d);
+  if (inicio < d.fechaInicio) {
+    const fin = finDelPeriodoDePrueba(inicio);
+    if (fin > d.fechaInicio) {
+      return `
+    <h3>TERCERA. PERÍODO DE PRUEBA</h3>
+    <p>El período de prueba de tres (3) meses previsto en el artículo 10 del TUO
+    del Decreto Legislativo N.° 728 se computa desde el
+    ${formatearFecha(inicio)}, fecha en que ${colaborador} empezó
+    a prestar servicios para LA EMPRESA, y culmina el ${formatearFecha(fin)}.
+    Hasta esa fecha, cualquiera de las partes podrá resolver el contrato
+    sin expresión de causa y sin derecho a indemnización. Superado el período
+    de prueba, ${colaborador} gozará de estabilidad laboral durante la vigencia
+    del contrato conforme al artículo 79 del mismo cuerpo legal.</p>`;
+    }
+    return `
+    <h3>TERCERA. PERÍODO DE PRUEBA</h3>
+    <p>No aplica período de prueba: ${colaborador} presta servicios para LA
+    EMPRESA desde el ${formatearFecha(inicio)}, por lo que los
+    tres (3) meses previstos en el artículo 10 del TUO del Decreto Legislativo
+    N.° 728 ya transcurrieron, y goza de estabilidad laboral durante la vigencia
+    del presente contrato conforme al artículo 79 del mismo cuerpo legal.</p>`;
+  }
   return `
     <h3>TERCERA. PERÍODO DE PRUEBA</h3>
     <p>El período de prueba es de tres (3) meses, contados a partir de la fecha
@@ -806,6 +1041,20 @@ function clausulaPeriodoPrueba(d: DatosContrato): string {
     indemnización. Superado el período de prueba, ${colaborador} gozará de
     estabilidad laboral durante la vigencia del contrato conforme al artículo 79
     del TUO del Decreto Legislativo N.° 728.</p>`;
+}
+
+/**
+ * Desde qué día corren los tres meses de prueba de un contrato «nuevo»: el
+ * primer día de trabajo, si fue antes de este contrato (quien pasó de
+ * honorarios a planilla), y si no, el inicio del contrato.
+ *
+ * Existe para que la TERCERA y el aviso de la SEGUNDA hagan la misma cuenta.
+ * El 2026-12-17 la SEGUNDA contaba desde el inicio del contrato y la TERCERA
+ * desde el ingreso, y un mismo papel decía las dos cosas: «la prueba culmina
+ * el 3 de febrero» y «el plazo [hasta el 31 de marzo] no excede la prueba».
+ */
+function inicioDeLaPrueba(d: DatosContrato): string {
+  return d.fechaIngresoOriginal && d.fechaIngresoOriginal < d.fechaInicio ? d.fechaIngresoOriginal : d.fechaInicio;
 }
 
 /**
@@ -846,10 +1095,9 @@ function clausulaNaturalezaYPlazo(d: DatosContrato): string {
     Legislativo N.° 728.</p>`;
   }
   return `
-    <h3>PRIMERA. NATURALEZA, MODALIDAD Y CAUSA OBJETIVA</h3>
-    <p>El presente contrato se celebra bajo la modalidad de Contrato Temporal por Inicio o Incremento de Actividad,
-    conforme al artículo 57 del Texto Único Ordenado del Decreto Legislativo N.° 728, aprobado por Decreto Supremo
-    N.° 003-97-TR.</p>
+    <h3>PRIMERA. NATURALEZA Y CAUSA OBJETIVA</h3>
+    <p>El presente es un contrato de trabajo sujeto a modalidad, a plazo fijo. Se celebra al amparo del Título II del Texto Único Ordenado del Decreto Legislativo N.° 728, aprobado por Decreto Supremo N.°
+    003-97-TR, y consigna en forma expresa, conforme a su artículo 72, su duración y su causa objetiva.</p>
     <p>${d.causaObjetivaTexto}</p>
     <p>El vínculo laboral generado por el presente contrato es de duración determinada y no genera estabilidad
     laboral indefinida.</p>
@@ -857,7 +1105,8 @@ function clausulaNaturalezaYPlazo(d: DatosContrato): string {
     <h3>SEGUNDA. PLAZO</h3>
     <p>El contrato inicia el ${formatearFecha(d.fechaInicio)} y culmina el ${formatearFecha(d.fechaFin)}, fecha en
     la cual quedará extinguido automáticamente sin necesidad de comunicación previa, salvo renovación expresa por
-    escrito.</p>${clausulaAvisoDePlazo(d)}`;
+    escrito. Sin que ello condicione el vencimiento, LA EMPRESA comunicará por escrito, antes de esa fecha, su decisión
+    de renovar o no.</p>${clausulaAvisoDePlazo(d)}`;
 }
 
 /** Lo que la SEGUNDA agrega: el contrato que se renueva, y el aviso de que un plazo igual a la prueba se renueva antes. */
@@ -868,10 +1117,10 @@ function clausulaAvisoDePlazo(d: DatosContrato): string {
     <p>El presente documento renueva el contrato de fecha ${formatearFecha(d.contratoAnterior.fecha)}, con vencimiento
     el ${formatearFecha(d.contratoAnterior.vence)}, y se suscribe antes de dicho vencimiento.</p>`;
   }
-  if (d.tipo === "nuevo" && esAtencionClienta(d.cargo) && d.fechaFin < finDelPeriodoDePrueba(d.fechaInicio)) {
+  if (d.tipo === "nuevo" && esAtencionClienta(d.cargo) && d.fechaFin < finDelPeriodoDePrueba(inicioDeLaPrueba(d))) {
     texto += `
     <p>El plazo del presente contrato no excede el periodo de prueba: de continuar la relación, la renovación debe
-    firmarse antes de su vencimiento. LA EMPRESA comunicará por escrito, antes de esa fecha, su decisión de renovar o no.</p>`;
+    firmarse antes de su vencimiento.</p>`;
   }
   return texto;
 }
@@ -891,7 +1140,7 @@ function clausulaEntregaCopia(d: DatosContrato): string {
   return `
     <h3>DÉCIMA OCTAVA. ENTREGA DE COPIA</h3>
     <p>LA EMPRESA entregará a ${colaborador} copia del presente contrato dentro de los tres (3) días hábiles
-    siguientes al inicio de la prestación de servicios.</p>`;
+    siguientes a la fecha de inicio del presente contrato.</p>`;
 }
 
 /** VIGÉSIMA — la indemnización de un indefinido se cuenta por años de servicio (art. 38), no por meses restantes de plazo (art. 76). Ver 0347. */
@@ -928,18 +1177,26 @@ function clausulaTerminacion(d: DatosContrato): string {
   return `
     <h3>VIGÉSIMA. TERMINACIÓN</h3>
     <p>El contrato finalizará automáticamente en la fecha pactada o podrá resolverse anticipadamente por mutuo
-    acuerdo, renuncia voluntaria de ${colaborador} (con treinta (30) días de anticipación), comisión de falta
-    grave, o resolución anticipada sin causa justa por parte de LA EMPRESA — caso en el cual corresponderá la
+    acuerdo, renuncia voluntaria de ${colaborador} (con treinta (30) días de anticipación, salvo exoneración), falta
+    grave u otra causa justa conforme a los artículos 22 a 25 del TUO del Decreto Legislativo N.° 728, o resolución anticipada sin causa justa por parte de LA EMPRESA — caso en el cual corresponderá la
     indemnización equivalente a una remuneración y media (1.5) por cada mes dejado de laborar hasta el término del
     contrato, con el límite de doce (12) remuneraciones, conforme al artículo 76 del TUO del Decreto Legislativo
     N.° 728.</p>`;
 }
 
-/** OCTAVA y NOVENA. */
+/**
+ * OCTAVA y NOVENA, iguales para todos los cargos desde el 2026-12-19. Antes solo atención a la clienta llevaba el
+ * texto que coincide con el Reglamento; a las líderes les salía uno viejo, que citaba un «límite del 30 %» que el
+ * artículo 648 del Código Procesal Civil no dice.
+ *
+ * La NOVENA la decidió Felipe ese día: la autorización para fotos y videos de la marca va DENTRO del contrato. Separa
+ * dos cosas que no son lo mismo: el material es de LA EMPRESA, sin plazo; la imagen es de la persona (art. 15 del
+ * Código Civil) y por eso puede retirar el permiso (Ley 29733, y el 44.9 del Reglamento). Ojo: el 44.3 del
+ * Reglamento 4.0 pide ese consentimiento «separado del contrato»; toca ajustarlo en su próxima versión.
+ */
 function clausulasConductaEImagen(d: DatosContrato): string {
   const colaborador = etiquetaColaborador(d);
-  if (esAtencionClienta(d.cargo)) {
-    return `
+  return `
     <h3>OCTAVA. CONDUCTA, PRESENTACIÓN E INTEGRIDAD</h3>
     <p>${colaborador} se obliga a mantener conducta ética, profesional y respetuosa, y una presentación personal
     acorde al artículo 39 del Reglamento Interno de Trabajo. Debe manejar con diligencia la caja, los bienes y la
@@ -952,33 +1209,24 @@ function clausulasConductaEImagen(d: DatosContrato): string {
     Constancia de Recepción y Responsabilidad de Activos, el cual forma parte integrante del presente contrato.</p>
 
     <h3>NOVENA. USO DE IMAGEN</h3>
-    <p>${colaborador} autoriza a LA EMPRESA a usar su imagen en las comunicaciones internas y en los registros propios
-    del trabajo. El uso de su imagen o voz con fines publicitarios (redes sociales, catálogos, campañas) requiere una
-    autorización escrita aparte, libre y revocable, conforme a la Ley N.° 29733. Negarla no afecta su relación
-    laboral.</p>`;
-  }
-  return `
-    <h3>OCTAVA. CONDUCTA, PRESENTACIÓN E INTEGRIDAD</h3>
-    <p>${colaborador} se obliga a mantener conducta ética, profesional y respetuosa, así como una adecuada
-    presentación personal acorde a la imagen de LA EMPRESA. Es responsable del adecuado manejo de la caja, los
-    bienes y los recursos que LA EMPRESA le asigne durante su turno para el ejercicio de sus funciones. El
-    descuento de importes de su remuneración por faltantes comprobados se sujetará a los límites establecidos por
-    la legislación vigente, en particular al límite del treinta por ciento (30%) de la remuneración neta mensual
-    previsto en el artículo 648 del Código Procesal Civil, y requerirá la autorización escrita de ${colaborador} o
-    resolución judicial.</p>
-    <p>Los bienes que LA EMPRESA entrega a ${colaborador} bajo su custodia se detallan en el ANEXO IV —
-    Constancia de Recepción y Responsabilidad de Activos, el cual forma parte integrante del presente contrato.</p>
-
-    <h3>NOVENA. USO DE IMAGEN</h3>
-    <p>${colaborador} autoriza expresamente a LA EMPRESA el uso de su imagen, voz y representación en fotografías
-    o videos tomados durante actividades laborales o promocionales en la sede ${d.sedeNombre}, con fines
-    corporativos, institucionales o publicitarios, sin compensación adicional, respetando siempre su dignidad e
-    integridad personal, en los límites de la Ley N.° 29733, Ley de Protección de Datos Personales.</p>`;
+    <p>${colaborador} autoriza de forma expresa a LA EMPRESA a tomar y usar su imagen y su voz, en fotografías y
+    videos, con fines comerciales, publicitarios e institucionales: representar a la marca, mostrar sus productos y
+    comunicar sus campañas en redes sociales, página web, catálogos, tiendas y material corporativo. Para ello acepta
+    participar, como ${segunGenero(d, "embajador", "embajadora")} de la marca, en las sesiones que LA EMPRESA organice algunas veces al año, con aviso previo y
+    dentro de su jornada de trabajo.</p>
+    <p>Las fotografías, los videos y todo el material producido en esas sesiones son propiedad de LA EMPRESA, que
+    conserva sobre ellos todos los derechos que la ley permite transferir y puede seguir usándolos para esos mismos
+    fines después de que termine el vínculo laboral, sin plazo ni pago adicional.</p>
+    <p>LA EMPRESA usará ese material siempre con respeto a la dignidad, la integridad y la reputación de
+    ${colaborador}, y no lo cederá a terceros para fines ajenos a la marca. ${colaborador} conserva el derecho a su propia
+    imagen y puede retirar esta autorización por escrito en cualquier momento, conforme a la Ley N.° 29733: desde
+    entonces LA EMPRESA no usará su imagen en material nuevo y retirará la ya publicada de los canales bajo su control
+    en un plazo razonable. Retirarla no afecta su relación laboral.</p>`;
 }
 
-/** Solo atención a la clienta: su puesto incluye mover mercadería en almacén. */
+/** Quien mueve mercadería en almacén: atención a la clienta y quien encabeza la tienda (recibe, cuenta y ordena igual). */
 function clausulaSeguridadAlmacen(d: DatosContrato): string {
-  if (!esAtencionClienta(d.cargo)) return "";
+  if (!esAtencionClienta(d.cargo) && !/l[ií]der de equipo|encargad[oa] de tienda/i.test(d.cargo)) return "";
   const colaborador = etiquetaColaborador(d);
   return `
     <h3>VIGÉSIMA PRIMERA. SEGURIDAD Y SALUD EN EL TRABAJO DE ALMACÉN</h3>
@@ -1025,25 +1273,22 @@ function anexoIV(d: DatosContrato, etiquetaPersona = etiquetaColaborador(d)): st
         ? "Cláusula del presente convenio sobre custodia de activos"
         : "Cláusula Octava del presente contrato",
     )}
-    <p>${etiquetaPersona} deja constancia de la recepción de los bienes de
-    propiedad de LA EMPRESA que se detallan a continuación, correspondientes a
-    la sede ${d.sedeNombre} y asignados para el ejercicio de sus funciones y
-    bajo su custodia:</p>
-    <p><strong>Activos principales de la sede:</strong> ${d.activosPrincipales}</p>
-    <p><strong>Ajuste específico para esta persona:</strong></p>
+    <p><strong>Bienes de uso compartido de la sede ${d.sedeNombre}:</strong> ${d.activosPrincipales} Los comparte todo el
+    equipo: ${etiquetaPersona} los usa y cuida con diligencia durante su turno, pero no los recibe en custodia individual.</p>
+    <p><strong>Bienes entregados en forma individual, bajo su custodia:</strong></p>
     ${
       d.activosLibre
         ? // Mismo tratamiento que el Anexo I, y por la misma razón: una lista
           // de equipos con su número de serie se cita («el bien 3 del Anexo
           // IV») cuando hay que reclamar la devolución de uno.
           listaDesdeTexto(d.activosLibre)
-        : `<p>${etiquetaPersona} no tiene activos adicionales bajo su custodia, más allá de los generales de la sede detallados líneas arriba.</p>`
+        : `<p>Ninguno a la fecha de este documento.</p>`
     }
     <p>Todos los bienes detallados son de propiedad exclusiva de LA EMPRESA y se
-    entregan únicamente para el desempeño de las funciones de ${etiquetaPersona}.
-    ${etiquetaPersona} se obliga a custodiarlos y conservarlos con la diligencia
-    debida, y a devolverlos al término del vínculo por cualquier causa, en buen
-    estado de conservación salvo el desgaste natural por uso normal.</p>
+    usan únicamente para el desempeño de las funciones de ${etiquetaPersona}.
+    ${etiquetaPersona} se obliga a conservar con la diligencia debida los entregados
+    en forma individual, y a devolverlos al término del vínculo por cualquier causa,
+    en buen estado de conservación salvo el desgaste natural por uso normal.</p>
     ${pieAnexo(d, etiquetaPersona)}
     </section>`;
 }
@@ -1462,7 +1707,7 @@ export function construirContrato(datosSinEscapar: DatosContrato): string {
   const esIndefinido = d.tipo === "indefinido";
   const titulo = esIndefinido
     ? "CONTRATO DE TRABAJO A PLAZO INDETERMINADO"
-    : "CONTRATO DE TRABAJO SUJETO A MODALIDAD TEMPORAL POR INICIO O INCREMENTO DE ACTIVIDAD";
+    : "CONTRATO DE TRABAJO SUJETO A MODALIDAD";
 
   return `
   <article class="contrato">
@@ -1473,15 +1718,15 @@ export function construirContrato(datosSinEscapar: DatosContrato): string {
       ${
         esIndefinido
           ? ""
-          : `<p class="norma">(TUO del Decreto Legislativo N.° 728 — Ley de Productividad y Competitividad Laboral, Art. 57)</p>`
+          : `<p class="norma">(TUO del Decreto Legislativo N.° 728 — Ley de Productividad y Competitividad Laboral, Título II, Art. 72)</p>`
       }
       <p class="norma">Régimen Laboral Especial de la Pequeña Empresa — Texto Único Ordenado de la Ley de Impulso al
       Desarrollo Productivo y al Crecimiento Empresarial (Ley MYPE), aprobado por Decreto Supremo N.° 013-2013-PRODUCE,
       y su Reglamento aprobado por Decreto Supremo N.° 008-2008-TR</p>
     </header>
 
-    <p>En ${enLaCiudadDe(d)}, al ${formatearFecha(d.fechaInicio)}, se celebra el presente Contrato de Trabajo
-    ${esIndefinido ? "a Plazo Indeterminado" : "Sujeto a Modalidad Temporal"} entre:</p>
+    <p>En ${enLaCiudadDe(d)} se celebra el presente Contrato de Trabajo
+    ${esIndefinido ? "a Plazo Indeterminado" : "Sujeto a Modalidad"}, con vigencia desde el ${formatearFecha(d.fechaInicio)}, entre:</p>
 
     <h3>I. DATOS DEL EMPLEADOR</h3>
     <p>${EMPRESA.nombre}, identificada con R.U.C. N.° ${EMPRESA.ruc}, con domicilio legal en
@@ -1505,9 +1750,13 @@ export function construirContrato(datosSinEscapar: DatosContrato): string {
     <p>Las funciones específicas se encuentran detalladas en el ANEXO I — Funciones del Cargo, el cual forma parte
     integrante del presente contrato.</p>
 
-    ${clausulaJornada(d)}
+    ${
+      d.jornada37
+        ? clausulasJornada37(d, d.jornada37)
+        : `${clausulaJornada(d)}
     ${clausulaRemuneracion(d)}
-    ${clausulaBeneficios(d)}
+    ${clausulaBeneficios(d)}`
+    }
 
     ${clausulasConductaEImagen(d)}
 
@@ -1531,21 +1780,21 @@ export function construirContrato(datosSinEscapar: DatosContrato): string {
 
     <h3>DÉCIMA TERCERA. VIDEOVIGILANCIA</h3>
     <p>LA EMPRESA cuenta con sistemas de videovigilancia en las instalaciones del centro de trabajo, debidamente
-    señalizados, que operan de forma permanente con fines de seguridad, control operativo y verificación de
-    incidencias, conforme a la Ley N.° 29733. ${colaborador} declara conocer y aceptar su existencia mediante la
+    señalizados, que operan con la única finalidad de proteger la seguridad de las personas, los bienes y las
+    instalaciones, en las condiciones del artículo 45 del Reglamento Interno de Trabajo y conforme a la Ley N.° 29733. ${colaborador} declara conocer y aceptar su existencia mediante la
     firma del presente contrato.</p>
 
     ${clausulaDisciplina(d)}
 
     <h3>DÉCIMA QUINTA. FALTAS GRAVES</h3>
-    <p>Se consideran faltas graves aquéllas previstas en el artículo 25 del TUO del Decreto Legislativo N.° 728, así
-    como las detalladas en el ANEXO II — Faltas Graves, el cual forma parte integrante del presente contrato.</p>
+    <p>Se consideran faltas graves aquéllas previstas en el artículo 25 del TUO del Decreto Legislativo N.° 728, cuya
+    relación enunciativa consta en el ANEXO II — Faltas Graves, el cual forma parte integrante del presente contrato.</p>
 
     <h3>DÉCIMA SEXTA. CAPACITACIÓN Y APRENDIZAJE CONTINUO</h3>
     <p>LA EMPRESA está obligada a proporcionar capacitación conforme al artículo 84 del TUO del Decreto Legislativo
     N.° 728. ${colaborador} está ${segunGenero(d, "obligado", "obligada")} a participar activamente en los programas de capacitación que LA EMPRESA
-    organice dentro de la jornada de trabajo; de disponerse fuera de dicha jornada con carácter obligatorio, las
-    horas correspondientes se remunerarán como sobretiempo conforme a ley.</p>
+    organice. La capacitación obligatoria se realiza dentro de la jornada de trabajo. Si excepcionalmente se hace fuera de
+    ella, la asistencia es voluntaria y esas horas se pagan conforme a ley.</p>
 
     <h3>DÉCIMA SÉPTIMA. PROTECCIÓN DE DATOS PERSONALES</h3>
     <p>De conformidad con la Ley N.° 29733, Ley de Protección de Datos Personales, y su Reglamento aprobado por
@@ -1554,8 +1803,9 @@ export function construirContrato(datosSinEscapar: DatosContrato): string {
     tratados en los sistemas de LA EMPRESA con las siguientes finalidades exclusivas: (i) gestión de la relación
     laboral; (ii) cumplimiento de obligaciones legales ante el Ministerio de Trabajo, SUNAT, EsSalud, AFP/ONP y otras
     autoridades; (iii) comunicaciones internas propias de la relación de trabajo; (iv) emisión de constancias,
-    certificados y documentos laborales; y (v) verificación de identidad mediante la carga de la copia del Documento
-    Nacional de Identidad (DNI) y constancia de la aceptación de los términos del presente contrato.</p>
+    certificados y documentos laborales; (v) verificación de identidad mediante la carga de la copia del Documento
+    Nacional de Identidad (DNI) y constancia de la aceptación de los términos del presente contrato; y (vi) el uso de su
+    imagen y su voz, en los términos de la cláusula NOVENA.</p>
 
     ${clausulaEntregaCopia(d)}
 
@@ -1567,8 +1817,8 @@ export function construirContrato(datosSinEscapar: DatosContrato): string {
     ${clausulaTerminacion(d)}
     ${clausulaSeguridadAlmacen(d)}
 
-    <p>En señal de conformidad, las partes firman el presente contrato en ${enLaCiudadDe(d)}, el
-    ${formatearFecha(d.fechaInicio)}, en tres (3) ejemplares de igual tenor.</p>
+    <p>En señal de conformidad, las partes firman el presente contrato en ${enLaCiudadDe(d)}, en la fecha en que cada una
+    lo firma y que queda registrada en el sistema de LA EMPRESA, en tres (3) ejemplares de igual tenor.</p>
 
     ${bloqueFirmas(d)}
     <p class="pie-hoja">${EMPRESA.nombre} · RUC N.° ${EMPRESA.ruc}</p>
@@ -1587,9 +1837,11 @@ export function construirContrato(datosSinEscapar: DatosContrato): string {
         <li>Falta de honradez, hurto o apropiación indebida de bienes de la empresa o de terceros.</li>
         <li>Ofensas graves verbales o físicas contra el empleador, sus representantes, compañeros o terceros.</li>
         <li>Negligencia grave en el desempeño de funciones o daño intencional a bienes de la empresa.</li>
-        <li>Abandono de puesto sin justificación.</li>
+        <li>Abandono de trabajo por más de tres (3) días consecutivos, y las demás inasistencias injustificadas
+        previstas en el inciso h) del artículo 25.</li>
         <li>Divulgación de información confidencial de la empresa a terceros.</li>
-        <li>Presentación al centro de trabajo bajo los efectos del alcohol o sustancias psicoactivas.</li>
+        <li>Concurrencia reiterada en estado de embriaguez o bajo la influencia de drogas, o una sola vez cuando revista
+        excepcional gravedad por la naturaleza de la función, conforme al inciso e) del artículo 25.</li>
         <li>Prestar servicios a competidores directos o indirectos de LA EMPRESA, incumpliendo el deber de lealtad y
         fidelidad establecido en la Cláusula Décima Primera del presente contrato.</li>
         <li>Todo acto que, por su gravedad, haga irrazonable la continuidad del vínculo laboral conforme al artículo

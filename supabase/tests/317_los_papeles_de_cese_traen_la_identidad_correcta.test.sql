@@ -35,7 +35,8 @@ values ('00000000-0000-0000-0000-00000000f302', 'CeseEncargada', 'Laboratorio',
 set session_replication_role = origin;
 
 -- La persona que cesó. Fechas elegidas para que el tiempo de servicio sea
--- exacto y fácil de verificar a ojo: 6 años y 5 días, sin meses sueltos.
+-- exacto y fácil de verificar a ojo: 6 años y 6 días (del 15 al 20 de enero,
+-- los dos contados: 0636), sin meses sueltos.
 insert into personas
   (id, nombres, apellidos, documento, tipo_documento, cargo, funcion, tipo_vinculo, sede_base_id,
    pin_hash, estado, fecha_ingreso, fecha_cese, motivo_cese)
@@ -90,7 +91,7 @@ select is(
 );
 select is(
   ((fn_papeles_cese('00000000-0000-0000-0000-00000000f303') ->> 'tiempo_servicio_dias')::int),
-  5, 'tiempo de servicio: cinco días sueltos'
+  6, 'tiempo de servicio: seis días sueltos, contando el último (0636)'
 );
 select is(
   (fn_papeles_cese('00000000-0000-0000-0000-00000000f303') ->> 'motivo_cese'),

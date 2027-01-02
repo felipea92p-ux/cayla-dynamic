@@ -12,6 +12,7 @@ import { mensajeDeError } from "@/lib/admin/mensaje-error";
 import { generarCsv, descargarCsv } from "@/lib/admin/csv";
 import { formatSoles } from "@/lib/rangos";
 import { haySinPeriodoDelCese, type PeriodoFechas } from "@/lib/admin/liquidacion-periodo";
+import { faltaElCargoEnElPapel } from "@/lib/admin/papeles-cese";
 import {
   dondeSePaga, normalizarPeriodosAnteriores, resumenPeriodosAnteriores, type PeriodoAnterior,
 } from "@/lib/admin/liquidacion-periodos";
@@ -21,6 +22,7 @@ import {
   queDibujarDeLaConstancia, usaNombreDelDni,
   type ApoyoConstancia, type DecisionConstancia, type EstadoRegistroDiferencia, type FilaDiferenciaConstancia,
 } from "@cayla-dynamic/shared";
+import { ResumenDatos } from "@/components/ui/ficha-datos";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
 import { CampoSelect } from "@/components/ui/campo";
@@ -873,13 +875,30 @@ export default function LiquidacionesPage() {
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center gap-3 border-b border-sand bg-sand/30 px-4 py-2 print:hidden">
-                <button className="rounded bg-tinta px-4 py-2 text-sm text-crema" onClick={() => window.print()}>
+                <button
+                  className="rounded bg-tinta px-4 py-2 text-sm text-crema disabled:cursor-not-allowed disabled:opacity-40"
+                  disabled={faltaElCargoEnElPapel(modalAbierto, papelesCese)}
+                  onClick={() => window.print()}
+                >
                   Imprimir / Guardar como PDF
                 </button>
                 <button className="text-sm underline" onClick={() => setModalAbierto(null)}>
                   Cerrar
                 </button>
               </div>
+              {faltaElCargoEnElPapel(modalAbierto, papelesCese) && (
+                <BannerAviso
+                  variante="alerta"
+                  titulo="Falta el cargo en la ficha"
+                  className="m-4 mb-0 shrink-0 p-3 print:hidden"
+                >
+                  <p>
+                    El certificado diría «desempeñando el cargo de —», y por eso no se puede imprimir. Escribe el cargo en{" "}
+                    <Link href="/admin/equipo" className="underline">Equipo</Link> (si ya no aparece, está en «Ya no están»)
+                    → Editar, y vuelve a abrir este papel.
+                  </p>
+                </BannerAviso>
+              )}
               {(modalAbierto === "certificado" || modalAbierto === "constancia") && papelesCese?.sinNombreDni && (
                 <BannerAviso
                   variante="advertencia"
@@ -893,7 +912,16 @@ export default function LiquidacionesPage() {
                   </p>
                 </BannerAviso>
               )}
-              <div className="hoja overflow-y-auto p-8 text-sm leading-relaxed print:overflow-visible print:p-0">
+              {/* Con Ctrl/⌘+P el botón apagado no basta: la hoja no sale y el papel dice por qué. */}
+              {faltaElCargoEnElPapel(modalAbierto, papelesCese) && (
+                <p className="hidden print:block">Este certificado no se imprime: falta el cargo en la ficha.</p>
+              )}
+              <div
+                className={cx(
+                  "hoja overflow-y-auto p-8 text-sm leading-relaxed print:overflow-visible print:p-0",
+                  faltaElCargoEnElPapel(modalAbierto, papelesCese) && "print:hidden",
+                )}
+              >
                 {modalAbierto === "liquidacion" && detalle && <Hoja d={detalle} miFirma={miFirma} />}
                 {modalAbierto === "certificado" && papelesCese && (
                   <HojaCertificado
@@ -923,28 +951,22 @@ export default function LiquidacionesPage() {
       >
         {pagoAccion && (
           <>
+            {/* Lo que se va a dejar fijo, a la vista y con peso; la explicación, debajo. */}
+            <p className="mb-2 font-medium">{pagoAccion.nombre}</p>
+            <ResumenDatos className="mb-3" datos={[
+              { rotulo: "Total de la liquidación", valor: formatSoles(pagoAccion.total), destacado: true, ancho: true },
+              ...(pagoAccion.yaPagada ? [] : [
+                { rotulo: "Cesó el", valor: fechaLarga(pagoAccion.fechaCese) },
+                { rotulo: "Plazo legal para pagar", valor: `Hasta el ${fechaLarga(pagoAccion.venceEl)}` },
+              ]),
+            ]} />
             <p className="mb-3 text-sm text-taupe">
-              {pagoAccion.yaPagada ? (
-                <>
-                  Vas a volver a marcar como pagada la liquidación de{" "}
-                  <strong className="text-tinta">{pagoAccion.nombre}</strong> por{" "}
-                  {formatSoles(pagoAccion.total)}.
-                  <br /><br />
-                  Se guarda una copia NUEVA con el cálculo de hoy; la anterior se conserva entera
-                  como histórico y queda registrado quién lo hizo.
-                </>
-              ) : (
-                <>
-                  Vas a congelar la liquidación de <strong className="text-tinta">{pagoAccion.nombre}</strong>{" "}
-                  en {formatSoles(pagoAccion.total)}.
-                  <br /><br />
-                  Cesó el {fechaLarga(pagoAccion.fechaCese)} · plazo legal hasta el {fechaLarga(pagoAccion.venceEl)}.
-                  <br /><br />
-                  El monto quedará congelado como referencia histórica: si después el cálculo cambia,
-                  el sistema lo dice pero NO mueve la cifra. Si te equivocas, «Anular» deja constancia
-                  y la saca de la cuenta, sin borrar nada.
-                </>
-              )}
+              {pagoAccion.yaPagada
+                ? <>Vas a volver a marcarla como pagada. Se guarda una copia NUEVA con el cálculo de hoy; la anterior se conserva
+                  entera como histórico y queda registrado quién lo hizo.</>
+                : <>Vas a congelar esta liquidación. El monto quedará congelado como referencia histórica: si después el cálculo
+                  cambia, el sistema lo dice pero NO mueve la cifra. Si te equivocas, «Anular» deja constancia y la saca de la
+                  cuenta, sin borrar nada.</>}
             </p>
             <Campo
               etiqueta="Fecha real de pago"
@@ -1107,17 +1129,33 @@ interface RegistroDiferencia {
   abrir: (modo: "registrar" | "corregir" | "retirar") => void;
 }
 
-// Las filas de una diferencia, una por línea y sin tabla: «se pagó X, hoy daría Y».
-function LineasDeDiferencia({ filas, className }: { filas: FilaDiferenciaConstancia[]; className?: string }) {
+// Una diferencia, concepto por concepto. En tabla: son tres cifras que se comparan entre sí, y en una frase («se pagó X, hoy daría Y») había que armarlas de cabeza.
+function LineasDeDiferencia({ filas, className }: { filas: readonly Pick<FilaDiferenciaConstancia, "concepto" | "pagado" | "ahora" | "diferencia">[]; className?: string }) {
+  const celda = "py-1.5 pl-3 text-right tabular-nums";
   return (
-    <ul className={className}>
-      {filas.map((x) => (
-        <li key={x.concepto} className="text-sm tabular-nums">
-          <span className="text-taupe">{x.concepto}:</span> se pagó {formatSoles(x.pagado)}, hoy daría{" "}
-          {formatSoles(x.ahora)} ({x.diferencia > 0 ? "+" : ""}{formatSoles(x.diferencia)})
-        </li>
-      ))}
-    </ul>
+    <div className={cx("overflow-x-auto", className)}>
+      <table className="w-full text-sm">
+        <thead className="text-left text-xs text-taupe">
+          <tr>
+            <th className="py-1 font-normal">Concepto</th>
+            <th className="py-1 pl-3 text-right font-normal">Se pagó</th>
+            <th className="py-1 pl-3 text-right font-normal">Hoy daría</th>
+            <th className="py-1 pl-3 text-right font-normal">Diferencia</th>
+          </tr>
+        </thead>
+        <tbody>
+          {filas.map((x) => (
+            // receta-propia: una tabla de comparación dentro de un aviso o una ventana; <Fila> es para las listas de una pantalla
+            <tr key={x.concepto} className="border-t border-sand">
+              <td className="py-1.5 text-taupe">{x.concepto}</td>
+              <td className={celda}>{formatSoles(x.pagado)}</td>
+              <td className={celda}>{formatSoles(x.ahora)}</td>
+              <td className={cx(celda, "font-semibold")}>{x.diferencia > 0 ? "+" : ""}{formatSoles(x.diferencia)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -1237,20 +1275,13 @@ function SeccionTabla({
           <Fragment key={f.persona_id}>
             <TarjetaInfo>
               <strong>{f.persona}</strong>
-              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                <span><span className="text-xs text-taupe">Sede · </span>{f.sede}</span>
-                <span><span className="text-xs text-taupe">Cesó · </span>{fechaCorta(f.fecha_cese)}</span>
-              </div>
-              {/* Sin rótulo en Pagadas: la tabla dice «Plazo» arriba y «plazo vencía…» abajo, y en una sola línea se tartamudea. */}
-              <div className="mt-1">
-                {modo !== "pagada" && <span className="text-xs text-taupe">Vence · </span>}
-                <PlazoDeLaFila f={f} modo={modo} />
-              </div>
-              <div className="mt-3 flex items-center justify-between gap-3">
-                <span className="text-sm">
-                  <span className="text-xs text-taupe">Monto · </span>
-                  <span className="font-medium tabular-nums">{formatSoles(f.total)}</span>
-                </span>
+              <ResumenDatos className="mt-1" datos={[
+                { rotulo: "Monto", valor: formatSoles(f.total), destacado: true },
+                { rotulo: modo === "pagada" ? "Plazo" : "Vence", valor: <PlazoDeLaFila f={f} modo={modo} /> },
+                { rotulo: "Sede", valor: f.sede },
+                { rotulo: "Cesó", valor: fechaCorta(f.fecha_cese) },
+              ]} />
+              <div className="mt-2 flex justify-end">
                 {/* El relleno agranda lo que se puede tocar con el dedo y el margen negativo evita que la tarjeta crezca. */}
                 {botonRevisar(f, "-my-2 shrink-0 py-2")}
               </div>
@@ -1263,16 +1294,25 @@ function SeccionTabla({
   );
 }
 
-function Linea({ etiqueta, jsonb }: { etiqueta: string; jsonb: Record<string, unknown> | undefined }) {
+/** `interna`: el desglose que ve DO. La hoja que firma la persona no lleva notas para quien paga. */
+function Linea({ etiqueta, jsonb, interna = false }: {
+  etiqueta: string; jsonb: Record<string, unknown> | undefined; interna?: boolean;
+}) {
   if (!jsonb) return null;
   const aplica = jsonb.aplica !== false;
   const monto = n(jsonb.monto);
   const devengado = jsonb.devengado === undefined ? null : n(jsonb.devengado);
   const yaDep = jsonb.ya_depositado === undefined ? null : n(jsonb.ya_depositado);
+  // CAMBIO 0660 · la gratificación ya pagada se resta con su 9 %, y lo pagado de más se dice sin bajar el total.
+  const yaDep9 = n(jsonb.ya_depositado_9pct);
+  const deMas = n(jsonb.pagado_de_mas);
   // CAMBIO 0341 · el descuento de AFP de las vacaciones truncas, mostrado y no
   // escondido: un monto más chico sin explicación es indistinguible de un error.
   const montoBruto = jsonb.monto_bruto === undefined ? null : n(jsonb.monto_bruto);
   const descuentoAfp = jsonb.descuento_afp === undefined ? null : n(jsonb.descuento_afp);
+  // CAMBIO 0637 · el semestre de CTS cerrado y sin depositar viaja DENTRO del
+  // monto: se dice, o la hoja muestra una cifra que nadie puede cuadrar.
+  const anterior = jsonb.semestre_anterior as Record<string, unknown> | null | undefined;
 
   return (
     <tr className="border-t border-sand align-top">
@@ -1294,7 +1334,23 @@ function Linea({ etiqueta, jsonb }: { etiqueta: string; jsonb: Record<string, un
             alguien reclama, la hoja tiene que explicar por qué su CTS es menor. */}
         {yaDep !== null && yaDep !== 0 && (
           <span className="block text-xs text-taupe">
-            devengado {formatSoles(devengado ?? 0)} − ya depositado {formatSoles(yaDep)}
+            devengado {formatSoles(devengado ?? 0)} {deMas > 0 ? "·" : "−"} ya depositado {formatSoles(yaDep)}
+            {yaDep9 > 0 && ` (con ${formatSoles(yaDep9)} del 9 %)`}
+            {deMas > 0 && (monto > 0 ? "; el saldo es del semestre que falta pagar" : ", no queda saldo")}
+          </span>
+        )}
+        {interna && deMas > 0 && (
+          <span className="block text-xs text-taupe">
+            se le pagó {formatSoles(deMas)} por encima: no se descuenta solo, hace falta su autorización escrita
+          </span>
+        )}
+        {anterior && (
+          <span className="block text-xs text-taupe">
+            {s(anterior.motivo)
+              ? `falta sumar el semestre del ${fechaLarga(s(anterior.desde))} al ${fechaLarga(s(anterior.hasta))}: ${s(anterior.motivo)}`
+              : `incluye ${formatSoles(n(anterior.monto))} del semestre del ${fechaLarga(s(anterior.desde))} al ${fechaLarga(s(anterior.hasta))}, sin depositar`}
+            {n(anterior.ya_depositado) > 0 &&
+              ` (${formatSoles(n(anterior.devengado))} − adelanto ${formatSoles(n(anterior.ya_depositado))})`}
           </span>
         )}
         {descuentoAfp !== null && descuentoAfp !== 0 && (
@@ -1348,7 +1404,7 @@ function Desglose({
             <td className="py-2 text-right tabular-nums">{formatSoles(n(d.periodo?.monto))}</td>
           </tr>
           <Linea etiqueta="Vacaciones truncas"    jsonb={d.vacaciones_truncas} />
-          <Linea etiqueta="Gratificación trunca"  jsonb={d.gratificacion_trunca} />
+          <Linea etiqueta="Gratificación trunca"  jsonb={d.gratificacion_trunca} interna />
           <Linea etiqueta="CTS trunca"            jsonb={d.cts_trunca} />
           <tr className="border-t-2 border-tinta/20">
             <td className="py-2 font-medium">Total</td>
@@ -1429,19 +1485,7 @@ function Desglose({
               humana: nunca se ajusta sola (Decisión XI). */}
           {reales.length > 0 && que !== "vigente" && (
             <BannerAviso variante="alerta" titulo="Revisar — esto no lo explica el cierre del mes" className="mt-3 p-3">
-              <table className="w-full">
-                <tbody>
-                  {reales.map((x) => (
-                    <tr key={x.concepto}>
-                      <td className="py-0.5 pr-2 text-taupe">{x.concepto}</td>
-                      <td className="py-0.5 text-right tabular-nums">
-                        se pagó {formatSoles(x.pagado)}, hoy daría {formatSoles(x.ahora)}{" "}
-                        ({x.diferencia > 0 ? "+" : ""}{formatSoles(x.diferencia)})
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <LineasDeDiferencia filas={reales} />
               <p className="mt-2 text-xs text-taupe">
                 Qué hacer con la diferencia es una decisión tuya: el sistema la nombra, no la resuelve.
                 Si se le debe, págala con «Volver a marcarla como pagada»; si no, registra qué pasó.
@@ -1474,11 +1518,11 @@ function Desglose({
           {que === "registrar" && (
             <div className="mt-3">
               {anterior && (
-                <p className="mb-2 text-xs text-taupe">
+                <div className="mb-2 text-xs text-taupe">
                   El {fechaLarga(fechaLima(anterior.cuando))} se había registrado «{ETIQUETA_DECISION[anterior.decision]}»
                   con otras cifras. El cálculo cambió desde entonces; las de ahora son las de arriba:
                   <LineasDeDiferencia filas={anterior.diferencias} className="mt-1" />
-                </p>
+                </div>
               )}
               <Boton variante="secundario" tamano="sm" onClick={() => registro.abrir("registrar")} disabled={ocupado}>
                 Registrar qué pasó con la diferencia
@@ -1698,7 +1742,7 @@ function HojaCertificado({
       <p className="mt-2 text-sm leading-relaxed">
         Que <Identidad p={p} /> prestó servicios en nuestra empresa bajo el régimen laboral de la
         actividad privada, desde el {fechaLarga(p.fecha_ingreso)} hasta el {fechaLarga(p.fecha_cese)},
-        desempeñando el cargo de <strong>{p.cargo ?? "—"}</strong>
+        desempeñando el cargo de <strong>{p.cargo?.trim() || "—"}</strong>
         {p.sede && <> en la sede {p.sede}</>}, con un tiempo de servicios de{" "}
         <strong>{tiempoDeServicio(p)}</strong>.
       </p>

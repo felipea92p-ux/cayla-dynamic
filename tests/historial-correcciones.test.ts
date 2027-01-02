@@ -8,9 +8,19 @@
 // código creía que esas filas ya no se escribían. `fn_marca_apartada_resolver`
 // (0304/0376) las sigue escribiendo.
 // ============================================================================
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { esCampoDeMarcaje } from "@cayla-dynamic/shared";
 import { describirCambio, horarioEnPalabras, type Auditoria } from "@/lib/admin/historial-correcciones";
+
+// El historial escribe el año solo cuando no es el actual. Las fechas de este
+// archivo son de 2026: sin fijar el reloj, se puso rojo solo el 2027-01-01.
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-15T17:00:00Z"));
+});
+afterAll(() => {
+  vi.useRealTimers();
+});
 
 const fila = (campo: string, anterior: string | null, nuevo: string | null): Auditoria => ({
   id: "x", campo_modificado: campo, valor_anterior: anterior, valor_nuevo: nuevo,
@@ -76,6 +86,23 @@ describe("hora corregida", () => {
 
 // El caso de la captura del 2026-10-06: en /mio el cambio de horario salía como
 // el JSON crudo de `horario_por_dia`, media pantalla de llaves en el celular.
+describe("la salida que había puesto el auto-cierre", () => {
+  const robot = "salida_final @ 2026-08-01 19:00:00+00"; // 14:00 en Lima
+
+  it("reemplazada por la salida real: se repuso la salida final", () => {
+    const r = describirCambio(fila("auto_cierre_reemplazado", robot, "salida_final @ 2026-08-02 02:00:00+00"));
+    expect(r.accion).toBe("Salida final repuesta");
+  });
+
+  it("retirada por un refrigerio (0644): no dice que se repuso una salida final", () => {
+    const r = describirCambio(fila("auto_cierre_reemplazado", robot, "salida_almuerzo @ 2026-08-01 22:50:00+00"));
+    expect(r.accion).toBe("Salida del sistema retirada");
+    expect(r.detalle).toMatch(/0?2:00/);
+    expect(r.detalle).toMatch(/0?5:50/);
+    expect(r.detalle).not.toMatch(/salida_almuerzo|\+00/);
+  });
+});
+
 describe("horario cambiado", () => {
   const antes = 'vigente desde 2026-09-26: {"1": {"e": "08:30", "r": 60, "s": "14:00"}, "2": {"e": "08:30", "r": 60, "s": "14:00"}, "3": {"e": "08:30", "r": 60, "s": "14:00"}, "4": {"e": "08:30", "r": 60, "s": "14:00"}, "5": {"e": "08:30", "r": 60, "s": "14:00"}, "6": {"e": "08:30", "r": 60, "s": "14:30"}}';
   const despues = 'vigente desde 2026-09-26: {"1": {"e": "08:30", "r": 60, "s": "18:00"}, "2": {"e": "08:30", "r": 60, "s": "18:00"}, "6": {"e": "08:30", "r": 60, "s": "18:00"}}';

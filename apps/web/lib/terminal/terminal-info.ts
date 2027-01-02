@@ -46,32 +46,40 @@ export async function refrescarInfoTerminal(): Promise<TerminalInfo | null> {
     id: string;
     sedes: { codigo?: string; nombre?: string } | { codigo?: string; nombre?: string }[] | null;
   };
-  let data: Fila | null = null;
-  try {
-    const res = await supabase
-      .from("terminales")
-      .select("id, sedes(codigo, nombre)")
-      .abortSignal(topeDeRed())
-      .single();
-    if (res.error) return null;
-    data = res.data satisfies Fila;
-  } catch {
-    return null;
-  }
+  // LAS DOS CONSULTAS SALEN A LA VEZ (2026-12-22). La lista de tiendas no usa nada de la ficha: iban en fila, y
+  // esta función es lo primero que el terminal espera al abrirse. Con la red colgada eran dos topes de 8 s seguidos
+  // antes de caer a la caché; ahora es uno. Si la ficha no contesta, lo de las tiendas se descarta: igual que antes,
+  // que ni la pedía.
+  const [data, tiendas] = await Promise.all([
+    (async (): Promise<Fila | null> => {
+      try {
+        const res = await supabase
+          .from("terminales")
+          .select("id, sedes(codigo, nombre)")
+          .abortSignal(topeDeRed())
+          .single();
+        if (res.error) return null;
+        return res.data satisfies Fila;
+      } catch {
+        return null;
+      }
+    })(),
+    // Qué sedes son tienda. Si no contesta, se conserva lo que había en caché:
+    // una ficha sin la lista solo apaga el botón de almacén, no marcar.
+    (async (): Promise<string[] | null> => {
+      try {
+        const res = await supabase.from("sedes").select("codigo").eq("tipo", "tienda").abortSignal(topeDeRed());
+        return !res.error && res.data ? (res.data as { codigo: string }[]).map((x) => x.codigo) : null;
+      } catch {
+        return null; // Queda la de la caché.
+      }
+    })(),
+  ]);
 
   if (!data) return null;
 
   const sede = Array.isArray(data.sedes) ? data.sedes[0] : data.sedes;
-
-  // Qué sedes son tienda. Si no contesta, se conserva lo que había en caché:
-  // una ficha sin la lista solo apaga el botón de almacén, no marcar.
-  let sedesTienda = leerInfoTerminalCacheada()?.sedesTienda;
-  try {
-    const res = await supabase.from("sedes").select("codigo").eq("tipo", "tienda").abortSignal(topeDeRed());
-    if (!res.error && res.data) sedesTienda = (res.data as { codigo: string }[]).map((x) => x.codigo);
-  } catch {
-    // Queda la de la caché.
-  }
+  const sedesTienda = tiendas ?? leerInfoTerminalCacheada()?.sedesTienda;
 
   const info: TerminalInfo = {
     id: data.id,

@@ -42,8 +42,8 @@ grant all on _ids to authenticated;
 
 -- Una llamada armada: quién registra a quién, con qué motivo del registro.
 create temporary table _q as select
-  $q$select fn_disponibilidad_registrar(%L, 'parcial', 'estudios', fn_hoy_lima(), null,
-       '[{"dia_semana":2,"desde":"08:30","hasta":"14:00","estado":"no_puede"}]', false, null, %L, %L)$q$ as sql;
+  $q$select fn_disponibilidad_registrar(%L, 'parcial', 'estudios', fn_hoy_lima(), fn_hoy_lima() + 90,
+       '[{"dia_semana":2,"desde":"08:30","hasta":"14:00","estado":"no_puede"}]', false, null, %L, %L, 'visto')$q$ as sql;
 grant select on _q to authenticated;
 
 -- ── 1-4 · La líder A registra a X (de su sede) ───────────────────────────────

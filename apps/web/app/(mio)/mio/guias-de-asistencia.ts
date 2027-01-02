@@ -31,7 +31,11 @@ export const PASOS_GUIA_DIAS: readonly PasoRecorrido[] = [
 
 export const PASOS_GUIA_TURNOS: readonly PasoRecorrido[] = [
   { selector: '[data-tour="mio-turnos-seccion"]', titulo: "Tu semana",
-    texto: "Lo que te toca de lunes a domingo. Puedes mirar la semana anterior, esta y la próxima. Lo que de verdad marcaste está en «Mis días»." },
+    texto: "Lo que te toca de lunes a domingo. Lo que de verdad marcaste está en «Mis días»." },
+  { selector: '[data-tour="mio-turnos-semanas"]', titulo: "Qué semana ver",
+    texto: "La anterior, esta y las cuatro que vienen. Lo que elijas aquí vale para todo lo de abajo." },
+  { selector: '[data-tour="mio-turnos-equipo"]', titulo: "Todo el equipo",
+    texto: "El horario de tu sede, como lo armó tu líder de equipo. Toca un día para ver quién viene y quién descansa. Si alguien tiene un turno del mismo largo a otra hora, puedes pedirle el cambio ahí mismo." },
   { selector: '[data-tour="mio-turnos-total"]', titulo: "Las horas de la semana",
     texto: "El total, comparado con tu horario de siempre. Si una semana tiene más o menos horas, aquí te lo dice." },
   { selector: '[data-tour="mio-turnos-semana"]', titulo: "Cada día",
@@ -44,9 +48,7 @@ export const PASOS_GUIA_TURNOS: readonly PasoRecorrido[] = [
 
 export const PASOS_GUIA_DISPONIBILIDAD: readonly PasoRecorrido[] = [
   { selector: '[data-tour="mio-disponibilidad-seccion"]', titulo: "Mi disponibilidad",
-    texto: "Dices qué días u horas no puedes trabajar. Va a tu líder de equipo; hasta que la aprueba, tus turnos siguen igual." },
-  { selector: '[data-tour="mio-disponibilidad-editor"]', titulo: "Cómo se marca",
-    texto: "Cada día lo marcas con un toque: puedo, prefiero no, no puedo o por horas. En «Por horas», cada horario puede ser «no puedo», «prefiero no» o «prefiero trabajar». «No puedo» es firme; «prefiero no» se intenta respetar, pero si falta gente te puede tocar; «prefiero trabajar» se tiene en cuenta, sin ser una promesa. Los atajos llenan la semana de un toque. Abajo ves en palabras lo que elegiste." },
+    texto: "Si por estudios, salud, familia u otro trabajo hay días u horas que no puedes, lo dices aquí. Va a tu líder de equipo; hasta que lo aprueba, tus turnos siguen igual. Si puedes siempre, no tienes que llenar nada. Al registrar uno, la «ⓘ» explica cómo se marca." },
 ];
 
 export const PASOS_GUIA_AUSENCIAS: readonly PasoRecorrido[] = [

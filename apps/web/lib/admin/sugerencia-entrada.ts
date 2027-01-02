@@ -60,13 +60,8 @@ export function restriccionesDesdeDisponibilidad(
   for (const f of filas) {
     const r = out.get(f.persona_id) ?? { fijos: new Set<string>(), bloques: {} };
     if (f.estado === "horario_fijo") r.fijos.add(f.fecha);
-    else if (f.estado === "no_puede" || f.estado === "prefiere_no" || f.estado === "prefiere_trabajar") {
-      const b: Bloque = {
-        desde: f.desde ? aMinutos(f.desde) : 0,
-        hasta: f.hasta ? aMinutos(f.hasta) : 24 * 60,
-        estado: f.estado,
-      };
-      (r.bloques[f.fecha] ??= []).push(b);
+    else if (f.estado === "no_puede") {
+      (r.bloques[f.fecha] ??= []).push({ desde: f.desde ? aMinutos(f.desde) : 0, hasta: f.hasta ? aMinutos(f.hasta) : 24 * 60 });
     }
     out.set(f.persona_id, r);
   }

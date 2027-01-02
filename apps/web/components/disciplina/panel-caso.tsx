@@ -18,7 +18,9 @@ import { useEffect, useState, type ReactNode, type RefObject } from "react";
 import Link from "next/link";
 import type { createAdminSupabaseClient } from "@cayla-dynamic/database";
 import { Drawer } from "@/components/ui/drawer";
+import { FichaDatos, type RenglonDeFicha } from "@/components/ui/ficha-datos";
 import { Insignia } from "@/components/ui/insignia";
+import { Fila, Tabla, TablaEncabezado, Th } from "@/components/ui/tabla";
 import { BannerAviso } from "@/components/ui/banner-aviso";
 import { cx } from "@/components/ui/cx";
 import {
@@ -316,7 +318,7 @@ function ContenidoCaso({
       {causal === "conducta" ? (
         <Seccion titulo="Lo que pasó">
           {relato?.relato ? (
-            <div className="grid gap-1 rounded-control border border-sand px-4 py-3">
+            <div className="grid gap-1 rounded-control bg-hueso px-4 py-3">
               <span className="text-xs text-taupe tabular-nums">{fechaCorta(relato.fecha)}</span>
               <p className="whitespace-pre-line">{relato.relato}</p>
             </div>
@@ -345,20 +347,17 @@ function ContenidoCaso({
                 No se pudo leer la asistencia de hoy ({evidencia.fallo}). La columna «Hoy» no está verificada.
               </p>
             )}
-            <div className="overflow-x-auto rounded-control border border-sand">
-              <table className="w-full min-w-[480px] text-xs">
-                <thead className="bg-sand/70 text-left text-taupe">
-                  <tr>
-                    <th className="px-3 py-2 font-normal">Fecha</th>
-                    <th className="px-3 py-2 font-normal">Esperada</th>
-                    <th className="px-3 py-2 font-normal">Marcó</th>
-                    {causal === "tardanza" && <th className="px-3 py-2 font-normal">Minutos</th>}
-                    <th className="px-3 py-2 font-normal">Hoy</th>
-                  </tr>
-                </thead>
+            <Tabla className="[&>table]:min-w-[480px] [&>table]:text-xs">
+                <TablaEncabezado>
+                    <Th className="px-3">Fecha</Th>
+                    <Th className="px-3">Esperada</Th>
+                    <Th className="px-3">Marcó</Th>
+                    {causal === "tardanza" && <Th className="px-3">Minutos</Th>}
+                    <Th className="px-3">Hoy</Th>
+                </TablaEncabezado>
                 <tbody className="tabular-nums">
                   {evidencia.filas.map((f) => (
-                    <tr key={f.fecha} className="border-t border-sand">
+                    <Fila key={f.fecha}>
                       <td className={cx("px-3 py-2", !f.hoy.cuenta && "text-taupe line-through")}>{fechaCorta(f.fecha)}</td>
                       <td className={cx("px-3 py-2", !f.hoy.cuenta && "text-taupe")}>{f.esperada}</td>
                       <td className={cx("px-3 py-2", !f.hoy.cuenta && "text-taupe")}>{f.marco}</td>
@@ -374,11 +373,10 @@ function ContenidoCaso({
                           {f.hoy.etiqueta}
                         </Insignia>
                       </td>
-                    </tr>
+                    </Fila>
                   ))}
                 </tbody>
-              </table>
-            </div>
+            </Tabla>
             <p className="mt-2 text-xs text-taupe">
               {doc
                 ? `El documento cita ${evidencia.filas.length} día${evidencia.filas.length === 1 ? "" : "s"}; hoy se sostienen ${evidencia.filas.length - evidencia.noCuentan}. «Esperada» es el horario con que se midió ese día.`
@@ -387,7 +385,7 @@ function ContenidoCaso({
             {evidencia.filas.some((f) => f.esperada === SIN_FOTO_DEL_HORARIO) && (
               <p className="mt-2 text-xs text-taupe">
                 «{SIN_FOTO_DEL_HORARIO}»: ese día se midió antes de que el sistema guardara con qué horario, así que aquí
-                no se puede mostrar. Confirma en Turnos y Horarios que la hora de entrada era la correcta antes de
+                no se puede mostrar. Confirma en Horarios que la hora de entrada era la correcta antes de
                 comunicar los cargos.
               </p>
             )}
@@ -418,26 +416,30 @@ function ContenidoCaso({
         {antecedentes.length === 0 && enTramite.length === 0 ? (
           <p className="text-taupe">Sin documentos entregados de esta causal en los doce meses previos.</p>
         ) : (
-          <ul className="grid gap-1.5">
+          <ul className="divide-y divide-sand">
             {antecedentes.map((a) => (
-              <li key={a.id} className="flex flex-wrap items-baseline gap-x-2">
+              <li key={a.id} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 py-2.5 first:pt-0 last:pb-0">
+                <span className="min-w-0">
+                  <span className="block font-medium tabular-nums">{a.correlativo ?? "Sin número"}</span>
+                  <span className="block text-xs text-taupe">
+                    Entregado el {fechaConAnio(fechaLima(a.entregado_at!))}, vigente hasta el {fechaConAnio(sumarMeses(fechaLima(a.entregado_at!), 12))}
+                    {a.nivel === "verbal" && " (no agrava)"}
+                  </span>
+                </span>
                 <Insignia variante={a.nivel === "verbal" ? "neutral" : "advertencia"} tamano="sm">
                   {NIVEL_DISCIPLINARIO_LABELS[a.nivel as keyof typeof NIVEL_DISCIPLINARIO_LABELS] ?? a.nivel}
                 </Insignia>
-                <span className="tabular-nums">
-                  {a.correlativo ?? "sin número"} · entregado el {fechaConAnio(fechaLima(a.entregado_at!))} · vigente hasta el{" "}
-                  {fechaConAnio(sumarMeses(fechaLima(a.entregado_at!), 12))}
-                  {a.nivel === "verbal" && <span className="text-taupe"> · no agrava</span>}
-                </span>
               </li>
             ))}
             {enTramite.map((a) => (
-              <li key={a.id} className="flex flex-wrap items-baseline gap-x-2 text-taupe">
-                <Insignia variante="informativo" tamano="sm">{ESTADO_DOCUMENTO[a.estado]?.texto ?? a.estado}</Insignia>
-                <span>
-                  {NIVEL_DISCIPLINARIO_LABELS[a.nivel as keyof typeof NIVEL_DISCIPLINARIO_LABELS] ?? a.nivel}
-                  {a.correlativo ? ` ${a.correlativo}` : ""} · todavía no cuenta como antecedente
+              <li key={a.id} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 py-2.5 text-taupe first:pt-0 last:pb-0">
+                <span className="min-w-0">
+                  <span className="block font-medium">
+                    {NIVEL_DISCIPLINARIO_LABELS[a.nivel as keyof typeof NIVEL_DISCIPLINARIO_LABELS] ?? a.nivel}{a.correlativo ? ` ${a.correlativo}` : ""}
+                  </span>
+                  <span className="block text-xs">Todavía no cuenta como antecedente</span>
                 </span>
+                <Insignia variante="informativo" tamano="sm">{ESTADO_DOCUMENTO[a.estado]?.texto ?? a.estado}</Insignia>
               </li>
             ))}
           </ul>
@@ -457,7 +459,7 @@ function ContenidoCaso({
         <Seccion titulo="Información relevante">
           <p className="text-taupe">
             Tiene {tardanza.sin_medir} día{tardanza.sin_medir === 1 ? "" : "s"} de más de tres horas tarde que no suman
-            al umbral: casi siempre significa que ese día tenía otro turno y se comparó contra el equivocado. Revísalo en Turnos.
+            al umbral: casi siempre significa que ese día tenía otro turno y se comparó contra el equivocado. Revísalo en Horarios.
           </p>
         </Seccion>
       )}
@@ -505,6 +507,24 @@ function InformacionDelDocumento({
   const notas = eventosDeObservacion(doc.observacion).filter((e) => e.tipo === "nota");
   const etapa = doc.estado === "borrador" ? etapaDelBorrador(doc, exigeDescargo) : null;
   const papelesIlegibles = doc.estado === "anulado" || doc.estado === "cerrado_sin_entrega";
+  // Las fechas y los hechos, cada uno en su renglón. Iban dentro de frases largas, y el plazo —lo único que apura— no se veía.
+  const conPlazo = etapa !== null && etapa !== "comunicar" && exigeDescargo && esGradual(doc.nivel);
+  const hechos: RenglonDeFicha[] = [
+    ...(conPlazo ? [
+      { rotulo: "Cargos comunicados", valor: doc.cargos_comunicados_at && selloLima(doc.cargos_comunicados_at) },
+      { rotulo: etapa === "esperando" ? "Su plazo de descargo vence" : "Su plazo de descargo venció", valor: doc.descargo_vence_at && selloLima(doc.descargo_vence_at) },
+    ] : []),
+    ...(conPlazo && etapa === "firmar" ? [{
+      rotulo: "Su descargo", valor: ETIQUETA_DESCARGO[doc.descargo_acogido ?? ""] ?? doc.descargo_acogido, nota: doc.descargo_valoracion ?? undefined,
+    }] : []),
+    ...(doc.estado === "entregado" ? [
+      {
+        rotulo: "Entregado", valor: doc.entregado_at && selloLima(doc.entregado_at),
+        nota: doc.medio_entrega ? (MEDIO_ENTREGA[doc.medio_entrega] ?? doc.medio_entrega) : undefined,
+      },
+      ...(doc.entrega_testigo_nombre ? [{ rotulo: "Testigo", valor: doc.entrega_testigo_nombre }] : []),
+    ] : []),
+  ];
   // Un título sin nada debajo se lee como «falta algo», no como «no hay nada».
   const hayAlgo = (etapa !== null && exigeDescargo && esGradual(doc.nivel)) || editores !== null
     || notas.length > 0 || doc.estado === "entregado" || papeles.length > 0 || descargos.length > 0;
@@ -512,15 +532,14 @@ function InformacionDelDocumento({
   return (
     <Seccion titulo="Información relevante">
       <div className="grid gap-2">
-        {etapa && exigeDescargo && esGradual(doc.nivel) && (
-          <p className={etapa === "firmar" ? "text-taupe" : "text-tinta"}>
+        {hechos.length > 0 && <FichaDatos datos={hechos} />}
+        {etapa && exigeDescargo && esGradual(doc.nivel) && etapa !== "firmar" && (
+          <p className="text-tinta">
             {etapa === "comunicar"
               ? "Falta comunicarle los cargos. Al comunicarlos le aparecen en su Info en Dynamic —los hechos con sus fechas, la norma que se le imputa y el detalle de la medición— y desde ese momento corren dos días hábiles para su descargo (art. 55.2 del RIT). Hasta entonces no se puede firmar."
               : etapa === "esperando"
-                ? `Cargos comunicados el ${selloLima(doc.cargos_comunicados_at!)} · su plazo de descargo vence el ${doc.descargo_vence_at ? selloLima(doc.descargo_vence_at) : "—"} — firmar antes invalidaría la sanción.`
-                : etapa === "valorar"
-                  ? `El plazo venció el ${doc.descargo_vence_at ? selloLima(doc.descargo_vence_at) : "—"} · falta dejar por escrito si su descargo se acoge, y hacerlo constar también si no presentó ninguno (art. 19.3 del RIT).`
-                  : `Cargos comunicados el ${doc.cargos_comunicados_at ? selloLima(doc.cargos_comunicados_at) : "—"} · ${ETIQUETA_DESCARGO[doc.descargo_acogido ?? ""] ?? doc.descargo_acogido}${doc.descargo_valoracion ? `: ${doc.descargo_valoracion}` : ""}`}
+                ? "Firmar antes de que venza su plazo de descargo invalidaría la sanción."
+                : "Falta dejar por escrito si su descargo se acoge, y hacerlo constar también si no presentó ninguno (art. 19.3 del RIT)."}
           </p>
         )}
         {llegada.tipo !== "no_aplica" && (
@@ -553,13 +572,6 @@ function InformacionDelDocumento({
         {notas.map((n, i) => (
           <p key={i} className="whitespace-pre-line text-taupe">{n.texto}</p>
         ))}
-        {doc.estado === "entregado" && (
-          <p className="text-taupe">
-            Entregado {doc.entregado_at ? `el ${selloLima(doc.entregado_at)}` : ""}
-            {doc.medio_entrega && ` ${MEDIO_ENTREGA[doc.medio_entrega] ?? doc.medio_entrega}`}
-            {doc.entrega_testigo_nombre && ` · testigo: ${doc.entrega_testigo_nombre}`}
-          </p>
-        )}
         {doc.nivel === "imputacion" && doc.estado === "entregado" && (
           doc.resuelto_at ? (
             <p className="text-taupe">

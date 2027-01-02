@@ -27,6 +27,7 @@ import { AreaTexto } from "@/components/ui/area-texto";
 import { Campo, CampoSelect } from "@/components/ui/campo";
 import { Drawer } from "@/components/ui/drawer";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
+import { ResumenDatos } from "@/components/ui/ficha-datos";
 import { Insignia } from "@/components/ui/insignia";
 import { ParaAtender } from "@/components/ui/para-atender";
 import { TarjetaInfo } from "@/components/ui/tarjeta-info";
@@ -41,6 +42,7 @@ import {
   ESTADO_CONTRATO,
   ESTADO_PERSONA,
   fechasSugeridas,
+  resueltaPorSuPase,
   rucDePersonaValido,
   rucDesdeDni,
   textoPlazo,
@@ -57,7 +59,15 @@ import {
   type DatosLocacion,
   type PeriodicidadHonorarios,
 } from "@/lib/admin/locacion-texto";
+import { paseDe, personasConPaseEnMarcha, type FilaPase } from "@/lib/admin/pase-a-planilla";
 import { DocumentoLocacion } from "./documento-locacion";
+import {
+  FormPasarAPlanilla,
+  PaseProgramado,
+  PasesDeLaPestana,
+  type ContratoDeTrabajoDelPase,
+  type PasesAPlanilla,
+} from "./pasar-a-planilla";
 
 /**
  * El tablero de las personas por honorarios. Vive fuera de la pestaña porque la
@@ -97,21 +107,37 @@ export interface FirmanteCayla {
 export function ContratosHonorarios({
   supabase,
   tablero,
+  pases,
   firmante,
+  contratoDeTrabajo,
+  personaInicial,
+  alSoltarInicial,
 }: {
   supabase: ClienteCayla;
   tablero: ReturnType<typeof useLocacionesTablero>;
+  /** Los pases a planilla (0639): quién deja de cobrar por honorarios, desde cuándo y en qué está. */
+  pases: PasesAPlanilla;
   firmante: FirmanteCayla;
+  /** El contrato de trabajo de quien pasa a planilla: cómo va, y abrir el generador con esa persona. */
+  contratoDeTrabajo: ContratoDeTrabajoDelPase;
+  /** A quién abrir al llegar (Equipo manda aquí con `?persona=`). La dueña del dato es la página: al cerrar se suelta. */
+  personaInicial?: string | null;
+  alSoltarInicial?: () => void;
 }) {
   const [banda, setBanda] = useState<BandaLocacion | null>(null);
-  const [abierta, setAbierta] = useState<FilaTableroLocacion | null>(null);
+  const [elegida, setElegida] = useState<FilaTableroLocacion | null>(null);
   // Mientras sube un escaneo, el panel no se cierra: se perdería lo escrito y el aviso de si quedó.
   const [ocupado, setOcupado] = useState(false);
   // El drawer le devuelve el foco a la fila que lo abrió.
   const filaQueAbrio = useRef<HTMLElement | null>(null);
 
   const { filas, fallo, cargando } = tablero;
-  const enBanda = (b: BandaLocacion) => filas.filter((f) => bandaLocacion(f.estado) === b);
+  // El panel abierto es el que se eligió aquí o, si no se eligió ninguno, el de la persona con la que se llegó.
+  // Se deriva en vez de copiarse a un estado: así no hay un efecto que espere a que carguen las filas.
+  const abierta = elegida ?? (personaInicial ? (filas.find((f) => f.persona_id === personaInicial) ?? null) : null);
+  const setAbierta = (f: FilaTableroLocacion | null) => { setElegida(f); if (f === null) alSoltarInicial?.(); };
+  const conPase = personasConPaseEnMarcha(pases.filas);
+  const enBanda = (b: BandaLocacion) => filas.filter((f) => bandaLocacion(f.estado) === b && !resueltaPorSuPase(f, conPase));
   const n = (b: BandaLocacion) => enBanda(b).length;
 
   if (cargando) return <Cargando />;
@@ -133,6 +159,19 @@ export function ContratosHonorarios({
 
       {!fallo && filas.length === 0 && (
         <EstadoVacio>Nadie del equipo cobra hoy por recibo por honorarios.</EstadoVacio>
+      )}
+
+      {!fallo && (
+        <PasesDeLaPestana
+          pases={pases}
+          contratoDeTrabajo={contratoDeTrabajo}
+          alAbrir={(personaId, el) => {
+            const f = filas.find((x) => x.persona_id === personaId);
+            if (!f) return;
+            filaQueAbrio.current = el;
+            setAbierta(f);
+          }}
+        />
       )}
 
       {!fallo && filas.length > 0 && (
@@ -187,7 +226,12 @@ export function ContratosHonorarios({
             supabase={supabase}
             fila={abierta}
             firmante={firmante}
-            alCambiar={() => void tablero.recargar()}
+            pase={paseDe(pases.filas, abierta.persona_id)}
+            // Ir al generador cierra el panel: el contrato de trabajo se arma en su propia pantalla.
+            contratoDeTrabajo={{ ...contratoDeTrabajo, alGenerar: (id: string) => { setAbierta(null); contratoDeTrabajo.alGenerar(id); } }}
+            alCambiar={() => { void tablero.recargar(); void pases.recargar(); }}
+            // Aplicado el pase, la persona sale de esta lista: su panel se cierra.
+            alPasar={() => { setAbierta(null); void tablero.recargar(); void pases.recargar(); }}
             alOcupar={setOcupado}
           />
         )}
@@ -234,11 +278,16 @@ function FilaPersona({ f, alAbrir }: { f: FilaTableroLocacion; alAbrir: (el: HTM
 
 /** Todos los contratos de una persona: los que valen primero, los anulados al final. */
 function Historial({
-  supabase, fila, firmante, alCambiar, alOcupar,
+  supabase, fila, firmante, pase, contratoDeTrabajo, alCambiar, alPasar, alOcupar,
 }: {
   supabase: ClienteCayla;
   fila: FilaTableroLocacion;
   firmante: FirmanteCayla;
+  /** Su pase a planilla programado, si lo tiene (0639). */
+  pase: FilaPase | null;
+  contratoDeTrabajo: ContratoDeTrabajoDelPase;
+  /** Avisa que su pase se aplicó: ya no cobra por honorarios. */
+  alPasar: () => void;
   /** Avisa que se registró algo, para que el tablero se ponga al día. */
   alCambiar: () => void;
   alOcupar: (ocupado: boolean) => void;
@@ -249,7 +298,10 @@ function Historial({
   const [cargando, setCargando] = useState(true);
   // Quien no tiene ningún contrato llega aquí a generarlo: el formulario ya está abierto. La otra vía, registrar
   // el escaneo de uno firmado en papel (0610), sigue a un clic.
-  const [modo, setModo] = useState<"generar" | "registrar" | null>(fila.estado === "sin_contrato" ? "generar" : null);
+  const [modo, setModo] = useState<"generar" | "registrar" | "pasar" | null>(
+    // Sin contrato, lo más probable es que haya que generarlo. Con un pase a planilla ya programado, no se asume.
+    fila.estado === "sin_contrato" && !pase ? "generar" : null,
+  );
   // Un contrato generado se lee aquí mismo, en el panel.
   const [viendo, setViendo] = useState<ContratoLocacion | null>(null);
   // El que se está viendo se generó antes de aprobar el texto: dice «No firmar» y la persona no lo puede firmar.
@@ -315,6 +367,26 @@ function Historial({
     <div className="space-y-4">
       {error && <BannerAviso enLinea role="alert">{error}</BannerAviso>}
 
+      {pase && (
+        <PaseProgramado
+          supabase={supabase}
+          pase={pase}
+          contratoDeTrabajo={contratoDeTrabajo}
+          alOcupar={alOcupar}
+          alCambiar={(texto) => { if (texto) avisar("ok", texto); alCambiar(); }}
+          alAplicar={(texto) => { avisar("ok", texto); alPasar(); }}
+        />
+      )}
+
+      {/* El panel de quien no tiene contrato nace en «generar»: sin esta línea, la salida hacia planilla quedaría
+          escondida detrás de «Cancelar». */}
+      {!yaNoEsRxh && !pase && (modo === "generar" || modo === "registrar") && (
+        <p className="text-sm text-taupe">
+          ¿Deja de cobrar por honorarios?{" "}
+          <Boton variante="enlace" className="text-sm" onClick={() => setModo("pasar")}>Pasa a planilla</Boton>
+        </p>
+      )}
+
       {/* Quien ya no cobra por honorarios no recibe contratos nuevos aquí (la base tampoco lo deja): lo que falta es
           cerrar el que quedó abierto. */}
       {yaNoEsRxh ? (quedaAbierta && (
@@ -341,10 +413,25 @@ function Historial({
           alOcupar={alOcupar}
           alRegistrar={() => alListo("Contrato registrado.")}
         />
+      ) : modo === "pasar" ? (
+        <FormPasarAPlanilla
+          supabase={supabase}
+          personaId={fila.persona_id}
+          persona={fila.persona}
+          alCancelar={() => setModo(null)}
+          alOcupar={alOcupar}
+          alProgramar={alListo}
+          alAplicar={(texto) => { avisar("ok", texto); alPasar(); }}
+        />
       ) : (
         <div className="flex flex-wrap gap-2">
-          <Boton variante="primario" onClick={() => setModo("generar")}>Generar contrato</Boton>
+          {/* Con un pase programado hay dos contratos en juego: este botón es el de la locación, y lo dice. */}
+          <Boton variante={pase ? "secundario" : "primario"} onClick={() => setModo("generar")}>
+            {pase ? "Generar contrato de locación" : "Generar contrato"}
+          </Boton>
           <Boton variante="secundario" onClick={() => setModo("registrar")}>Registrar uno firmado en papel</Boton>
+          {/* Con un pase ya programado no se ofrece otro: la base tampoco lo deja. */}
+          {!pase && <Boton variante="secundario" onClick={() => setModo("pasar")}>Pasa a planilla</Boton>}
         </div>
       )}
 
@@ -363,20 +450,19 @@ function Historial({
                     <p className={`font-medium text-tinta ${c.estado === "anulado" ? "line-through" : ""}`}>{c.servicio}</p>
                     <Insignia variante={estado.variante} tamano="sm">{estado.texto}</Insignia>
                   </div>
-                  <p className="text-sm text-tinta">
-                    Del {fecha(c.fecha_inicio)} al {fecha(c.terminado_el ?? c.fecha_fin)}
-                    {c.terminado_el && <span className="text-taupe"> (iba hasta el {fecha(c.fecha_fin)})</span>}
-                  </p>
-                  <p className="text-xs text-taupe">
-                    {c.fecha_firma ? `Firmado el ${fecha(c.fecha_firma)}` : "Sin firmar todavía"}
-                    {" · "}{c.es_digital ? "generado en Dynamic" : "escaneo de un papel"} por {c.registrado_por_nombre ?? "—"}
-                  </p>
-                  {c.terminado_el && c.terminado_motivo && (
-                    <p className="text-xs text-taupe">Terminado: {c.terminado_motivo} ({c.terminado_por_nombre ?? "—"})</p>
-                  )}
-                  {c.anulado_at && c.anulado_motivo && (
-                    <p className="text-xs text-taupe">Anulado: {c.anulado_motivo} ({c.anulado_por_nombre ?? "—"})</p>
-                  )}
+                  <ResumenDatos datos={[
+                    { rotulo: "Desde", valor: fecha(c.fecha_inicio) },
+                    { rotulo: "Hasta", valor: fecha(c.terminado_el ?? c.fecha_fin), nota: c.terminado_el ? `Iba hasta el ${fecha(c.fecha_fin)}` : undefined },
+                    { rotulo: "Firmado", valor: c.fecha_firma && fecha(c.fecha_firma), siVacio: "Sin firmar todavía" },
+                    {
+                      rotulo: c.es_digital ? "Generado en Dynamic por" : "Escaneo subido por",
+                      valor: c.registrado_por_nombre, siVacio: "Sin registrar",
+                    },
+                    ...(c.terminado_el && c.terminado_motivo
+                      ? [{ rotulo: "Por qué terminó", valor: c.terminado_motivo, nota: c.terminado_por_nombre ?? undefined, ancho: true }] : []),
+                    ...(c.anulado_at && c.anulado_motivo
+                      ? [{ rotulo: "Por qué se anuló", valor: c.anulado_motivo, nota: c.anulado_por_nombre ?? undefined, ancho: true }] : []),
+                  ]} />
                   <div className="flex flex-wrap gap-x-4 pt-1">
                     <Boton variante="enlace" className="text-xs" onClick={() => (c.es_digital ? setViendo(c) : void ver(c))}>
                       Ver contrato

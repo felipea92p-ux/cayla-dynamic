@@ -64,7 +64,9 @@ import {
   esJornadaEnCurso, cuentaEnLoQueLeTocaba,
   type Esperado, type EstadoDia, type HorarioTramo, type JornadaDelDia, type TurnoDia,
 } from "@/lib/admin/jornada-esperada";
+import { leerAlmuerzosDecididos } from "@/lib/almuerzos-decididos";
 import { colorDelDia, colorTardanza, MUESTRA, TARDANZA_SERIA_MIN } from "@/lib/admin/color-del-dia";
+import { FichaDatos } from "@/components/ui/ficha-datos";
 import { Insignia } from "@/components/ui/insignia";
 import { EtiquetaPrueba, usePruebasPorPersona } from "@/components/pruebas/etiqueta-prueba";
 import { Campo, CampoSelect, CampoCasilla } from "@/components/ui/campo";
@@ -414,7 +416,7 @@ function PastillasAtencion({ f, hayObjetivos, mesEnCurso, semanaCerrada = false 
   return (
     <span className="flex flex-wrap items-center gap-1.5">
       {!f.tieneHorario && (
-        <Link href="/admin/horarios" onClick={(e) => e.stopPropagation()} title="No tiene horario ni turnos cargados: no hay contra qué medirla. Ir a Horarios →">
+        <Link href="/admin/horarios/base" onClick={(e) => e.stopPropagation()} title="No tiene horario ni turnos cargados: no hay contra qué medirla. Ir a Horarios →">
           <Insignia variante="advertencia" tamano="sm">sin horario</Insignia>
         </Link>
       )}
@@ -536,11 +538,11 @@ function DetallePersona({ f, meta, anio, mes, mesEnCurso, sel, onDia, enCajon = 
       {sinTurnoConNovedad > 0 && (
         <BannerAviso enLinea className="text-xs">
           <strong>{sinTurnoConNovedad} de sus días con tardanza o salida anticipada se midieron contra su horario
-          base</strong>, porque ese día no había turno cargado en Turnos. Si en la práctica rotó de turno, esos
+          base</strong>, porque ese día no había turno cargado en Horarios. Si en la práctica rotó de turno, esos
           minutos dicen más de lo que falta registrar que de la persona — mira la columna «medido contra» antes
           de conversarlo.{" "}
-          <Link href={`/admin/turnos?fecha=${diasSospechosos[0].fecha}`} className="text-rojo underline">
-            Ir a Turnos, en la semana del {fechaLarga(diasSospechosos[0].fecha)} →
+          <Link href={`/admin/horarios?fecha=${diasSospechosos[0].fecha}`} className="text-rojo underline">
+            Ir a la semana del {fechaLarga(diasSospechosos[0].fecha)} →
           </Link>
         </BannerAviso>
       )}
@@ -560,14 +562,7 @@ function DetallePersona({ f, meta, anio, mes, mesEnCurso, sel, onDia, enCajon = 
             </>
           }
         >
-          <ul className="space-y-1 text-sm">
-            {Object.entries(f.ausenciasPorTipo).map(([tipo, dias]) => (
-              <li key={tipo} className="flex justify-between gap-4">
-                <span>{tipo}</span>
-                <span className="text-taupe">{dias} día{dias === 1 ? "" : "s"}</span>
-              </li>
-            ))}
-          </ul>
+          <FichaDatos datos={Object.entries(f.ausenciasPorTipo).map(([tipo, dias]) => ({ rotulo: tipo, valor: `${dias} día${dias === 1 ? "" : "s"}` }))} />
           <Link href="/admin/ausencias" className="mt-2 inline-block text-xs text-rojo hover:underline">
             Ver el detalle en Ausencias →
           </Link>
@@ -795,6 +790,7 @@ function DesempenoContenido() {
       { data: turnosData, error: errTurnos },
       { data: areasData, error: areasError },
       { data: ausenciasResumenData, error: errAusencias },
+      almuerzoPor,
     ] = await Promise.all([
       supabase.from("personas")
         .select("id, nombres, apellidos, estado, funcion, fecha_ingreso, jornada_semanal_horas, sedes:sede_base_id(codigo)")
@@ -822,6 +818,7 @@ function DesempenoContenido() {
         .gte("fecha", desde).lte("fecha", hasta),
       supabase.rpc("fn_areas"),
       supabase.rpc("fn_ausencias_resumen", { p_desde: desde, p_hasta: hasta }),
+      leerAlmuerzosDecididos(supabase, desde, hasta),
     ]);
 
     // Cualquiera de estas siete puede fallar sin que Supabase lance una
@@ -918,7 +915,7 @@ function DesempenoContenido() {
 
       for (const fecha of listaFechas) {
         const clave = `${pid}|${fecha}`;
-        const esperado = esperadoDelDia(fecha, turnoPor.get(clave) ?? null, horarioVigente(tramos, fecha));
+        const esperado = esperadoDelDia(fecha, turnoPor.get(clave) ?? null, horarioVigente(tramos, fecha), almuerzoPor.get(clave) ?? null);
         const j = jornadaPor.get(clave) ?? null;
         const falta = faltaPor.get(clave) ?? null;
         const levantada = levPor.get(clave) ?? null;
@@ -975,7 +972,7 @@ function DesempenoContenido() {
         // o "legacy" pueden ser sospechosos — "turno" es la referencia correcta
         // y "sin_horario" no tiene con qué medir una tardanza. Y solo lo que
         // sigue en pie: una tardanza ya justificada no tiene nada que revisar
-        // en Turnos. Antes contaba también esas, y la tarjeta decía «10» al
+        // en Horarios. Antes contaba también esas, y la tarjeta decía «10» al
         // lado de «Tardanzas 4» sin que se entendiera de dónde salía la
         // diferencia (eran las justificadas y las salidas anticipadas).
         if ((esperado.origen === "horario" || esperado.origen === "legacy") &&
@@ -1340,7 +1337,7 @@ function DesempenoContenido() {
             { clave: "faltas", texto: `${totales.faltas} falta${totales.faltas === 1 ? "" : "s"}`, n: totales.faltas, tono: "rojo" },
             { clave: "tardanzas", texto: `${totales.tardanzas} tardanza${totales.tardanzas === 1 ? "" : "s"}${totales.peor > 0 ? `, la peor de ${formatoMinutos(totales.peor)}` : ""}`, n: totales.tardanzas, tono: totales.peor >= TARDANZA_SERIA_MIN ? "rojo" : "ambar" },
             { clave: "revisar", texto: `${totales.porRevisar} por revisar`, n: totales.porRevisar, tono: "pizarra" },
-            // Neutral y no en rojo: no es un dato sobre las personas sino sobre lo que falta cargar en Turnos.
+            // Neutral y no en rojo: no es un dato sobre las personas sino sobre lo que falta cargar en Horarios.
             { clave: "sin_turno", texto: `${totales.sospechosas} medida${totales.sospechosas === 1 ? "" : "s"} sin turno`, n: totales.sospechosas, tono: "neutro" },
           ]}
           activa={foco}
@@ -1568,46 +1565,35 @@ function DesempenoContenido() {
               </div>
 
               <TarjetaInfo titulo="Qué pasó">
-                <dl className="space-y-1.5">
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-taupe">Le tocaba</dt>
-                    <dd className="text-right">
-                      {diaSel.esperado.trabaja
-                        ? <>{diaSel.esperado.entrada}{diaSel.esperado.salida ? `–${diaSel.esperado.salida}` : ""}
-                            {diaSel.esperado.horas > 0 && <span className="text-taupe"> ({fmtHoras(diaSel.esperado.horas)})</span>}</>
-                        : diaSel.esperado.origen === "sin_horario" ? <span className="text-ambar">sin horario cargado</span> : "descanso"}
-                      {diaSel.esperado.origen === "turno" && <div className="text-[11px] text-taupe">turno puntual del día</div>}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-taupe">Entró</dt>
-                    <dd className={(diaSel.minutosTarde ?? 0) > 0 && !diaSel.levantada ? "text-rojo" : ""}>{horaLima(diaSel.entradaTs)}</dd>
-                  </div>
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-taupe">Salió</dt>
-                    <dd>{diaSel.salidaTs ? horaLima(diaSel.salidaTs)
-                      : diaSel.enCurso ? <span className="text-taupe">todavía en su jornada</span>
-                      : <span className="text-ambar">sin marcar</span>}</dd>
-                  </div>
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-taupe">Trabajó</dt>
-                    <dd>{diaSel.horas !== null ? fmtHoras(diaSel.horas) : "—"}</dd>
-                  </div>
-                  {(diaSel.minutosTarde ?? 0) > 0 && (
-                    <div className="flex justify-between gap-4">
-                      <dt className="text-taupe">Tardanza</dt>
-                      <dd className={diaSel.levantada ? "text-taupe line-through" : "font-medium text-rojo"}>
-                        {formatoMinutos(diaSel.minutosTarde!)}
-                      </dd>
-                    </div>
-                  )}
-                  {(diaSel.minutosSalidaTemprana ?? 0) > 0 && (
-                    <div className="flex justify-between gap-4">
-                      <dt className="text-taupe">Salida anticipada</dt>
-                      <dd className="text-ambar">{formatoMinutos(diaSel.minutosSalidaTemprana!)}</dd>
-                    </div>
-                  )}
-                </dl>
+                <FichaDatos datos={[
+                  {
+                    rotulo: "Le tocaba",
+                    valor: diaSel.esperado.trabaja
+                      ? `${diaSel.esperado.entrada}${diaSel.esperado.salida ? `–${diaSel.esperado.salida}` : ""}`
+                      : diaSel.esperado.origen === "sin_horario" ? <span className="text-ambar">Sin horario cargado</span> : "Descanso",
+                    nota: [
+                      diaSel.esperado.trabaja && diaSel.esperado.horas > 0 ? fmtHoras(diaSel.esperado.horas) : null,
+                      diaSel.esperado.origen === "turno" ? "turno puntual del día" : null,
+                    ].filter(Boolean).join(", ") || undefined,
+                  },
+                  {
+                    rotulo: "Entró", siVacio: "Sin marcar",
+                    valor: diaSel.entradaTs && (
+                      <span className={(diaSel.minutosTarde ?? 0) > 0 && !diaSel.levantada ? "text-rojo-profundo" : undefined}>{horaLima(diaSel.entradaTs)}</span>
+                    ),
+                  },
+                  {
+                    rotulo: "Salió", siVacio: diaSel.enCurso ? "Todavía en su jornada" : undefined,
+                    valor: diaSel.salidaTs ? horaLima(diaSel.salidaTs) : diaSel.enCurso ? null : <span className="text-ambar">Sin marcar</span>,
+                  },
+                  { rotulo: "Trabajó", valor: diaSel.horas !== null ? fmtHoras(diaSel.horas) : null, siVacio: "Sin calcular" },
+                  ...((diaSel.minutosTarde ?? 0) > 0 ? [{
+                    rotulo: "Tardanza", nota: diaSel.levantada ? "Levantada" : undefined,
+                    valor: <span className={diaSel.levantada ? "text-taupe line-through" : "text-rojo-profundo"}>{formatoMinutos(diaSel.minutosTarde!)}</span>,
+                  }] : []),
+                  ...((diaSel.minutosSalidaTemprana ?? 0) > 0
+                    ? [{ rotulo: "Salida anticipada", valor: <span className="text-ambar">{formatoMinutos(diaSel.minutosSalidaTemprana!)}</span> }] : []),
+                ]} />
                 {diaSel.estado === "falta" && (
                   <BannerAviso enLinea variante="alerta" className="mt-3">Le tocaba trabajar y no hay ningún marcaje.</BannerAviso>
                 )}

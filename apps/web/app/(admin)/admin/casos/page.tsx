@@ -280,12 +280,14 @@ function SeccionOrganos({ organos, puedeNombrar, alGuardar }: {
       {vigentes.length === 0 ? (
         <p className="mt-3 text-rojo-profundo">Ninguna sede tiene a alguien registrado.</p>
       ) : (
-        <ul className="mt-3 grid gap-1">
+        <ul className="mt-3 divide-y divide-sand">
           {vigentes.map((o) => (
-            <li key={o.id} className="flex flex-wrap gap-x-2">
-              <span className="font-medium">{o.sede_nombre}</span>
-              <span>· {o.nombre}</span>
-              <span className="text-taupe">· {PAPEL[o.papel] ?? o.papel} desde el {fechaLargaLima(o.desde + "T12:00:00-05:00")}</span>
+            <li key={o.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2.5 first:pt-0 last:pb-0">
+              <span className="text-taupe">{o.sede_nombre}</span>
+              <span className="text-right">
+                <span className="block font-medium">{o.nombre}</span>
+                <span className="block text-xs text-taupe">{PAPEL[o.papel] ?? o.papel}, desde el {fechaLargaLima(o.desde + "T12:00:00-05:00")}</span>
+              </span>
             </li>
           ))}
         </ul>

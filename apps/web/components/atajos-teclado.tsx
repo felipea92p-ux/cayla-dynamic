@@ -23,13 +23,14 @@ import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import type { Item } from "@/app/(admin)/admin/nav-items";
 
-const ATAJOS: { tecla: string; href: string }[] = [
+const ATAJOS: { tecla: string; href: string; /** Sigue funcionando, pero no se anuncia en la ayuda: ya hay otra tecla para esa pantalla. */ callado?: true }[] = [
   { tecla: "d", href: "/admin/dashboard" },
   { tecla: "b", href: "/admin/bandeja" },
   { tecla: "i", href: "/admin/incidencias" },
   { tecla: "c", href: "/admin/correcciones" },
-  { tecla: "t", href: "/admin/turnos" },
-  { tecla: "h", href: "/admin/horarios" },
+    { tecla: "h", href: "/admin/horarios" },
+  // Turnos es hoy la primera sección de Horarios (ADR 0010); la «t» la tiene en los dedos quien armaba la semana.
+  { tecla: "t", href: "/admin/horarios", callado: true },
   { tecla: "e", href: "/admin/equipo" },
 ];
 
@@ -92,6 +93,7 @@ export function AtajosTeclado({
 
   const pantallas = grupos.flatMap((g) => g.items);
   const filas = ATAJOS
+    .filter((a) => !a.callado)
     .map((a) => ({ tecla: a.tecla, item: pantallas.find((p) => p.href === a.href) }))
     .filter((f): f is { tecla: string; item: Item } => !!f.item);
 

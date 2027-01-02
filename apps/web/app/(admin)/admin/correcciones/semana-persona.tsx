@@ -8,7 +8,9 @@
 // día sigue siendo la jornada. Si la consulta falla, la fila lo dice y no inventa días.
 
 import { useEffect, useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { createAdminSupabaseClient } from "@cayla-dynamic/database";
+import { BotonIcono } from "@/components/ui/boton-icono";
 import { cx } from "@/components/ui/cx";
 import { addDias, lunesDeLaSemana } from "@/lib/admin/incidencias";
 import { resumenDiaSemana, type JornadaDeLaSemana, type TonoDiaSemana } from "@/lib/admin/semana-persona";
@@ -21,6 +23,9 @@ const TONO: Record<TonoDiaSemana, string> = {
   neutro: "text-taupe",
 };
 
+const PUNTO: Record<Exclude<TonoDiaSemana, "neutro">, string> = { tarde: "bg-rojo", ok: "bg-verde", aviso: "bg-ambar" };
+const SIN_PENDIENTES: ReadonlySet<string> = new Set();
+
 type Carga =
   | { clave: string; error: true }
   | { clave: string; error: false; jornadas: Map<string, JornadaDeLaSemana>; levantadas: Set<string> };
@@ -30,7 +35,9 @@ export function SemanaDePersona({
   fecha,
   hoy,
   refresco,
+  pendientes = SIN_PENDIENTES,
   onElegir,
+  onSemana,
 }: {
   personaId: string;
   /** El día abierto; la semana es la que lo contiene. */
@@ -38,7 +45,11 @@ export function SemanaDePersona({
   hoy: string;
   /** Cambia cuando el día abierto se corrige o se recarga: obliga a pedir la semana de nuevo. */
   refresco: string;
+  /** Los días de esta persona que están en la cola: se señalan aquí para verlos sin abrir uno por uno. */
+  pendientes?: ReadonlySet<string>;
   onElegir: (iso: string) => void;
+  /** Moverse ±7 días. */
+  onSemana: (dias: number) => void;
 }) {
   const lunes = lunesDeLaSemana(fecha);
   const clave = `${personaId}|${lunes}|${refresco}`;
@@ -73,17 +84,25 @@ export function SemanaDePersona({
   const vigente = carga && carga.clave.startsWith(`${personaId}|${lunes}|`) ? carga : null;
 
   if (vigente?.error) {
-    return <p className="mb-4 text-xs text-taupe">No se pudo cargar la semana de esta persona. Los demás datos sí.</p>;
+    return <p className="text-xs text-taupe">No se pudo cargar la semana de esta persona. Los demás datos sí.</p>;
   }
 
   return (
-    <nav aria-label="Semana de esta persona" className="mb-4 flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
+    <div className="flex items-center gap-1.5">
+    {/* Las flechas van a los lados de los días si hay ancho; en el teléfono, junto a la fecha (page.tsx). */}
+    <span className="hidden @lg:block"><FlechaDeSemana hacia={-1} onSemana={onSemana} /></span>
+    <nav aria-label="Semana de esta persona" className="grid min-w-0 flex-1 grid-cols-7 gap-1">
       {dias.map((iso) => {
         const abierto = iso === fecha;
+        const pendiente = pendientes.has(iso);
         const resumen = vigente
           ? resumenDiaSemana({ fecha: iso, hoy, jornada: vigente.jornadas.get(iso) ?? null, levantada: vigente.levantadas.has(iso) })
           : null;
         const d = new Date(`${iso}T00:00:00Z`);
+        const tono = pendiente ? "aviso" : (resumen?.tono ?? "neutro");
+        const frase = pendiente ? "Por corregir" : resumen ? (
+          resumen.tachado ? <><s>{resumen.texto}</s>{resumen.nota && <span> ({resumen.nota})</span>}</> : resumen.texto
+        ) : "…";
         return (
           <button
             key={iso}
@@ -91,30 +110,40 @@ export function SemanaDePersona({
             aria-current={abierto ? "date" : undefined}
             onClick={() => onElegir(iso)}
             className={cx(
-              "min-w-[5.25rem] flex-1 rounded-control border px-2.5 py-1.5 text-left transition-colors duration-150",
-              abierto ? "border-tinta bg-papel" : "border-sand bg-papel/60 hover:border-taupe",
+              "flex min-h-14 min-w-0 flex-col items-center justify-center rounded-control px-0.5 py-2 text-center transition-colors duration-150",
+              // receta-propia: es el día abierto de un calendario (aria-current="date"), no un filtro que se enciende y se apaga
+              abierto ? "bg-tinta text-crema" : "text-tinta hover:bg-sand/40",
             )}
           >
-            <span className="flex items-baseline gap-1 text-xs">
-              <span className={cx("font-medium", abierto ? "text-tinta" : "text-taupe")}>{DIAS_ABR[d.getUTCDay()]} {d.getUTCDate()}</span>
-              {iso === hoy && <span className="text-[10px] uppercase tracking-wide text-rojo-profundo">hoy</span>}
+            <span className="flex flex-col items-center text-sm font-medium leading-tight @[34rem]:flex-row @[34rem]:gap-1">
+              <span className={cx("text-xs font-normal @[34rem]:text-sm @[34rem]:font-medium", !abierto && "text-taupe @[34rem]:text-tinta")}>{DIAS_ABR[d.getUTCDay()]}</span>
+              <span className="tabular-nums">{d.getUTCDate()}</span>
+              {iso === hoy && <span className={cx("text-[10px] font-normal", abierto ? "text-crema" : "text-rojo-profundo")}>Hoy</span>}
             </span>
-            <span className={cx("mt-0.5 block truncate text-xs", resumen ? TONO[resumen.tono] : "text-taupe/50")}>
-              {resumen ? (
-                resumen.tachado ? (
-                  <>
-                    <s>{resumen.texto}</s>{resumen.nota && <span> ({resumen.nota})</span>}
-                  </>
-                ) : (
-                  resumen.texto
-                )
-              ) : (
-                "…"
-              )}
-            </span>
+            {/* En el teléfono no caben siete frases: queda el punto de color, y la frase la oye el lector de pantalla. */}
+            <span className={cx("mt-0.5 hidden max-w-full truncate text-xs @[34rem]:block", abierto ? "text-crema" : TONO[tono])}>{frase}</span>
+            <span className="sr-only @[34rem]:hidden">{frase}</span>
+            {tono !== "neutro" && <span aria-hidden className={cx("mt-1 size-1.5 rounded-full @[34rem]:hidden", PUNTO[tono])} />}
           </button>
         );
       })}
     </nav>
+    <span className="hidden @lg:block"><FlechaDeSemana hacia={1} onSemana={onSemana} bloqueada={addDias(lunes, 7) > hoy} /></span>
+    </div>
+  );
+}
+
+/** Pasa a la semana de al lado. La siguiente se apaga cuando todavía no empieza. */
+export function FlechaDeSemana({ hacia, onSemana, bloqueada = false, grande = false }: { hacia: -1 | 1; onSemana: (dias: number) => void; bloqueada?: boolean; grande?: boolean }) {
+  const Icono = hacia < 0 ? ChevronLeft : ChevronRight;
+  return (
+    <BotonIcono
+      tamano={grande ? "lg" : "sm"}
+      etiqueta={hacia < 0 ? "Semana anterior" : "Semana siguiente"}
+      icono={<Icono strokeWidth={1.8} aria-hidden />}
+      disabled={bloqueada}
+      className="disabled:cursor-not-allowed disabled:opacity-40"
+      onClick={() => onSemana(hacia * 7)}
+    />
   );
 }

@@ -203,7 +203,8 @@ export default function ComoFuncionaLaDisciplinaPage() {
     void (async () => {
       const { data: sesion } = await supabase.auth.getSession();
       if (!sesion.session) { if (vigente) setEstado({ clase: "sin_saber" }); return; }
-      const { data, error } = await supabase.rpc("fn_documentos_vigentes");
+      // Solo para el sello «según el Reglamento versión X»: sin `documento`, que es el Reglamento entero.
+      const { data, error } = await supabase.rpc("fn_documentos_vigentes").select("tipo, etiqueta_version, vigente_desde");
       if (!vigente) return;
       // Sin dato no se afirma nada: un error o un Reglamento sin publicar dejan el sello neutro.
       const rit = error ? null

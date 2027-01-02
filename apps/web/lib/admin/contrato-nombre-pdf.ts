@@ -29,6 +29,9 @@ const DOCUMENTO_POR_TIPO: Record<string, string> = {
   convenio_practicas: "Convenio de prácticas",
 };
 
+/** El nombre del papel, para la pantalla y para el archivo. */
+export const nombreDeDocumento = (tipo: string): string => DOCUMENTO_POR_TIPO[tipo] ?? "Contrato de trabajo";
+
 /**
  * `Luis Pérez Rojas — Renovación de contrato — 01 de setiembre de 2026`.
  *
@@ -43,7 +46,7 @@ export function nombreDelPdfDeContrato(c: {
 }): string | null {
   const nombre = c.persona?.trim();
   if (!nombre) return null;
-  const documento = DOCUMENTO_POR_TIPO[c.tipo] ?? "Contrato de trabajo";
+  const documento = nombreDeDocumento(c.tipo);
   const desde = c.fechaInicio && /^\d{4}-\d{2}-\d{2}$/.test(c.fechaInicio) ? fechaLargaLima(c.fechaInicio) : null;
   return [nombre, documento, desde].filter(Boolean).join(" — ");
 }

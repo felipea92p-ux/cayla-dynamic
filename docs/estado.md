@@ -6,15 +6,770 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
-## 2026-12-17 — La escala 2027 parte de S/ 1,300 · migración 0634 · SIN PEGAR (se pega desde el 01/01/2027)
+## 2027-01-02 — La escala 2027 parte de S/ 1,300 · migración 0634 · entregada para pegar, **sin confirmar** · [#774](https://github.com/felipea92p-ux/cayla-dynamic/pull/774) sin fusionar
 
-Decidido por Felipe: desde el 2027-01-01 colibrí **1,300** · cayla **1,315** · support **1,330**; practicantes que cobran 1,230 o
-más pasan a 1,300; aurora, oráculo, archicayla y honorarios sin cambio. No toca la RMV (1,230) ni la asignación familiar (123):
-falta el decreto del segundo tramo. La migración se niega antes del 01/01/2027. **Pasos, en orden:** en enero, pegar la 0634
-antes de calcular la planilla y recién entonces fusionar su PR (lleva los montos nuevos de `rangos.ts`). Pendiente a mano:
-el sueldo por defecto de practicantes en `/admin/parametros` (sigue en 1,230). Ensayada en local con personas inventadas.
-Corregida el mismo día: un cambio de rango que empieza justo el 01/01/2027 ya no la detiene (hay dos registrados: pasan a
-Support); se reemplaza con el monto 2027 de su rango. Solo la detiene un cambio posterior al 01/01.
+Decidido por Felipe el 2026-12-17: desde el 2027-01-01 colibrí **1,300** · cayla **1,315** · support **1,330**; practicantes que
+cobran 1,230 o más pasan a 1,300; aurora, oráculo, archicayla y honorarios sin cambio. No toca la RMV (1,230) ni la asignación
+familiar (123): falta el decreto del segundo tramo.
+
+**Medido el 2027-01-02.** La vista previa en producción: la 0634 no estaba pegada, cambia a **10 personas** (7 colibrí, 3 support)
+y nada la frena. Ensayada otra vez en local sobre el esquema de hoy, con personas inventadas y dentro de `begin … rollback`:
+sube a las que debe, repegarla no abre tramos y la planilla de prueba sube en la misma proporción.
+
+**Pasos, en orden.**
+1. Pegar la 0634 antes de calcular la planilla de enero y confirmar lo que devuelva.
+2. Recién entonces fusionar el #774 (lleva los montos nuevos de `rangos.ts`; fusionar publica).
+3. Antes de calcular enero, en las tres de jornada de 37 h: la movilidad sigue marcada y el pacto no la apaga (si ya firmaron,
+   apagarla y cerrar la asignación de educación), y su horario tiene que sumar 37 h.
+4. A mano: el sueldo por defecto de practicantes en `/admin/parametros` sigue en 1,230.
+
+La cabecera de la 0634 habla de «los días 29 al 31 de diciembre del periodo de enero»: diciembre fue del 29-nov al 31-dic, así que
+enero empieza el 1. Es solo un comentario; no se tocó para que el archivo siga igual a lo entregado.
+
+## 2027-01-01 — «Mis turnos» muestra las semanas que vienen y el horario de todo el equipo · **0662 PEGADA Y COMPROBADA (2027-01-01, 16:44 Lima)** · se publica con el #825 · rama `claude/peaceful-euler-w85vxs`
+
+**De dónde sale.** Pedido del equipo: que cada colaboradora vea lo que armó su líder para las próximas semanas, lo suyo y lo de todas, para saber en qué día
+podría cambiar. Es el punto 9 del ADR 0011, que estaba decidido y sin construir. No era un borrador: `turnos_borradores` está en cero. La pantalla
+mostraba solo hasta la próxima semana y nada más que lo propio.
+
+**Qué cambia.** «Tu semana» llega a las cuatro siguientes. «Todo el equipo» es la tabla de la sede con los colores de Horarios; al tocar un día sale quién
+viene, quién descansa y a quién pedirle un cambio. Honorarios y preselección salen sin decir el vínculo, y toda ausencia que no son vacaciones, como «motivo personal».
+
+**0662.** `fn_horario_del_equipo`, y cuatro funciones de la 0592 reescritas para que un cambio con una compañera sirva también los días de horario base (md5 de
+partida pedido a producción el 2027-01-01: igual al del repositorio, y la migración se niega si no lo es). Medido en Tienda TRU: turnos con quién cambiarse hasta el 10 de
+enero, de 2 a 19; del 11 al 22, de 0 a 77. No mueve plata: mismo largo, y cada una conserva su refrigerio.
+
+**Verificado en local, con datos inventados:** prueba 546 con 13 averías a propósito, las 13 en rojo; las 448 pgTAP, vitest, typecheck y linter; y el circuito entero en el
+navegador (pide, acepta, la líder aprueba) un día de horario base, con 6.5 h antes y después para las dos. **No verificado:** Safari.
+
+**Comprobado en producción al pegarla:** las siete funciones con el md5 del repositorio, y con el acceso de cada persona en solo lectura: las 11 de Tienda TRU y las 3 de
+Tienda AQP leen a su sede, y solo a su sede, en las cinco semanas (unos 100 ms por semana). Central y el Taller no tienen horarios cargados: ahí «Todo el equipo» no aparece.
+
+**Lo que se vio y no se tocó:** a la compañera que acepta un cambio se le dice «Tu compañera aceptó» en vez de «Aceptaste» (`lib/cambios-turno.ts`, `estadoParaElla`).
+
+---
+
+## 2027-01-01 — Un adelanto contaba dos veces al cerrar a quien ya se liquidó · **0661 SIN PEGAR** · **SIN FUSIONAR** · rama `claude/incorrect-amounts-435602`
+
+**De dónde sale.** Al cerrar «Practicantes» de diciembre, Planilla pedía registrar montos que no eran los pagados. Lo vio Felipe.
+
+**Qué pasaba.** La liquidación paga el neto del periodo, con los adelantos ya restados; el freno volvía a contarlos como cobertura. Registrando lo que
+pedía, el grupo se cerraba con los adelantos otra vez por transferir. En diciembre: cuatro personas, S/ 1,900. No llegó a costar: nada se había congelado.
+
+**Qué cambia.** La 0661 pide registrar todo lo que la liquidación pagó, y dice el monto exacto. Prueba 545. **Mientras no se pegue:** escribir en «Ya le pagué
+aparte» el monto completo de la liquidación, no el propuesto.
+
+**La 0629 nunca se pegó en producción** (visto el 2027-01-01 por md5 y registro): un día sin salida todavía no frena el cierre. Se pega ANTES que la 0661.
+
+**Visto y sin confirmar:** en agosto una persona liquidada quedó con S/ 67.86 por transferir en su foto de planilla, por este mismo defecto. Falta saber si
+esa transferencia se hizo.
+
+---
+
+## 2026-12-31 — La gratificación ya pagada se reconoce con su 9 % · **0660 PEGADA en producción el 2026-12-31** · **#823 SIN FUSIONAR** · rama `claude/personal-liquidacion-212666`
+
+**De dónde sale.** Felipe liquidaba a cuatro personas que ya habían cobrado su gratificación el 15/12 y preguntó si el 9 % se pagaba dos veces.
+
+**Qué pasaba.** Liquidaciones comparaba lo devengado (con 9 %) contra lo depositado (sin 9 %). Además restaba por su cuenta lo cobrado de más, y a quien
+cesara en enero o febrero con aumento le habría reabierto la gratificación de diciembre con el sueldo nuevo. Ninguna de las 55 liquidaciones registradas
+restó un depósito: no llegó a costar nada.
+
+**Qué cambia.** El depósito hecho en su fecha se resta con su 9 %, cada semestre se resuelve solo, y lo pagado de más se dice sin descontarse. Prueba 544.
+
+**Comprobado:** md5 de producción igual al del repositorio, y las cuatro liquidaciones muestran el monto esperado.
+
+**Lo que sigue:** fusionar el #823, que publica el texto de la pantalla. Lo decide Felipe.
+
+**Lo que se vio y no se tocó:** Provisiones propone la gratificación por horas y la ley la mide por sueldo; en diciembre eso pagó de más a unos y de menos
+a otros. Pasar a alguien de planilla a honorarios recalcula todo el periodo abierto. Y un pago marcado en Planilla sigue saliendo pendiente en Liquidaciones.
+
+---
+
+## 2026-12-30 — Los módulos de la Bandeja, en columna y por área · sin migración · **PR abierto, SIN FUSIONAR** · rama `claude/bandeja-modulos-ordenados`
+
+**De dónde sale.** Felipe vio los catorce chips de la Bandeja «simplemente desparramados». Eligió la columna entre tres dibujos (ADR 0003, decisión 9).
+
+**Qué cambia.** Los módulos van a la izquierda, por área y en el orden del menú, y se quedan a la vista al bajar. La lista empieza más arriba. «Origen» solo se
+muestra con espacio de sobra; si no, el módulo va con su ícono delante del pendiente. De paso, una fila con un botón largo («Registrar entrega →») ya no corre
+sus columnas: la de la acción tiene ancho fijo.
+
+**Lo que sigue:** fusionar el PR es publicarlo, y lo decide Felipe.
+
+---
+
+## 2026-12-30 — «Mis datos» y «Editar datos», y las fichas de todo el sistema · sin migración · **EN PRODUCCIÓN (#821, 2026-12-30)** · rama `claude/mis-datos-design-audit-48cbdf`
+
+**De dónde sale.** Felipe vio «Mis datos» «como si todo estuviera ahí esparramado» y pidió auditar el sistema. La auditoría y las tres propuestas:
+<https://claude.ai/artifact/A3s9gcuj3NVW17bBzG9cdw>. Eligió la A.
+
+**Qué cambia.** Una placa por tema: a la izquierda lo que cambia la persona, a la derecha lo que corrige DO. Arriba, un aviso solo si le falta algo que
+puede completar y que no está ya en revisión. «Editar» abre ese tema en «Editar datos»; cada placa se envía por separado, antes un solo botón prendía los
+siete campos. Qué va en cada tema: `lib/mi-ficha.ts`. La pieza: `components/ui/ficha-datos.tsx` (decisión 15 del ADR 0004).
+
+**Dos defectos que se fueron con esto.** «¿Con hijos?» mostraba `personas.con_hijos` (el que decide la asignación familiar) con el nombre de
+`datos_personales.hijos_menores`: ahora son dos renglones, y la asignación solo se dice a quien está en planilla. Y elegir «—» en hijos mandaba «No».
+
+**Ojo.** Quien tenga los dos campos en desacuerdo ahora lo ve en su pantalla. Conviene mirar los avisos de Datos personales antes de publicar.
+
+**El resto del sistema, el mismo día.** Felipe pidió lo mismo para cualquier módulo. Se revisaron todos y se corrigieron «Lo mío» entero, Personas, Pago,
+Publicaciones, Empresa, Inicio y Asistencia: ningún cálculo, monto ni texto legal cambia. El freno `receta-suelta` ahora frena la caja sin relleno y la
+ficha a mano.
+
+**Lo más serio que salió:** al aprobar un cambio de ficha, la Bandeja mostraba las claves de la base («entidad_bancaria: BCP · numero_cuenta: 123»). Ahí se
+aprueba a qué cuenta se le paga a alguien. Ahora dice «N.° de cuenta», el valor nuevo y «Antes: …» (`cambiosDePerfil`, `tests/cambio-de-perfil.test.ts`).
+
+**Visto y no tocado:** entre 1024 y 1440 px la tabla de Planilla se sale de su recuadro (`responsive planilla`, estado `tabla-sin-deslizar`, 3 fallas). Con el
+código de `main` da los mismos píxeles, así que es de antes.
+
+---
+
+## 2026-12-29 — Correcciones vuelve a poder preguntar si un día cuadra · migración **0659 PEGADA (2026-12-29)** · prueba 543 · rama `claude/correcciones-permiso-secuencia`
+
+**De dónde sale.** Al abrir un día, la pantalla decía «No se pudo consultar todo. Falta: si la secuencia de marcas es posible». Lo vio Felipe. Lo causó la
+0658: `fn_dia_incoherente` pasó a usar `fn_fecha_de_jornada`, que las cuentas del panel no podían ejecutar. Duró desde que se pegó la 0658 (19:18) hasta la 0659.
+
+**A qué alcanzó.** Solo a esa pregunta: un día roto no decía, al abrirlo, qué le faltaba. El terminal, la cola, guardar correcciones y la planilla, no.
+
+**Qué cambia.** La 0659 da ese permiso; esa función no lee ninguna tabla. La 542 no lo vio porque corre como dueña de la base. La 543 entra como entra la
+pantalla, y además falla si cualquier función que la app puede llamar usa por dentro otra que la app no puede ejecutar.
+
+**Pegada** por una sesión de Claude, a pedido de Felipe, y comprobada en producción con el rol de la pantalla.
+
+---
+
+## 2026-12-29 — Un día lleva una sola entrada, y salir pasada la medianoche no rompe el día siguiente · migración **0658 PEGADA (2026-12-29)** · prueba 542 · rama `claude/una-entrada-por-dia`
+
+**De dónde sale.** De probar la pantalla nueva de Correcciones (rama `claude/corrections-interface-analysis-355e6f`, sin publicar) contra una base con
+todas las migraciones. Los dos defectos son de la base y ya existían.
+
+**Qué cambia.** (1) Agregar, reponer una marca del terminal o devolver una anulada se rechaza si ese día ya tiene una entrada, y dice a qué hora. Antes
+entraba, y el cálculo usa la primera: medido, un día de 8.58 h con 25 min de tardanza quedó en 9.00 h y 0 min. (2) Si un día está roto se decide por
+jornada y no por calendario: quien salía a las 00:20 dejaba el día siguiente «por revisar», y con eso puesto la planilla no se puede cerrar.
+
+**El terminal no se toca.** Una entrada atrasada de la cola sin conexión entra igual y queda por revisar.
+
+**Verificado.** La 542 (28 pruebas): sin la migración fallan 13. La suite de base entera, sin y con el cambio: fallan los mismos archivos, por los datos
+sembrados a mano en esa base. La 146 rompía el día con una segunda entrada y ahora lo hace con un regreso suelto. Revertir devuelve las siete funciones a
+su md5. Dos personas agregando la entrada a la vez: entra una.
+
+**Pegada el 2026-12-29** por una sesión de Claude, a pedido de Felipe, con el conector de Supabase y en una sola transacción. Las siete partían de la versión
+vigente y las nueve quedaron con la huella del repositorio. No cambió ningún día. Medido ese día: una sola jornada con dos entradas, de un periodo ya pagado, y
+ninguna salida de madrugada. `levantar_sellos_de_madrugada.sql` no hizo falta; queda por si aparece alguno.
+
+---
+
+## 2026-12-29 — Horario base pasa a ser «Siempre», dentro de Semana · sin SQL · pruebas `tests/lo-de-siempre.test.ts` y `tests/secciones-horarios.test.ts` · rama `claude/upbeat-mccarthy-ug21ah` · **publicada con el #817 el 2026-12-29** · la esquina en el teléfono, **vista por Felipe en capturas el 2026-12-29, que pidió subirla y abrir el PR**
+
+**De dónde sale.** Con la misma tabla en las dos, Felipe vio una copia y preguntó por qué los horarios no coincidían. Probó cuatro ideas en
+[una demo](https://claude.ai/artifact/QUE2jQjXixMAfe9EuujYEb). La primera que eligió, comparar lo fijo con lo que se trabaja, se midió antes de
+construirla: cero costumbres en producción. Eligió esta. La regla: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), punto 19.
+
+**Qué cambia.** Un interruptor «Esta semana | Siempre» en lugar de la pestaña. «Siempre» lleva marco y franja rojos. En «Esta semana», una esquina
+marca los días que no siguen lo de siempre. En el teléfono la esquina va en el bloque de cada día, y cuál era se lee al tocar a la persona. Ninguna cuenta ni forma de guardar cambia, y los enlaces de antes siguen abriendo.
+
+**Verificado en local, con datos inventados:** vitest entero y typecheck; en el navegador, DO y líder, escritorio, teléfono y oscuro: no se pasa de
+lado con cambios sin guardar, se vuelve a la misma semana, y una semana con 25 días distintos se sigue leyendo. Guardado en «Siempre» mirando la base: cambia ese día de mañana en adelante y a nadie más.
+**No se probó en Safari** desde aquí.
+
+---
+
+## 2026-12-29 — Correcciones dice qué le falta a cada día · sin SQL · pruebas `tests/problema-del-dia.test.ts`, `tests/cola-correcciones.test.ts` y otras · rama `claude/corrections-interface-analysis-355e6f`
+
+**De dónde sale.** Felipe trajo un prototipo y pidió tomar solo lo que mejora de verdad. Lo que se tomó, lo que no y por qué: [el análisis](pantallas/admin-correcciones.md).
+
+**Qué cambia.** A la izquierda, cada pendiente dice su problema; a la derecha, el día en una línea, con la marca que falta en su sitio y los íconos del
+terminal. La hora se escribe en 24 h. Antes de guardar se ve cómo estaba y cómo queda. El historial y la semana de cada persona se abren a un costado.
+Corrige por las mismas funciones de siempre.
+
+**Verificado en local, con datos inventados:** las correcciones contra las funciones reales, como DO y como líder de dos sedes, mirando después la jornada
+en la base; de 375 a 1920 px, claro y oscuro. **No se probó en Safari.** Ahí aparecieron los dos defectos que arregla la 0658.
+
+---
+
+## 2026-12-29 — Horario base con la misma tabla que Semana (parte 3 de 4) · migración **0657 PEGADA (2026-12-29)** · prueba 541, `tests/horario-base.test.ts` y `tests/pendientes-de-la-base.test.ts` · rama `claude/horario-base-tabla` · **Felipe la vio en capturas el 2026-12-29 y pidió abrir el PR; sin fusionar**
+
+**De dónde sale.** Felipe aprobó [la maqueta](https://claude.ai/artifact/A9D97U3KKP26agzfnmsyMA) y, con una versión más simple al lado, eligió la completa.
+La regla: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), punto 18.
+
+**Qué cambia.** Una sede a la vez, con días sin fecha. «Cómo queda» muestra hoy o una fecha en que cambia el horario de alguien. Se cambia
+arrastrando, a varias personas, fijo desde una fecha y todo o nada, con motivo opcional. El teléfono tiene lo mismo tocando. «Para atender»
+dice solo lo que pide algo, también de otras sedes. La ventana de cada persona sigue, y suma «Corregir días ya trabajados».
+
+**0657 — una función nueva, `fn_horario_base_guardar`.** Guarda con la 0655 y agrega el motivo. No reescribe ninguna función ni toca tablas. **Pegada
+por Felipe el 2026-12-29:** la comprobación devolvió todo en true y el registro 657 con su nombre. Sin ella la tabla nueva no guarda.
+
+**De paso.** A un día que no dice su refrigerio esta pantalla le ponía 60 minutos; la base le pone los de su tramo. Se veía una hora menos y, al
+guardar, se quitaba de verdad. No se midió en producción si hay algún horario así.
+
+**Trae todo el #809**, que se cerró por estar repetido aquí. El #810, del que también salía, ya está publicado. Al juntarse con el #813, la tabla también avisa si un
+turno que se deja fijo cae encima de un límite aprobado (mira 62 días desde la fecha en que empieza).
+
+---
+
+## 2026-12-29 — Lo que se arma en la semana se deja fijo a varias personas (parte 2 de 4) · migración **0655 pegada** · pruebas 539 y `tests/alcance-de-cambios.test.ts` · rama `claude/upbeat-mccarthy-ug21ah` · **Felipe la vio en su computadora el 2026-12-29 y pidió abrir el PR; sin fusionar**
+
+**Qué cambia.** Al guardar lo que se armó arrastrando se elige «Solo esta semana» (viene puesto), «Fijo desde» o «Entre fechas». Antes de guardar
+se lee qué le queda a cada una y qué cambia en las semanas que no se ven. El aviso del almuerzo que no cuadra trae su botón (decisión de Felipe:
+con botón, no solo). La regla: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), punto 17.
+
+**0655 — Felipe la pegó en producción el 2026-12-29, antes de fusionar:** la comprobación devolvió todo en true y el registro 655 con su nombre. Tres funciones nuevas (`fn_cambios_de_semana_plan`, `_guardar` y una interna) y dos filas en
+`modulos_panel_recursos`. No reescribe ninguna función y no toca tablas. La pantalla nueva guarda siempre por ella: sin la 0655, la semana por
+persona no guarda.
+
+**Auditado en local, con datos inventados:** la fila entera de `fn_planilla_calcular` sale idéntica guardando por el camino nuevo y persona por persona
+con la 0650, fijo y entre fechas; y a quien no tiene jornada pactada no le cambia ningún campo. Con jornada pactada el almuerzo sí mueve plata: con
+las mismas marcas y una hora tarde, S/ 1,291.89 con el almuerzo quitado y S/ 1,300.00 sin quitarlo. La 539 (50 pruebas) se puso en rojo con siete
+sabotajes. 72 guardados cruzados, tres a la vez, sin bloqueos.
+
+**En el navegador:** DO y líder, mirando la base; todo o nada con una persona que falla; que otra persona cambie algo mientras se lee; honorarios;
+1280 × 720, tableta táctil, teléfono y modo oscuro. **No se probó en Safari**, ni contra producción.
+
+**Falta:** las partes 3 (Horario base con la misma tabla) y 4 (ordenar los turnos que no coinciden con su base).
+
+---
+
+## 2026-12-29 — La disponibilidad es solo límites con sustento · migración **0656 PEGADA Y VERIFICADA (2026-12-29)** · prueba 540 · rama `claude/epic-allen-ijhj6h` · **PUBLICADO el 2026-12-29 (#813)**
+
+**De dónde sale.** Pedido en el chat: saber si Disponibilidad es necesaria, porque algunas personas marcan lo que les conviene. Se midió en
+producción (solo lectura, en conteos) y se decidió dejarla solo para límites. Las cifras y las siete reglas: [ADR 0011](adr/0011-el-horario-del-mes.md), «Solo límites».
+
+**Qué cambia.** En «Lo mío», quien puede siempre no llena nada; un límite lleva motivo (estudios, salud, familia u otro trabajo) y fecha de fin. En
+Horarios · Disponibilidad, quien no tiene límites sale en blanco, y al aprobar se dice si se vio la constancia. En Horarios · Semana, un turno
+encima de un límite aprobado avisa antes de guardar, y «Para atender» lista los que ya están puestos.
+
+**0656 — no toca turnos, horas, jornadas ni pago.** Suma `disponibilidades.sustento` y el estado `cerrada`; el parámetro `limite_horario_meses` (6);
+y reescribe `fn_disponibilidad_guardar_interno`, `_enviar`, `_resolver`, `_registrar` y `_vigente` desde la 0584 y la 0589 (md5 de partida en producción,
+2026-12-29: los cinco iguales al repo, en el encabezado; de llegada: `d989a257…`, `564f942b…`, `892b57b5…`, `21f02ebd…` y `3883c6ae…`). **Cambia filas:** cierra las que
+esperaban respuesta sin un motivo válido. **Pegada a mano a las 17:38 (Lima), antes de fusionar;** una sesión comprobó en producción, solo con lecturas, que
+las seis funciones quedaron iguales al repo: 7 cerradas y 4 que siguen esperando. El PR se fusionó a las 17:41 y Vercel lo publicó a las 17:42.
+
+**Pendiente, y no es código.** Medido en producción el 2026-12-29 después de publicar: de las 4 que esperan respuesta, 2 ya vencieron (se les pide la de
+ahora con «Conversar»), y 2 solo las puede responder DO o administración. Y 7 turnos de ese día en adelante caen encima de un límite aprobado,
+algunos por minutos: están en Semana, «Para atender».
+
+**Queda como está.** Dos límites ya aprobados sin fecha de fin siguen valiendo; llevarán una cuando se cambien. Horario base también avisa desde el #814.
+
+**Verificado en local, con datos inventados:** las pgTAP enteras sobre una base limpia (441 archivos, 7018 pruebas); vitest (5075), typecheck y
+linter; la 0656 pegada dos veces sobre filas viejas, cerrando solo las que debe; y en el navegador, con DO, líder e integrante: aprobar sin contestar la
+constancia (se niega) y contestándola, registrar por alguien, mandar un límite desde el teléfono, y el aviso en «Para atender», en el editor del día
+y «de aquí en adelante», en claro y oscuro. El aviso en la tabla que se edita como Excel, solo con pruebas. **No verificado:** Safari, un iPhone de verdad, ni la pantalla contra producción.
+
+---
+
+## 2026-12-29 — Horario base avisa lo que callaba · sin SQL · prueba `tests/horario-base.test.ts` · rama `claude/dazzling-lovelace-tsz6oo` · **publicado con el #810 el 2026-12-29**
+
+**De dónde sale.** Felipe preguntó si la pestaña Horario base se quita, se cambia o se reemplaza. Se queda: es lo que manda cuando no hay turno
+puesto. El análisis, con las 12 tareas: [`pantallas/admin-horarios-base.md`](pantallas/admin-horarios-base.md). Eligió empezar por cuatro defectos.
+
+**Qué cambia.** (1) Al asignar a varias personas también se dice a quién le quedaron turnos puestos con la hora de antes, que mandan esos días;
+antes solo se decía al cambiar a una, en un aviso que se iba a los 4 segundos y que contaba también los turnos que ya coincidían con el horario
+nuevo. Si no se pudo comprobar, se dice. (2) El formulario vacío se abría en 54 h por semana; ahora parte del horario que ya tienen, del que más se repite en
+su sede o de 45 h, y avisa si pasa de 48 h o no deja día libre. (3) Avisa si el horario empieza después del último día de la persona. (4)
+«Programado» dice qué días cambian. Ningún aviso impide guardar.
+
+**Verificado en local, con datos inventados:** la prueba nueva, vitest entero y typecheck; en el navegador, admin y líder, escritorio y
+teléfono, claro y oscuro, repitiendo los pasos con los que se encontraron los defectos. **No verificado:** Safari, ni la pantalla contra producción.
+
+**Falta, y no es código:** en la captura de Felipe hay al menos una persona cuyo contrato termina el 31 de diciembre con un horario programado desde
+el 5 de enero. Mientras no se registre que sigue, Semana no la muestra en enero.
+
+---
+
+## 2026-12-29 — Horarios marca «Hoy» y resalta las horas de una persona · sin SQL · rama `claude/quirky-cori-ss4k3p` · **Felipe lo vio en la demo el 2026-12-29 y pidió abrir el PR; sin fusionar**
+
+**De dónde sale.** Felipe: que se distinga el horario de hoy, y que al pasar por el nombre de una colaboradora se noten más sus horas, solo desde los
+nombres de la izquierda. Eligió sobre una demo con tres maneras de marcar hoy y dos de resaltar a la persona.
+
+**Qué cambia, en Horarios · Semana · Por persona.** La fecha de hoy lleva encima la etiqueta «Hoy». Al pasar por un nombre, o al llegar a él con el
+teclado, las otras filas se apagan y crecen la hora de sus turnos y su total. Es solo hoja de estilos (`estilos/vidrio/pantallas.css`): ningún
+dato ni ninguna cuenta cambia, y donde no hay ratón no existe.
+
+**Lo que Felipe no quiso:** una franja clara, un marco o los otros días apagados en la columna de hoy, y separar el día de hoy de los bloques de varios
+días. Los bloques siguen unidos.
+
+**Verificado con datos inventados:** vitest, typecheck y linter; en Chromium, la tabla sola a 800, 1024 y 1500 px, claro y oscuro: nada cambia de lugar y ninguna
+hora se sale de su casilla. **No verificado:** la pantalla entera con la base, ni Safari.
+
+---
+
+## 2026-12-29 — El Historial de Horarios deja de esconder cambios · sin SQL · prueba `tests/historial-horario.test.ts` · rama `claude/cool-gauss-96l462` · **Felipe vio las capturas el 2026-12-29 y pidió el PR; sin fusionar**
+
+**De dónde sale.** Felipe abrió el Historial y lo vio vacío, el día después de cambiar horarios. Medido en producción (solo lectura): los cambios
+estaban guardados, 140 de Tienda TRU y 6 de Oficina TRU ese día; la pantalla se había abierto en Central, que nunca tuvo uno.
+
+**Qué cambia.** (1) Quien ve todas las sedes empieza en «Todas las sedes», con la sede bajo cada nombre, y el vacío dice de qué sede y de qué
+período habla. (2) Se leía un máximo de 300 sin avisarlo: Tienda TRU tenía 759 en 30 días y 459 no salían. Ahora dice cuántos son y «Ver más» trae
+la tanda que sigue; el tipo de cambio se le pregunta a la base, así un tipo poco usado no sale vacío por haber quedado en otra tanda. (3) Los
+descansos dicen su día: `fn_set_descanso` escribe otra frase y no se leía (62 en producción). También en «Cambios a tu horario», de Lo mío.
+
+**Verificado en local, con datos inventados:** 432 cambios en la base y 432 en pantalla tras «Ver más»; DO, líder de Tienda TRU y de Tienda AQP,
+teléfono y oscuro; un cambio hecho entre las dos lecturas no repite ni pierde filas; si «Ver más» falla, lo avisa y conserva lo que ya se veía.
+**No se probó en Safari.**
+
+**Lo que queda corto:** la disponibilidad se busca por el día en que se envió. Una enviada hace dos meses y aprobada ayer no sale en «Últimos 30
+días». Hoy no hay ningún caso.
+
+---
+
+## 2026-12-29 — Horarios dice con palabras si falta gente · sin SQL · prueba `tests/vista-horarios.test.ts` · rama `claude/zealous-maxwell-kke006` · **visto en capturas el 2026-12-29 y pedido el PR en el chat**
+
+**De dónde sale.** Pedido en el chat: los números con suma y resta del mapa no se entienden sin preguntar, y lo van a usar las colaboradoras.
+
+**Qué cambia, solo cómo se lee.** Cada casilla dice cuántas hay y, debajo, «falta 1», «justo» o «1 de más», en vez de «5 −1». El panel dice «5 en
+piso, se necesitan 6», de qué hora a qué hora, quién es líder y quiénes descansan; y si hay más personas a la vista que las que se cuentan, dice por qué.
+La cabecera del día dice «vienen 10». «Lo primero» y el botón rojo del teléfono dicen que son horas de la semana. Ninguna cuenta cambia.
+Decisión: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), punto 16.
+
+**Verificado en local, con datos inventados:** vitest y typecheck enteros; en el navegador, la semana de 768 a 1920 px sin que ninguna palabra se salga de su
+casilla, un día abierto, oscuro, teléfono, y una sede sin metas. **No verificado:** Safari, ni que alguien de una tienda lo lea sin ayuda.
+
+---
+
+## 2026-12-29 — Horarios suma a honorarios y preselección, y el almuerzo se ve · migración **0654 pegada** · prueba 538 · rama `claude/gifted-carson-n2yssq` · **en PR, sin publicar**
+
+**De dónde sale.** Felipe: poder ver y simular el horario de quien está en preselección o por honorarios, con un ícono que las distinga, y un
+tenedor como el del terminal en los turnos que llevan almuerzo.
+
+**Qué cambia.** Junto a los filtros, «Sumar 3 por honorarios y 1 en preselección»: apagado al entrar; encendido, salen con su turno, el recibo o el
+reloj de arena, y el mapa las cuenta. Los días por honorarios de quien pasa a planilla a mitad de semana dejan de estar vacíos. Al tocar un
+turno por honorarios, la ventana dice que solo anota cuándo viene, y no ofrece ponerle un horario base. El almuerzo lleva el
+círculo ámbar con el tenedor del terminal, asomado por la esquina derecha del turno; reemplaza a la taza en todo Horarios y sale aunque no
+tenga hora. Las decisiones: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), puntos 14 y 15.
+
+**0654 — corrige un defecto de la 0653 que está en producción.** «Guardar borrador» rechazaba la semana entera si en ella estaba alguien con el
+pase a planilla programado y todavía sin aplicar. Publicar directo sí funcionaba y no se perdió nada. Reescribe `fn_turnos_borrador_guardar`
+desde la 0593 (md5 de partida en producción, 2026-12-29: `156a4265…`, igual al del repo). No toca pago. **Pegada en producción el 2026-12-29 a las 15:54 (Lima), a pedido de Felipe:** md5 de llegada `59fb6d22…`, igual al del repo.
+
+**Verificado en local, con datos inventados:** la 538 con su control en rojo; las pgTAP enteras sobre una base limpia (440 archivos, 6992 pruebas); vitest y typecheck enteros; en el navegador, DO y líder, escritorio
+(de 800 a 1680 px: el sello no toca la hora ni la casilla vecina) y teléfono, en claro y oscuro; y publicar la semana con el botón encendido, con los turnos por honorarios
+idénticos antes y después en la base. **No verificado:** Safari, ni la pantalla contra producción.
+
+**Unido con la semana editable (#806), que se publicó mientras este PR se abría.** A quien cobra por honorarios también se le cambia el turno
+arrastrando (probado con DO y con líder, mirando la base). Con cambios sin guardar no se deja de sumar, porque se esconderían. El aviso «si no
+viene, cuenta como falta» no sale para honorarios. En un bloque de varios días el sello va en cada día.
+
+---
+
+## 2026-12-29 — La semana por persona se edita como en Excel (parte 1 de 4) · sin SQL · prueba `tests/edicion-semana.test.ts` · rama `claude/upbeat-mccarthy-ug21ah` · **Felipe la vio en su computadora el 2026-12-29 y pidió abrir el PR; sin fusionar**
+
+**De dónde sale.** Felipe: poder «editar tipo excel arrastrando el cursor para seleccionar días», y que el mismo horario se vea como «celdas
+combinadas». Antes de construir se comparó con UKG, Workday, Dayforce, Deputy, Microsoft Shifts y Quinyx:
+[la comparación y la maqueta](https://claude.ai/artifact/BxMH1pfav8iUqHydJsZa8o).
+
+**Qué cambia.** En Horarios · Semana · Por persona: los días iguales se unen en un bloque; se eligen casillas arrastrando, con Ctrl o Mayús, con
+las flechas o tocándolas; se escribe «14-20:45» o se toca un turno usado; se copia y se pega, también con Excel; se deshace; y se guarda todo
+junto con `fn_publicar_semana` (0586). Un clic elige y la ventana del día pasa a doble clic o «Abrir el día» (decisión de Felipe). Los atajos se
+leen en «Atajos», en la esquina de la tabla, que parpadea hasta que se abre una vez. La regla
+completa: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), punto 13. El teléfono, Horario base y la propuesta de la semana no cambian.
+
+**En la misma rama, aparte:** la siembra de datos locales (`scripts/local/sembrar.mjs`) se cortaba el 29 y el 30 de cada mes, e iba a cortarse de marzo
+a mayo de 2027. Lo vigila `tests/siembra-local.test.ts`.
+
+**Verificado en local, con datos inventados:** vitest entero; en el navegador, con DO y con líder, mirando la base después de cada guardado
+(cambian solo los días pedidos, el horario base queda igual, cada día deja su rastro, y si uno falla no se guarda ninguno); claro, oscuro,
+tableta táctil y teléfono. **No se probó en Safari**: el contenedor solo trae Chromium. Ahí, mirar pegar con ⌘V sobre la tabla.
+
+**Lo que queda corto:** cambiar un turno largo por uno corto deja el descuento de almuerzo que ese día tenía. La franja lo avisa, pero se
+arregla abriendo día por día. Conviene que la migración de la parte 2 guarde también el almuerzo.
+
+**Falta:** las partes 2 (dejarlo fijo a varias personas, con migración), 3 (Horario base con la misma tabla) y 4 (ordenar
+los turnos que no coinciden con su base).
+
+---
+
+## 2026-12-29 — La parte de arriba de Horarios, en tres filas · sin migración · rama `claude/funny-johnson-5c7lw0` · **Felipe lo vio en capturas el 2026-12-29 y pidió subirlo y abrir el PR**
+
+**De dónde sale.** Felipe sintió sueltos los avisos de «Para atender» y poco clara la sede. Vio seis diseños en un lienzo, unió dos y pidió
+construir el séptimo. Decisión: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), punto 12.
+
+**Qué cambia, solo en la computadora.** Los avisos van en el botón «Para atender» con su cuenta, y al lado el más urgente. El elegido queda a la
+vista y se quita con la equis. «Por hora / Por persona» baja junto a los filtros. La sede es un botón con ícono y color según su tipo y su
+ciudad. La líder de equipo sigue sin selector. En el teléfono solo cambia el color de «Por hora / Por persona».
+
+**De paso:** la raya negra que asomaba debajo de la pestaña elegida ya no está. Venía de que las pestañas de Horarios son enlaces y el vidrio
+solo cubría las que son botones.
+
+---
+
+## 2026-12-28 — El contrato dice desde y hasta cuándo va cada quien en Horarios · migración **0653 PEGADA Y VERIFICADA (2026-12-28)** · prueba 537 · rama `claude/gifted-carson-n2yssq` · **PR #804 abierto el 2026-12-28 por pedido de Felipe, sin fusionar**
+
+**De dónde sale.** Felipe: quienes cobran por honorarios y entran a planilla en enero no aparecían en Horarios, y quienes no renuevan seguían
+contando. Medido en producción (solo lectura): en Tienda TRU, tres con su pase programado para el 1 de enero no salían, y dos que terminan
+el 31 seguían con horario después. Con la regla nueva la tienda pasa de 10 a 11.
+
+**Qué cambia.** Horarios · Semana muestra a cada quien solo entre sus fechas: el pase a planilla cuenta desde SU fecha, aunque todavía espere el
+pago del mes para aplicarse. Bajo el nombre dice «hasta el 30 jun» y, a DO, «Falta su firma», «Falta decidir» o «Falta su contrato». En
+«Para atender», «Entran 3, salen 2: de 10 a 11» y «N contratos por decidir». DO decide «Hasta cuándo se queda» sin salir de la pantalla:
+es la misma decisión de Contratos (0633, 0638). El mapa, el teléfono, la propuesta, el borrador y «Copiar la anterior» respetan esas
+fechas. **Horario base** deja asignarle horario a quien está por entrar, desde su primer día. La regla completa: encabezado de la 0653 y
+[ADR 0010](adr/0010-un-solo-modulo-de-horarios.md), punto 11.
+
+**0653.** `fn_horarios_ventanas` (nueva, solo lectura; la líder recibe solo su sede y solo fechas) y `fn_copiar_semana_anterior` reescrita desde
+la 0439 (md5 de partida en producción: `ecc751ab…`, igual al del repo). No toca marcajes, jornadas ni pago. Sin
+ella la pantalla sigue como antes y avisa que no pudo leer las fechas. **Pegada en producción el 2026-12-28** por una sesión, a pedido de
+Felipe («Pega la 0651 y abre PR»), con el conector de Supabase: todo en `true` y las dos funciones con el md5 del repo (`d270a36c…`,
+`42771d17…`). Se llamaba 0651; se renumeró antes de pegarla porque ese número lo tomó el PR de roles (#801) y ya estaba en producción.
+La 0652 (roles) se pegó después; las filas que dicen de qué módulo son estas funciones ya están en producción (comprobado ese día).
+
+**Verificado en local, con datos inventados:** pgTAP y vitest enteros; la 537 en rojo con la versión anterior de «Copiar»; en el navegador, DO y
+líder, escritorio y teléfono, claro y oscuro, mirando la base después de cada guardado. La regla, corrida como consulta sobre los datos
+reales, da las fechas esperadas en las cinco sedes. **No verificado:** la pantalla contra producción, ni Safari.
+
+**Queda para después.** Dashboard, Incidencias y el Reporte de sede siguen mirando el vínculo de hoy: quien pasa a planilla el 1 de enero no sale
+ahí hasta que su pase se aplique, y eso espera a que diciembre esté pagado del todo. «Mis turnos» de Lo mío no mira estas fechas. Un hueco
+entre dos contratos se muestra como trabajable.
+
+## 2026-12-28 — Roles: cada rol enciende y apaga sus módulos, como en Retail · migraciones **0651 y 0652 PEGADAS Y VERIFICADAS (2026-12-28)** · pruebas 535 y 536 · rama `claude/bold-cerf-u9ayrv` · **PR abierto el 2026-12-28 por pedido de Felipe, tras ver las capturas**
+
+**Qué cambia.** Pantalla nueva en Configuración, «Roles»: un interruptor por módulo, el menú como quedaría, la pantalla al entrar, y crear,
+duplicar, renombrar, archivar y dar un rol. La ven Admin y Líder DO; cada quien toca solo lo que está por debajo de su nivel. Con todo
+encendido, que es como nace, nadie nota nada. Qué se decidió y qué no cierra: [ADR 0012](adr/0012-roles-con-interruptores.md).
+
+**Pegadas el 2026-12-28 por pedido de Felipe** («Pégalas tú, Claude»), la 0651 a las 18:57 y la 0652 a las 19:03 (hora de Lima), cada una en una
+transacción que se deshacía si algo no quedaba idéntico al repositorio. En producción: 35 módulos, 4 roles, nada apagado, 470 recursos, y
+`fn_rol_actual` contestando lo mismo que `personas.rol` en las 175 combinaciones probadas (35 cuentas activas por 5 direcciones). **Falta fusionar:** la
+pantalla «Roles» sale con el PR. Mientras tanto nadie puede apagar nada.
+
+**Si algo sale mal con un permiso:** `delete from roles_acceso_recursos_apagados;` reabre la base en el acto, sin perder lo configurado.
+
+**Verificado en local, con datos inventados:** la suite pgTAP entera desde una base vacía, con la 0650 de Horarios puesta (438 archivos), la de vitest, typecheck y linter; la 536 con su control (sin la puerta
+nueva fallan 14); los cuatro niveles contra los 470 recursos, sin una diferencia con todo encendido; la API de verdad negando un módulo apagado; el
+costo en once consultas pesadas (de nada a 4 ms). **No verificado:** la pantalla contra producción, ni un teléfono de verdad.
+
+## 2026-12-28 — Horarios se filtra por mañana, día largo o tarde · sin SQL · rama `claude/relaxed-hamilton-ea5he9` · **PR abierto el 2026-12-28 tras verlo en capturas, sin fusionar**
+
+**De dónde sale.** Pedido en el chat: «realizar un filtraje de las chicas q trabajen en la mañana y en la tarde en los horarios».
+
+**Qué cambia.** La leyenda de colores de los turnos se toca: deja solo a quienes hacen ese turno y dice cuántas son. Está en Semana · Por
+persona (mira la semana), en un día abierto (mira ese día), en el teléfono y en Horario base. Los días en que esa persona hace otro turno se
+quedan con su hora y sin color, porque en las tiendas se rota dentro de la semana. Los cortes son los de `lib/turno-color.ts`, que no
+cambiaron: mañana sale a las 15:00 o antes, tarde entra desde las 12:00, y quien cruza las dos es «Día largo», no mañana ni tarde. La
+cobertura no se mueve al filtrar.
+
+**Verificado en local, con datos inventados:** en el navegador, escritorio, tableta y teléfono (360 y 390 px), claro y oscuro, con el teclado,
+con una sede donde nadie hace la tarde; vitest entero y typecheck. **No verificado:** Safari, ni la pantalla contra producción.
+
+## 2026-12-28 — Poner turno en un día libre · sin migración · rama `claude/charming-lovelace-wd9lhs` · **PR #802 abierto el 2026-12-28 por pedido de Felipe, sin fusionar**
+
+**Qué pasaba.** El editor de Horarios abría los días libres con las dos horas vacías, y Safari pinta una hora vacía como «12:30 p. m.». Felipe
+escribió 03, vio «03:30 p. m.» y no lo dejaba guardar. Peor con la **salida** a medias: no avisaba y guardaba el turno sin hora de salida.
+
+**Qué cambia.** Un día libre se abre con las horas que esa persona más repite esa semana (`turno-habitual.ts`). Una hora a medias se dice en
+su campo (`problemaDeHoras`, con `validity.badInput`). En un día libre, «Almuerza en su turno» sale de cuánto dura el turno comparado con sus
+días con almuerzo; si alguien toca el interruptor, manda eso. Los días que ya tienen turno abren como antes.
+
+**Verificado en local, con datos inventados:** el flujo entero en WebKitGTK 2.52 (el motor de Safari) mirando la base después de cada guardado,
+con el control en el código anterior reproduciendo los dos defectos, y repetido sobre la ventana de la 0650 (#800); vitest entero y typecheck;
+escritorio, teléfono, claro y oscuro (estos dos últimos y el teléfono, antes de traer el #800).
+**No verificado:** el Safari de una Mac ni un iPhone, y si en producción quedó algún turno sin salida por esto.
+
+## 2026-12-28 — Un horario nuevo cambia todos los días que siguen, y puede ir de una fecha a otra · migración **0650 PEGADA Y VERIFICADA (2026-12-28)** · prueba 534 · rama `claude/stoic-carson-95hsvm` · **PR abierto el 2026-12-28 por pedido de Felipe, sin fusionar**
+
+**De dónde sale.** Felipe: «cuando le doy de aquí en adelante con un horario nuevo, no se guarda». Reproducido en local, dos defectos: (1) cambiaba el
+horario base y retiraba el turno puntual solo del día abierto, así que un lunes siguiente ya puesto seguía con la hora vieja, sin decirlo; (2)
+con un horario ya cargado para más adelante, `fn_set_horario_semanal` lo borraba entero. «Hacer permanente» (Para atender) tenía los dos.
+
+**Qué cambia.** La ventana de editar un turno, en Horarios · Semana: se elige «Solo este día», «De aquí en adelante» o «Entre fechas» y se guarda
+con «Guardar» (antes cada opción guardaba al tocarla y parecían un interruptor). En las dos últimas se marcan varios días de la semana, y la ventana
+dice antes de guardar qué días cambian y cuáles se quedan. Los descansos ya puestos se quedan salvo que se marque la casilla; un feriado sin
+turno no recibe uno. «Almuerza en su turno» (0649) vale para todos los días elegidos; la hora del almuerzo, solo para «Solo este día». El
+error se lee en la misma ventana, y si el periodo ya está pagado dice desde qué fecha se puede. **«Hacer permanente»** abre esa misma pieza en
+vez de guardar en el acto, también cuando el turno era un descanso (ese día sale de su horario). **Horario base** sigue reemplazando todo lo
+que empiece después, y ahora lo avisa, de a una persona y en bloque.
+
+**0650.** `fn_horario_en_fechas_plan` (solo lectura) y `fn_set_horario_en_fechas` (recorre ese plan, todo o nada, por las puertas de siempre), más
+dos internas. No reescribe ninguna función ni toca filas: no hay md5 de partida. **Pegada en producción el 2026-12-28** por una sesión, a pedido de
+Felipe («Pega la 0650 y abre PR»), con el conector de Supabase: todo en `true` y las cuatro con el mismo md5 que el repo (`55e641bb…`, `bfd3032f…`,
+`e23dba89…`, `3ccef4de…`). Las once funciones de las que depende se compararon antes: iguales a las del repo.
+Lo único que llega al pago es el almuerzo, y solo al de quien tiene jornada pactada (`fn_horas_programadas_dia`): está en la prueba 534.
+
+**Verificado en local, con datos inventados:** pgTAP entera sobre una base limpia (436 archivos, 6 869 pruebas); el control de la 534 (lo que hacía antes) falla en los dos defectos; vitest entero y
+typecheck; en el navegador, escritorio y teléfono, claro y oscuro, mirando la base después de guardar. **No verificado:** cuál de las causas le
+tocó a la persona que vio Felipe (eso está en producción), ni Safari.
+
+## 2026-12-28 — Un turno puede no llevar almuerzo · migración **0649 PEGADA Y VERIFICADA (2026-12-28)** · prueba 533 · rama `claude/practical-ramanujan-15xx42` · **PUBLICADO el 2026-12-28 (#798)**
+
+**Qué cambia.** Al editar un turno en Horarios hay un interruptor, «Almuerza en su turno» (pedido de Felipe). Apagado, el turno es corrido: no
+se le descuenta el refrigerio y cuenta en piso todo el rato. Encendido sirve también al revés, el día que se queda más tiempo y su horario
+no lleva almuerzo. Vale para «Solo este día» y para «De aquí en adelante» (este cambia el refrigerio de ese día en el horario base). Lo
+leen Horarios, Desempeño, «Mis días» y «Tu semana», que dice «sin refrigerio».
+
+**0649 — toca plata para quien tiene jornada pactada.** `almuerzos_planificados` gana `minutos` (null = lo dice su horario, 0 = no almuerza),
+`fn_set_almuerzo_del_dia` un cuarto argumento con valor por defecto, y `fn_horas_programadas_dia` pregunta primero por esos minutos. Sin
+eso, un turno de 07:45 a 14:15 sobre un horario con 60 min se contaba de 5.5 h, y a quien tiene pacto (0642) no se le descontaban 30 min de
+tarde: S/ 1,300.00 en vez de 1,295.97 en el caso de la prueba. Para todos los demás el pago sale de lo marcado y no se mueve.
+md5 de partida (producción, 2026-12-28): `0451efc3…` y `05ea47fa…`; de llegada: `a57721e5…` y `00789ee2…`, iguales a los del repo.
+
+**Se fusionó antes de pegarla.** El #798 entró a las 17:53:50 (hora de Lima) con la cuenta de Felipe, ocho segundos después de quedar en verde y
+sin rastro de fusión automática; no se sabe si fue él u otra sesión, y no quedó el comentario `cayla:fusion-sesion`. La 0649 la pegó una
+sesión a las 17:57:43, a pedido de Felipe («Pega tú la 0649»), con el conector de Supabase, y él la repegó en el SQL Editor a las
+17:58:29: quedó idéntica al repo. En esos cuatro minutos Horarios no ofrecía la hora de almuerzo; no se perdió nada, porque no había ninguna planificada. Ese día producción no tenía ningún pacto de jornada cargado.
+
+**Verificado en local, con datos inventados:** pgTAP entera (435 archivos, 6803 pruebas), vitest entero, typecheck, la 533 con su control en
+rojo sin la migración, la 0649 repegada sin error, y el flujo completo en el navegador como líder mirando la base después de cada guardado;
+escritorio, teléfono, claro, oscuro y teclado. **No verificado:** Safari, ni la pantalla contra producción.
+
+**Queda para después.** «Copiar la semana anterior» no copia los almuerzos (ya pasaba con la hora) y tampoco el «no almuerza». Publicar el
+turno propio de una líder (`fn_publicar_semana`) sigue contando el refrigerio del horario. Al marcar la salida, el terminal sigue
+preguntando si tomó refrigerio. La ley pide 45 min de refrigerio en horario corrido: la pantalla dice cuántas horas dura el turno corrido,
+pero no avisa si es largo. El interruptor (`components/ui/interruptor.tsx`) hay que proponerlo en Retail; «Solo alertas» del Dashboard en
+el teléfono todavía dibuja el suyo.
+
+## 2026-12-27 — La disponibilidad se marca tocando · migración **0648 PEGADA Y VERIFICADA (2026-12-28)** · prueba 532 · rama `claude/suspicious-williams-e49306` · **PR #797**
+
+**Qué cambia.** En «Lo mío», «Mi disponibilidad» dibuja la semana: un toque marca la mañana o la tarde, deslizar marca horas exactas, y un
+calendario recoge las fechas distintas. La líder y DO usan la misma pieza al registrar por alguien. Es la parte 1 de seis del horario del
+mes: qué se decidió y qué sigue está en el [ADR 0011](adr/0011-el-horario-del-mes.md).
+
+**De paso.** «Solo mañanas» le quitaba a la persona también el turno de la mañana; «La mandaste el…» decía el día siguiente de noche; el
+modal de la líder abría en blanco y registrar borraba lo ya aprobado; y «Hijos» se lee «Carga familiar».
+
+**0648 — aprobar no borra lo de otros meses.** Con enero aprobado, aprobar un cambio solo para lo que queda de diciembre marcaba enero como
+«reemplazada»: `fn_disponibilidad_aprobar_interno` miraba cuándo empieza cada una y no cuándo termina la nueva. Ahora se reemplaza solo lo
+que se cruza, y una que ya venció no se aprueba. No toca ninguna fila. **Pegada por Felipe el 2026-12-28 a las 15:40 y comprobada en producción por su md5.** md5 de partida (producción,
+2026-12-27): `09601ed4cc137dfdb97e68358008823f`; de llegada: `cad27a7f2c38ada09d81cd8fb79a9aea`, 1427 caracteres.
+
+**Verificado en local, con datos inventados:** cinco revisiones independientes, con lo que encontraron corregido y con sus pruebas; las
+roturas a propósito, todas detectadas; la 0648 contra una base propia, con su control sin ella; teléfono, escritorio, claro y oscuro. **No verificado:** un iPhone de verdad (deslizar en Safari se probó simulando el dedo).
+
+**Urgente y no es código, medido en producción el 2026-12-27 (solo lectura):** once disponibilidades de Tienda TRU esperan respuesta, cinco
+son de líderes y solo DO o la dirección puede responderlas. Y ninguna sede tiene turnos cargados después del 31-dic: desde el 1 de enero
+manda el horario base.
+
+## 2026-12-26 — Un solo módulo de Horarios · migración **0647 PEGADA Y VERIFICADA (2026-12-26)** · rama `claude/peaceful-bohr-z17yq7` · **PUBLICADO el 2026-12-26 (#795)**
+
+**Qué cambia.** Turnos, Horarios, Disponibilidad y Cambios de horario son una pantalla con cuatro secciones: Semana, Horario base,
+Disponibilidad e Historial. Las direcciones viejas redirigen. Semana se mira por hora o por persona, con un interruptor; el teléfono tiene
+su propio diseño, y las explicaciones van detrás de un «ⓘ». Qué se decidió y por qué: [ADR 0010](adr/0010-un-solo-modulo-de-horarios.md).
+
+**0647 — la hora de almuerzo se planifica.** Tabla nueva `almuerzos_planificados` y `fn_set_almuerzo_del_dia`. No reescribe ninguna
+función ni toca horas, turnos o pago. **Pegada en producción el 2026-12-26** por una sesión, a pedido
+de Felipe («Pégala tú»), con el conector de Supabase: todo en `true` y la función con el mismo md5 que el repo (`05ea47fa…`).
+
+**Verificado en local, con datos inventados:** la suite entera de vitest, typecheck, linter de lo agregado; pgTAP 531, 491 y 470, con el control
+de la 531 en rojo; y las cuatro secciones en escritorio, tableta y teléfono, en claro y en oscuro. Datos para verlo:
+`scripts/local/datos-horarios.sql`.
+
+**No verificado:** la pantalla no se probó contra producción; allá solo está la tabla y la función, todavía sin filas.
+
+**Salió sin colores, y por qué.** Vercel publicó las pantallas nuevas con el `globals.css` de antes: faltaban justo los cinco colores del
+día y las clases que los usan; el resto de la hoja era idéntico. El código estaba bien y el CI en verde. Desde entonces cada publicación
+compila sin la memoria de Turbopack y `apps/web/ci/css-completo.mjs` la frena si a la hoja le falta un color.
+
+**Queda para después.** «Lo mío» todavía no le muestra a cada quien su hora de almuerzo; «Copiar la semana anterior» no copia los
+almuerzos; los cinco colores nuevos hay que proponerlos en Retail.
+
+## 2026-12-22 — Rendimiento, del lado de la aplicación: la Bandeja ya no se rehace con cada marcación · sin SQL · rama `claude/rendimiento-de-la-base` · **PR abierto el 2026-12-22 por pedido de Felipe, sin fusionar; nadie lo vio todavía en un navegador**
+
+**De dónde sale.** Una medición de la base en producción (solo lectura, 2026-12-22; el informe está en el repo de Retail,
+`docs/investigacion/2026-12-22-rendimiento-de-la-base-retail-y-dynamic.md`, hallazgo H11): cada marcación de asistencia de cualquier
+sede hacía que cada pestaña abierta del panel volviera a pedir la Bandeja entera. Dynamic lee desde el navegador; cada consulta cuesta
+de 143 a 170 ms de ida y vuelta, y las de la Bandeja llegan todas juntas a una base de 2 núcleos.
+
+**Qué se construyó (nada cambia lo que se ve ni lo que se puede hacer).**
+- **La Bandeja relee solo lo que depende del aviso.** `lib/admin/bandeja-temas.ts` dice de qué tema depende cada fuente; `useAlDia`
+  pasa qué temas avisaron; `lector-compartido` lleva la edad de cada fuente. Por marcación: Líder DO de 41 consultas a 15,
+  administración de 32 a 15, líder de equipo de 20 a 7. Un cambio de horarios, 4. De «personas» depende todo. Decisión y regla:
+  [ADR 0006](adr/0006-tiempo-real.md), sección del 2026-12-22.
+- **Equipo** carga en una ronda (eran cinco en fila). **El terminal**, al abrirse, en dos (eran cinco, con las mismas 9 consultas): la
+  ficha y la lista de tiendas salen juntas, y las tres consultas de las sugerencias salen con el resto de la carga.
+- **El terminal** pide de `horarios_asignados` solo los tramos vigentes hoy, no la tabla entera. El mapa que arma es el mismo.
+- **«Lo mío»**: «Cómo va tu pago» se sigue calculando al entrar (se ve apenas abre), pero ya no cada vez que se vuelve al Resumen ni
+  otra vez en «Tus últimos periodos»: se comparte durante un minuto dentro de la misma visita (`lib/mi-pago-en-vivo.ts`).
+- **Una lista no baja el archivo que no muestra.** `fn_documentos_vigentes` devuelve el texto entero de cada documento vigente: el
+  aviso de constancias del menú, la cuenta de Normas, Tendencias y «Cómo funciona la disciplina» ahora piden solo sus columnas.
+  «Mi declaración de ruta» y «Mi bono de cumpleaños» piden solo el documento que muestran, no todos con sus firmas.
+
+**Verificado.** Vitest de lo tocado y de los vigías que lo miran (37 archivos, 980 pruebas), typecheck de la web y el linter sobre lo
+agregado. Tres pruebas nuevas que leen el código o las migraciones: `bandeja-temas` (deriva el mapa de las migraciones y falla si le
+falta un tema), `archivos-en-la-fila` y `terminal-arranque-en-paralelo` (compara el mapa del terminal contra el cálculo de antes en 80
+combinaciones). **No verificado:** nada de esto se abrió en un navegador ni corrió contra una base; en particular, que PostgREST acepte
+filtrar y elegir columnas sobre `fn_documentos_listar` y `fn_documentos_vigentes` (el panel ya ordena y pagina otras funciones así).
+
+**Lo que cambia y hay que saber.** Lo que todavía no avisa (solicitudes, contratos, seguros, disciplina: lotes 2 a 4 del ADR 0006) ya
+no se cuela con la marcación de cualquiera: llega al entrar, al volver a la pestaña, al resolver algo y con el respaldo de 5 min, que
+es lo que el ADR prometía. Y en «Lo mío», quien marca y vuelve al Resumen sin salir de la pantalla dentro del mismo minuto ve la
+cifra de antes.
+
+**No se tocó, y por qué.** Planilla: cinco de sus seis lecturas de apoyo no dependen de la proyección, pero tres son cálculos pesados
+(`fn_periodo_grupos_estado` corre otra vez el motor de planilla; `fn_grati_cts_periodo`, 2,8 s de media y 7,8 s la peor) contra un tope
+de 8 s; si la de grati/CTS se corta, su aviso desaparece sin decir nada. Juntarlas pide medirlas a la vez. «Mi contrato» y
+Documentación siguen bajando las firmas de toda su lista: dejar de hacerlo cambia lo que pasa al tocar «Ver».
+## 2026-12-22 — Las políticas preguntan «quién eres» una vez por consulta · migraciones **0645 y 0646 PEGADAS Y VERIFICADAS (2026-12-23)** · pruebas 529 y 530 · rama `claude/rendimiento-de-la-base` · **[#793](https://github.com/felipea92p-ux/cayla-dynamic/pull/793), sin fusionar**
+
+**De dónde sale.** El análisis de rendimiento de la base del 2026-12-22 (el informe vive en el repo de Retail). Una política como
+`persona_id = fn_persona_actual_id()` llama a la función por cada fila que mira: contar `jornadas` como integrante tardaba 528 ms y leía
+43.229 bloques en producción; con la política escrita `(select fn_persona_actual_id())`, 5,6 ms y 750 bloques, con las mismas filas.
+
+**Qué se construyó.**
+- **0645** — envuelve en `(select …)` las preguntas de identidad de 172 políticas de 104 tablas, y pasa las 5 políticas del terminal que
+  preguntaban persona por persona a comparar contra `fn_roster_terminal_actual()`. Lee cada política viva y la envuelve (no trae copias),
+  se puede pegar dos veces y, si queda alguna sin envolver, no aplica nada. Deja versionada `fn_roster_terminal_actual`, que estaba en
+  producción desde octubre sin estar en el repo.
+- **0646** — higiene: quita tres índices que repetían al índice único de su tabla y le fija el `search_path` a `fn_set_rol`. No acelera
+  nada medible.
+- **Pruebas 529 y 530** — los vigías: una política nueva que pregunte la identidad fila por fila, una tabla con dos índices idénticos o
+  una función `security definer` sin `search_path` ponen el CI en rojo y dicen cuál es.
+- **CLAUDE.md** — «Antes de escribir una política». **ADR 0009.**
+
+**Pegadas el 2026-12-23** a pedido de Felipe, con las tiendas abiertas: la 0645 a las 14:24 y la 0646 a las 14:40. Ninguna depende de un PR.
+- **Nadie ve ni una fila más ni una menos:** cuántas filas ve cada una de las 47 cuentas de producción en las 105 tablas, justo antes y
+  justo después: 4.935 cifras, ninguna distinta. Ese recorrido pasó de 56,8 s a 4,1 s.
+- **Ninguna regla cambió de texto:** la 0645 se pegó con un seguro de más, que desenvuelve las 200 políticas dentro de la misma transacción y
+  las compara con las de antes. Si una letra hubiera cambiado, no se aplicaba nada.
+- `select count(*) from jornadas` como integrante: de 528 ms y 43.229 bloques a 4,9 ms y 338.
+- En producción `alter policy` toma solo el candado de su tabla (comprobado antes de pegar): nada de `auth` ni de `storage`.
+- En los minutos siguientes, ningún error del servidor en los registros de la API.
+
+**Lo que se vio en producción y no se tocó.** `desembolsos_beneficios` tiene dos políticas de lectura iguales (`desembolsos_lectura` y
+`desembolsos_lectura_admin`); el repo solo tiene la segunda.
+
+---
+
+## 2026-12-22 — El auto-cierre ya no le quita horas a quien siguió trabajando · migración **0644 pegada el 2026-12-22** · prueba 528 · rama `claude/suspicious-gould-cf712c` · **#792 fusionado el 2026-12-22**
+
+**De dónde sale.** El 2026-12-22 el auto-cierre cerró a mitad de turno a tres integrantes de Tienda TRU (tenían cargado el horario de otra
+semana). El terminal trataba esa salida supuesta como real y preguntaba «¿Volviste a entrar?»; a quien dijo que sí le contó 3 h 41 min de
+ausencia. Lo de ese día se corrige aparte, en Correcciones: esto es solo el código.
+
+**Qué se construyó.**
+- **Terminal** — `lib/terminal/estado-dia.ts` pide también `origen` y `estado_revision`, y `jornada-en-curso.ts` no cuenta como cierre una
+  salida del robot de HOY sin revisar: se ofrecen las salidas de siempre. Una real o una ya revisada siguen mostrando «¿Volviste a entrar?».
+- **0644** — `fn_registrar_marcaje` retira la salida del robot también cuando lo que se marca ese día es una salida temporal o un regreso
+  (antes la salida a refrigerio entraba, el regreso se rechazaba y la hora no se descontaba); `fn_reabrir_dia` reabre sin inventar
+  `salida_otro` + `retorno_otro` si la salida era del robot sin revisar. Al pegarla comprueba el md5 de las dos y PARA si no coinciden.
+- **Historial de correcciones** — cuando la retiró un refrigerio ya no dice «Salida final repuesta».
+
+**La 0644 se pegó 3 minutos DESPUÉS de fusionar** (fusión 19:21:55, SQL 19:25:17, por el conector de Supabase a pedido de Felipe): md5 de llegada
+igual al del archivo. En esa ventana no entró ninguna marca.
+
+**Queda igual, a propósito.** El auto-cierre vuelve a cerrar el día en su siguiente pasada (cada 15 min) y deja otra alerta; cada marca real lo
+vuelve a retirar. Pasada la medianoche, si el robot ya cerró la jornada de AYER, el terminal ofrece «Entrada» aunque la base aceptaría la
+salida real: resolverlo exige decidir cómo distinguir a quien cierra tarde de quien llega temprano. Y quien se fue sin marcar y vuelve el
+mismo día ya no ve «¿Volviste a entrar?»: ese rato afuera hay que corregirlo en Correcciones.
+
+---
+
+## 2026-12-18 — Jornada pactada: 37 h por S/ 1,300, y la planilla descuenta solo lo no trabajado · migraciones **0641 y 0642 SIN PEGAR** · pruebas 525 y 526 · rama `claude/gallant-edison-5b1570` · **solo commits locales: Felipe lo mira antes de subir**
+
+**De dónde sale.** Tres integrantes de Tienda TRU pasan en 2027 a una jornada menor. Felipe decidió (2026-12-18): **37 horas por semana
+por S/ 1,300 brutos al mes**, sin movilidad, sin incentivo de educación, sin otros incentivos y sin sobretiempo salvo autorización escrita
+previa. Lo no trabajado sin justificar se descuenta (≈ S/ 50 por un día de 6 h 10 min); vacaciones, feriados, descanso médico, licencias
+pagadas y horas que CAYLA no programó no se descuentan. Los nombres no se guardan aquí (datos personales); el contrato va aparte.
+**Rige desde el 1 de enero de 2027**: el primer periodo de 2027 se calcula entero con el pacto. El de diciembre de 2026 va del 29-nov al 31-dic (medido en producción el 2026-12-18) y lo rige el pacto vigente al 31-dic, o sea ninguno: los días 29 al 31 de diciembre se pagan solos con las condiciones anteriores, sin bono a mano.
+
+**Qué se construyó.**
+- **0641** — `jornadas_pactadas` (horas por semana + «rige desde» + motivo + quién), `fn_set_jornada_pactada` (la única puerta: DO/admin, con
+  rastro en `correcciones_auditoria`; se niega sobre un periodo ya pagado —por periodo o por GRUPO— y a quien no sea `planilla`), las funciones
+  internas que leen el horario (`fn_horas_programadas_dia`, `fn_jornada_pactada_en`) y **`horas_autorizadas` + `fn_autorizar_horas`**: las horas
+  que DO acuerda por escrito fuera del horario (recuperar una hora que faltó, o un día adicional; tope 48 h en la semana). No toca planilla.
+- **0642** — reescribe `fn_planilla_calcular_nucleo` y `fn_feriado_devengado_nucleo`. Con pacto, el sueldo se divide entre **todas las
+  horas que Turnos le programó en el periodo** (no entre 6.5 × días) y cada día paga lo MENOR entre lo marcado y lo programado; las horas
+  autorizadas cuentan como programadas ese día y se pagan a su hora. Vacaciones, descanso médico y licencias valen lo que le tocaba ESE día
+  × su hora, y un feriado dentro de ellas se paga una sola vez. Quien cesa a mitad de periodo conserva el divisor del periodo entero.
+  Sin pacto, o sin horario cargado, todo es idéntico a la 0627.
+- **Pantallas** — en *Disponibilidad*, la tarjeta de quien tiene pacto lleva la etiqueta «Jornada pactada 37 h», con «Pactarla / Cambiar» y
+  **«Autorizar horas»** (solo DO); *Planilla* avisa (`jornada_pactada_sin_horario`, `jornada_pactada_no_cuadra`) cuando no hay horario o el
+  cargado no suma lo pactado.
+
+**Revisión independiente (2026-12-18).** Cuatro agentes sin contexto atacaron las dos migraciones contra una base desechable. Encontraron **ocho
+fallos reales de plata y cuatro de guardianes**, todos corregidos y con prueba: el cese a mitad de periodo cobraba 1,300 (se medían 700 de más);
+vacaciones al promedio de lo marcado (un día parcial arrastraba todo); feriado dentro de vacaciones o descanso médico pagado dos veces (1,350);
+horario cargado tarde o con huecos pagaba 1,300 por 19 días; vacaciones contadas con una cascada distinta a la del divisor; una salida vacía
+(`"s":""`) tiraba la planilla de TODOS; el candado de «periodo pagado» ignoraba el pago por grupo; la preselección aceptaba pacto. Y se comprobó
+que **quien no tiene pacto cobra igual, campo por campo**: 87 personas inventadas, 579 salidas (núcleo, feriado, provisiones, costos, simulación,
+liquidaciones), cero diferencias más allá de las claves nuevas del JSON.
+
+**Segunda revisión independiente (2026-12-18, tras las correcciones).** Dos agentes más, sin contexto, atacaron lo ya corregido. Corregido y con prueba:
+las vacaciones, el descanso médico y las licencias se pagan **al sueldo de cada día**, no al del cierre (una subida de 1,300 a 1,500 pagaba 46.15 de más
+sobre vacaciones tomadas antes); un **hueco entre dos horarios** de alguien que sigue activa ya no se descuenta (3 días sin horario restaban 150), y
+solo después del cese rige el último horario; `fn_autorizar_horas` exige el pacto **del periodo** (el periodo de diciembre no tiene pacto, así que antes de enero no se puede autorizar nada), fecha
+**previa** (no pasada, no a más de 90 días, no anterior al ingreso), cualquier cambio de horas, tipo o motivo deja rastro con lo anterior completo, y el
+tope de 48 h acepta el caso exacto; y `jornadas_pactadas` y `horas_autorizadas` **solo se escriben por su función** (trigger guardián como la 0296:
+`service_role` saltaba el tope y el rastro). pgTAP 525 (63) y 526 (34) en verde; sin pacto, cero diferencias otra vez (579 salidas; solo cambian las
+cinco personas con pacto y la clave nueva del JSON).
+**Límites aceptados, dichos para que nadie los descubra en el cierre:** (a) un día de vacaciones en que la persona marca algunas horas paga solo lo
+marcado (decisión de la 0286, «un día marcado no paga también como ausencia»); (b) la sobretasa del feriado y del séptimo día se paga sobre todas las horas
+marcadas aunque no estén autorizadas, y la hora base de las no autorizadas no se paga (queda en `horas_sobre_tope`, y desde el cf19a292 la pantalla de Planilla avisa «Horas marcadas de más sin autorizar»);
+(c) un descanso médico pasado el tope de 20 días sigue acreditando el feriado entero (ya ocurría sin pacto); (d) el primer periodo con pacto se paga como
+siempre si el horario nuevo empieza dentro del periodo: cargar el horario de enero con fecha = el **primer día del periodo de enero** (1-ene-2027 si se crea desde ahí); (e) un horario con entrada igual a salida
+cuenta 24 h ese día (igual que en TypeScript); (f) `fn_feriados_laborados` y `fn_proyeccion_planilla` siguen con 6.5 × días y no coinciden con lo que
+paga la planilla a quien tiene pacto; (g) gratificación y CTS (ver arriba).
+
+**Cifras medidas (Postgres desechable, periodo de 31 días, 6 días × 6 h 10 min).** Cumple todo: 1,300.00 · falta un día: 1,250.00 ·
+30 min tarde: 1,295.97 · una semana de vacaciones: 1,300.00 (con feriado dentro también) · feriado no trabajado: sueldo 1,250 + feriado 50 = 1,300 ·
+feriado trabajado: 1,300 + 100.03 · cesa a mitad del periodo: 8 días × 50 = 400 · recupera con autorización lo que faltó: 1,300. Quien no tiene
+pacto: 1,034.97, centavo por centavo igual que antes. pgTAP 525 y 526 en verde; la suite completa local no cambia respecto al control.
+
+**Lo que Felipe tiene que hacer, en este orden.**
+1. Antes del cierre de enero: pegar 0641 y 0642 (`./scripts/dame-el-sql.sh 641` y `642`; **antes de fusionar**, y re-pedir a producción el md5
+   de las dos funciones justo antes: al 2026-12-18 `fn_planilla_calcular_nucleo` = `db8403030e17ee2ded36e9579008e542`, `fn_feriado_devengado_nucleo` = `3da304eb822e1b182e1a8bf01a121bc9`).
+2. Pactar la jornada de cada una con «Pactarla» (desde el 2027-01-01) — **después de cerrar la planilla de diciembre**.
+3. Crear el periodo de enero desde el 1-ene y cargar su horario con esa misma fecha para que sume **37 h por semana**: hoy suman 39, 38.75 y 48. Si no suma, la planilla lo avisa pero cobra con el número equivocado.
+4. Quitar movilidad (`cobra_movilidad`) y cerrar la asignación de educación de las tres, también tras diciembre.
+5. NO usar el generador de contratos para ellas: imprime 48 h. Las cláusulas de 37 h están redactadas aparte.
+6. **Los 3 días de diciembre no necesitan nada**: el periodo de diciembre (29-nov → 31-dic) no lo rige el pacto, así que 29, 30 y 31 llevan movilidad y educación como siempre. (Este paso decía antes que DO pagara un bono a mano; era un error: se había supuesto un periodo 29-dic → 28-ene.)
+7. Horas recuperadas o día extra: se autorizan **antes**, desde Disponibilidad → «Autorizar horas». Sin eso, lo que marque fuera de su horario se informa y no se paga.
+
+**Límites que se aceptaron, por escrito.**
+- Un día trabajado que NO estaba programado no se paga solo en el pago base: se informa, y recibe únicamente el recargo legal automático
+  (descanso semanal o feriado) a su hora. Si DO lo autorizó antes, se paga completo.
+- **Pendiente antes de la gratificación de julio de 2027:** `fn_provisiones` (pantalla Provisiones) y `fn_grati_cts_periodo` (la propuesta de julio
+  y diciembre) no leen el pacto por completo: proponen unos S/ 122 menos de gratificación por semestre que lo que provisiona la planilla.
+  La planilla de cada mes sí es correcta; es la propuesta semestral la que hay que corregir antes de pagarla.
+- Redondeo: las marcas guardan 2 decimales; con horarios que redondean hacia abajo puede faltar hasta S/ 0.72 al mes. Con 6 h 10 min × 6 da 1,300.00 exacto.
+- Quien no tiene horario cargado al empezar el periodo (o solo turnos sueltos) se paga como siempre y la fila lo dice.
+
+**Sin ver todavía.** La boleta no cambió: sigue diciendo «6.5 h» en su pie.
+
+---
+
+## 2026-12-17 — De honorarios a planilla, con fecha: el pase · migraciones **0639 y 0640 SIN PEGAR** · pruebas 523 y 524 · rama `claude/rxh-planilla-ingreso-915f9e` · **solo commits locales: Felipe lo mira antes de subir**
+
+**De dónde sale.** Felipe preguntó cómo ingresar a planilla a quien hoy cobra por honorarios: Contratos no las dejaba generar contrato
+de trabajo porque su ficha dice honorarios, y cambiar el vínculo en Equipo era el único camino. Ese camino tiene un costo que no se ve:
+la planilla calcula cada periodo ENTERO con el vínculo de hoy, así que cambiarlo a mitad de mes reescribe como planilla (EsSalud,
+provisiones, movilidad) lo que se trabajó por honorarios, y deja la locación viva y la fecha de término colgando.
+
+**Decidido con Felipe (2026-12-17), no se reabre.** El pase se programa con fecha y se aplica cuando esa fecha llegó y lo anterior está
+pagado, sin tocar ninguna función que calcula planilla. La fecha de ingreso NO se mueve: CTS, gratificación, vacaciones y periodo de
+prueba cuentan desde su primer día. Llega directo a planilla (no a preselección). Equipo deja de hacer ese cambio y manda al pase. Se
+aplica solo cada madrugada y también con un botón. El contrato de trabajo es «nuevo» y su cláusula TERCERA cuenta la prueba desde el
+primer día de la persona.
+
+**Qué cambia.** Tabla `pases_a_planilla` (inmutable salvo aplicar o cancelar) y sus funciones `fn_pase_a_planilla_*`. La regla de fecha
+vive en una sola (`fn_pase_a_planilla_revisar`): el pase empieza el primer día de la persona, al inicio del periodo abierto o al inicio
+del siguiente; nunca a mitad de un periodo, nunca sobre un periodo con pagos hechos o con la persona marcada como pagada, y no se aplica
+mientras quede sin pagar algo de su etapa por honorarios. Al aplicarse: anula las locaciones sin firmar, termina las firmadas el día
+anterior, limpia la fecha de término de la ficha (salvo que ya haya un contrato de trabajo firmado que llegue al pase), cambia el vínculo
+y deja rastro en `correcciones_auditoria`. Tarea `aplicar-pases-a-planilla` (05:10 de Lima). `fn_contratos_tablero` deja entrar a quien
+tiene un pase abierto, para que su contrato de trabajo se genere y se firme antes. `fn_set_tipo_vinculo` se niega a pasar de honorarios
+a planilla, y también a preselección (de ahí se llegaba a planilla en un segundo paso; nunca se usó en producción). En pantalla:
+Contratos › Recibo por honorarios (formulario, tarjeta del pase, «Aplicar ahora», «Generar su contrato de trabajo»), y Equipo con las
+dos opciones desactivadas y el enlace al panel de la persona.
+
+**Y la disciplina (0640).** Al cambiar el vínculo, Disciplina le contaba a la persona las tardanzas y faltas de su etapa por honorarios
+(medido con una persona inventada: tres tardanzas, «amonestación», y el memo se armaba). Una sola regla, `fn_disciplina_desde` (su
+ingreso, o el día de su pase si es posterior), y las seis funciones que cuentan tardanzas y faltas cortan ahí; ninguna de plata. Para
+tardanzas el corte en el ingreso también es nuevo: en producción no cambia ninguna cuenta (892 jornadas anteriores al ingreso de 9
+personas activas, ninguna con tardanza).
+
+**Verificado.** pgTAP 523 (78/78) y 524 (21/21) en una base aparte, cada una con su control en rojo (sin el cambio: 9 y 8 en rojo);
+75 pruebas más que tocan tardanzas, faltas, expedientes o vínculo, en verde (147 y 155 ahora llevan un ingreso explícito). Antes: 523 con cada regla rota a propósito para ver la prueba en rojo; 422, 341, 398, 429,
+430, 436, 491 y las nueve del tablero de contratos, en verde. Plata, en `begin … rollback` con una persona inventada: antes del pase su
+periodo abierto sale sin EsSalud, provisiones ni movilidad; después los trae; las otras 23 filas del periodo y el último periodo pagado
+quedan idénticos. Concurrencia: cuatro «aplicar» a la vez sobre el mismo pase dejan uno aplicado y tres «ya se aplicó»; aplicar contra
+cancelar, uno de los dos y nunca a medias. Los dos frenos de md5 de la 0639, con casos que deben pasar (tal cual, sin comentarios,
+CRLF) y que deben bloquear. Pantallas, en local con datos inventados.
+
+**Falta.** (1) Felipe lo mira en local. (2) Pegar la 0639 y después la 0640 ANTES de fusionar, pidiendo otra vez el md5 de
+producción de las ocho funciones que reescriben en el mensaje en que se entregan (los declarados son del 2026-12-17). Después de
+pegar, los contratos de las dos personas por honorarios que entran a planilla se generan desde el pase. (3) Que el contador
+o el abogado lea la cláusula TERCERA antes de la primera firma: vale para todo contrato «nuevo» cuyo inicio es posterior al primer día
+de la persona, no solo para el pase. (4) La fecha de la novedad es el día en que se fusione. (5) El vínculo sigue siendo un solo valor
+sin fecha: si después del pase se revierte el pago de un periodo anterior, ese periodo se recalcula con el vínculo de hoy.
+
+---
 
 ## 2026-12-02 — El terminal se recupera solo si se borran los datos del navegador · sin SQL · rama `claude/terminal-copia-cerrada-74d86a`
 
@@ -13206,9 +13961,11 @@ desplegable. Un agujero cerrado en un sitio no está cerrado.
    se concede a `authenticated` — sus usos son internos y conceder abriría por
    RPC lo que la 0292 cerró.
 
-**Y una decisión de negocio que el código no puede tomar.** El contrato se emite
-siempre bajo el **art. 57** del TUO del D. Leg. 728 —«inicio o incremento de
-actividad»—, cuya duración máxima es de **tres años**; el art. 74 pone cinco al
+**Y una decisión de negocio que el código no puede tomar.** Hasta el 2026-12-18
+el contrato se emitía bajo el **art. 57** del TUO del D. Leg. 728 —«inicio o
+incremento de actividad»—; desde entonces no nombra modalidad («sujeto a
+modalidad», art. 72), porque esa contradecía la causa de las renovaciones 2027.
+El aviso sigue midiendo el tope de **tres años** del art. 57; el art. 74 pone cinco al
 conjunto de contratos sujetos a modalidad. Pasado el tope, el art. 77
 desnaturaliza el vínculo a indefinido **por ley, sin que nadie lo decida**. Desde
 el 2026-08-24 la pantalla lo **avisa** al fijar la fecha de fin, pero nadie ha

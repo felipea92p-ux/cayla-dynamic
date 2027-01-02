@@ -24,6 +24,7 @@ import type { ClienteCayla } from "@cayla-dynamic/database";
 import { AreaTexto } from "@/components/ui/area-texto";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
+import { ResumenDatos } from "@/components/ui/ficha-datos";
 import { Insignia } from "@/components/ui/insignia";
 import { Modal } from "@/components/ui/modal";
 import { mensajeDeError } from "@/lib/admin/mensaje-error";
@@ -150,13 +151,15 @@ function Cuerpo({
               </div>
             </div>
             {t.descripcion && <p className="mt-1 text-sm text-taupe">{t.descripcion}</p>}
-            <p className="mt-1 text-xs text-taupe">
-              {t.principal ? `${plural(t.personas, "persona", "personas")} en este seguro` : `${plural(t.personas, "persona", "personas")} con una póliza vigente`}
-              {t.con_poliza && ` · ${plural(t.polizas_vigentes, "póliza vigente", "pólizas vigentes")}`}
-              {t.principal && (t.aplica_a_vinculos.length > 0
-                ? ` · le toca por su vínculo a: ${t.aplica_a_vinculos.map(etiquetaVinculo).join(", ")}`
-                : " · no le toca a nadie por su vínculo: se asigna con «Cambiar su seguro»")}
-            </p>
+            <ResumenDatos className="mt-2" datos={[
+              { rotulo: t.principal ? "Personas en este seguro" : "Personas con póliza vigente", valor: String(t.personas) },
+              ...(t.con_poliza ? [{ rotulo: "Pólizas vigentes", valor: String(t.polizas_vigentes) }] : []),
+              ...(t.principal ? [{
+                rotulo: "Le toca por su vínculo a", ancho: true,
+                valor: t.aplica_a_vinculos.length > 0 ? t.aplica_a_vinculos.map(etiquetaVinculo).join(", ") : null,
+                siVacio: "A nadie: se asigna con «Cambiar su seguro»",
+              }] : []),
+            ]} />
             {t.archivado_motivo && <p className="mt-1 text-xs text-taupe">Archivado: {t.archivado_motivo}</p>}
             <div className="mt-2 flex flex-wrap gap-2">
               <Boton tamano="sm" aria-label={`Editar ${t.nombre}`} onClick={() => { setMensaje(null); setVista({ cual: "editar", t }); }}>Editar</Boton>

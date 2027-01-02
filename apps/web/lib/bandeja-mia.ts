@@ -80,7 +80,7 @@ import { compartirMientrasVuela } from "./compartir-mientras-vuela";
  *
  * LO QUE SIGUE PINTÁNDOSE ARRIBA EN /mio, Y ES A PROPÓSITO
  *
- * La banda de acuses y el recuadro ámbar «Necesita que hagas algo» se quedan
+ * La banda de acuses y el recuadro ámbar «Por hacer» se quedan
  * donde están (decisión de Felipe, 2026-09-08). La Bandeja no los reemplaza:
  * los CUENTA y los enlaza, para que el aviso viaje con la persona a cualquier
  * pantalla. No duplica ningún formulario — es el mismo criterio con el que se

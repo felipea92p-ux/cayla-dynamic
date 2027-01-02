@@ -221,6 +221,16 @@ export function describirCambio(row: Auditoria): { accion: string; cuando: strin
   // hora real en que se cerró tienda. Los dos valores traen "tipo @ timestamp",
   // así que antes salían los DOS en UTC crudo — el mismo defecto, por duplicado.
   if (row.campo_modificado === "auto_cierre_reemplazado") {
+    // Desde la 0644 también la retira un refrigerio, otra salida temporal o un
+    // regreso: ahí NO se repuso ninguna salida final, y decirlo sería falso.
+    const [tipoNuevo, tsNuevo] = (row.valor_nuevo ?? "").split(" @ ");
+    if (tsNuevo && tipoNuevo !== "salida_final") {
+      return {
+        accion: "Salida del sistema retirada",
+        cuando: diaTextoLima(tsNuevo),
+        detalle: `la había puesto el auto-cierre a las ${horaTextoLima(tsDe(row.valor_anterior))}; siguió trabajando y marcó ${lblTipo(tipoNuevo)} a las ${horaTextoLima(tsNuevo)}`,
+      };
+    }
     return cambioDeHora("Salida final repuesta", tsDe(row.valor_anterior), tsDe(row.valor_nuevo));
   }
   // Cambiar el TIPO de una marca (p. ej. «Salida a almuerzo» → «Salida final»)

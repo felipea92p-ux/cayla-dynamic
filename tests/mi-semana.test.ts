@@ -50,6 +50,12 @@ describe("las fechas de la semana", () => {
 });
 
 describe("el total de la semana", () => {
+  it("un día sin almuerzo cuenta el turno entero, y su horario de siempre no cambia (0649)", () => {
+    const dias = armarSemana({ lunes: LUNES, turnos: new Map(), tramos: [TRAMO], feriados: new Map(), puestos: null, almuerzos: new Map([["2026-11-14", 0]]) });
+    expect(dias[5].esperado).toMatchObject({ horas: 11.75, refrigerioMin: 0 });
+    expect(dias[5].base).toMatchObject({ horas: 10.75, refrigerioMin: 60 });
+    expect(totalDeSemana(dias)).toMatchObject({ horas: 41.75, referencia: 40.75 });
+  });
   it("suma las horas ya sin refrigerio y lo compara con su horario", () => {
     const t = totalDeSemana(semana());
     expect(t.horas).toBeCloseTo(40.75);

@@ -111,8 +111,9 @@ values (gen_random_uuid(), '00000000-0000-0000-0000-00000000d901',
         '00000000-0000-0000-0000-0000000000d1', 'entrada',
         '2026-03-12 08:00:00-05', 'terminal', 'normal');
 
--- Una SEGUNDA entrada rompe el día, y fn_agregar_marcaje tiene que sellarlo.
-select fn_agregar_marcaje('00000000-0000-0000-0000-00000000d901', 'entrada',
+-- Un regreso SIN su salida rompe el día, y fn_agregar_marcaje tiene que sellarlo. (Hasta la 0658 aquí se agregaba una segunda
+-- entrada; desde entonces esa puerta la rechaza, y lo que se comprueba es el resellado, no con qué se rompe.)
+select fn_agregar_marcaje('00000000-0000-0000-0000-00000000d901', 'retorno_almuerzo',
                           '2026-03-12 09:00:00-05', 'prueba de resellado');
 
 select cmp_ok(
@@ -123,7 +124,7 @@ select cmp_ok(
   '>', 0,
   'fn_agregar_marcaje resella: el día queda roto y se sella solo');
 
--- Al quitar la entrada repetida el día cuadra, y fn_eliminar_marcaje resella.
+-- Al quitar el regreso suelto el día cuadra, y fn_eliminar_marcaje resella.
 select fn_eliminar_marcaje(
   (select id from marcajes
     where persona_id = '00000000-0000-0000-0000-00000000d901'

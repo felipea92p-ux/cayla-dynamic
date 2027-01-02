@@ -8,6 +8,7 @@
 // el número se lee. En celular las pestañas se deslizan de lado en vez de partirse en dos líneas.
 
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { cx } from "./cx";
 import { interruptoresVidrio } from "@/lib/vidrio";
 import { GotaDePestanas } from "@/components/vidrio/gota-de-pestanas";
@@ -22,9 +23,11 @@ export function Pestanas<T extends string>({
 }: {
   /** El nombre del grupo para el lector de pantalla: «Secciones del Dashboard». */
   etiqueta: string;
-  pestanas: readonly { clave: T; texto: ReactNode; aviso?: number }[];
+  /** Con `href`, la pestaña es un enlace a su propia ruta (Horarios, ADR 0010): se puede abrir en otra ventana y guardar. */
+  pestanas: readonly { clave: T; texto: ReactNode; aviso?: number; href?: string }[];
   activa: T;
-  alElegir: (clave: T) => void;
+  /** Hace falta salvo que todas las pestañas sean enlaces. */
+  alElegir?: (clave: T) => void;
   /**
    * Las pestañas van DENTRO de una barra con otros controles (Turnos: pestañas a la izquierda, sede y semana a la
    * derecha): la barra pone la línea de abajo y el margen, así que acá no se dibujan. Con la raya y el margen
@@ -43,23 +46,27 @@ export function Pestanas<T extends string>({
       )}
     >
       {interruptoresVidrio().panel ? <GotaDePestanas /> : null}
-      {pestanas.map((p) => (
-        <button
-          key={p.clave}
-          type="button"
-          aria-current={activa === p.clave ? "page" : undefined}
-          onClick={() => alElegir(p.clave)}
-          className={cx(
-            "-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm transition-colors duration-150",
-            activa === p.clave ? "border-tinta font-medium text-tinta" : "border-transparent text-taupe hover:text-tinta",
-          )}
-        >
-          {p.texto}
-          {p.aviso !== undefined && p.aviso > 0 && (
-            <span className="rounded-full bg-rojo px-1.5 text-[11px] leading-4 text-crema">{p.aviso}</span>
-          )}
-        </button>
-      ))}
+      {pestanas.map((p) => {
+        const clase = cx(
+          "-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm transition-colors duration-150",
+          activa === p.clave ? "border-tinta font-medium text-tinta" : "border-transparent text-taupe hover:text-tinta",
+        );
+        const adentro = (
+          <>
+            {p.texto}
+            {p.aviso !== undefined && p.aviso > 0 && (
+              <span className="rounded-full bg-rojo px-1.5 text-[11px] leading-4 text-crema">{p.aviso}</span>
+            )}
+          </>
+        );
+        return p.href ? (
+          <Link key={p.clave} href={p.href} aria-current={activa === p.clave ? "page" : undefined} className={clase}>{adentro}</Link>
+        ) : (
+          <button key={p.clave} type="button" aria-current={activa === p.clave ? "page" : undefined} onClick={() => alElegir?.(p.clave)} className={clase}>
+            {adentro}
+          </button>
+        );
+      })}
     </nav>
   );
 }

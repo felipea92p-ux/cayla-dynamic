@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { interruptoresVidrio } from "@/lib/vidrio";
 import { formatSoles } from "@/lib/rangos";
+import { cx } from "@/components/ui/cx";
 import { Tabla, TablaEncabezado, Th, Fila } from "@/components/ui/tabla";
 import { Insignia } from "@/components/ui/insignia";
 import {
@@ -310,7 +311,7 @@ export function TablaProvisiones({
                   <span className="font-semibold">{formatSoles(saldoDeFila(p, subvenciones))}</span>
                 </span>
                 <Estados persona={p} data={data} subvenciones={subvenciones} />
-                <span className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+                <span className="grid grid-cols-2 gap-x-4 overflow-hidden text-sm">
                   {practicante ? (
                     <>
                       <Dato etiqueta="Media subvención" valor={s ? formatSoles(s.media_sub_saldo) : "—"} />
@@ -325,7 +326,7 @@ export function TablaProvisiones({
                       <Dato etiqueta="Vacaciones" valor={formatSoles(p.vac)} />
                       <Dato
                         etiqueta="Próximo pago"
-                        valor={mp === null || !prox ? "—" : `${formatSoles(mp)} · ${soloDiaMes(prox.fecha)}`}
+                        valor={mp === null || !prox ? "—" : `${formatSoles(mp)} el ${soloDiaMes(prox.fecha)}`}
                       />
                     </>
                   )}
@@ -341,9 +342,10 @@ export function TablaProvisiones({
 
 function Dato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   return (
-    <span className="min-w-0">
+    // El dibujo de <ResumenDatos> hecho con <span>: la fila entera es un <button>, y ahí adentro un <dl> no es válido.
+    <span className="-mt-px min-w-0 border-t border-sand py-1.5">
       <span className="block text-xs text-taupe">{etiqueta}</span>
-      <span className={valor.startsWith("-") ? "text-pizarra" : undefined}>{valor}</span>
+      <span className={cx("font-semibold tabular-nums", valor.startsWith("-") && "text-pizarra", valor === "No aplica" && "font-normal text-taupe")}>{valor}</span>
     </span>
   );
 }

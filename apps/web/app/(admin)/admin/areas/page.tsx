@@ -284,11 +284,11 @@ export default function AreasPage() {
 
             <p className="mt-4 max-w-2xl text-xs text-taupe">
               {interruptoresVidrio().panel ? (
-                <>Las áreas <span className="font-medium">operativas de sede</span> cuentan para la cobertura de tienda en Turnos. Desactivar un área no se la quita a quien ya la tiene.</>
+                <>Las áreas <span className="font-medium">operativas de sede</span> cuentan para la cobertura de tienda en Horarios. Desactivar un área no se la quita a quien ya la tiene.</>
               ) : (
                 <>
               Las áreas <span className="font-medium">operativas de sede</span> son las que cuentan para
-              la cobertura de tienda en Turnos. Desactivar un área no le quita nada a nadie: quien ya la
+              la cobertura de tienda en Horarios. Desactivar un área no le quita nada a nadie: quien ya la
               tiene asignada la conserva; solo deja de ofrecerse para nuevas asignaciones.
                 </>
               )}

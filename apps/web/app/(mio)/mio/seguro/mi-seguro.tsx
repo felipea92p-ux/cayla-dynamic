@@ -7,6 +7,7 @@ import { Cargando } from "@/components/cargando";
 import { useToast } from "@/components/toast";
 import { BannerAviso } from "@/components/ui/banner-aviso";
 import { Boton } from "@/components/ui/boton";
+import { ResumenDatos } from "@/components/ui/ficha-datos";
 import { Insignia } from "@/components/ui/insignia";
 import { Rotulo } from "@/components/ui/rotulo";
 import { TarjetaInfo } from "@/components/ui/tarjeta-info";
@@ -163,14 +164,7 @@ function CarnePoliza({
       </p>
 
       {datos.length > 0 && (
-        <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
-          {datos.map((d) => (
-            <div key={d.etiqueta}>
-              <dt className="inline text-taupe">{d.etiqueta}: </dt>
-              <dd className="inline text-tinta">{d.valor}</dd>
-            </div>
-          ))}
-        </dl>
+        <ResumenDatos className="mt-2" columnas={3} datos={datos.map((d) => ({ rotulo: d.etiqueta, valor: d.valor }))} />
       )}
 
       <ArchivosDeLaPoliza p={p} ocupada={ocupada} onAbrir={onAbrir} onDescargar={onDescargar}
@@ -235,12 +229,8 @@ function TarjetaPoliza({
     <div className={`rounded-xl border bg-papel px-4 py-4 ${esActual ? "border-tinta/30" : "border-sand"}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="font-medium text-tinta">
-            {p.producto_nombre}
-            <span className="font-normal text-taupe"> · póliza N.º </span>
-            <span className="font-mono">{p.numero_poliza}</span>
-            <span className="font-normal text-taupe"> · {p.aseguradora}</span>
-          </p>
+          <p className="font-serif text-lg leading-tight text-tinta">{p.producto_nombre}</p>
+          <p className="text-taupe">{p.aseguradora}</p>
           <p className="mt-0.5 text-taupe">{textoDeVigencia(p, fecha)}</p>
         </div>
         {estado === "vigente" ? <Insignia variante="positivo" tamano="sm">Vigente</Insignia>
@@ -251,16 +241,10 @@ function TarjetaPoliza({
           : <Insignia variante="advertencia" tamano="sm">{estado === "sin_fecha_de_fin" ? "Sin fecha de fin" : "Sin fechas"}</Insignia>}
       </div>
 
-      {datos.length > 0 && (
-        <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-1">
-          {datos.map((d) => (
-            <div key={d.etiqueta}>
-              <dt className="inline text-taupe">{d.etiqueta}: </dt>
-              <dd className="inline text-tinta">{d.valor}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      <ResumenDatos className="mt-2" columnas={3} datos={[
+        { rotulo: "N.º de póliza", valor: <span className="font-mono">{p.numero_poliza}</span> },
+        ...datos.map((d) => ({ rotulo: d.etiqueta, valor: d.valor })),
+      ]} />
 
       <ArchivosDeLaPoliza p={p} ocupada={ocupada} onAbrir={onAbrir} onDescargar={onDescargar}
         avisarSiFalta={esActual} destacar={false} />

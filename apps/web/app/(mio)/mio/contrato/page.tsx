@@ -10,13 +10,33 @@ import { Boton } from "@/components/ui/boton";
 import { AreaTexto } from "@/components/ui/area-texto";
 import { TarjetaInfo } from "@/components/ui/tarjeta-info";
 import { abrirArchivoFirmado } from "@/lib/abrir-archivo-firmado";
-import { MARCADOR_FIRMA_EMPRESA, MARCADOR_FIRMA_PERSONA } from "@/lib/admin/contrato-texto";
+import { nombreDeDocumento } from "@/lib/admin/contrato-nombre-pdf";
+import { formatearFecha, MARCADOR_FIRMA_EMPRESA, MARCADOR_FIRMA_PERSONA } from "@/lib/admin/contrato-texto";
 import { mensajeDeError } from "@/lib/admin/mensaje-error";
 import { ordenarContratoVigente } from "@/lib/mi-contrato";
 import { FirmaEditor } from "@/app/(admin)/admin/personas/[id]/FirmaEditor";
 import { hoyLima } from "@cayla-dynamic/shared";
 import type { ContratoLocacion } from "@/lib/admin/locaciones";
 import { MisLocaciones } from "./mis-locaciones";
+
+interface Papel {
+  id: string;
+  tipo: string;
+  fecha_inicio: string;
+  fecha_fin: string | null;
+  fecha_firma: string | null;
+  storage_path: string | null;
+  documento_html: string | null;
+  // Confirmación DIGITAL (0402) de que la firma de abajo va en este
+  // contrato — distinta de `fecha_firma`, que sigue siendo el escaneado
+  // físico. Se congela al confirmar: si después cambias tu firma general,
+  // este contrato sigue mostrando la que confirmaste hasta que vuelvas a
+  // confirmar.
+  firma_persona_confirmada_at: string | null;
+  // Las firmas de su día (0616): la tuya al confirmar, la de CAYLA al generarlo.
+  firma_persona: string | null;
+  firma_empresa: string | null;
+}
 
 // Tu contrato, en autoservicio — mismo criterio que /mio/boleta: siempre el
 // propio (`auth_user_id` de la sesión, nunca un id que viaje en la URL), y el
@@ -46,24 +66,10 @@ function MiContratoContenido() {
   const supabase = createAdminSupabaseClient();
 
   const [yo, setYo] = useState<{ id: string; nombre: string; nombreOficial: string } | null>(null);
-  const [contrato, setContrato] = useState<{
-    id: string;
-    tipo: string;
-    fecha_inicio: string;
-    fecha_fin: string | null;
-    fecha_firma: string | null;
-    storage_path: string | null;
-    documento_html: string | null;
-    // Confirmación DIGITAL (0402) de que la firma de abajo va en este
-    // contrato — distinta de `fecha_firma`, que sigue siendo el escaneado
-    // físico. Se congela al confirmar: si después cambias tu firma general,
-    // este contrato sigue mostrando la que confirmaste hasta que vuelvas a
-    // confirmar.
-    firma_persona_confirmada_at: string | null;
-    // Las firmas de su día (0616): la tuya al confirmar, la de CAYLA al generarlo.
-    firma_persona: string | null;
-    firma_empresa: string | null;
-  } | null>(null);
+  // El que se está viendo. Nace siendo el más reciente, el mismo que señala la Bandeja.
+  const [contrato, setContrato] = useState<Papel | null>(null);
+  // Todos los suyos: con un adendum, el contrato que modifica se sigue pudiendo leer (es la copia que se le entregó).
+  const [papeles, setPapeles] = useState<Papel[]>([]);
   const [miFirma, setMiFirma] = useState<string | null>(null);
   const [avisoFirma, setAvisoFirma] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
   const [confirmando, setConfirmando] = useState(false);
@@ -135,9 +141,7 @@ function MiContratoContenido() {
           .select("id, tipo, fecha_inicio, fecha_fin, fecha_firma, storage_path, documento_html, firma_persona_confirmada_at, firma_persona, firma_empresa")
           .eq("persona_id", yoActual.id)
           .is("anulado_at", null),
-      )
-        .limit(1)
-        .maybeSingle(),
+      ),
       supabase.rpc("fn_mi_firma"),
       // Sin admin de por medio: para quien no es admin, esta misma RPC ya
       // devuelve solo lo suyo (0427), igual que fn_movilidad_revisiones_pedidas.
@@ -151,7 +155,9 @@ function MiContratoContenido() {
       setError(eContrato.message);
       return;
     }
-    setContrato(c as typeof contrato);
+    const mios = (c as Papel[] | null) ?? [];
+    setPapeles(mios);
+    setContrato(mios[0] ?? null);
     setMiFirma((mf as string | null) ?? null);
     // La más reciente primero (fn_contrato_revisiones_pedidas ya ordena por
     // pedida_at desc); si no falló, aunque venga vacía, es una respuesta real.
@@ -190,11 +196,13 @@ function MiContratoContenido() {
     if (eConfirmar) {
       setAvisoFirma({ tipo: "error", texto: eConfirmar.message });
     } else {
-      setContrato((c) => (c ? {
-        ...c,
+      const firmado: Papel = {
+        ...contrato,
         firma_persona_confirmada_at: new Date().toISOString(),
-        fecha_firma: c.fecha_firma ?? hoyLima(),
-      } : c));
+        fecha_firma: contrato.fecha_firma ?? hoyLima(),
+      };
+      setContrato(firmado);
+      setPapeles((ps) => ps.map((p) => (p.id === firmado.id ? firmado : p)));
       setAvisoFirma({ tipo: "ok", texto: "Contrato firmado." });
     }
     setConfirmando(false);
@@ -316,6 +324,28 @@ function MiContratoContenido() {
         </div>
       </div>
 
+      {papeles.length > 1 && (
+        <TarjetaInfo titulo="Tus documentos" className="mb-4 print:hidden">
+          <ul className="divide-y divide-sand">
+            {papeles.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-tinta">{nombreDeDocumento(p.tipo)}</p>
+                  <p className="text-xs text-taupe">
+                    Desde el {formatearFecha(p.fecha_inicio)} · {p.fecha_firma ? `firmado el ${formatearFecha(p.fecha_firma)}` : "falta tu firma"}
+                  </p>
+                </div>
+                {p.id === contrato.id ? (
+                  <span className="text-xs text-taupe">Lo estás viendo</span>
+                ) : (
+                  <Boton variante="secundario" tamano="sm" onClick={() => { setContrato(p); setAvisoFirma(null); }}>Ver</Boton>
+                )}
+              </li>
+            ))}
+          </ul>
+        </TarjetaInfo>
+      )}
+
       {/* Desde la 0430, confirmar tu firma abajo YA firma el contrato — no
           hace falta imprimir ni escanear nada. Este aviso solo sale mientras
           de verdad no hay ninguna firma puesta (ni digital ni la vía de
@@ -370,7 +400,7 @@ function MiContratoContenido() {
               ? "Confirmando…"
               : contrato.firma_persona_confirmada_at
                 ? "Confirmar mi firma aquí"
-                : "Firmar este contrato"}
+                : contrato.tipo === "adendum" ? "Firmar este adendum" : "Firmar este contrato"}
           </button>
         </div>
       </TarjetaInfo>

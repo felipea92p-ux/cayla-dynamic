@@ -462,7 +462,8 @@ describe("tipoQueCorresponde", () => {
   });
 
   it("y un contrato de renovación NO abre un período de prueba nuevo", () => {
-    const conPrueba = construirContrato(datos({ tipo: "nuevo" }));
+    // Un contrato nuevo de verdad: empieza el día en que la persona ingresa.
+    const conPrueba = construirContrato(datos({ tipo: "nuevo", fechaIngresoOriginal: "2026-08-01", fechaInicio: "2026-08-01" }));
     const sinPrueba = construirContrato(datos({ tipo: "renovacion" }));
     expect(conPrueba).toContain("sin expresión de causa");
     expect(sinPrueba).not.toContain("sin expresión de causa");
@@ -507,8 +508,90 @@ describe("período de prueba", () => {
   });
 
   it("un contrato nuevo sí abre período de prueba", () => {
-    const html = construirContrato(datos({ tipo: "nuevo" }));
+    const html = construirContrato(datos({ tipo: "nuevo", fechaIngresoOriginal: "2026-08-01", fechaInicio: "2026-08-01" }));
     expect(html).toContain("sin expresión de causa");
+    expect(html).toContain("contados a partir de la fecha");
+  });
+
+  // Quien pasa de honorarios a planilla recibe un contrato «nuevo» que empieza después de su primer día
+  // (0639). Los tres meses se cuentan desde que empezó a trabajar, no desde ese contrato.
+  it("un contrato nuevo que empieza después del primer día cuenta la prueba desde ese primer día", () => {
+    const html = construirContrato(datos({ tipo: "nuevo", fechaIngresoOriginal: "2026-11-03", fechaInicio: "2026-11-29" }));
+    expect(html).toContain("PERÍODO DE PRUEBA");
+    expect(html).toContain("3 de noviembre de 2026");
+    // Dice cuándo termina: tres meses desde su ingreso, no desde el inicio del contrato (que daría el 28 de febrero).
+    expect(html).toContain("culmina el 3 de febrero de 2027");
+    expect(html).not.toContain("contados a partir de la fecha");
+    // Sigue siendo un período de prueba: la salida sin causa vale hasta esa fecha.
+    expect(html).toContain("sin expresión de causa");
+  });
+
+  it("y si a su inicio los tres meses ya pasaron, no le abre uno nuevo", () => {
+    const html = construirContrato(datos({ tipo: "nuevo", fechaIngresoOriginal: "2026-06-01", fechaInicio: "2026-12-01" }));
+    expect(html).toContain("No aplica período de prueba");
+    expect(html).toContain("1 de junio de 2026");
+    expect(html).not.toContain("sin expresión de causa");
+  });
+
+  it("el día exacto en que se cumplen los tres meses ya no hay prueba que correr", () => {
+    const html = construirContrato(datos({ tipo: "nuevo", fechaIngresoOriginal: "2026-09-01", fechaInicio: "2026-12-01" }));
+    expect(html).toContain("No aplica período de prueba");
+  });
+});
+
+// La SEGUNDA de un contrato de atención a la clienta avisa «el plazo no excede el periodo de prueba» cuando el
+// contrato termina antes que la prueba. Tiene que medirla desde el MISMO día que la TERCERA. El 2026-12-17 no lo
+// hacía: a quien pasó de honorarios a planilla el 01/01/2027 con un contrato hasta el 31/03, la TERCERA le decía
+// que la prueba terminaba el 03/02 (contada desde su ingreso) y la SEGUNDA, contándola desde el 01/01, que el
+// contrato no la excedía. Las dos cláusulas en el mismo papel, diciendo lo contrario.
+describe("el aviso de la SEGUNDA mide la prueba igual que la TERCERA", () => {
+  const AVISO = "no excede el periodo de prueba";
+  const atencion = { tipo: "nuevo" as const, cargo: "Atención al cliente" };
+
+  it("a quien entra con el contrato, tres meses justos no exceden la prueba", () => {
+    const html = construirContrato(
+      datos({ ...atencion, fechaIngresoOriginal: "2027-01-01", fechaInicio: "2027-01-01", fechaFin: "2027-03-31" }),
+    );
+    expect(html).toContain(AVISO);
+  });
+
+  it("a quien ya trabajaba, la prueba corre desde su ingreso: si el contrato pasa de ahí, no hay aviso", () => {
+    const html = construirContrato(
+      datos({ ...atencion, fechaIngresoOriginal: "2026-11-03", fechaInicio: "2027-01-01", fechaFin: "2027-03-31" }),
+    );
+    expect(html).toContain("culmina el 3 de febrero de 2027");
+    expect(html).not.toContain(AVISO);
+  });
+
+  it("el mismo caso con otro cargo: el que trae tildes también es de atención", () => {
+    const almacen = {
+      ...atencion,
+      cargo: "Almacén y atención al cliente",
+      fechaIngresoOriginal: "2026-12-03",
+      fechaInicio: "2027-01-01",
+    };
+    const html = construirContrato(datos({ ...almacen, fechaFin: "2027-03-31" }));
+    expect(html).toContain("culmina el 3 de marzo de 2027");
+    expect(html).not.toContain(AVISO);
+    // El control con el MISMO cargo: si termina antes del 3 de marzo, el aviso sale. Sin esto, la prueba de
+    // arriba también pasaría con un cargo que no se reconoce como de atención (el aviso no saldría nunca).
+    expect(construirContrato(datos({ ...almacen, fechaFin: "2027-02-28" }))).toContain(AVISO);
+  });
+
+  it("y si el contrato termina ANTES de que acabe la prueba contada desde el ingreso, el aviso sí va", () => {
+    const html = construirContrato(
+      datos({ ...atencion, fechaIngresoOriginal: "2026-12-03", fechaInicio: "2027-01-01", fechaFin: "2027-02-28" }),
+    );
+    expect(html).toContain("culmina el 3 de marzo de 2027");
+    expect(html).toContain(AVISO);
+  });
+
+  it("si la prueba ya pasó cuando empieza el contrato, no se avisa de una prueba que no existe", () => {
+    const html = construirContrato(
+      datos({ ...atencion, fechaIngresoOriginal: "2026-06-01", fechaInicio: "2026-12-01", fechaFin: "2027-02-28" }),
+    );
+    expect(html).toContain("No aplica período de prueba");
+    expect(html).not.toContain(AVISO);
   });
 });
 
@@ -708,5 +791,54 @@ describe("remuneración de un contrato que cruza de año", () => {
     );
     expect(html).toContain("desde el 1 de enero de 2027");
     expect(html).toContain("1,300.00");
+  });
+});
+
+describe("beneficios no computables", () => {
+  const html = () => construirContrato(datos({ cobraMovilidad: true, movilidadDiaria: 7, bonoOnomastico: 180 })).replace(/\s+/g, " ");
+
+  it("no se nombran ni se les pone monto", () => {
+    for (const palabra of ["Movilidad:", "Asignación por educación", "Bono de onomástico", "180.00"]) {
+      expect(html()).not.toContain(palabra);
+    }
+  });
+
+  it("queda dicho que todo extra es decisión de la empresa y se puede retirar", () => {
+    expect(html()).toContain("constituye una liberalidad");
+    expect(html()).toContain("puede modificarlo o retirarlo en cualquier momento");
+  });
+});
+
+// LA MODALIDAD NO SE NOMBRA (2026-12-18). El título, el subtítulo y la PRIMERA
+// decían «inicio o incremento de actividad (art. 57)» mientras la causa de las
+// renovaciones 2027 dice que la empresa reduce su personal: el papel se
+// desmentía solo. El art. 72 pide duración y causa, no el nombre de la
+// modalidad. Si alguien vuelve a escribir el art. 57 en la plantilla, esto falla.
+// No mira la causa, que es texto libre: la causa por defecto del formulario
+// (`camposIniciales` en contratos/page.tsx) todavía cita el art. 57, y se
+// cambia aparte (commit 7530d11c, aún sin publicar por decisión de Felipe).
+describe("contrato a plazo fijo: no nombra una modalidad que la causa desmiente", () => {
+  const plano = (d: DatosContrato) => construirContrato(d).replace(/\s+/g, " ");
+  const plazoFijo: Partial<DatosContrato>[] = [
+    { tipo: "nuevo" },
+    { tipo: "renovacion" },
+    { tipo: "renovacion", jornada37: { distribucion: "seis_o_cinco", rigeDesde: "2027-01-01" } },
+  ];
+
+  it.each(plazoFijo)("tipo %o: sin art. 57 ni «incremento», con art. 72", (cambios) => {
+    const html = plano(datos(cambios));
+    expect(html).not.toMatch(/inicio o incremento|incremento de actividad|art(\.|ículo) 57\b/i);
+    expect(html).toContain("<h1>CONTRATO DE TRABAJO SUJETO A MODALIDAD</h1>");
+    expect(html).toContain("Título II, Art. 72");
+    expect(html).toContain("conforme a su artículo 72, su duración y su causa objetiva.");
+    expect(html).toContain("PRIMERA. NATURALEZA Y CAUSA OBJETIVA");
+    expect(html).toContain("El presente es un contrato de trabajo sujeto a modalidad, a plazo fijo.");
+    expect(html).toContain("es de duración determinada y no genera estabilidad laboral indefinida");
+  });
+
+  it("el indefinido conserva su título y no dice «sujeto a modalidad»", () => {
+    const html = plano(datos({ tipo: "indefinido" }));
+    expect(html).toContain("<h1>CONTRATO DE TRABAJO A PLAZO INDETERMINADO</h1>");
+    expect(html).not.toMatch(/sujeto a modalidad/i);
   });
 });

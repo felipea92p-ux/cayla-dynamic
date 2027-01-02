@@ -11,6 +11,7 @@
 //       horarios_asignados              fn_set_horario_semanal (0440, 0447)
 //       turnos.horario                  fn_set_turno / fn_set_descanso / fn_quitar_turno (0298, 0327)
 //       turnos.puesto                   fn_set_almacen_del_dia (0579)
+//       turnos.almuerzo                 fn_set_almuerzo_del_dia (0647)
 //       personas.jornada_semanal_horas  fn_set_jornada (0584)
 //     Su RLS ya es la que hace falta: cada quien lo suyo, la líder su sede, DO todo.
 //   · `disponibilidades` (0584): cada envío es una fila que no se pisa, así que
@@ -22,20 +23,26 @@
 // EL DÍA QUE AFECTA
 //   Un turno o un puesto es de UN día, pero la auditoría no lo guarda en una
 //   columna: va dentro del motivo que arma la función («Turno del 12/11/2026 …»,
-//   «Puesto del 12/11/2026 …»). Se lee de ahí; si el texto no lo trae, la
-//   entrada sale sin día en vez de inventarlo.
+//   «Puesto del 12/11/2026 …», y un descanso, «El 12/11/2026 pasa a descanso …»).
+//   Se lee de ahí; si el texto no lo trae, la entrada sale sin día en vez de
+//   inventarlo.
+//
+// NADA SE ESCONDE EN SILENCIO (2026-12-29)
+//   Se lee por tandas, y `loQueSeVe` dice cuántos cambios faltan por mostrar.
+//   Antes se cortaba en 300 sin decirlo: Tienda TRU tenía 759 en 30 días.
 
 import { rotuloDeCampo } from "@cayla-dynamic/shared";
 import { describirCambio, type Auditoria } from "@/lib/admin/historial-correcciones";
 import { desdeBloques, diaMes, resumenEnPalabras, textoMotivoRegistro, type Bloque } from "@/lib/disponibilidad";
 
-export type TipoCambio = "horario" | "turno" | "puesto" | "jornada" | "disponibilidad";
+export type TipoCambio = "horario" | "turno" | "almuerzo" | "puesto" | "jornada" | "disponibilidad";
 
 /** Qué campo de la auditoría es de qué tipo. Los demás campos no son de horario. */
 export const CAMPOS_DE_HORARIO: Record<string, Exclude<TipoCambio, "disponibilidad">> = {
   horarios_asignados: "horario",
   "turnos.horario": "turno",
   "turnos.puesto": "puesto",
+  "turnos.almuerzo": "almuerzo",
   "personas.jornada_semanal_horas": "jornada",
   // El puesto base del horario (0588, sesión de Turnos): «Puesto base desde el DD/MM/YYYY: …».
   // Es una vigencia, no un día: diaDelMotivo no lo confunde con «Puesto del DD/MM».
@@ -45,6 +52,7 @@ export const CAMPOS_DE_HORARIO: Record<string, Exclude<TipoCambio, "disponibilid
 export const TIPOS: readonly { valor: TipoCambio; label: string }[] = [
   { valor: "horario", label: "Horario base" },
   { valor: "turno", label: "Turno de un día" },
+  { valor: "almuerzo", label: "Almuerzo" },
   { valor: "puesto", label: "Piso o almacén" },
   { valor: "jornada", label: "Jornada" },
   { valor: "disponibilidad", label: "Disponibilidad" },
@@ -58,7 +66,7 @@ export interface FilaDisponibilidad {
   id: string;
   persona_id: string;
   tipo: "total" | "parcial";
-  estado: "enviada" | "aprobada" | "conversar" | "reemplazada" | "retirada";
+  estado: "enviada" | "aprobada" | "conversar" | "reemplazada" | "retirada" | "cerrada";
   vigente_desde: string;
   vigente_hasta: string | null;
   horario_fijo: boolean;
@@ -84,15 +92,15 @@ export interface EntradaHistorial {
   dia: string | null;
   accion: string;
   detalle: string;
-  /** Id de quien lo hizo; null si fue la propia persona (enviar o retirar su disponibilidad). */
+  /** Id de quien lo hizo; null si fue la propia persona (enviar o retirar su disponibilidad) o si no fue nadie en particular (la 0656 cerró las que esperaban). */
   quien: string | null;
   /** El motivo escrito, cuando lo hay y dice algo más que la frase de la función. */
   motivo: string | null;
 }
 
-/** «Turno del 12/11/2026 …» → «2026-11-12». */
+/** «Turno del 12/11/2026 …» → «2026-11-12». También el descanso: fn_set_descanso (0298) escribe «El 12/11/2026 pasa a descanso …». */
 export function diaDelMotivo(motivo: string | null | undefined): string | null {
-  const m = (motivo ?? "").match(/^(?:Turno|Puesto) del (\d{2})\/(\d{2})\/(\d{4})/);
+  const m = (motivo ?? "").match(/^(?:(?:Turno|Puesto|Almuerzo) del|El(?= \S+ pasa a descanso)) (\d{2})\/(\d{2})\/(\d{4})/);
   return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
 }
 
@@ -141,11 +149,24 @@ export function desdeDisponibilidad(d: FilaDisponibilidad, quien: "tu" | "ella" 
       quien: d.resuelta_por, motivo: null,
     });
   }
+  if (d.estado === "cerrada" && d.resuelta_at) {
+    out.push({
+      clave: `d-${d.id}-resuelta`, personaId: d.persona_id, tipo: "disponibilidad", cuando: d.resuelta_at, dia: null,
+      accion: "Disponibilidad cerrada sin aprobar", detalle: d.respuesta ?? "", quien: null, motivo: null,
+    });
+  }
   if (d.estado === "retirada") {
     // La tabla no guarda cuándo se retiró: se fecha con el envío, que es lo único cierto.
     out[0] = { ...out[0], accion: "Disponibilidad enviada y luego retirada" };
   }
   return out;
+}
+
+/** «a → b», partido para dibujar lo de antes tachado y lo nuevo resaltado. null si el detalle no es un antes y un después. */
+export function antesYDespues(e: EntradaHistorial): { antes: string; luego: string } | null {
+  if (e.tipo === "disponibilidad") return null;
+  const partes = e.detalle.split(" → ");
+  return partes.length === 2 && partes[0] && partes[1] ? { antes: partes[0], luego: partes[1] } : null;
 }
 
 /** Todo junto, de lo más reciente a lo más viejo; los empates, por clave (estable). */
@@ -157,4 +178,17 @@ export function armarHistorial(
     ...disponibilidades.flatMap((d) => desdeDisponibilidad(d, quien)),
   ];
   return todas.sort((a, b) => b.cuando.localeCompare(a.cuando) || b.clave.localeCompare(a.clave));
+}
+
+/**
+ * Qué mostrar cuando todavía quedan cambios de la auditoría por leer, y cuántos faltan.
+ *
+ * La disponibilidad se lee entera y la auditoría por tandas. Más atrás del último cambio leído ya no se sabe qué hubo: una
+ * disponibilidad suelta ahí haría leer «entre estas dos no pasó nada». Se guarda para la tanda que llega hasta su fecha, y se cuenta.
+ */
+export function loQueSeVe(entradas: EntradaHistorial[], porLeer: number): { visibles: EntradaHistorial[]; faltan: number } {
+  if (porLeer <= 0) return { visibles: entradas, faltan: 0 };
+  const ultimoLeido = entradas.findLastIndex((e) => e.tipo !== "disponibilidad");
+  const visibles = entradas.slice(0, ultimoLeido + 1);
+  return { visibles, faltan: porLeer + entradas.length - visibles.length };
 }

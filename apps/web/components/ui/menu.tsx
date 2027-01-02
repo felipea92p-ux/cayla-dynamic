@@ -36,7 +36,7 @@ const SEPARACION = 4;
 const MARGEN = 8;
 
 function itemsDe(caja: HTMLElement | null): HTMLElement[] {
-  return caja ? Array.from(caja.querySelectorAll<HTMLElement>('[role="menuitem"]')) : [];
+  return caja ? Array.from(caja.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemradio"]')) : [];
 }
 
 export function Menu({
@@ -87,7 +87,9 @@ export function Menu({
   useLayoutEffect(() => {
     if (!abierto) return;
     ubicar();
-    itemsDe(cajaRef.current)[0]?.focus();
+    const items = itemsDe(cajaRef.current);
+    // En una lista donde ya hay algo elegido se entra por lo elegido, como en un <select>.
+    (items.find((i) => i.getAttribute("aria-checked") === "true") ?? items[0])?.focus();
   }, [abierto, ubicar]);
 
   useEffect(() => {
@@ -179,6 +181,7 @@ export function MenuItem({
   href,
   variante = "normal",
   disabled = false,
+  elegido,
   children,
 }: {
   onClick?: () => void;
@@ -193,6 +196,8 @@ export function MenuItem({
    * recorrido, un lector de pantalla lo anuncia como no disponible, y el clic
    * no hace nada. */
   disabled?: boolean;
+  /** Para un menú que elige UNA de varias (la sede): el ítem pasa a ser `menuitemradio` y dice cuál está puesta. */
+  elegido?: boolean;
   children: ReactNode;
 }) {
   // focus:bg-sand/50 además del hover: con flechas el foco recorre los ítems,
@@ -213,7 +218,8 @@ export function MenuItem({
   return (
     <button
       type="button"
-      role="menuitem"
+      role={elegido === undefined ? "menuitem" : "menuitemradio"}
+      aria-checked={elegido}
       aria-disabled={disabled || undefined}
       onClick={disabled ? undefined : onClick}
       className={clase}

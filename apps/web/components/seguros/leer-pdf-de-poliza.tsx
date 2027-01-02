@@ -49,6 +49,7 @@ import { Boton } from "@/components/ui/boton";
 import { Campo, CampoCasilla, CampoSelect } from "@/components/ui/campo";
 import { BuscadorPersona } from "@/components/ui/buscador-persona";
 import { cx } from "@/components/ui/cx";
+import { ResumenDatos } from "@/components/ui/ficha-datos";
 import { Insignia } from "@/components/ui/insignia";
 import { Modal } from "@/components/ui/modal";
 import { problemaDeArchivo } from "@/lib/admin/archivo";
@@ -429,20 +430,24 @@ function TarjetaDePdf({
             onChange={(ev) => onCambio({ incluir: ev.target.checked })}
           />
           <span className="min-w-0">
-            <span className="block text-sm text-tinta">
-              Póliza {t.leida.numero}{t.leida.producto && <span className="text-taupe"> · {t.leida.producto}</span>}
-            </span>
-            <span className="block break-words text-xs text-taupe">
-              {t.archivo.name} · {pesoLegible(t.archivo.size)}
-              {t.leida.certificado && <> · certificado {t.leida.certificado}</>}
-              {t.leida.asegurado && <> · en el papel: {t.leida.asegurado.nombre} (doc. {t.leida.asegurado.documento})</>}
-            </span>
+            <span className="block text-sm font-medium text-tinta">Póliza {t.leida.numero}</span>
+            <span className="block break-words text-xs text-taupe">{t.archivo.name} ({pesoLegible(t.archivo.size)})</span>
           </span>
         </label>
         {registrada && <Insignia variante="positivo">Registrada</Insignia>}
         {yaEsta && <Insignia variante="neutral">Ya estaba registrada</Insignia>}
         {e.tipo === "error" && <Insignia variante="alerta">No se registró</Insignia>}
       </div>
+
+      {/* Lo que se compara con la ficha: a quién nombra el papel. Iba al final de una línea gris, junto al peso del archivo. */}
+      <ResumenDatos className="mt-2" datos={[
+        ...(t.leida.asegurado ? [
+          { rotulo: "A quién nombra el papel", valor: t.leida.asegurado.nombre },
+          { rotulo: "Documento en el papel", valor: t.leida.asegurado.documento },
+        ] : []),
+        ...(t.leida.producto ? [{ rotulo: "Seguro", valor: t.leida.producto }] : []),
+        ...(t.leida.certificado ? [{ rotulo: "Certificado", valor: t.leida.certificado }] : []),
+      ]} />
 
       {!registrada && !yaEsta && t.polizasDelArchivo > 1 && (
         <p className="mt-2 text-xs text-taupe">

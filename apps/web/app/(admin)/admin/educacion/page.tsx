@@ -43,6 +43,8 @@ import { EstadoVacio } from "@/components/ui/estado-vacio";
 import { Fila } from "@/components/ui/tabla";
 import { Rotulo } from "@/components/ui/rotulo";
 import { TarjetaInfo } from "@/components/ui/tarjeta-info";
+import { FichaDatos, ResumenDatos } from "@/components/ui/ficha-datos";
+import { RANGO_LABEL } from "@/lib/rangos";
 import { Insignia } from "@/components/ui/insignia";
 import { Modal } from "@/components/ui/modal";
 import { Drawer } from "@/components/ui/drawer";
@@ -925,7 +927,7 @@ function EducacionContenido() {
                 </div>
                 {/* ── CÓMO FUNCIONA y DÓNDE ESTÁN: lo que pregunta quien llega nuevo o audita ── */}
                 <div className="mb-5 grid gap-3 lg:grid-cols-2">
-                  <details className="rounded-2xl border border-sand p-4">
+                  <details className="rounded-2xl border border-sand bg-papel p-4">
                     <summary className="cursor-pointer font-serif text-base">Cómo funciona el incentivo de educación</summary>
                     <div className="mt-3 space-y-3 text-sm">
                       <p>
@@ -981,7 +983,7 @@ function EducacionContenido() {
                     </div>
                   </details>
 
-                  <details className="rounded-2xl border border-sand p-4">
+                  <details className="rounded-2xl border border-sand bg-papel p-4">
                     <summary className="cursor-pointer font-serif text-base">Dónde están las constancias</summary>
                     <div className="mt-3 space-y-3 text-sm">
                       <div>
@@ -1001,10 +1003,11 @@ function EducacionContenido() {
                           abre el papel, con sus datos al lado.
                         </p>
                       </div>
-                      <p className="rounded-lg bg-hueso px-3 py-2 tabular-nums">
-                        {situaciones.length} estudios · {situaciones.reduce((t, s) => t + s.aprobadas, 0)} constancias aprobadas
-                        · {pendientes.length} por revisar
-                      </p>
+                      <ResumenDatos columnas={3} datos={[
+                        { rotulo: "Estudios", valor: String(situaciones.length) },
+                        { rotulo: "Constancias aprobadas", valor: String(situaciones.reduce((t, s) => t + s.aprobadas, 0)) },
+                        { rotulo: "Por revisar", valor: String(pendientes.length) },
+                      ]} />
                       <div>
                         <p className="font-medium">Para una auditoría</p>
                         <p className="text-taupe">
@@ -1022,7 +1025,7 @@ function EducacionContenido() {
 
                 {/* ── HISTORIAL DE SOLICITUDES (0461): aprobadas y rechazadas, debajo del general ── */}
                 {vista === "historial" && (
-                <details className="mt-6 rounded-2xl border border-sand p-4"
+                <details className="mt-6 rounded-2xl border border-sand bg-papel p-4"
                   onToggle={(e) => { if (e.currentTarget.open) void cargarHistorialSolicitudes(); }}>
                   <summary className="cursor-pointer font-serif text-base">Historial de solicitudes de apoyo</summary>
                   <div className="mt-3">
@@ -1040,14 +1043,13 @@ function EducacionContenido() {
                           const est = ESTADO_SOLICITUD[h.estado];
                           return (
                             <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                              <span>
-                                <span className="font-medium">{h.persona}</span>
-                                <span className="text-taupe"> · {h.institucion} · costo declarado {soles(h.costo_declarado)}</span>
+                              <span className="min-w-0">
+                                <span className="block font-medium">{h.persona}</span>
+                                <span className="block">{h.institucion}, costo declarado <b className="font-medium tabular-nums">{soles(h.costo_declarado)}</b></span>
                                 <span className="block text-xs text-taupe">
-                                  Pedida el {fechaCorta(h.enviada_at)}
-                                  {h.revisada_at && ` · revisada el ${fechaCorta(h.revisada_at)}`}
-                                  {h.estado === "rechazada" && h.motivo_rechazo && ` · «${h.motivo_rechazo}»`}
+                                  Pedida el {fechaCorta(h.enviada_at)}{h.revisada_at && `, revisada el ${fechaCorta(h.revisada_at)}`}
                                 </span>
+                                {h.estado === "rechazada" && h.motivo_rechazo && <span className="block text-xs text-taupe">«{h.motivo_rechazo}»</span>}
                               </span>
                               <Insignia variante={est.tono}>{est.etiqueta}</Insignia>
                             </li>
@@ -1258,13 +1260,16 @@ function PanelEstudio({
       {enRevision && (
         <section>
           <Rotulo como="h3" className="mb-2">Por revisar</Rotulo>
-          <div className="rounded-xl border border-sand p-3">
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
-              <div><dt className="text-xs text-taupe">Pago</dt><dd>{fechaCorta(enRevision.fecha_pago)} · {TIPO_CONSTANCIA_LABELS[enRevision.tipo]}</dd></div>
-              <div><dt className="text-xs text-taupe">Enviada</dt><dd>{fechaHora(enRevision.enviada_at)}</dd></div>
-              <div><dt className="text-xs text-taupe">Próximo pago declarado</dt><dd>{enRevision.proxima_fecha_pago ? fechaCorta(enRevision.proxima_fecha_pago) : "no lo sabe o fue el último"}</dd></div>
-              {enRevision.reemplaza_a && <div><dt className="text-xs text-taupe">Es</dt><dd>una corrección de un envío anterior</dd></div>}
-            </dl>
+          <div className="rounded-xl border border-sand bg-papel p-4">
+            <ResumenDatos datos={[
+              { rotulo: "Pago", valor: fechaCorta(enRevision.fecha_pago), nota: TIPO_CONSTANCIA_LABELS[enRevision.tipo] },
+              { rotulo: "Enviada", valor: fechaHora(enRevision.enviada_at) },
+              {
+                rotulo: "Próximo pago declarado", siVacio: "No lo sabe, o fue el último",
+                valor: enRevision.proxima_fecha_pago && fechaCorta(enRevision.proxima_fecha_pago),
+              },
+              ...(enRevision.reemplaza_a ? [{ rotulo: "Es", valor: "Una corrección de un envío anterior" }] : []),
+            ]} />
             {enRevision.nota && <p className="mt-2 rounded-lg bg-hueso p-2 text-xs">«{enRevision.nota}»</p>}
             <div className="mt-3"><LienzoArchivos archivos={enRevision.archivos} /></div>
             <div className="mt-3">
@@ -1281,12 +1286,19 @@ function PanelEstudio({
       {/* ── BENEFICIO Y CALENDARIO ── */}
       <section>
         <Rotulo como="h3" className="mb-2">{esUnico ? "Beneficio y fecha del pago" : "Beneficio y calendario de pagos"}</Rotulo>
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
-          <div><dt className="text-xs text-taupe">Sede</dt><dd>{s.sede} · rango {s.rango}</dd></div>
-          <div><dt className="text-xs text-taupe">Estudia</dt><dd>{s.beneficiario === "hijo" ? (s.beneficiario_nombre ?? "su hijo/a") : "La persona misma"}</dd></div>
-          <div><dt className="text-xs text-taupe">Apoyo mensual</dt><dd className="tabular-nums">{soles(s.monto)}{!s.paga && s.vigencia !== "terminada" ? " · no se paga" : ""}</dd></div>
-          <div><dt className="text-xs text-taupe">Vigencia</dt><dd>{fechaCorta(s.vigente_desde)} al {fechaCorta(s.vigente_hasta)}</dd></div>
-        </dl>
+        <TarjetaInfo className="p-4 py-2 sm:p-4 sm:py-2">
+          <ResumenDatos datos={[
+            {
+              rotulo: "Apoyo mensual", valor: soles(s.monto), destacado: true,
+              nota: !s.paga && s.vigencia !== "terminada" ? "Hoy no se paga" : undefined,
+            },
+            { rotulo: "Estudia", valor: s.beneficiario === "hijo" ? (s.beneficiario_nombre ?? "Su hijo/a") : "La persona misma" },
+            { rotulo: "Desde", valor: fechaCorta(s.vigente_desde) },
+            { rotulo: "Hasta", valor: fechaCorta(s.vigente_hasta) },
+            { rotulo: "Sede", valor: s.sede },
+            { rotulo: "Rango", valor: s.rango && (RANGO_LABEL[s.rango] ?? s.rango), siVacio: "Sin rango" },
+          ]} />
+        </TarjetaInfo>
         <div className="mt-3 grid grid-cols-2 gap-2">
           <CampoSelect etiqueta="Paga a su institución" value={frecuencia} onChange={(e) => setFrecuencia(e.target.value as FrecuenciaPago | "")}>
             <option value="">— sin definir —</option>
@@ -1396,20 +1408,30 @@ function ItemHistorial({ e, abiertoAlInicio, cuentaPara }: {
     <li className="py-2">
       <details open={abierto} onToggle={(ev) => setAbierto(ev.currentTarget.open)}>
         <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2">
-          <span>Pago del {fechaCorta(e.fecha_pago)} <span className="text-taupe">· {TIPO_CONSTANCIA_LABELS[e.tipo]}{e.reemplaza_a ? " · corrección" : ""}{cuentaPara ? ` · cuenta para ${cuentaPara}` : ""}</span></span>
+          <span>
+            <span className="block font-medium">Pago del {fechaCorta(e.fecha_pago)}</span>
+            <span className="block text-xs text-taupe">
+              {TIPO_CONSTANCIA_LABELS[e.tipo]}{e.reemplaza_a ? ", corrección" : ""}{cuentaPara ? `, cuenta para ${cuentaPara}` : ""}
+            </span>
+          </span>
           <Insignia variante={ESTADO_ENTREGA[e.estado].tono}>{ESTADO_ENTREGA[e.estado].etiqueta}</Insignia>
         </summary>
         <div className="mt-2 rounded-xl bg-hueso p-3 text-xs text-taupe">
-          <p>
-            {e.origen === "colaboradora" ? `Enviada por la integrante el ${fechaHora(e.enviada_at)}`
-              : e.origen === "do" ? `Cargada por ${e.enviada_por ?? "Desarrollo Organizacional"} el ${fechaHora(e.enviada_at)}`
-                : "Cargada antes de la revisión de constancias"}
-          </p>
-          {e.revisada_at && e.origen === "colaboradora" && <p>{e.estado === "aprobada" ? "Aprobó" : "Rechazó"} {e.revisada_por ?? "—"} el {fechaHora(e.revisada_at)}</p>}
-          {e.revertida_at && (
-            <p>La aprobó {e.aprobada_por ?? "—"} el {fechaHora(e.aprobada_at)} · y se revirtió: rechazó {e.revisada_por ?? "—"} el {fechaHora(e.revertida_at)}</p>
-          )}
-          {e.retirada_at && <p>La retiró la integrante el {fechaHora(e.retirada_at)}</p>}
+          <FichaDatos className="text-tinta" datos={[
+            {
+              rotulo: e.origen === "colaboradora" ? "La envió" : "La cargó",
+              valor: e.origen === "colaboradora" ? "La integrante" : e.origen === "do" ? (e.enviada_por ?? "Desarrollo Organizacional") : null,
+              siVacio: "Antes de la revisión de constancias",
+              nota: e.origen === "colaboradora" || e.origen === "do" ? fechaHora(e.enviada_at) : undefined,
+            },
+            ...(e.revertida_at ? [
+              { rotulo: "La aprobó", valor: e.aprobada_por, siVacio: "Sin registrar", nota: fechaHora(e.aprobada_at) },
+              { rotulo: "Se revirtió: la rechazó", valor: e.revisada_por, siVacio: "Sin registrar", nota: fechaHora(e.revertida_at) },
+            ] : e.revisada_at && e.origen === "colaboradora" ? [{
+              rotulo: e.estado === "aprobada" ? "La aprobó" : "La rechazó", valor: e.revisada_por, siVacio: "Sin registrar", nota: fechaHora(e.revisada_at),
+            }] : []),
+            ...(e.retirada_at ? [{ rotulo: "La retiró", valor: "La integrante", nota: fechaHora(e.retirada_at) }] : []),
+          ]} />
           {e.estado === "rechazada" && (
             <p className="mt-1 text-rojo-profundo">{e.motivo_categoria ? MOTIVO_RECHAZO_LABELS[e.motivo_categoria] : ""}{e.motivo_comentario ? `: «${e.motivo_comentario}»` : ""}</p>
           )}
@@ -1522,15 +1544,16 @@ function PanelSolicitud({
   return (
     <div className="flex flex-col gap-4 text-sm">
       <div>
-        <p className="font-medium">{solicitud.persona}</p>
-        <p className="text-taupe">{solicitud.sede} · {solicitud.institucion}</p>
+        <p className="font-serif text-lg">{solicitud.persona}</p>
+        <p className="text-taupe">{solicitud.sede}</p>
       </div>
-      <dl className="grid grid-cols-2 gap-3">
-        <div><dt className="text-xs text-taupe">Costo declarado</dt><dd className="tabular-nums">{soles(solicitud.costo_declarado)}</dd></div>
-        <div><dt className="text-xs text-taupe">Pedida el</dt><dd>{fechaCorta(solicitud.enviada_at)}</dd></div>
-        <div><dt className="text-xs text-taupe">Desde</dt><dd>{fechaCorta(solicitud.vigente_desde)}</dd></div>
-        <div><dt className="text-xs text-taupe">Hasta</dt><dd>{fechaCorta(solicitud.vigente_hasta)}</dd></div>
-      </dl>
+      <ResumenDatos datos={[
+        { rotulo: "Costo declarado", valor: soles(solicitud.costo_declarado), destacado: true },
+        { rotulo: "Institución", valor: solicitud.institucion },
+        { rotulo: "Desde", valor: fechaCorta(solicitud.vigente_desde) },
+        { rotulo: "Hasta", valor: fechaCorta(solicitud.vigente_hasta) },
+        { rotulo: "Pedida el", valor: fechaCorta(solicitud.enviada_at) },
+      ]} />
       <p className="rounded-xl bg-hueso p-3 text-xs text-taupe">
         El apoyo mensual se calcula al aprobar (75 % del costo, sin pasar el techo del rango) — el mismo cálculo
         de siempre. No lo declara la integrante.

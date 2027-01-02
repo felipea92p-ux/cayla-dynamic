@@ -97,6 +97,28 @@
      turno terminado—; es un azul franco. */
   --color-azul: #2f5f9e; /* en pausa: trámite, médico, personal… */
   --color-ceniza: #635f58; /* turno terminado */
+  /* Tres colores de DATO y la letra del tercero (2026-12-26, ADR 0010): el tipo de turno en Horarios. Salieron del
+     horario de diciembre que Felipe armó aparte y aprobó, y dicen una sola cosa en todas partes: mañana, día largo o
+     tarde (lib/turno-color.ts). No son estados: que falte gente se dice con `rojo` y con su palabra.
+     Medido como se pinta, letra sobre el relleno: mañana 9.7:1 (claro) · 7.8:1 (oscuro), largo 9.3 · 7.3, tarde
+     7.9 · 7.3. El color no va solo: la tarde se separa de las otras dos también por claridad, y cada
+     bloque lleva su hora escrita. Pendiente: Retail manda en los colores, así que falta sumarlos allá. */
+  --color-turno-manana: #eeb95a;
+  --color-turno-largo: #a9c4ae;
+  --color-turno-tarde: #34506e;
+  --color-sobre-tarde: #fbf8f2; /* la letra sobre la tarde; sobre las otras dos va `tinta-fija` */
+  --color-de-mas: #c3d0dc; /* una hora con más gente que su meta, en el mapa */
+  /* Cinco colores de DATO y su ícono (2026-12-29): el emblema de cada sede en Horarios (lib/emblema-de-sede.ts). Son los que Retail ya usa para sus
+     sedes (`color-sede-*`), así una tienda tiene el mismo color en los dos sistemas. Es identidad, no estado: el nombre va siempre al lado, y un
+     color nunca dice por sí solo de qué sede se habla. Medido como se pinta, ícono sobre el relleno (pide 3:1): Trujillo 5.7:1 (claro) · 3.6:1
+     (oscuro), Arequipa 3.9 · 3.2, Lima 4.3 · 3.1, taller 5.6 · 3.8, central 3.3 · 4.0. Por eso el ícono es blanco y no `papel`: con papel,
+     Arequipa y Lima bajaban a 2.98 y 2.90 en oscuro. */
+  --color-sede-tru: #2f6aa3;
+  --color-sede-aqp: #c26a2e;
+  --color-sede-lim: #1d8a72;
+  --color-sede-taller: #8a4fa8;
+  --color-sede-central: #9a8b7b;
+  --color-sobre-sede: #ffffff; /* igual en los dos temas: va sobre un relleno, no sobre la página */
 
   /* ── Radios ───────────────────────────────────────────────────
      Antes convivían 7 escalas (rounded, rounded-md, rounded-lg, rounded-xl,
@@ -177,6 +199,16 @@
     --color-pizarra: #9db0c2;
     --color-azul: #9bbbe8;
     --color-ceniza: #aaa59b;
+    --color-turno-manana: #d9a443;
+    --color-turno-largo: #8fb096;
+    --color-turno-tarde: #86a9cf;
+    --color-sobre-tarde: #14181d;
+    --color-de-mas: #3a4a5c;
+    --color-sede-tru: #4f8ad0;
+    --color-sede-aqp: #d27b3c;
+    --color-sede-lim: #2fa585;
+    --color-sede-taller: #a26cc6;
+    --color-sede-central: #8a7d70;
     --firma-fondo: var(--color-crema-fija);
     --firma-aire: 0.25rem 0.5rem;
     /* Sin esto, el calendario de <input type="date">, la lista de <select>,
@@ -201,6 +233,16 @@
   --color-pizarra: #9db0c2;
   --color-azul: #9bbbe8;
   --color-ceniza: #aaa59b;
+  --color-turno-manana: #d9a443;
+  --color-turno-largo: #8fb096;
+  --color-turno-tarde: #86a9cf;
+  --color-sobre-tarde: #14181d;
+  --color-de-mas: #3a4a5c;
+  --color-sede-tru: #4f8ad0;
+  --color-sede-aqp: #d27b3c;
+  --color-sede-lim: #2fa585;
+  --color-sede-taller: #a26cc6;
+  --color-sede-central: #8a7d70;
   --firma-fondo: var(--color-crema-fija);
   --firma-aire: 0.25rem 0.5rem;
   color-scheme: dark;
@@ -506,6 +548,16 @@
 }
 .menu-se-hace-notar { animation: late 480ms var(--ease-salida) 700ms 2; }
 
+/* Un parpadeo que llama la atención y se termina: cuatro veces y menos de cinco segundos, que es lo que admite WCAG 2.2.2 sin un botón para
+   pararlo. Una por segundo, lejos de las tres que marcan el límite de destellos. Es una capa detrás del botón, así que la letra no parpadea.
+   El color va aquí y no como `bg-rojo/45`: el vidrio cambia esa clase por el rosado pálido de sus insignias, y no se notaba.
+   La usa «Atajos», en Horarios (components/horarios/atajos-de-la-tabla.tsx). */
+@keyframes se-hace-ver {
+  0%, 100% { opacity: 0; }
+  50% { opacity: 1; }
+}
+.se-hace-ver { background-color: color-mix(in srgb, var(--color-rojo) 45%, transparent); opacity: 0; animation: se-hace-ver 1s ease-in-out 700ms 4; }
+
 @keyframes entra-seccion {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
@@ -528,6 +580,7 @@
   .cajon-entra .fila-en-cascada,
   .titulo-entra,
   .menu-se-hace-notar,
+  .se-hace-ver,
   #detalle ~ *,
   .entra-seccion {
     animation: none;
@@ -837,6 +890,16 @@
     --color-pizarra: #4c5d6e;
     --color-azul: #2f5f9e;
     --color-ceniza: #635f58;
+    --color-turno-manana: #eeb95a;
+    --color-turno-largo: #a9c4ae;
+    --color-turno-tarde: #34506e;
+    --color-sobre-tarde: #fbf8f2;
+    --color-de-mas: #c3d0dc;
+    --color-sede-tru: #2f6aa3;
+    --color-sede-aqp: #c26a2e;
+    --color-sede-lim: #1d8a72;
+    --color-sede-taller: #8a4fa8;
+    --color-sede-central: #9a8b7b;
     --firma-fondo: transparent;
     --firma-aire: 0;
     color-scheme: light;

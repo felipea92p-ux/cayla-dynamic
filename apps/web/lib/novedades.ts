@@ -115,6 +115,424 @@ export const LARGO_MAXIMO_ID_NOVEDAD = 100;
 // La más reciente primero. Ver «CÓMO SE AGREGA» arriba.
 export const NOVEDADES: readonly Novedad[] = [
   {
+    id: "2027-01-01-horario-del-equipo",
+    fecha: "2027-01-01",
+    titulo: "Ya puedes ver tus próximas semanas y el horario de todo tu equipo",
+    queMejoro:
+      "En «Mis turnos» ves esta semana y las cuatro que vienen. Con «Todo el equipo» miras el horario de tu sede como lo armó tu líder de equipo: quién " +
+      "viene cada día, a qué hora y quién descansa.\n\n" +
+      "Si alguien tiene un turno del mismo largo a otra hora, toca «Pedir cambio». Primero acepta tu compañera y después lo aprueba tu líder de equipo; " +
+      "mientras tanto, tu turno sigue igual. Se pide para las próximas tres semanas.",
+    audiencia: "todos",
+  },
+  {
+    id: "2027-01-01-cierre-con-adelantos",
+    fecha: "2027-01-01",
+    titulo: "Al cerrar, el monto que falta registrar ya cuenta bien los adelantos",
+    queMejoro:
+      "Cuando alguien ya cobró su liquidación y además tenía adelantos, Planilla pedía registrar menos de lo que de verdad se le había pagado.\n\n" +
+      "Ahora el aviso, y «Ya le pagué aparte», muestran el monto completo, y el periodo no se cierra hasta que esté registrado.",
+    audiencia: "do",
+  },
+  {
+    id: "2026-12-30-bandeja-por-area",
+    fecha: "2026-12-30",
+    titulo: "Los módulos de la Bandeja van en una columna",
+    queMejoro:
+      "En la «Bandeja», los módulos están a la izquierda, por área y en el mismo orden del menú, y no se mueven cuando bajas por la lista. De un vistazo " +
+      "ves cuánto tiene cada uno, qué está vencido y qué está al día.\n\n" +
+      "Toca uno para ver solo lo suyo, y «Todo» para volver. En el teléfono siguen en una fila que se desliza, con lo pendiente primero.",
+    audiencia: "panel",
+  },
+  {
+    id: "2026-12-30-bandeja-dice-que-cambia",
+    fecha: "2026-12-30",
+    titulo: "La Bandeja te dice qué cambia en cada pedido de datos",
+    queMejoro:
+      "Cuando alguien pide cambiar algo de su ficha, en la «Bandeja» ves cada dato con su nombre, el valor nuevo y debajo cuál tenía antes. Lo que queda " +
+      "igual dice «No cambia».\n\n" +
+      "También ordenamos las fichas y los detalles de las demás pantallas: cada dato va con su nombre aparte, y lo que no está registrado lo dice.",
+    audiencia: "panel",
+  },
+  {
+    id: "2026-12-30-mis-datos-por-temas",
+    fecha: "2026-12-30",
+    titulo: "«Mis datos» ahora está ordenado por temas",
+    queMejoro:
+      "En «Info», «Mis datos» tiene una tarjeta por tema: contacto, contacto de emergencia, cuenta de banco, familia y estudios, identidad y trabajo. En " +
+      "cada una ves si la puedes cambiar tú o si la corrige Desarrollo Organizacional, y qué te falta completar.\n\n" +
+      "Para cambiar algo, toca «Editar» en ese tema: se abre listo para escribir y se envía por separado. Mientras lo revisan, el dato dice «En revisión».",
+    audiencia: "todos",
+  },
+  {
+    id: "2026-12-29-correcciones-dice-que-le-falta-a-cada-dia",
+    fecha: "2026-12-29",
+    titulo: "Correcciones te dice qué le falta a cada día",
+    queMejoro:
+      "En «Correcciones», a la izquierda, cada pendiente ya dice su problema: «Falta la entrada», «Entrada repetida», «Salida por confirmar». Al abrirlo ves " +
+      "el día en una línea, con la marca que falta en su sitio y el botón para arreglarlo.\n\n" +
+      "Para cambiar una hora, tócala. Antes de guardar ves cómo estaba y cómo queda, y después puedes pasar directo al siguiente pendiente. El historial " +
+      "de cada persona se abre a un costado, y en el teléfono todo entra en la pantalla.",
+    audiencia: "panel",
+  },
+  {
+    id: "2026-12-29-esta-semana-y-siempre-en-una-sola-pantalla",
+    fecha: "2026-12-29",
+    titulo: "Horario base ahora está dentro de Semana, y se llama «Siempre»",
+    queMejoro:
+      "En «Horarios» ya no hay una pestaña «Horario base». Al lado de las pestañas eliges «Esta semana» o «Siempre». «Siempre» es lo que se repite todas " +
+      "las semanas: lleva un marco rojo para que no se confunda.\n\n" +
+      "En «Esta semana», por persona, una esquina oscura marca los días que no siguen lo de siempre. Elige uno y abajo dice cuál es su horario de siempre. " +
+      "En el teléfono, toca a la persona y lo lees en su semana.",
+    audiencia: "panel",
+  },
+  {
+    id: "2026-12-29-horario-base-se-cambia-arrastrando",
+    fecha: "2026-12-29",
+    titulo: "El horario base se cambia arrastrando y se ve cómo va a quedar",
+    queMejoro:
+      "«Horario base» ahora usa la misma tabla que «Semana». Es lo que se repite todas las semanas: si alguien cambia un solo día, va en «Semana»; si " +
+      "cambia para siempre, va aquí.\n\n" +
+      "Arrastra sobre los días que cambian, escribe la hora y elige desde cuándo queda fijo, para una persona o para varias a la vez. En «Cómo queda» " +
+      "eliges una fecha y ves el horario de ese día, con lo que cambia punteado.\n\n" +
+      "En el teléfono, toca a la persona, sus días y la hora. Sus horarios anteriores y su puesto están al tocar su nombre.",
+    audiencia: "panel",
+  },
+  {
+    id: "2026-12-29-lo-que-armas-en-la-semana-se-deja-fijo",
+    fecha: "2026-12-29",
+    titulo: "Lo que armas en la semana se puede dejar fijo, a varias a la vez",
+    queMejoro:
+      "En «Horarios», por persona, cambia las casillas que quieras y, antes de guardar, elige hasta cuándo vale. «Solo esta semana» viene elegido. " +
+      "«Fijo desde» lo deja como su horario base. «Entre fechas» es por un tiempo, y después vuelve su horario de siempre.\n\n" +
+      "Antes de guardar lees qué le queda a cada una y qué más cambia en las semanas que no estás viendo. Se guarda a todas o a ninguna.\n\n" +
+      "Si a un turno le sobra o le falta el almuerzo, el aviso trae un botón para corregirlo a todas de una vez. Ya no hay que abrir día por día.",
+    audiencia: "panel",
+  },
+  {
+    id: "2026-12-29-mi-disponibilidad-es-solo-para-limites",
+    fecha: "2026-12-29",
+    titulo: "Mi disponibilidad ahora es solo para lo que no puedes",
+    queMejoro:
+      "Si puedes trabajar siempre, ya no tienes que llenar nada. En «Lo mío», «Mi disponibilidad» queda para los días u horas que no puedes por " +
+      "estudios, salud, carga familiar u otro trabajo.\n\n" +
+      "Marcas lo que no puedes, eliges el motivo y hasta cuándo dura, seis meses como máximo. Si sigues igual, lo renuevas. Ten a la mano tu constancia, " +
+      "como tu horario de clases: se muestra, no se sube.\n\n" +
+      "Lo que prefieres se conversa con tu líder de equipo. Si lo que mandaste antes era una preferencia, ahí mismo verás que se cerró.",
+    audiencia: "todos",
+  },
+  {
+    id: "2026-12-29-horarios-avisa-un-turno-encima-de-un-limite",
+    fecha: "2026-12-29",
+    titulo: "Horarios avisa si un turno cae encima de un límite",
+    queMejoro:
+      "Al poner un turno en horas que alguien no puede, con su límite ya aprobado, la pantalla lo dice antes de guardar. En «Para atender» están los que ya " +
+      "quedaron así esa semana. Avisa; decides tú.\n\n" +
+      "En «Disponibilidad», quien no tiene límites sale en blanco. Al aprobar uno, dices si viste la constancia o si no hace falta.",
+    audiencia: "panel",
+  },
+  {
+    id: "2026-12-29-horario-base-dice-que-cambia",
+    fecha: "2026-12-29",
+    titulo: "Horario base te dice qué cambia y qué revisar",
+    queMejoro:
+      "En «Horarios», «Horario base», un horario programado ahora dice qué cambia: por ejemplo, «lun libre, sáb 10:00–20:00». Antes solo mostraba las " +
+      "horas, y si cambiaba el día libre parecía igual.\n\n" +
+      "Al guardar, te avisa si quedaron turnos ya puestos con la hora de antes, también cuando asignas a varias personas a la vez. Y antes de guardar te " +
+      "dice si la semana pasa de 48 horas, si no queda un día libre o si el horario empieza después del último día de la persona.",
+    audiencia: "panel",
+  },
+  {
+    id: "2026-12-29-horarios-marca-hoy-y-resalta-a-una-persona",
+    fecha: "2026-12-29",
+    titulo: "Horarios marca el día de hoy y resalta las horas de cada quien",
+    queMejoro:
+      "En «Horarios», en «Por persona», el día de hoy lleva la palabra «Hoy» encima de su fecha.\n\n" +
+      "Pasa el ratón por un nombre de la izquierda: sus horas crecen y las demás filas se apagan, para leer su semana sin perder la línea.",
+    audiencia: "panel",
+  },
+  {
+    id: "2026-12-29-el-historial-de-horarios-muestra-todo",
+    fecha: "2026-12-29",
+    titulo: "El Historial de Horarios muestra todos los cambios",
+    queMejoro:
+      "En «Horarios», el Historial dice cuántos cambios hay en el período y, si son muchos, trae los anteriores con «Ver más». Antes mostraba los " +
+      "300 más recientes y no avisaba que había otros.\n\n" +
+      "Quien ve varias sedes empieza viendo todas, con la sede debajo de cada nombre. Y cuando alguien pasa a descanso, ahora se lee de qué día es.",
+    audiencia: "panel",
+  },
+  {
+    id: "2026-12-29-horarios-dice-con-palabras-si-falta-gente",
+    fecha: "2026-12-29",
+    titulo: "Horarios dice con palabras si falta gente",
+    queMejoro:
+      "En «Horarios», cada casilla dice cuántas personas hay en piso y, debajo, «falta 1», «justo» o «1 de más». Antes decía «5 −1» y parecía una resta.\n\n" +
+      "Toca una casilla y a la derecha lees la cuenta completa: «5 en piso, se necesitan 6». También dice quién es líder y quiénes descansan ese día.",
+    audiencia: "panel",
+  },
+  {
+    id: "2026-12-29-horarios-con-honorarios-y-preseleccion",
+    fecha: "2026-12-29",
+    titulo: "Horarios: mira si alcanza sumando a honorarios y preselección",
+    queMejoro:
+      "En «Horarios», junto a los filtros, toca «Sumar…»: aparecen con su turno y el mapa las cuenta. El recibo marca a quien cobra por honorarios, y " +
+      "el reloj de arena, a quien está en preselección. Tócalo otra vez y vuelve a contar solo al equipo.\n\n" +
+      "Además, los turnos que llevan almuerzo muestran en su esquina el círculo con el tenedor, el mismo del terminal. Si ya le pusiste hora, la ves debajo.",
+    audiencia: "panel",
+  },
+  {
+    id: "2026-12-29-la-semana-se-edita-como-en-excel",
+    fecha: "2026-12-29",
+    titulo: "La semana se arma arrastrando, como en Excel",
+    queMejoro:
+      "En «Horarios», elige «Por persona» y arrastra sobre las casillas que quieras cambiar. Escribe la hora, por ejemplo 14-20:45, o toca uno " +
+      "de los turnos que más usa tu sede. Se cambian todas a la vez, ves de inmediato cuántas horas hace cada quien y cuánta gente falta, y nada se " +
+      "guarda hasta que tocas «Guardar».\n\n" +
+      "Los días seguidos con el mismo horario ahora se ven como un solo bloque. También puedes copiar y pegar, incluso desde Excel, y deshacer. " +
+      "En la esquina de la tabla, «Atajos» los dice todos.\n\n" +
+      "Un clic ahora elige la casilla. Para abrir la ventana del día, donde están el almuerzo, el almacén y dejarlo fijo, haz doble clic o toca «Abrir " +
+      "el día». Hoy y los días que ya pasaron se siguen abriendo con un clic.",
+    audiencia: "panel",
+  },
+  {
+    id: "2026-12-29-la-parte-de-arriba-de-horarios-mas-ordenada",
+    fecha: "2026-12-29",
+    titulo: "Horarios: lo que falta atender está en un solo botón",
+    queMejoro:
+      "En la computadora, los avisos de «Horarios» ya no van sueltos debajo de las pestañas. El botón «Para atender» dice cuántos hay, y al lado " +
+      "se lee el más urgente. Tócalo para ver la lista. Al elegir un aviso, su nombre queda a la vista; con la equis dejas de verlo.\n\n" +
+      "«Por hora» y «Por persona» están ahora junto a los filtros de turno. Quien ve varias sedes las reconoce por su ícono y su color.",
+    audiencia: "panel",
+  },
+  {
+    id: "2026-12-28-horarios-sabe-hasta-cuando-trabaja-cada-quien",
+    fecha: "2026-12-28",
+    titulo: "Horarios ya sabe desde y hasta cuándo trabaja cada persona",
+    queMejoro:
+      "En Horarios, quien entra a planilla aparece desde su primer día, y quien termina su contrato sale después de su último día. " +
+      "Debajo de cada nombre dice hasta cuándo se queda.\n\n" +
+      "En «Para atender» verás cuántas personas entran y salen esa semana, y de cuántas a cuántas pasa tu sede. El mapa ya cuenta solo " +
+      "a quienes van a estar.\n\n" +
+      "«Copiar la anterior» y «Sugerir la semana» también lo respetan: no le ponen turno a nadie en un día en que no está.",
+    audiencia: "panel",
+  },
+  {
+    id: "2026-12-28-cada-rol-enciende-y-apaga-sus-modulos",
+    fecha: "2026-12-28",
+    titulo: "Ahora decides qué puede abrir cada rol",
+    queMejoro:
+      "En Configuración hay una pantalla nueva, «Roles». Eliges un rol y enciendes o apagas cada módulo con un interruptor; al lado ves " +
+      "cómo le quedaría el menú. Lo que apagas también queda cerrado por dentro, no solo escondido.\n\n" +
+      "Puedes crear roles a medida, elegir a qué pantalla entran y dárselos a alguien. Cada quien cambia solo los roles por debajo del suyo, y en " +
+      "«Actividad» queda quién cambió qué.\n\n" +
+      "Todos los roles empiezan con todo encendido: hasta que muevas algo, nadie nota un cambio.",
+    audiencia: "do",
+  },
+  {
+    id: "2026-12-28-filtrar-los-horarios-por-turno",
+    fecha: "2026-12-28",
+    titulo: "En Horarios ya puedes ver solo a quienes hacen la mañana o la tarde",
+    queMejoro:
+      "En «Horarios», elige «Por persona» y toca «Mañana», «Día largo» o «Tarde»: quedan solo las personas que hacen ese turno en la semana, y cada " +
+      "botón dice cuántas son. Tócalo otra vez para verlas a todas.\n\n" +
+      "También sirve con un día abierto, para ver quiénes hacen la tarde ese día, y en «Horario base». Los números de cuánta gente hay en piso no " +
+      "cambian al filtrar: siguen contando a todo el equipo.",
+    audiencia: "panel",
+  },
+  {
+    id: "2026-12-28-poner-turno-en-un-dia-libre",
+    fecha: "2026-12-28",
+    titulo: "Poner turno en un día libre ya no se traba",
+    queMejoro:
+      "Al tocar el día libre de alguien en «Horarios», las horas salen puestas con las que hace el resto de su semana. Cambia lo que sea " +
+      "distinto y guarda. Antes salían vacías, y en Safari parecían llenas: escribías la hora, se veía «03:30 p. m.» y no dejaba guardar.\n\n" +
+      "Si a una hora le falta una parte, ahora lo dice debajo de ese campo. «Almuerza en su turno» se enciende o se apaga según cuánto dura " +
+      "el turno; si no es así ese día, cámbialo tú.",
+    audiencia: "panel",
+  },
+  {
+    id: "2026-12-28-cambiar-un-horario-de-una-fecha-a-otra",
+    fecha: "2026-12-28",
+    titulo: "Un horario nuevo ahora cambia todos los días que siguen, y puede tener fecha de fin",
+    queMejoro:
+      "En Horarios, al elegir «De aquí en adelante», si las semanas siguientes ya tenían su turno puesto se quedaban con la hora de antes. " +
+      "Ahora también cambian.\n\n" +
+      "Y hay una opción nueva, «Entre fechas»: eliges desde qué día y hasta qué día, y al terminar vuelve a su horario base. En las dos puedes " +
+      "marcar varios días de la semana a la vez.\n\n" +
+      "Antes de guardar, la ventana te dice qué días cambian y cuáles se quedan como están. Eliges primero y guardas después, con «Guardar». " +
+      "«Hacer permanente» te lo muestra igual.",
+    audiencia: "panel",
+  },
+  {
+    id: "2026-12-28-un-turno-puede-no-llevar-almuerzo",
+    fecha: "2026-12-28",
+    titulo: "Ya puedes decir si una persona almuerza o no en su turno",
+    queMejoro:
+      "Al editar un turno en «Horarios» hay un interruptor nuevo: «Almuerza en su turno». Apágalo cuando la persona sale antes y almuerza " +
+      "después: el turno queda corrido, sin descontarle el almuerzo, y el mapa la cuenta en piso todo el rato.\n\n" +
+      "Vale para «Solo este día» y para «De aquí en adelante». También sirve al revés: enciéndelo el día que se queda más tiempo y sí almuerza. " +
+      "La persona lo ve en «Mis turnos».",
+    audiencia: "panel",
+  },
+  {
+    id: "2026-12-28-tu-disponibilidad-se-marca-tocando",
+    fecha: "2026-12-28",
+    titulo: "Tu disponibilidad ahora se marca tocando",
+    queMejoro:
+      "En «Lo mío», entra a «Mi disponibilidad» y toca «Cambiar». Lo verde es «Puedo»: toca la mañana o la tarde que no " +
+      "puedes, o desliza el dedo para marcar horas exactas. Si nunca mandaste una, tu semana aparece de frente.\n\n" +
+      "Aparte hay un calendario para las fechas distintas, como un examen o un viaje. El motivo se elige de una lista y puedes contarlo con tus palabras. " +
+      "No tienes que adjuntar nada al enviarla.\n\n" +
+      "Como siempre, la aprueba tu líder de equipo o DO. Hasta entonces tus turnos siguen igual.\n\n" +
+      "Y el recuadro «Necesita que hagas algo» ahora se llama «Por hacer»: toca una fila y te lleva ahí.",
+    audiencia: "todos",
+  },
+  {
+    id: "2026-12-26-un-solo-lugar-para-los-horarios",
+    fecha: "2026-12-26",
+    titulo: "Turnos, horarios y disponibilidad ahora están en un solo lugar",
+    queMejoro:
+      "En «Horarios» están las cuatro cosas que antes eran pantallas aparte: Semana, Horario base, Disponibilidad e Historial.\n\n" +
+      "Semana abre con un mapa: en rojo, las horas en que falta gente. Con «Por persona» ves los turnos de cada quien, con su color: mañana, " +
+      "día largo o tarde. Toca una hora, un día o un nombre para ver más.\n\n" +
+      "Al editar un turno puedes poner a qué hora almuerza esa persona, y el mapa ya no la cuenta en piso en ese rato. En el teléfono " +
+      "la pantalla se diseñó de nuevo: un día a la vez.",
+    audiencia: "panel",
+  },
+  {
+    id: "2026-12-22-el-terminal-te-deja-seguir-marcando",
+    fecha: "2026-12-22",
+    titulo: "Si el sistema cerró tu día antes de tiempo, puedes seguir marcando",
+    queMejoro:
+      "A veces el sistema cierra solo un día porque tu horario cargado terminaba antes. Si seguías trabajando, el terminal te preguntaba " +
+      "«¿Volviste a entrar?», como si te hubieras ido.\n\n" +
+      "Ahora, ese mismo día, te muestra las opciones de siempre: marcas tu refrigerio, otra salida o tu salida final, y tu marca reemplaza a la del sistema.",
+    audiencia: "todos",
+  },
+  {
+    id: "2026-12-21-el-saludo-de-cumpleanos-dice-hasta-cuando",
+    fecha: "2026-12-21",
+    titulo: "El saludo de cumpleaños dice hasta qué día firmar",
+    queMejoro:
+      "En tu mes de cumpleaños, el saludo de Info dice ahora, debajo del botón, hasta qué día puedes firmar tu bono. " +
+      "Antes decía «Tienes todo el mes», y no era cierto: el plazo cierra antes de fin de mes.\n\n" +
+      "Es la misma fecha que ves en tu Resumen y en «Tu bono de cumpleaños». Cómo se calcula está en la Política salarial.",
+    audiencia: "todos",
+  },
+  {
+    id: "2026-12-19-todos-tus-documentos-en-contrato",
+    fecha: "2026-12-19",
+    titulo: "Todos tus documentos, en «Contrato»",
+    queMejoro:
+      "Si tienes más de un documento, por ejemplo tu contrato y un adendum, en «Lo mío», «Contrato», ahora los ves todos. " +
+      "Cada uno dice si ya lo firmaste, y con «Ver» lo abres para leerlo o firmarlo.",
+    audiencia: "todos",
+  },
+  {
+    id: "2026-12-19-el-contrato-de-trabajo-mas-claro",
+    fecha: "2026-12-19",
+    titulo: "El contrato de trabajo se lee más claro",
+    queMejoro:
+      "Los contratos que se generen desde hoy traen la autorización para fotos y videos de la marca, y dicen lo mismo que el " +
+      "Reglamento sobre cámaras, turnos, capacitación y faltas. El Anexo IV separa los bienes que comparte todo el equipo de " +
+      "los que se entregan a cada persona.\n\n" +
+      "Los contratos ya firmados no cambian. Un borrador toma el texto nuevo al abrirlo con «Editar» y guardarlo.",
+    audiencia: "do",
+  },
+  {
+    id: "2026-12-19-contratos-ordena-quien-sigue-y-quien-no",
+    fecha: "2026-12-19",
+    titulo: "Contratos separa a quien sigue de quien no continúa",
+    queMejoro:
+      "En Contratos, la pestaña «Al día» ahora tiene dos listas: quien está al día y quien no continúa, con su último día. " +
+      "Si cambia la decisión, el botón de esa fila ahora dice «Deshacer».\n\n" +
+      "«Renovaciones» solo pregunta por quien falta decidir. Quien ya tiene su contrato nuevo, o no continúa, queda abajo en una lista corta. " +
+      "Y «Recibo por honorarios» ya no cuenta como pendiente a quien tiene su pase a planilla programado.",
+    audiencia: "do",
+  },
+  {
+    id: "2026-12-18-contrato-de-37-horas",
+    fecha: "2026-12-18",
+    titulo: "Contratos: jornada de 37 horas",
+    queMejoro:
+      "En Contratos, en el paso de vigencia, hay una casilla «Jornada de 37 horas, con remuneración fija y sin movilidad ni educación». " +
+      "Al marcarla eliges el reparto de las horas, el monto mensual y desde qué fecha rige. " +
+      "El horario de cada semana no va en el contrato: lo comunica la empresa por escrito. " +
+      "El formulario trae un aviso con lo que hay que revisar en la ficha de la persona antes y después de la firma.",
+    audiencia: "do",
+  },
+  {
+    id: "2026-12-18-el-dashboard-solo-avisa-lo-que-falta-decidir",
+    fecha: "2026-12-18",
+    titulo: "El dashboard solo avisa los contratos sin decidir",
+    queMejoro:
+      "En el Dashboard, «Contratos a plazo fijo» ya no muestra en la lista a quien marcaste «No continúa» ni a quien " +
+      "ya tiene su contrato nuevo preparado. Los cuenta en una línea: «Ya decidido: tantos renuevan · tantos no continúan».\n\n" +
+      "Quien renueva sigue contado como firma pendiente hasta que firme. Si una fecha pasa y la persona sigue activa, vuelve a aparecer.",
+    audiencia: "do",
+  },
+  {
+    id: "2026-12-17-de-honorarios-a-planilla-con-fecha",
+    fecha: "2026-12-17",
+    titulo: "De honorarios a planilla, con fecha y en un solo paso",
+    queMejoro:
+      "En Contratos › Recibo por honorarios, abre a la persona y toca «Pasa a planilla». Eliges desde qué día. " +
+      "Cuando ese día llega y lo anterior ya está pagado, el sistema termina su contrato de locación y cambia su " +
+      "vínculo solo. Su fecha de ingreso no cambia.\n\n" +
+      "Desde que programas el pase puedes generar su contrato de trabajo, para que lo firme antes.\n\n" +
+      "En Equipo ya no se cambia de honorarios a planilla, ni a preselección: la ficha te lleva a este paso.",
+    audiencia: "do",
+  },
+  {
+    id: "2026-12-17-quien-no-continua-sale-de-para-atender",
+    fecha: "2026-12-17",
+    titulo: "Quien no continúa deja de pedir renovación",
+    queMejoro:
+      "En Contratos, toca «No continúa» en la fila de quien se va al terminar su contrato o convenio. Sale de " +
+      "«Para atender» y queda en «Al día» hasta su último día. Si cambia la decisión, «Sí continúa» la devuelve.\n\n" +
+      "El botón sale en los firmados que vencen en 60 días. Si hay un borrador sin firmar, anúlalo primero.\n\n" +
+      "La baja se sigue registrando en Equipo. Si la fecha pasa y sigue activa, vuelve a aparecer.",
+    audiencia: "do",
+  },
+  {
+    id: "2026-12-17-el-certificado-de-trabajo-cuenta-el-ultimo-dia",
+    fecha: "2026-12-17",
+    titulo: "El certificado y la constancia de cese cuentan el último día",
+    queMejoro:
+      "En Liquidaciones, el tiempo de servicios de los dos papeles incluye el último día trabajado: " +
+      "del 1 de julio al 31 de diciembre son 6 meses.\n\n" +
+      "Si la ficha no tiene cargo, el certificado lo avisa y no se imprime hasta que lo escribas en Equipo.",
+    audiencia: "do",
+  },
+  {
+    id: "2026-12-17-plazo-del-contrato-en-meses",
+    fecha: "2026-12-17",
+    titulo: "El plazo del contrato se elige en meses",
+    queMejoro:
+      "En Contratos ya no hace falta escribir la fecha de fin: toca 3, 4, 5, 6 o 12 meses y se calcula sola, " +
+      "también en Renovaciones. Un contrato nuevo o una renovación abre con 6 meses.\n\n" +
+      "Y si escribes una fecha que no existe, como un 31 de junio, el campo lo dice en el momento.",
+    audiencia: "do",
+  },
+  {
+    id: "2026-12-17-el-contrato-ya-no-detalla-los-beneficios-extra",
+    fecha: "2026-12-17",
+    titulo: "El contrato ya no detalla los beneficios extra",
+    queMejoro:
+      "Los contratos de trabajo nuevos ya no nombran movilidad, asignación por educación ni bono de cumpleaños. " +
+      "Llevan una sola frase que dice que todo beneficio adicional lo decide la empresa.",
+    audiencia: "do",
+  },
+  {
+    id: "2026-12-17-elegir-el-rango-en-el-contrato",
+    fecha: "2026-12-17",
+    titulo: "Puedes elegir el rango en el contrato",
+    queMejoro:
+      "Si una integrante pasa a otro rango cuando empieza su contrato, elígelo en Contratos, en el paso de vigencia. " +
+      "El sueldo propuesto sigue ese rango y su ficha no cambia.",
+    audiencia: "do",
+  },
+  {
     id: "2026-12-17-el-contrato-propone-el-sueldo-de-su-fecha-de-inicio",
     fecha: "2026-12-17",
     titulo: "El contrato propone el sueldo de su fecha de inicio",

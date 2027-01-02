@@ -21,7 +21,7 @@ export type ResolucionPedido = "acepta" | "se_mantiene" | "cambio_companera" | "
 
 export const MOTIVOS: readonly { valor: MotivoPedido; label: string }[] = [
   { valor: "estudios", label: "Estudios" },
-  { valor: "hijos", label: "Mis hijos" },
+  { valor: "hijos", label: "Carga familiar" },
   { valor: "salud", label: "Salud" },
   { valor: "otro_trabajo", label: "Otro trabajo" },
   { valor: "otro", label: "Otro motivo" },
@@ -35,7 +35,7 @@ export const PROPUESTAS: readonly { valor: PropuestaPedido; label: string; ella:
 
 /** Lo que puede contestar su líder o DO. `cambio_companera` llega con la entrega 4. */
 export const RESOLUCIONES: readonly { valor: Exclude<ResolucionPedido, "cambio_companera">; label: string; pideTexto: boolean }[] = [
-  { valor: "acepta", label: "Le calza: lo cambio en Turnos", pideTexto: false },
+  { valor: "acepta", label: "Sí, se lo cambio", pideTexto: false },
   { valor: "se_mantiene", label: "El turno se mantiene", pideTexto: true },
   { valor: "otro", label: "Otra solución", pideTexto: true },
 ];

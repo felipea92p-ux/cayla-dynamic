@@ -38,6 +38,7 @@ import { formatSoles } from "@/lib/rangos";
 import { descargarCsv, generarCsv } from "@/lib/admin/csv";
 import { mensajeDeError } from "@/lib/admin/mensaje-error";
 import { AyudaPantalla } from "@/components/ui/ayuda-pantalla";
+import { ResumenDatos } from "@/components/ui/ficha-datos";
 import { Boton } from "@/components/ui/boton";
 import { BotonIcono } from "@/components/ui/boton-icono";
 import { CabeceraPagina } from "@/components/ui/cabecera-pagina";
@@ -284,6 +285,14 @@ export default function PlanillaPage() {
     // · Historial de reaperturas y repagos (reversas_pago, 0066/0323).
     // · El checklist personal de pago por persona (fn_pago_personas_estado, 0562) — sin
     //   esto, la columna «Pagado» no se dibuja; no frena nada más si falla.
+    //
+    // POR QUÉ ESTA RONDA NO SALE JUNTO CON LA PROYECCIÓN (mirado el 2026-12-22). Cinco de las seis no usan su
+    // respuesta —solo la de `personas` necesita los ids—, así que podrían. No se juntaron a propósito:
+    // `fn_periodo_grupos_estado` vuelve a correr el motor de planilla, `fn_grati_cts_periodo` llama hasta cuatro
+    // veces a `fn_provisiones` (2,8 s de media y 7,8 s la peor, medido en producción) y `fn_planilla_variacion`
+    // ya corre al lado de la proyección. Todas a la vez son tres o cuatro cálculos pesados contra una base de 2
+    // núcleos con tope de 8 s; y si el de grati/CTS se corta, su aviso de «pendiente» desaparece sin decir nada.
+    // Antes de juntarlas hay que medirlas corriendo a la vez, o abaratarlas en la base.
     const [gruposR, gcR, liqR, cesesR, revR, pagosR] = await Promise.all([
       supabase.rpc("fn_periodo_grupos_estado", { p_periodo_id: id }),
       supabase.rpc("fn_grati_cts_periodo", { p_periodo_id: id }),
@@ -981,21 +990,24 @@ export default function PlanillaPage() {
               {/* (Aquí había una fila de pastillas «Planilla pendiente · Prueba pendiente» que hacía lo mismo que las pestañas de abajo:
                   cambiar de grupo. Se quitó el 2026-10-20: el estado de pago de cada grupo ya está en su pestaña —con la palomita
                   cuando está pagado— y, escrito completo con fecha y quién, en la barra bajo la pestaña.) */}
-              {/* El contexto del periodo, en una línea gris: lo que antes eran tres cifras y una nota. */}
-              <p className="text-xs text-taupe">
-                {totalesPeriodo.personas} {totalesPeriodo.personas === 1 ? "persona" : "personas"}
-                {cesaron(filasTodas) > 0 ? ` (${cesaron(filasTodas)} cesaron o están inactivas)` : ""}
-                {" · "}{fmtHoras(totalesPeriodo.horas)}{avance?.estado === "en_curso" ? " hasta hoy" : ""}
-                {" · "}sale de la cuenta {formatSoles(totalesPeriodo.sale_del_banco)}
-                {" · "}
-                <span title="Las horas de un periodo completo a jornada de 6.5 h diarias: con esta cifra se calcula el valor de la hora del periodo.">
-                  base full-time {fmtHoras(proy.base_horas)} (6.5 h × {proy.dias} días)
-                </span>
-                {" · "}
-                {proy.feriados.length === 0
-                  ? "sin feriados en este periodo"
-                  : `feriados: ${proy.feriados.map((f) => `${fechaCorta(f.fecha)} ${f.nombre}`).join(" · ")}`}
-              </p>
+              {/* El contexto del periodo. Fue tres cifras y una nota, y después una sola línea gris de cinco datos pegados con «·», que
+                  no se podía leer (2026-12-30): ahora son cuatro casillas chicas en una fila, y los feriados aparte, porque crecen. */}
+              <TarjetaInfo className="py-2.5 sm:py-2.5">
+                <ResumenDatos columnas={4} datos={[
+                  {
+                    rotulo: "Personas", valor: String(totalesPeriodo.personas),
+                    nota: cesaron(filasTodas) > 0 ? `${cesaron(filasTodas)} cesaron o están inactivas` : undefined,
+                  },
+                  { rotulo: avance?.estado === "en_curso" ? "Horas hasta hoy" : "Horas", valor: fmtHoras(totalesPeriodo.horas) },
+                  { rotulo: "Sale de la cuenta", valor: formatSoles(totalesPeriodo.sale_del_banco) },
+                  { rotulo: "Jornada completa del periodo", valor: fmtHoras(proy.base_horas), nota: `6.5 h por ${proy.dias} días` },
+                ]} />
+                <p className="mt-1 text-xs text-taupe">
+                  {proy.feriados.length === 0
+                    ? "Sin feriados en este periodo."
+                    : `Feriados: ${proy.feriados.map((f) => `${fechaCorta(f.fecha)} (${f.nombre})`).join(", ")}.`}
+                </p>
+              </TarjetaInfo>
 
               {/* ── El detalle: qué frena, qué revisar, qué cambió. Plegado hasta que se pide. ───────── */}
               {atencionAbierta && (

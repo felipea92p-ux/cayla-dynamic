@@ -89,7 +89,8 @@ se confirmó el mecanismo razonando sobre el SQL vigente.
 - ~~**Los récords vacacionales ya ganados y no gozados no se pagan nunca.**~~ ✅ **CERRADO por la 0283** (2026-08-22: `fn_vacaciones_truncas` cuenta TODA la vida y paga los récords completos sin gozar). Del récord VENCIDO solo avisa, no lo indemniza: eso sigue abierto (ver «vacaciones vencidas» abajo). Lo que sigue describe el defecto anterior:
   `fn_vacaciones_truncas` arranca en el último aniversario. S/2,243 medidos en un
   caso de tres años. Emparentado con [V1](#v1--la-trunca-de-vacaciones-cobra-dos-veces-los-mismos-días).
-- **La CTS de un semestre cerrado y no depositado desaparece al cesar.**
+- ~~**La CTS de un semestre cerrado y no depositado desaparece al cesar.**~~ ✅ **CERRADO por la 0637** (2026-12-17; confirmar en
+  `que_falta_pegar.sql` que ya se pegó). Reproducido ese día; no le había pasado a nadie. Lo que sigue describe el defecto:
   S/406.25 por semestre perdido. Población determinista: quien cese entre el 1 y
   el 15 de mayo o de noviembre.
 - ~~**`fn_remuneracion_computable` mete descuentos y la propia gratificación**~~ ✅ **CERRADO por la 0278** (2026-08-22: ni los descuentos ni los beneficios inflan la liquidación; un bono genuino en 3 o más meses del semestre sigue entrando, art. 16 del D.S. 001-97-TR). Lo que sigue describe el defecto anterior — mete descuentos y la propia gratificación al
@@ -106,6 +107,15 @@ se confirmó el mecanismo razonando sobre el SQL vigente.
   hay contador en el menú ni fila en Incidencias.
 
 ### Confirmado y pendiente · gratificación
+
+- **Un mes íntegro exacto no cuenta en la liquidación** (2026-12-31, reproducido). Ingreso el 1 y cese el último día del mismo mes da S/ 0 de
+  gratificación: `fn_grati_trunca_bruta` exige `cese >= ingreso + 1 mes`, y `fecha_cese` es el último día trabajado. `fn_cts_trunca` lleva la misma
+  condición (leído, no ejecutado). Paga de menos.
+- **Gratificación pagada por planilla y cese antes del 15** (2026-12-31, reproducido). La 0289 supone que nadie cobra antes del 15 de julio o diciembre: si
+  se pagó antes y la persona cesa el 13, la liquidación la paga otra vez.
+- **Registrar un hijo después de cobrar reabre la gratificación de diciembre** (2026-12-31, reproducido). `fn_remuneracion_computable` lee `con_hijos` de
+  hoy, no de la fecha.
+- **Reingreso en el mismo semestre** (2026-12-31, reproducido). El libro de desembolsos no dice a qué etapa pertenece cada pago.
 
 - ~~**El 9 % de la Ley 30334 no entra en el monto que propone la pantalla.**~~ ✅ **CERRADO por la 0346** (2026-09-03: «Bonificación extraordinaria (9%)» sale en su propia línea, con su monto autocalculado, al pagar la gratificación de julio o diciembre). Lo que sigue describe el defecto anterior:
   `fn_grati_cts_periodo` devuelve solo `grati`, no `be`. ~S/59.40 por persona y

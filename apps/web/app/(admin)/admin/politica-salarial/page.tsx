@@ -214,7 +214,7 @@ function MatrizCategorias({ cats, esDO }: { cats: CategoriaCuadro[]; esDO: boole
 
       {/* Tabla completa */}
       {factores.length > 0 && (
-        <div className="mb-6 overflow-x-auto rounded-superficie border border-sand">
+        <div className="mb-6 overflow-x-auto rounded-superficie border border-sand bg-papel">
           <table className="w-full min-w-[560px] border-collapse text-sm">
             <thead>
               <tr>

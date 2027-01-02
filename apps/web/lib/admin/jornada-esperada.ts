@@ -9,6 +9,10 @@
 // ESPEJA LA CASCADA DEL BACKEND (fn_recalcular_jornada, y la misma que usan
 // fn_faltas y fn_auto_cierre):
 //     turno puntual del día  →  horario_por_dia (jsonb)  →  dias_laborables
+// Y el refrigerio que se descuenta: el que se decidió para ESE día (0649, el
+// interruptor «Almuerza en su turno» de Horarios) → el de su horario. En la base
+// lo contesta igual `fn_horas_programadas_dia`, de donde sale el pago de quien
+// tiene jornada pactada.
 // El turno del día MANDA: es la excepción que alguien registró a mano para esa
 // fecha. Solo si no hay turno se cae al horario base, y solo si el horario base
 // no tiene `horario_por_dia` se usa el resumen legacy `dias_laborables`.
@@ -144,12 +148,17 @@ export function refrigerioDelDia(fecha: string, horario: HorarioTramo | null): n
 
 /**
  * Qué le tocaba ese día. `turno` es el turno puntual de esa fecha (o null), y
- * `horario` el tramo de horario base vigente (o null).
+ * `horario` el tramo de horario base vigente (o null). `almuerzoDeEseDia` son los
+ * minutos que alguien decidió para esa fecha (0 = no almuerza): si vienen, mandan
+ * sobre los de su horario. Se leen con `leerAlmuerzosDecididos`; quien solo mira
+ * la entrada o si trabaja no los necesita.
  */
-export function esperadoDelDia(fecha: string, turno: TurnoDia | null, horario: HorarioTramo | null): Esperado {
+export function esperadoDelDia(
+  fecha: string, turno: TurnoDia | null, horario: HorarioTramo | null, almuerzoDeEseDia: number | null = null,
+): Esperado {
   const dow = String(dowDe(fecha));
   const delDia = horario?.horario_por_dia?.[dow] ?? null;
-  const refrigerio = refrigerioDelDia(fecha, horario);
+  const refrigerio = almuerzoDeEseDia ?? refrigerioDelDia(fecha, horario);
 
   // 1 · El turno del día manda.
   if (turno) {

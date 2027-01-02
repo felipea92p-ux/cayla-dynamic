@@ -13,6 +13,7 @@ import { reducirImagen, pesoLegible } from "@/lib/reducir-imagen";
 import { subirArchivoConProgreso } from "@/lib/subir-archivo";
 import { useToast } from "@/components/toast";
 import { Boton } from "@/components/ui/boton";
+import { FichaDatos } from "@/components/ui/ficha-datos";
 import { Insignia } from "@/components/ui/insignia";
 import { CabeceraPagina } from "@/components/ui/cabecera-pagina";
 import { Rotulo } from "@/components/ui/rotulo";
@@ -171,20 +172,12 @@ export default function FichaCaso() {
             ← Casos
           </Link>
           <CabeceraPagina
-            sobretitulo={<>{etiquetaDeVia(d.via, d.tipo)} · {d.sede_codigo} · <span className="tabular-nums">{d.codigo}</span></>}
+            sobretitulo={<span className="tabular-nums">{d.codigo}</span>}
             titulo={tituloDeReporte(d.tipo, d.via)}
-            descripcion={
-              <>
-                De {d.autora ?? "—"} (confidencial)
-                {involucradas.length > 0 && <> · sobre {involucradas.map((p) => p.nombre).join(", ")}</>}
-                {testigos.length > 0 && <> · testigos: {testigos.map((p) => p.nombre).join(", ")}</>}
-              </>
-            }
             accion={
               <div className="flex flex-wrap gap-1.5">
                 {d.urgente && <Insignia variante="alerta">Urgente</Insignia>}
                 <Insignia variante={estado.variante}>{estado.texto}</Insignia>
-                {d.gestiona && <Insignia variante="neutral" punto={false}>Lo lleva {LLEVA[d.gestiona] ?? d.gestiona}</Insignia>}
               </div>
             }
           />
@@ -239,22 +232,34 @@ export default function FichaCaso() {
             </div>
 
             <aside className="grid gap-3">
+              {/* Quién, sobre quién y quién lo lleva: hasta el 2026-12-30 eran nueve datos repartidos en el título, la línea de abajo y las insignias. */}
+              <TarjetaInfo como="section" titulo="El caso">
+                <FichaDatos datos={[
+                  { rotulo: "Vía", valor: etiquetaDeVia(d.via, d.tipo) },
+                  { rotulo: "Sede", valor: d.sede_codigo },
+                  { rotulo: "Lo contó", valor: d.autora, siVacio: "Sin nombre", nota: "Confidencial" },
+                  ...(involucradas.length > 0 ? [{ rotulo: "Sobre", valor: involucradas.map((p) => p.nombre).join(", ") }] : []),
+                  ...(testigos.length > 0 ? [{ rotulo: "Testigos", valor: testigos.map((p) => p.nombre).join(", ") }] : []),
+                  ...(d.gestiona ? [{ rotulo: "Lo lleva", valor: (LLEVA[d.gestiona] ?? d.gestiona).replace(/^./, (c) => c.toUpperCase()) }] : []),
+                ]} />
+              </TarjetaInfo>
+
               <TarjetaInfo como="section">
                 <Rotulo className="mb-2">Plazos del Reglamento</Rotulo>
-                <ul className="grid gap-2">
+                <ul className="divide-y divide-sand">
                   {vivos.map((p) => {
                     const hecho = !!p.cumplido_at;
                     const vencido = !hecho && Date.parse(p.vence_at) < ahora;
                     return (
-                      <li key={p.clave} className="grid gap-1">
+                      <li key={p.clave} className="grid gap-1 py-2.5 first:pt-0 last:pb-0">
                         <div className="flex items-start justify-between gap-2">
-                          <span>{p.descripcion} <span className="text-xs text-taupe">· {p.norma}</span></span>
+                          <span className="font-medium">{p.descripcion} <span className="text-xs font-normal text-taupe">({p.norma})</span></span>
                           <Insignia tamano="sm" variante={hecho ? "positivo" : vencido ? "alerta" : "informativo"}>
                             {hecho ? "Hecho" : vencido ? "Vencido" : "Pendiente"}
                           </Insignia>
                         </div>
                         <span className="text-xs text-taupe">
-                          {hecho ? `el ${fechaLargaLima(p.cumplido_at!)}${p.nota ? ` · ${p.nota}` : ""}` : `vence el ${fechaEnPalabras(p.vence_at)}`}
+                          {hecho ? `El ${fechaLargaLima(p.cumplido_at!)}${p.nota ? `: ${p.nota}` : ""}` : `Vence el ${fechaEnPalabras(p.vence_at)}`}
                         </span>
                         {!hecho && MANUALES.has(p.clave) && (
                           <PlazoACumplir clave={p.clave} duena={p.duena}
@@ -321,11 +326,11 @@ export default function FichaCaso() {
               {medidas.length > 0 && (
                 <TarjetaInfo como="section">
                   <Rotulo className="mb-2">Medidas</Rotulo>
-                  <ul className="grid gap-2 text-xs">
+                  <ul className="divide-y divide-sand text-xs">
                     {medidas.map((m) => (
-                      <li key={m.id}>
-                        <span className="block text-sm">{m.instruccion}</span>
-                        <span className="text-taupe">A {m.para} · {m.cumplida_at ? `cumplida el ${fechaLargaLima(m.cumplida_at)}` : "por cumplir"}</span>
+                      <li key={m.id} className="py-2.5 first:pt-0 last:pb-0">
+                        <span className="block text-sm font-medium">{m.instruccion}</span>
+                        <span className="text-taupe">Para {m.para}, {m.cumplida_at ? `cumplida el ${fechaLargaLima(m.cumplida_at)}` : "por cumplir"}</span>
                       </li>
                     ))}
                   </ul>
@@ -334,18 +339,16 @@ export default function FichaCaso() {
 
               <TarjetaInfo como="section">
                 <Rotulo className="mb-2">Qué se hizo</Rotulo>
-                <ol className="grid gap-2 text-xs">
+                <ol className="divide-y divide-sand">
                   {eventos.filter((e) => e.tipo !== "lectura").map((e) => (
-                    <li key={e.id} className="grid grid-cols-[10px_1fr] gap-2">
-                      <span className="mt-1.5 size-2 rounded-full bg-taupe" aria-hidden />
-                      <span>
-                        <span className="text-taupe">{fechaLargaLima(e.at)} · </span>
+                    <li key={e.id} className="py-2.5 first:pt-0 last:pb-0">
+                      <span className="block font-medium">
                         {NOMBRE_EVENTO[e.tipo] ?? e.tipo}
                         {typeof e.detalle.accion === "string" ? `: ${NOMBRE_ACCION[e.detalle.accion] ?? e.detalle.accion}` : ""}
-                        {typeof e.detalle.nota === "string" ? ` — «${e.detalle.nota}»` : ""}
-                        {typeof e.detalle.motivo === "string" && e.tipo !== "lectura" ? ` — «${e.detalle.motivo}»` : ""}
-                        <span className="text-taupe"> · {e.quien}</span>
                       </span>
+                      {typeof e.detalle.nota === "string" && <span className="block">«{e.detalle.nota}»</span>}
+                      {typeof e.detalle.motivo === "string" && <span className="block">«{e.detalle.motivo}»</span>}
+                      <span className="block text-xs text-taupe">{e.quien}, el {fechaLargaLima(e.at)}</span>
                     </li>
                   ))}
                 </ol>

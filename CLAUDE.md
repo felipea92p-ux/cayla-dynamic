@@ -630,6 +630,44 @@ El 2026-08-05 esto casi mete a producción una migración copiada de la 0017
 creyéndola la última —era la 0081, 64 migraciones después— que habría revertido
 en silencio toda la lógica de marcas anuladas. Lo cazaron dos pruebas por azar.
 
+## Antes de escribir una política
+
+**Una política pregunta quién es la cuenta con `(select fn())`, nunca con `fn()` a secas.**
+
+```sql
+-- Así no: Postgres llama a la función por cada fila que mira.
+using (persona_id = fn_persona_actual_id())
+-- Así sí: la evalúa una vez por consulta y reutiliza el valor.
+using (persona_id = (select fn_persona_actual_id()))
+```
+
+Vale para `fn_persona_actual_id`, `fn_rol_actual`, `fn_sede_actual_persona`, `fn_sede_actual_terminal`, `fn_es_admin_o_lider` y
+`auth.uid`. Medido en producción el 2026-12-22: contar `jornadas` como integrante tardaba 528 ms y leía 43.229 bloques; con la política
+envuelta, 5,6 ms y 750 bloques, y las mismas filas. La 0645 envolvió las 172 que lo hacían (ADR 0009).
+
+Si la política necesita preguntar algo **de cada fila** («¿esta persona marca en mi sede?»), no llames a una función por fila: haz
+una que devuelva la lista y compara contra ella, como `persona_id = any((select fn_roster_terminal_actual())::uuid[])`. El `::uuid[]`
+hace falta: sin él Postgres lee «igual a alguna fila de la subconsulta».
+
+No depende de acordarse: la prueba `529` pone el CI en rojo si una política de `public` vuelve a preguntar la identidad fila por fila,
+y dice cuál. La `530` hace lo mismo con una tabla que lleve dos índices idénticos y con una función `security definer` sin
+`set search_path`.
+
+## Un módulo nuevo, o una función que pregunta por el rol
+
+Desde la 0651 cada rol enciende y apaga módulos en `/admin/roles`, y la 0652 cierra en la base lo apagado
+([ADR 0012](docs/adr/0012-roles-con-interruptores.md)). Un módulo es una entrada del menú; lo de adentro no es otro módulo.
+
+- **Pantalla nueva en el menú:** su fila en `packages/shared/src/modulos.ts`, `modulo` en `nav-items.ts`, y en la migración su
+  `insert into modulos_panel (clave, nombre, nivel_minimo, fijo)`. Nace encendida en los roles del sistema y apagada en los roles a medida.
+- **Función nueva que pregunta por el rol, o una pantalla que empieza a usar una que ya existe:** se anota en la migración.
+  `insert into modulos_panel_recursos (modulo, recurso) values ('horarios', 'rpc/fn_lo_que_sea') on conflict do nothing;`
+  Sin eso queda abierta aunque su módulo esté apagado, o le falla a quien tenga un módulo sí y otro no. La prueba 536 y
+  `tests/modulos-recursos.test.ts` lo frenan y dicen la línea exacta.
+- **El rol de quien llama se pregunta a `fn_rol_actual()`**, nunca leyendo `personas.rol` con `auth.uid()`: eso se salta lo apagado.
+- **En la web, «¿ve este módulo?» lo contesta `useAcceso().ve("clave")`** (`apps/web/lib/admin/acceso.tsx`). `permisos.ts` sigue diciendo hasta
+  dónde llega el nivel.
+
 ## Convención de migraciones
 
 - Un archivo por cambio, numerado correlativo: `00NN_descripcion_en_espanol.sql`.
@@ -1064,14 +1102,17 @@ después ya había siete archivos nuevos con la tarjeta escrita a mano
 Nadie lo hizo mal a propósito: la pantalla de al lado trae la receta vieja y
 copiarla cuesta menos. Es la historia de `rol === "admin"` otra vez.
 
-Busca nueve recetas y bloquea cuando el push **suma** una: tarjeta
+Busca diez recetas y bloquea cuando el push **suma** una: tarjeta
 (`rounded-superficie border border-sand bg-papel` → `<TarjetaInfo>`, `<EstadoVacio>`
 o `<Tabla>`), cifra (→ `<Cifra>`), filtro (`<button aria-pressed>`, o un botón que
 se enciende con `bg-tinta text-crema` → `<Filtro>`), aviso (borde y fondo del
 mismo color → `<BannerAviso>`), la clase `etiqueta` (→ `<Rotulo>` y compañía),
 `<h1>` de pantalla (→ `<CabeceraPagina>`), encabezado/fila de tabla (→
 `<TablaEncabezado>`, `<Fila>`), «Cargando…» como texto (→ `<Cargando />`) y el
-cajón por la derecha (→ `<Drawer>`). Exentos: `components/ui`, el terminal, y los
+cajón por la derecha (→ `<Drawer>`), y desde el 2026-12-30 la ficha de datos (un
+`<dt>` a mano → `<FichaDatos>` o `<ResumenDatos>`) y la caja con borde y sin
+relleno, que en el vidrio no se vuelve placa y deja los datos «esparramados»
+(→ `<TarjetaInfo>`). Exentos: `components/ui`, el terminal, y los
 papeles que se imprimen (una clase `print:` exime la tarjeta y el aviso; la clase
 `hoja` en el archivo exime cifra, rótulo y tabla). Al 2026-10-17 quedaban **270 recetas en 82
 archivos**: `RECETA_TODO=1 RECETA_RESUMEN=1 python3 scripts/hooks/receta-suelta.py`
@@ -1113,8 +1154,8 @@ las modales de Boletas y el rótulo del saludo de cumpleaños, todos sumando rec
 de verdad); de los últimos 30 commits sueltos, **1**; de los últimos 150 merges
 (15-sep → 17-oct), **36**, y de 175 hallazgos solo 9 eran código movido de sitio.
 La migración de cinco secciones (#552, que quitó 71 recetas) pasa. Su prueba es
-`scripts/hooks/probar-receta-suelta.sh`: 36 casos —18 que **deben bloquear**,
-11 que deben pasar, 5 de hunk y 2 de entorno— con cada intérprete (177
+`scripts/hooks/probar-receta-suelta.sh`: 39 casos —los que **deben bloquear**, los que deben pasar, los de hunk y los de
+entorno— con cada intérprete (192
 comprobaciones). Y se confirmó rompiendo el hook a propósito de ocho maneras
 distintas: la prueba se puso en rojo las ocho veces.
 

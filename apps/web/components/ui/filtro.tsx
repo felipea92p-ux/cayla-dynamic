@@ -13,6 +13,9 @@
 // el día; «sm» (px-3 py-1 text-xs, lo que esa fila ya usaba) para una fila de
 // configuración como «Indicadores», que se toca una vez y no debe pesar más
 // que lo que configura.
+//
+// Y dos formas (2026-12-30): «boton», la de siempre, para una fila de filtros; «renglon», para una lista de filtros en columna (los módulos de la
+// Bandeja). Ahí trece botones con borde uno debajo del otro son trece cajas: el renglón va sin borde y solo el elegido se pinta.
 
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { cx } from "./cx";
@@ -22,14 +25,19 @@ const TAMANOS = {
   md: "px-3 py-1.5 text-sm",
 } as const;
 
+const CLASE_RENGLON = "vidrio-filtro-renglon flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 py-1 text-left text-sm pointer-coarse:min-h-11";
+
 export function Filtro({
   activo,
+  forma = "boton",
   tamano = "md",
   children,
   className,
   ...props
 }: {
   activo: boolean;
+  /** «renglon» ocupa el ancho de su columna y no lleva borde; `tamano` no le hace nada. */
+  forma?: "boton" | "renglon";
   tamano?: keyof typeof TAMANOS;
   children: ReactNode;
   className?: string;
@@ -38,12 +46,14 @@ export function Filtro({
     <button
       type="button"
       aria-pressed={activo}
-      className={cx(
-        "shrink-0 whitespace-nowrap rounded-control border font-medium transition-colors duration-150",
-        TAMANOS[tamano],
-        activo ? "border-tinta bg-tinta text-crema" : "border-sand bg-papel text-tinta hover:border-taupe",
-        className,
-      )}
+      className={forma === "renglon"
+        ? cx(CLASE_RENGLON, "font-medium transition-colors duration-150", activo ? "bg-tinta text-crema" : "text-tinta hover:bg-sand/50", className)
+        : cx(
+          "shrink-0 whitespace-nowrap rounded-control border font-medium transition-colors duration-150",
+          TAMANOS[tamano],
+          activo ? "border-tinta bg-tinta text-crema" : "border-sand bg-papel text-tinta hover:border-taupe",
+          className,
+        )}
       {...props}
     >
       {children}

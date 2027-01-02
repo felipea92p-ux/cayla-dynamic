@@ -35,7 +35,9 @@ import { useAlDia } from "@/lib/tiempo-real";
 import { salirDeLaSesion } from "@/lib/sesion-cerrada";
 import { traerBandeja } from "@/lib/bandeja-mia";
 import { CUENTA_VACIA } from "@/lib/admin/bandeja-equipo";
-import { HOLGURA_MISMA_ENTRADA_MS, lectorDeLaBandeja, olvidarLaBandeja, useLecturaBandeja } from "@/lib/admin/bandeja-compartida";
+import {
+  HOLGURA_MISMA_ENTRADA_MS, lectorDeLaBandeja, olvidarLaBandeja, ponerAlDia, useLecturaBandeja,
+} from "@/lib/admin/bandeja-compartida";
 import { cuentaDeLaBandeja } from "@/lib/admin/bandeja-fuentes";
 import { tituloDelContadorBandeja } from "@/lib/admin/bandeja-sistema";
 import { EVENTO_CAMBIO_BANDEJA } from "@/lib/admin/bandeja-urgencia";
@@ -50,7 +52,9 @@ import { SaludoHora } from "@/components/nav/saludo-hora";
 import { SidebarAdmin } from "@/components/nav/sidebar-admin";
 import { CajonAdmin } from "@/components/nav/cajon-admin";
 import type { Contadores } from "@/components/nav/panel-navegacion";
-import { GRUPOS, RUTAS_SIN_MARCO, type Item } from "./nav-items";
+import { aterrizajeDe, GRUPOS, moduloApagadoEn, moduloEncendido, RUTAS_SIN_MARCO, type Item } from "./nav-items";
+import { ProveedorDeAcceso, useMiAcceso } from "@/lib/admin/acceso";
+import { ModuloApagado } from "@/components/nav/modulo-apagado";
 import { GuardaDeAcceso } from "@/lib/cuenta-de-servicio";
 import { MarcoPanelVidrio } from "@/components/vidrio/marco-panel";
 import { interruptoresVidrio, quienSigueElTemaGlobal } from "@/lib/vidrio";
@@ -83,6 +87,14 @@ function MarcoConChrome({ pathname, children }: { pathname: string; children: Re
   useClavePorCambiar();
   const persona = usePersonaActual();
   const rol = persona?.rol ?? null;
+  // Qué módulos dejó encendidos su rol (0651). Se pregunta junto con todo lo demás; hasta que contesta, el menú espera.
+  const acceso = useMiAcceso(persona?.id, rol);
+  const apagado = acceso.listo ? moduloApagadoEn(pathname, acceso.modulos, rol) : null;
+  const inicio = aterrizajeDe(rol, acceso.modulos, acceso.mio?.pantallaAlEntrar);
+  // El Dashboard es a donde llevan el logo, «volver al panel» y la entrada de siempre: si su rol no lo tiene, se le
+  // lleva a lo suyo en vez de decirle que no puede.
+  const alInicio = apagado?.modulo === "dashboard";
+  useEffect(() => { if (alInicio) router.replace(inicio); }, [alInicio, inicio, router]);
 
   // «Casos» no lo decide el rol: la Gerencia General es una marca (0483). Se
   // pregunta a la base una vez por persona. Mientras no contesta, el ítem no
@@ -151,6 +163,11 @@ function MarcoConChrome({ pathname, children }: { pathname: string; children: Re
   // evento y esto solo vuelve a disparar las MISMAS consultas — no cambia qué
   // se cuenta.
   const [cambiosEnBandeja, setCambiosEnBandeja] = useState(0);
+  // Lo mismo, pero solo para el contador de Incidencias: sube cuando hay que volver a contar las revisiones
+  // pedidas sin que haga falta releer la Bandeja entera (ver `useAlDia`, más abajo).
+  const [avisosDeRevisiones, setAvisosDeRevisiones] = useState(0);
+  // Cuándo salió la última cuenta de revisiones: el respaldo no la repite si un aviso la pidió hace un minuto.
+  const revisionesContadasEn = useRef(0);
   // Cuándo volver a preguntar los contadores por haber navegado o vuelto a la
   // pestaña (ver use-pulso-contadores.ts). Reemplaza al `pathname` en las
   // dependencias de abajo.
@@ -192,17 +209,42 @@ function MarcoConChrome({ pathname, children }: { pathname: string; children: Re
   // `setState` síncrono dentro del efecto (tres veces), y además dejaba pasar
   // un fotograma con el número viejo de la sesión anterior antes de borrarlo.
   // Derivado, el número simplemente no existe para quien no lo puede ver.
-  const veEducacion = ROLES_DO.includes(rol ?? "");
+  const veEducacion = ROLES_DO.includes(rol ?? "") && acceso.ve("educacion");
   // La de vacaciones la ve también la encargada: es quien arma el calendario de
   // su tienda. La función ya devuelve solo lo que a cada rol le toca, así que
   // acá no se vuelve a decidir quién ve qué.
-  const veEquipo = puedeOperarEquipo(rol);
+  const veEquipo = puedeOperarEquipo(rol) && acceso.listo;
+  const veAusencias = veEquipo && acceso.ve("ausencias");
+  const veIncidencias = veEquipo && acceso.ve("incidencias");
+  const veBandeja = veEquipo && acceso.ve("bandeja");
+  // El lector de la Bandeja que el menú comparte con la pantalla, el Dashboard y Equipo: ver más abajo, donde se usa.
+  const lectorBandeja = useMemo(
+    () => (veBandeja ? lectorDeLaBandeja(persona?.id, rol, acceso.modulos) : null),
+    [veBandeja, persona?.id, rol, acceso.modulos],
+  );
   // Al instante (2026-11-07, 0604): una revisión pedida desde el terminal o «Lo mío» —el contador de Incidencias— y
   // lo que cambia la Bandeja del equipo (sin horario vigente, entre otras) salen de las tablas que la base ya avisa.
-  // Se usa el MISMO pulso que la Bandeja dispara al resolver algo, así que Incidencias y Bandeja se mueven juntos: si
-  // solo uno se pusiera al día, el menú diría dos números distintos de lo mismo. Los otros contadores (Educación,
-  // Ausencias, Info) siguen con su pulso de un minuto hasta que sus tablas avisen (lotes 2 y 3).
-  useAlDia(["asistencia", "horarios", "personas"], useCallback(() => setCambiosEnBandeja((n) => n + 1), []), { activo: veEquipo });
+  // Incidencias y Bandeja se mueven juntos: si solo uno se pusiera al día, el menú diría dos números distintos de
+  // lo mismo. Los otros contadores (Educación, Ausencias, Info) siguen con su pulso de un minuto hasta que sus
+  // tablas avisen (lotes 2 y 3).
+  //
+  // Desde el 2026-12-22 un aviso ya no rehace la Bandeja entera: se vuelve a pedir solo lo que depende del tema que
+  // avisó (`lib/admin/bandeja-temas.ts`). Medido en producción ese día: cada marcación de asistencia hacía que cada
+  // pestaña abierta del panel pidiera las ~41 consultas de la Bandeja; de «asistencia» dependen 15. Al volver a la
+  // pestaña y con el respaldo se relee lo que ya esté viejo, fuente por fuente (`desde`): lo que un aviso releyó
+  // hace un minuto no se repite a los cinco. Si el tema toca todas las fuentes («personas») o el mapa no lo
+  // conoce, se lee todo por el camino de siempre: el MISMO pulso que la Bandeja dispara al resolver algo.
+  useAlDia(["asistencia", "horarios", "personas"], useCallback(({ temas, desde }) => {
+    if (!lectorBandeja) return;
+    const partes = ponerAlDia(lectorBandeja, temas, desde);
+    if (partes === null) {
+      setCambiosEnBandeja((n) => n + 1);
+      return;
+    }
+    // El contador de Incidencias es la misma consulta que la fuente «revisiones»: se vuelve a pedir cuando se
+    // vuelve a pedir ella, por el aviso o porque ya está vieja.
+    if (partes.has("revisiones") || (desde !== null && revisionesContadasEn.current < desde)) setAvisosDeRevisiones((n) => n + 1);
+  }, [lectorBandeja]), { activo: veEquipo, leePorTema: true });
 
   useEffect(() => {
     if (!veEducacion) return;
@@ -214,13 +256,13 @@ function MarcoConChrome({ pathname, children }: { pathname: string; children: Re
   }, [veEducacion, pulso]);
 
   useEffect(() => {
-    if (!veEquipo) return;
+    if (!veAusencias) return;
     let vivo = true;
     void createAdminSupabaseClient()
       .rpc("fn_vacaciones_por_atender")
       .then(({ data }) => { if (vivo) setVacacionesPorAtender(Number(data) || 0); });
     return () => { vivo = false; };
-  }, [veEquipo, pulso]);
+  }, [veAusencias, pulso]);
 
   // Las revisiones pedidas las ve quien puede atenderlas: encargada de sede y
   // DO, o sea los mismos roles que ven Incidencias. No lleva función de conteo
@@ -232,15 +274,16 @@ function MarcoConChrome({ pathname, children }: { pathname: string; children: Re
     // son el mismo conjunto (DO_Y_ENCARGADA, permisos.ts:89,132). Se pregunta por
     // la función y no por la lista, que es lo que manda la primera regla de
     // packages/shared — y de paso se evita el cast.
-    if (!veEquipo) return;
+    if (!veIncidencias) return;
     let vivo = true;
+    revisionesContadasEn.current = Date.now();
     void createAdminSupabaseClient()
       .rpc("fn_revisiones_pedidas", { p_solo_pendientes: true })
       .then(({ data }) => {
         if (vivo) setRevisionesPendientes(Array.isArray(data) ? data.length : 0);
       });
     return () => { vivo = false; };
-  }, [veEquipo, pulso, cambiosEnBandeja]);
+  }, [veIncidencias, pulso, cambiosEnBandeja, avisosDeRevisiones]);
 
   // El total de la Bandeja del equipo (ver lib/admin/bandeja-equipo.ts): la
   // unión de las nueve secciones que esa pantalla junta, no solo las tres de
@@ -253,10 +296,6 @@ function MarcoConChrome({ pathname, children }: { pathname: string; children: Re
   // Dashboard y Equipo (`lib/admin/bandeja-compartida.ts`). El número es `cuentaDeLaBandeja` sobre la ÚLTIMA
   // lectura, la haya pedido quien la haya pedido: si la pantalla relee después de resolver algo, el menú se entera
   // sin preguntar otra vez. Medido en producción: estas ~28 consultas eran el 72 % del tiempo de base de Dynamic.
-  const lectorBandeja = useMemo(
-    () => (veEquipo ? lectorDeLaBandeja(persona?.id, rol) : null),
-    [veEquipo, persona?.id, rol],
-  );
   const lecturaBandeja = useLecturaBandeja(lectorBandeja);
   const bandejaCuenta = useMemo(
     () => (lecturaBandeja
@@ -270,8 +309,9 @@ function MarcoConChrome({ pathname, children }: { pathname: string; children: Re
     if (!lectorBandeja) return;
     void lectorBandeja.pedir(Date.now() - HOLGURA_MISMA_ENTRADA_MS);
   }, [lectorBandeja, pulso]);
-  // Alguien resolvió algo o la base avisó un cambio: hace falta una lectura que salga DESPUÉS de eso. El 0 es el
-  // valor de arranque, no un cambio: esa primera lectura ya la pide el efecto de arriba.
+  // Alguien resolvió algo, o avisó un tema del que depende todo (ver `useAlDia`, arriba): hace falta una lectura
+  // COMPLETA que salga DESPUÉS de eso. El 0 es el valor de arranque, no un cambio: esa primera lectura ya la pide
+  // el efecto de arriba.
   useEffect(() => {
     if (!lectorBandeja || cambiosEnBandeja === 0) return;
     void lectorBandeja.pedir();
@@ -305,7 +345,8 @@ function MarcoConChrome({ pathname, children }: { pathname: string; children: Re
   const sigue = quienSigueElTemaGlobal();
   const temaGlobalManda = sigue.panel || sigue.terminal;
   const visible = (it: Item) =>
-    (!it.roles || (rol !== null && it.roles.includes(rol)))
+    (!it.roles || (rol !== null && acceso.listo && it.roles.includes(rol)))
+    && (!it.roles || moduloEncendido(it, acceso.modulos, rol))
     && (it.requiere !== "casos" || veCasos)
     && (it.requiere !== "tema-global" || temaGlobalManda);
   const grupos = GRUPOS
@@ -317,9 +358,9 @@ function MarcoConChrome({ pathname, children }: { pathname: string; children: Re
   // quien no tiene el permiso no ve el número, aunque lo tuviera en memoria de
   // una sesión anterior en esta misma pestaña.
   const educacion = veEducacion ? educacionPorAtender : 0;
-  const vacaciones = veEquipo ? vacacionesPorAtender : 0;
-  const revisiones = veEquipo ? revisionesPendientes : 0;
-  const bandeja = veEquipo ? bandejaCuenta.total : 0;
+  const vacaciones = veAusencias ? vacacionesPorAtender : 0;
+  const revisiones = veIncidencias ? revisionesPendientes : 0;
+  const bandeja = veBandeja ? bandejaCuenta.total : 0;
 
   const contadores: Contadores = {
     educacion: {
@@ -338,7 +379,7 @@ function MarcoConChrome({ pathname, children }: { pathname: string; children: Re
       n: bandeja,
       // Con de qué se compone: el número del menú no es el de la casilla «Todo» (suma
       // 1 por los correos que no salieron y 1 por Normas) y sin esto parece un error.
-      titulo: tituloDelContadorBandeja(veEquipo ? bandejaCuenta : CUENTA_VACIA),
+      titulo: tituloDelContadorBandeja(veBandeja ? bandejaCuenta : CUENTA_VACIA),
     },
     mio: {
       n: misAvisos,
@@ -346,13 +387,19 @@ function MarcoConChrome({ pathname, children }: { pathname: string; children: Re
     },
   };
 
+  // La pantalla, o el aviso de que su rol no la tiene. Mientras `alInicio` redirige, nada.
+  const pantalla = apagado ? (alInicio ? null : <ModuloApagado nombre={apagado.label} inicio={inicio} />) : children;
+
   // Con el vidrio, el mismo cálculo de arriba con otro dibujo: el menú de módulos, la cabecera de Retail y la placa al pie. Apagado no se monta
   // nada de esto y lo de abajo sigue igual. Se queda lo que no es del dibujo: saltar al contenido, el aviso de constancias, el buscador, los
   // atajos («?» sigue abriéndolos, aunque su botón ya no está) y el colibrí.
   if (interruptoresVidrio().panel) {
     return (
+      <ProveedorDeAcceso acceso={acceso}>
       <MarcoPanelVidrio
         persona={persona}
+        rolNombre={acceso.mio?.esSistema === false ? acceso.mio.rolNombre : null}
+        inicio={inicio}
         grupos={grupos}
         pathname={pathname}
         contadores={contadores}
@@ -367,16 +414,18 @@ function MarcoConChrome({ pathname, children }: { pathname: string; children: Re
         </a>
         <AcusesPendientes />
         <div id="contenido" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
-          {children}
+          {pantalla}
         </div>
-        <BuscadorGlobal grupos={grupos} abierto={buscadorAbierto} onCerrar={() => setBuscadorAbierto(false)} />
+        <BuscadorGlobal grupos={grupos} conPersonas={acceso.ve("equipo") || !veEquipo} abierto={buscadorAbierto} onCerrar={() => setBuscadorAbierto(false)} />
         <AtajosTeclado grupos={grupos} abierto={ayudaAbierta} setAbierto={setAyudaAbierta} />
         <ColibriViajero />
       </MarcoPanelVidrio>
+      </ProveedorDeAcceso>
     );
   }
 
   return (
+    <ProveedorDeAcceso acceso={acceso}>
     <div className="flex w-full flex-1">
       {/* Con treinta enlaces por delante del contenido en el DOM, tabular desde
           el inicio pasaba por los treinta antes de llegar a la página. */}
@@ -473,13 +522,14 @@ function MarcoConChrome({ pathname, children }: { pathname: string; children: Re
         <AcusesPendientes />
 
         <div id="contenido" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
-          {children}
+          {pantalla}
         </div>
       </div>
 
-      <BuscadorGlobal grupos={grupos} abierto={buscadorAbierto} onCerrar={() => setBuscadorAbierto(false)} />
+      <BuscadorGlobal grupos={grupos} conPersonas={acceso.ve("equipo") || !veEquipo} abierto={buscadorAbierto} onCerrar={() => setBuscadorAbierto(false)} />
       <AtajosTeclado grupos={grupos} abierto={ayudaAbierta} setAbierto={setAyudaAbierta} />
       <ColibriViajero />
     </div>
+    </ProveedorDeAcceso>
   );
 }

@@ -17,7 +17,7 @@
 import { describe, expect, it } from "vitest";
 import {
   agruparPorGrupo, agruparHallazgos, avanceDelPeriodo, ceseRespectoDelPeriodo, claveFila, desgloseDe, grupoDe,
-  hallazgosDePersona, lecturaDelEstado, liquidacionResuelta, periodoInicialSugerido,
+  faltaPorRegistrar, hallazgosDePersona, lecturaDelEstado, liquidacionResuelta, periodoInicialSugerido,
   periodosAnterioresSinPagar, periodosVencidosSinPagar, sumarFilas,
 } from "../apps/web/lib/admin/planilla/revision";
 import type { Fila, GrupoPago, PeriodoInfo } from "../apps/web/lib/admin/planilla/tipos";
@@ -122,8 +122,49 @@ describe("desglose", () => {
   });
 });
 
+describe("jornada pactada (0642)", () => {
+  it("un horario que suma lo pactado no dice nada", () => {
+    const f = fila({ jornada_pactada_horas: 37, horas_semana_cargadas: 37, horas_programadas_periodo: 160.33 });
+    expect(hallazgosDePersona(f, {}).map((h) => h.codigo)).not.toContain("jornada_pactada_no_cuadra");
+  });
+
+  it("un horario de 39 h contra un pacto de 37 avisa antes de pagar", () => {
+    const f = fila({ jornada_pactada_horas: 37, horas_semana_cargadas: 39, horas_programadas_periodo: 170 });
+    const h = hallazgosDePersona(f, {}).find((x) => x.codigo === "jornada_pactada_no_cuadra");
+    expect(h?.severidad).toBe("revisar");
+    expect(h?.texto).toContain("39");
+    expect(h?.texto).toContain("37");
+  });
+
+  it("un pacto sin horario cargado también avisa", () => {
+    const f = fila({ jornada_pactada_sin_horario: true, jornada_pactada_horas: 37 });
+    expect(hallazgosDePersona(f, {}).map((h) => h.codigo)).toContain("jornada_pactada_sin_horario");
+  });
+
+  it("quien no tiene pacto no recibe ninguno de los dos", () => {
+    const codigos = hallazgosDePersona(fila(), {}).map((h) => h.codigo);
+    expect(codigos).not.toContain("jornada_pactada_no_cuadra");
+    expect(codigos).not.toContain("jornada_pactada_sin_horario");
+  });
+});
+
 describe("frenos y avisos", () => {
   const liq = { cobro_del_periodo: 400, total_liquidacion: 2000, pagada_el: "2026-09-07", fecha_cese: "2026-09-05" };
+
+  it("los adelantos que la liquidación ya restó no cuentan dos veces (0661)", () => {
+    // Cierre de diciembre 2026: 850 de adelantos y 902.64 netos pagados en la
+    // liquidación. La pantalla pedía 52.64 y dejaba 850 por transferir.
+    const conAdelanto = { ...liq, cobro_del_periodo: 902.64, descuentos_al_liquidar: 850 };
+    expect(faltaPorRegistrar(fila({ total: 902.64, descuentos: 850 }), conAdelanto)).toBe(902.64);
+    expect(liquidacionResuelta(fila({ total: 850, descuentos: 902.64 }), conAdelanto)).toBe(false);
+    expect(faltaPorRegistrar(fila({ total: 0, descuentos: 1752.64 }), conAdelanto)).toBe(0);
+    // Con un saldo ganado después de liquidar, se registra lo pagado y el saldo queda.
+    expect(faltaPorRegistrar(fila({ total: 921.87, descuentos: 850 }), conAdelanto)).toBe(902.64);
+    expect(liquidacionResuelta(fila({ total: 19.23, descuentos: 1752.64 }), conAdelanto)).toBe(true);
+    // Nunca se pide más de lo que la fila tiene, ni nada si la liquidación no cubrió este mes.
+    expect(faltaPorRegistrar(fila({ total: 500, descuentos: 850 }), conAdelanto)).toBe(500);
+    expect(faltaPorRegistrar(fila({ total: 600, descuentos: 0 }), { ...conAdelanto, cobro_del_periodo: 0 })).toBe(0);
+  });
 
   it("la liquidación se da por resuelta con la condición de la 0244", () => {
     expect(liquidacionResuelta(fila({ total: 600, descuentos: 0 }), liq)).toBe(false);
