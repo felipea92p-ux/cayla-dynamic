@@ -6,6 +6,26 @@ trabaja: ver [`CLAUDE.md`](../CLAUDE.md) en la raíz.
 
 ---
 
+## 2027-01-02 — La escala 2027 parte de S/ 1,300 · migración 0634 · entregada para pegar, **sin confirmar** · [#774](https://github.com/felipea92p-ux/cayla-dynamic/pull/774) sin fusionar
+
+Decidido por Felipe el 2026-12-17: desde el 2027-01-01 colibrí **1,300** · cayla **1,315** · support **1,330**; practicantes que
+cobran 1,230 o más pasan a 1,300; aurora, oráculo, archicayla y honorarios sin cambio. No toca la RMV (1,230) ni la asignación
+familiar (123): falta el decreto del segundo tramo.
+
+**Medido el 2027-01-02.** La vista previa en producción: la 0634 no estaba pegada, cambia a **10 personas** (7 colibrí, 3 support)
+y nada la frena. Ensayada otra vez en local sobre el esquema de hoy, con personas inventadas y dentro de `begin … rollback`:
+sube a las que debe, repegarla no abre tramos y la planilla de prueba sube en la misma proporción.
+
+**Pasos, en orden.**
+1. Pegar la 0634 antes de calcular la planilla de enero y confirmar lo que devuelva.
+2. Recién entonces fusionar el #774 (lleva los montos nuevos de `rangos.ts`; fusionar publica).
+3. Antes de calcular enero, en las tres de jornada de 37 h: la movilidad sigue marcada y el pacto no la apaga (si ya firmaron,
+   apagarla y cerrar la asignación de educación), y su horario tiene que sumar 37 h.
+4. A mano: el sueldo por defecto de practicantes en `/admin/parametros` sigue en 1,230.
+
+La cabecera de la 0634 habla de «los días 29 al 31 de diciembre del periodo de enero»: diciembre fue del 29-nov al 31-dic, así que
+enero empieza el 1. Es solo un comentario; no se tocó para que el archivo siga igual a lo entregado.
+
 ## 2027-01-01 — «Mis turnos» muestra las semanas que vienen y el horario de todo el equipo · **0662 PEGADA Y COMPROBADA (2027-01-01, 16:44 Lima)** · se publica con el #825 · rama `claude/peaceful-euler-w85vxs`
 
 **De dónde sale.** Pedido del equipo: que cada colaboradora vea lo que armó su líder para las próximas semanas, lo suyo y lo de todas, para saber en qué día

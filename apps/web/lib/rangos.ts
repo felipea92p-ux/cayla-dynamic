@@ -69,6 +69,13 @@
 // · oráculo 1,440 · archicaylo 1,500. La asignación por educación NO se sube ni
 // se iguala «para compensar»: la base cumple sola. Migración 0501.
 //
+// ── LA ESCALA 2027 (migración 0634, decidida el 2026-12-17) ─────────────────
+//
+// Desde el 2027-01-01: colibrí 1,300 · cayla 1,315 · support 1,330; aurora,
+// oráculo y archicayla no cambian. Se adelanta al segundo tramo de la RMV: la
+// RMV legal sigue en 1,230 hasta que salga su decreto, y la asignación familiar
+// no sube antes.
+//
 // Los códigos tienen que coincidir con el CHECK de la migración 0019
 // (`asignaciones_salario.rango`) y con la lista de `fn_fijar_base_declarada`
 // (migración 0128).
@@ -113,9 +120,9 @@ export interface Rango {
 // desplegable ordenaría los niveles distinto de como los lee el equipo en su
 // política salarial.
 export const RANGOS: Rango[] = [
-  { codigo: "colibri", label: "Colibrí", baseDeclarada: 1230, orden: 1 },
-  { codigo: "cayla", label: "Cayla", baseDeclarada: 1245, orden: 2 },
-  { codigo: "support", label: "Support", baseDeclarada: 1260, orden: 3 },
+  { codigo: "colibri", label: "Colibrí", baseDeclarada: 1300, orden: 1 },
+  { codigo: "cayla", label: "Cayla", baseDeclarada: 1315, orden: 2 },
+  { codigo: "support", label: "Support", baseDeclarada: 1330, orden: 3 },
   { codigo: "aurora", label: "Aurora", baseDeclarada: 1360, orden: 4 },
   { codigo: "oraculo", label: "Oráculo", baseDeclarada: 1440, orden: 5 },
   { codigo: "archicaylo", label: "ArchiCayla", baseDeclarada: 1500, orden: 6 },

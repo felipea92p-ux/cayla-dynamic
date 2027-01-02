@@ -489,6 +489,7 @@ with repo(numero, nombre, nunca) as (values
     (631, 'la_politica_salarial_lee_el_monto_del_bono', false),
     (632, 'el_acceso_se_puede_reenviar_cada_diez_minutos', false),
     (633, 'la_renovacion_de_contratos_se_prepara_sola', false),
+    (634, 'la_escala_2027_parte_de_1300', false),
     (635, 'la_escala_salarial_con_fecha', false),
     (636, 'el_tiempo_de_servicios_cuenta_el_ultimo_dia', false),
     (637, 'la_cts_del_semestre_sin_depositar_no_se_pierde_al_cesar', false),
